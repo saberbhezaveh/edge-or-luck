@@ -99,6 +99,12 @@ jump_warn = { "1D" = 0.40, "intraday" = 0.15 }   # close-to-close move that look
 vwap_tolerance = 0.001              # VWAP may sit this far (0.1%) outside the bar's high-low range
 report_dir = "data/store/reports"
 
+[structure]
+swing_window = 2                    # a swing high/low needs this many bars on each side; confirmed that many bars later
+bos_memory_bars = 10                # a break of structure keeps counting in the score for this many bars
+points = { swing_class = 25, bos = 30, choch = 20 }   # score = high class + low class + recent BOS + recent CHoCH
+signal_threshold = 40
+
 [alignment]
 # Weight of each timeframe in the final multi-timeframe score.
 timeframe_weights = { "1D" = 0.35, "4H" = 0.25, "1H" = 0.16, "15Min" = 0.11, "5Min" = 0.08, "1Min" = 0.05 }
