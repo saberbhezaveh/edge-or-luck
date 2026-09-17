@@ -1,0 +1,133 @@
+# Edge or luck
+
+A multi-layer AI trading system for **US equities**, built to be tested on
+**Alpaca Paper Trading** before any real money is involved. It trades only in
+Regular Trading Hours (Mon–Fri, 09:30–16:00 America/New_York).
+
+The goal is not a bot that always says BUY or SELL. Every decision passes
+through several layers (market direction, setup quality, confidence, risk),
+and **HOLD / NO TRADE / "I don't know" is a valid answer**.
+
+> Status: early. The technical-analysis brain, a first multi-timeframe
+> alignment, entry rules, a basic risk gate, a market-regime check, a simple
+> SEC fundamentals score and a small backtester exist. **Nothing places orders
+> yet.** See the plan for what is done and what comes next.
+
+## Requirements
+
+- macOS or Linux, **Python 3.13** (see `.python-version`)
+- An Alpaca account with **Paper Trading** API keys
+- Internet access to Alpaca (market data) and SEC EDGAR (fundamentals)
+
+## Setup
+
+```bash
+cd ~/trading-ai
+python3.13 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-lock.txt     # exact tested versions
+
+cp .env.example .env                      # then edit .env
+```
+
+Fill in `.env`:
+
+| Variable | What it is |
+|---|---|
+| `ALPACA_API_KEY` | Paper trading API key from the Alpaca dashboard |
+| `ALPACA_SECRET_KEY` | Matching secret key |
+| `SEC_USER_AGENT` | Your name and email; SEC requires it for automated requests |
+
+`.env` is ignored by git. Never commit keys.
+
+## Run it
+
+Always run from the project root with the virtual environment active.
+
+| Command | What it does |
+|---|---|
+| `python test_alpaca.py` | Checks the Paper account connection (status, cash, equity) |
+| `python data/multi_timeframe.py` | Downloads AAPL bars for 1D, 4H, 1H, 15Min, 5Min, 1Min |
+| `python analysis/mtf_technical.py` | Full technical report for AAPL on every timeframe |
+| `python analysis/mtf_alignment.py` | Combines timeframes into one bias, confidence and conflict level |
+| `python analysis/entry_risk.py` | Decision: LONG / SHORT / WAIT, with entry, stop and targets |
+| `python analysis/market_regime.py` | Market regime from SPY, QQQ, XLK: BULL / BEAR / SIDEWAYS / HIGH_VOLATILITY |
+| `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan (demo $100k account) |
+| `python analysis/fundamental.py` | SEC-based fundamental score for AAPL |
+| `python analysis/signal_logger.py` | Appends the current AAPL decision to `logs/signals.csv` |
+| `python analysis/backtester.py` | Backtests the entry rules on recent 5Min data; CSV in `logs/backtests/` |
+
+The symbol is currently `AAPL` in each script's `main()`.
+
+## How it fits together
+
+```
+Alpaca (IEX bars, RTH only)
+  → data/multi_timeframe.py        6 timeframes, custom 4H, partial-bar flags
+  → technical/*                    7 engines, each scores -100..+100
+  → analysis/mtf_technical.py      runs all engines, reads last COMPLETE bar
+  → analysis/mtf_alignment.py      one bias per timeframe → weighted MTF score
+  → analysis/entry_risk.py         LONG / SHORT / WAIT + entry, stop, 1R, 2R
+  → analysis/risk_engine.py        sizing and hard limits (can veto)
+       ↑ analysis/market_regime.py market context shrinks position size
+  → analysis/signal_logger.py      audit log
+    analysis/backtester.py         replays the same rules on history
+```
+
+Planned layers (not built yet): database memory, execution engine, fundamental,
+macro, news/sentiment, quant/ML models, a local LLM (Gemma 4) and a Meta Brain
+that combines them.
+
+## Folder map
+
+```
+trading-ai/
+├── data/
+│   └── multi_timeframe.py     Alpaca bar download, RTH filter, 4H build
+├── technical/
+│   ├── trend.py               EMA/SMA, slopes, crosses, trend strength
+│   ├── momentum.py            RSI, MACD, Stochastic, Williams %R, ROC, ADX
+│   ├── volatility.py          ATR, Bollinger, historical volatility, regime
+│   ├── volume.py              RVOL, OBV, MFI, A/D line
+│   ├── price_action.py        candles, gaps, patterns, breakouts
+│   ├── vwap_support.py        VWAP, support/resistance, 52-week levels
+│   └── market_structure.py    swings, HH/HL/LH/LL, BOS, CHoCH
+├── analysis/
+│   ├── mtf_technical.py       per-timeframe technical analysis
+│   ├── mtf_alignment.py       multi-timeframe alignment and confidence
+│   ├── entry_risk.py          entry qualification and trade plan
+│   ├── risk_engine.py         portfolio risk gate
+│   ├── market_regime.py       market and sector regime
+│   ├── fundamental.py         SEC XBRL fundamentals
+│   ├── backtester.py          no-look-ahead backtest
+│   └── signal_logger.py       CSV decision log
+├── logs/                      runtime output (git-ignored)
+├── test_alpaca.py             account connection check
+├── get_price.py               latest-price example (legacy)
+├── technical_analysis.py      old single-timeframe report (legacy)
+├── requirements.txt           direct dependencies, pinned
+├── requirements-lock.txt      full pinned environment
+└── .env.example               template for secrets
+```
+
+## Known issues
+
+Found in the 2026-09-15 code review; they are scheduled on the plan
+(phase 2 and phase 10) and **make current signals unreliable**:
+
+1. VWAP accumulates over the whole history instead of resetting each session.
+2. Market-structure swings never register on the latest bar, so the structure score is usually 0.
+3. Historical volatility uses √252 on every timeframe; "previous day" and 52-week levels are wrong intraday.
+4. Intraday RVOL ignores the time-of-day volume profile.
+5. Fundamentals may compare the wrong fiscal periods; debt uses only the current portion.
+6. The backtest covers 10 days and 4 trades, so its results mean nothing statistically.
+
+## Plan
+
+Work is done strictly in order, against a written list kept outside this repository.
+
+## Safety rules
+
+- No order is ever sent without passing the Risk Engine.
+- Paper trading only until every go-live gate is passed.
+- This is research software, not financial advice.
