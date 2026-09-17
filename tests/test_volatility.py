@@ -179,7 +179,7 @@ def test_a_huge_overnight_gap_does_not_move_intraday_volatility():
 
 
 def test_daily_bars_keep_every_return():
-    index = rth_index(30, "1d")
+    index = rth_index(30, "1D")
     df = frame_from_close(index, alternating_close(len(index), 0.01))
     assert bar_returns(df, "1D").notna().sum() == len(index) - 1
 
