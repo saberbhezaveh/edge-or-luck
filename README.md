@@ -52,9 +52,9 @@ Change behaviour there, not in the code. It is loaded once by `core/config.py`
 TRADING_AI_CONFIG=experiments/tight_risk.toml python analysis/risk_engine.py
 ```
 
-Indicator internals inside `technical/*.py` (periods and point scores) are
-still in code; they move to the config when those engines are reworked
-(plan phase 2).
+Indicator internals inside `technical/*.py` (periods and point scores) move
+into the config as each engine is reworked in plan phase 2. Done so far:
+`[structure]` and `[volatility]`; the rest are still in code.
 
 ## Run it
 
@@ -171,7 +171,7 @@ trading-ai/
 ├── technical/
 │   ├── trend.py               EMA/SMA, slopes, crosses, trend strength
 │   ├── momentum.py            RSI, MACD, Stochastic, Williams %R, ROC, ADX
-│   ├── volatility.py          ATR, Bollinger, historical volatility, regime
+│   ├── volatility.py          ATR, Bollinger, historical volatility (per-timeframe), regime
 │   ├── volume.py              RVOL, OBV, MFI, A/D line
 │   ├── price_action.py        candles, gaps, patterns, breakouts
 │   ├── vwap_support.py        VWAP, support/resistance, 52-week levels
@@ -210,7 +210,9 @@ Found in the 2026-09-15 code review; they are scheduled on the plan
 
 1. ~~VWAP accumulates over the whole history~~ Fixed 2026-09-17: session VWAP resets at every open.
 2. ~~Market-structure swings never register on the latest bar~~ Fixed 2026-09-17: confirmed swings, persistent structure score.
-3. Historical volatility uses √252 on every timeframe; "previous day" and 52-week levels are wrong intraday.
+3. ~~Historical volatility uses √252 on every timeframe~~ Fixed 2026-09-17: annualised with the
+   bars-per-year of each timeframe, and intraday HV skips the overnight return, so HV20 on 5Min
+   and on 1D are comparable. "Previous day" and 52-week levels are still wrong intraday.
 4. Intraday RVOL ignores the time-of-day volume profile.
 5. Fundamentals may compare the wrong fiscal periods; debt uses only the current portion.
 6. The backtest covers 10 days and 4 trades, so its results mean nothing statistically.

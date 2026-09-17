@@ -99,6 +99,26 @@ jump_warn = { "1D" = 0.40, "intraday" = 0.15 }   # close-to-close move that look
 vwap_tolerance = 0.001              # VWAP may sit this far (0.1%) outside the bar's high-low range
 report_dir = "data/store/reports"
 
+[volatility]
+# Annualising historical volatility: a 5-minute bar is not a day, so the
+# sqrt factor must match how many bars of THIS timeframe a year contains.
+# RTH is 6.5h; 1H and 4H are the session-anchored blocks built from 15Min.
+sessions_per_year = 252
+bars_per_session = { "1D" = 1, "4H" = 2, "1H" = 7, "15Min" = 26, "5Min" = 78, "1Min" = 390 }
+exclude_overnight_return = true     # intraday HV ignores each session's first (overnight) return
+atr_periods = [7, 14, 21]
+bb_period = 20
+bb_std = 2.0
+bb_upper_zone = 0.8                 # %B above this counts as "near the upper band"
+hv_periods = [10, 20, 30]
+hv_reference_period = 20            # the HV that feeds percentile, regime, direction and score
+percentile_sessions = 100           # percentile lookback expressed in sessions, not bars
+percentile_max_bars = 2000          # cap so the 1Min rolling rank stays fast
+percentile_min_bars = 50            # below this many observations there is no percentile
+rising_lookback_bars = 5
+regime_thresholds = { low = 20, high = 80, extreme = 95 }   # percentile cut-offs
+score_points = { rising = 10, high_vol = 10, low_vol = -10, above_bb_middle = 10, near_bb_upper = 10 }
+
 [structure]
 swing_window = 2                    # a swing high/low needs this many bars on each side; confirmed that many bars later
 bos_memory_bars = 10                # a break of structure keeps counting in the score for this many bars

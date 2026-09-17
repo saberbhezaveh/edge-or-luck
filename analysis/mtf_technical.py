@@ -121,7 +121,7 @@ def get_last_complete_bar(df):
 # TECHNICAL ANALYSIS
 # =========================================================
 
-def analyze_timeframe(df):
+def analyze_timeframe(df, timeframe=None):
 
     if df.empty:
         return None
@@ -157,7 +157,7 @@ def analyze_timeframe(df):
     # VOLATILITY
     # -----------------------------------------------------
 
-    data = calculate_volatility_indicators(data)
+    data = calculate_volatility_indicators(data, timeframe=timeframe)
 
     # -----------------------------------------------------
     # VOLUME
@@ -731,7 +731,7 @@ def main():
 
             continue
 
-        result = analyze_timeframe(df)
+        result = analyze_timeframe(df, timeframe)
 
         results[timeframe] = result
 

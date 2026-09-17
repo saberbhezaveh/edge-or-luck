@@ -1,14 +1,7 @@
 import pandas as pd
 import numpy as np
 
-SESSION_TIMEZONE = "America/New_York"
-
-
-def _session_keys(index):
-    """Trading date of each bar in New York time (the session it belongs to)."""
-    if index.tz is None:
-        index = index.tz_localize("UTC")
-    return pd.Index(index.tz_convert(SESSION_TIMEZONE).date, name="session")
+from technical.sessions import SESSION_TIMEZONE, session_keys as _session_keys  # noqa: F401
 
 
 def session_vwap(df):
