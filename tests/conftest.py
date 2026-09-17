@@ -13,9 +13,15 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-# Modules read keys at construction time; tests never use real ones.
-os.environ.setdefault("ALPACA_API_KEY", "test-key")
-os.environ.setdefault("ALPACA_SECRET_KEY", "test-secret")
+if os.getenv("RUN_NETWORK_TESTS") == "1":
+    # Network tests need the real keys from the project .env.
+    from dotenv import load_dotenv
+
+    load_dotenv(PROJECT_ROOT / ".env", override=True)
+else:
+    # Offline tests never use real keys.
+    os.environ.setdefault("ALPACA_API_KEY", "test-key")
+    os.environ.setdefault("ALPACA_SECRET_KEY", "test-secret")
 
 
 def pytest_collection_modifyitems(config, items):
