@@ -22,6 +22,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from core.config import CONFIG
 from data.bar_cache import BarCache, CacheKey
 from data.market_calendar import get_calendar
+from data.validate import check as check_quality
 
 log = logging.getLogger("data.multi_timeframe")
 
@@ -493,7 +494,10 @@ class MultiTimeframeDataEngine:
             # which drops 09:30-10:00. Build session-aligned hours from 15Min.
             source = self.fetch_bars(symbol, "15Min", days, mode)
             hourly = self.aggregate_session_bars(source, 60)
-            return self.add_bar_status(hourly, "1H") if not hourly.empty else hourly
+            if hourly.empty:
+                return hourly
+            check_quality(hourly, symbol, "1H", as_of=resolve_feed(mode)[1])
+            return self.add_bar_status(hourly, "1H")
 
         timeframe = self.get_timeframe(
             timeframe_name
@@ -546,6 +550,8 @@ class MultiTimeframeDataEngine:
         # =================================================
         # BAR STATUS
         # =================================================
+
+        check_quality(df, symbol, timeframe_name, as_of=end)
 
         df = self.add_bar_status(
             df,

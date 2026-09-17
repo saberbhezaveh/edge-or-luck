@@ -68,6 +68,18 @@ retry_wait_seconds = 60
 partial_session_ratio = 0.8         # an intraday session with fewer bars than this share is "partial"
 report_dir = "data/store/reports"
 
+[validation]
+enabled = true
+block_on_error = true               # an ERROR stops analysis (DataQualityError) instead of trading on bad data
+# Staleness: the newest bar must end within this many minutes of the latest market moment.
+stale_after_minutes = { "1Min" = 5, "5Min" = 15, "15Min" = 30, "1H" = 90 }
+max_missing_sessions = 0            # trading days with no bars at all inside the range
+sparse_session_ratio = 0.5          # WARN when a full session has fewer bars than this share of the expected count
+max_zero_volume_share = 0.05        # WARN above this share of zero-volume bars
+jump_warn = { "1D" = 0.40, "intraday" = 0.15 }   # close-to-close move that looks like a bad tick or unadjusted split
+vwap_tolerance = 0.001              # VWAP may sit this far (0.1%) outside the bar's high-low range
+report_dir = "data/store/reports"
+
 [alignment]
 # Weight of each timeframe in the final multi-timeframe score.
 timeframe_weights = { "1D" = 0.35, "4H" = 0.25, "1H" = 0.16, "15Min" = 0.11, "5Min" = 0.08, "1Min" = 0.05 }

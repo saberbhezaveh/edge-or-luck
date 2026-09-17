@@ -67,6 +67,7 @@ Always run from the project root with the virtual environment active.
 | `python data/market_calendar.py --refresh` | Downloads Alpaca's official calendar to `data/store/` and lists any day where it differs from the built-in NYSE rules |
 | `python data/history.py` | Downloads long history (10y daily, 2y intraday) for the research universe into the cache, then writes a coverage and gaps report |
 | `python data/history.py --report-only` | Re-checks coverage and gaps of what is already downloaded |
+| `python data/validate.py` | Data quality report for every cached series (invalid OHLC, duplicates, missing days, stale data, sparse sessions, jumps) |
 | `python data/multi_timeframe.py` | Downloads AAPL bars for 1D, 4H, 1H, 15Min, 5Min, 1Min |
 | `python analysis/mtf_technical.py` | Full technical report for AAPL on every timeframe |
 | `python analysis/mtf_alignment.py` | Combines timeframes into one bias, confidence and conflict level |
@@ -111,6 +112,14 @@ If cached prices changed (a split or dividend restated history), that series is
 downloaded again in full. Settings: `[cache]` in `config.toml`. Deleting the
 folder is always safe.
 
+## Data quality
+
+Every download is checked before any indicator runs (`data/validate.py`).
+Errors (invalid OHLC, duplicate or out-of-session bars, missing trading days,
+stale data) raise `DataQualityError` and stop the analysis; warnings (sparse
+sessions, zero volume, huge jumps, VWAP outside the bar) are logged. Rules and
+thresholds: `[validation]` in `config.toml`.
+
 ## Logs
 
 Every run writes to `logs/trading-ai_<UTC date>.log` (git-ignored). Each line
@@ -154,6 +163,7 @@ trading-ai/
 │   ├── bar_cache.py           local Parquet cache of downloaded bars
 │   ├── history.py             long-history download + coverage report
 │   ├── market_calendar.py     trading days, holidays, early closes
+│   ├── validate.py            data quality checks (blocks bad data)
 │   └── multi_timeframe.py     Alpaca bar download, session filter, 4H build
 ├── technical/
 │   ├── trend.py               EMA/SMA, slopes, crosses, trend strength
