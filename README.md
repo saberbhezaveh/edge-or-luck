@@ -65,6 +65,8 @@ Always run from the project root with the virtual environment active.
 | `python scripts/check_alpaca.py` | Checks the Paper account connection (status, cash, equity) |
 | `python data/market_calendar.py` | Upcoming trading sessions, holidays and 13:00 early closes |
 | `python data/market_calendar.py --refresh` | Downloads Alpaca's official calendar to `data/store/` and lists any day where it differs from the built-in NYSE rules |
+| `python data/history.py` | Downloads long history (10y daily, 2y intraday) for the research universe into the cache, then writes a coverage and gaps report |
+| `python data/history.py --report-only` | Re-checks coverage and gaps of what is already downloaded |
 | `python data/multi_timeframe.py` | Downloads AAPL bars for 1D, 4H, 1H, 15Min, 5Min, 1Min |
 | `python analysis/mtf_technical.py` | Full technical report for AAPL on every timeframe |
 | `python analysis/mtf_alignment.py` | Combines timeframes into one bias, confidence and conflict level |
@@ -149,6 +151,8 @@ that combines them.
 ```
 trading-ai/
 ├── data/
+│   ├── bar_cache.py           local Parquet cache of downloaded bars
+│   ├── history.py             long-history download + coverage report
 │   ├── market_calendar.py     trading days, holidays, early closes
 │   └── multi_timeframe.py     Alpaca bar download, session filter, 4H build
 ├── technical/
