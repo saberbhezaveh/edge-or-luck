@@ -1,6 +1,10 @@
 import pandas as pd
 import numpy as np
 
+from technical.market_structure import _confirmed_swings
+
+PA_SWING_WINDOW = 1
+
 
 def calculate_price_action_indicators(df):
     """
@@ -124,59 +128,37 @@ def calculate_price_action_indicators(df):
         df["low"].shift(1)
     )
 
-    df["Higher_High"] = (
+    df["Bar_Higher_High"] = (
         df["high"] > previous_high
     )
 
-    df["Lower_High"] = (
+    df["Bar_Lower_High"] = (
         df["high"] < previous_high
     )
 
-    df["Higher_Low"] = (
+    df["Bar_Higher_Low"] = (
         df["low"] > previous_low
     )
 
-    df["Lower_Low"] = (
+    df["Bar_Lower_Low"] = (
         df["low"] < previous_low
     )
 
     # =========================================================
-    # SWING HIGH / SWING LOW
+    # CONFIRMED SWING HIGH / SWING LOW (no look-ahead)
+    # A 1-bar swing at bar i needs bar i+1, so it is recorded
+    # on bar i+1, with the swing bar's price as its level.
     # =========================================================
 
-    left_high = df["high"].shift(1)
-    right_high = df["high"].shift(-1)
-
-    left_low = df["low"].shift(1)
-    right_low = df["low"].shift(-1)
-
-    df["Swing_High"] = (
-        (df["high"] > left_high)
-        &
-        (df["high"] > right_high)
-    )
-
-    df["Swing_Low"] = (
-        (df["low"] < left_low)
-        &
-        (df["low"] < right_low)
-    )
+    df["PA_Swing_High"], swing_high_price = _confirmed_swings(df["high"], PA_SWING_WINDOW, find_high=True)
+    df["PA_Swing_Low"], swing_low_price = _confirmed_swings(df["low"], PA_SWING_WINDOW, find_high=False)
 
     # =========================================================
     # RECENT SWING LEVELS
     # =========================================================
 
-    df["Recent_Swing_High"] = (
-        df["high"]
-        .where(df["Swing_High"])
-        .ffill()
-    )
-
-    df["Recent_Swing_Low"] = (
-        df["low"]
-        .where(df["Swing_Low"])
-        .ffill()
-    )
+    df["Recent_Swing_High"] = swing_high_price.ffill()
+    df["Recent_Swing_Low"] = swing_low_price.ffill()
 
     # =========================================================
     # BREAKOUT / BREAKDOWN
@@ -390,28 +372,28 @@ def calculate_price_action_indicators(df):
 
     # Higher High
     score += np.where(
-        df["Higher_High"],
+        df["Bar_Higher_High"],
         10,
         0
     )
 
     # Higher Low
     score += np.where(
-        df["Higher_Low"],
+        df["Bar_Higher_Low"],
         10,
         0
     )
 
     # Lower High
     score += np.where(
-        df["Lower_High"],
+        df["Bar_Lower_High"],
         -10,
         0
     )
 
     # Lower Low
     score += np.where(
-        df["Lower_Low"],
+        df["Bar_Lower_Low"],
         -10,
         0
     )
@@ -537,23 +519,23 @@ def get_latest_price_action_analysis(df):
         "large_gap_down":
             bool(latest["large_gap_down"]),
 
-        "Higher_High":
-            bool(latest["Higher_High"]),
+        "Bar_Higher_High":
+            bool(latest["Bar_Higher_High"]),
 
-        "Higher_Low":
-            bool(latest["Higher_Low"]),
+        "Bar_Higher_Low":
+            bool(latest["Bar_Higher_Low"]),
 
-        "Lower_High":
-            bool(latest["Lower_High"]),
+        "Bar_Lower_High":
+            bool(latest["Bar_Lower_High"]),
 
-        "Lower_Low":
-            bool(latest["Lower_Low"]),
+        "Bar_Lower_Low":
+            bool(latest["Bar_Lower_Low"]),
 
-        "Swing_High":
-            bool(latest["Swing_High"]),
+        "PA_Swing_High":
+            bool(latest["PA_Swing_High"]),
 
-        "Swing_Low":
-            bool(latest["Swing_Low"]),
+        "PA_Swing_Low":
+            bool(latest["PA_Swing_Low"]),
 
         "Recent_Swing_High":
             latest["Recent_Swing_High"],

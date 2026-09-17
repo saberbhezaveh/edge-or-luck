@@ -727,32 +727,32 @@ log.info("\n--- PRICE ACTION MARKET STRUCTURE ---")
 
 log.info(
     f"Higher High : "
-    f"{price_action['Higher_High']}"
+    f"{price_action['Bar_Higher_High']}"
 )
 
 log.info(
     f"Higher Low  : "
-    f"{price_action['Higher_Low']}"
+    f"{price_action['Bar_Higher_Low']}"
 )
 
 log.info(
     f"Lower High  : "
-    f"{price_action['Lower_High']}"
+    f"{price_action['Bar_Lower_High']}"
 )
 
 log.info(
     f"Lower Low   : "
-    f"{price_action['Lower_Low']}"
+    f"{price_action['Bar_Lower_Low']}"
 )
 
 log.info(
     f"Swing High  : "
-    f"{price_action['Swing_High']}"
+    f"{price_action['PA_Swing_High']}"
 )
 
 log.info(
     f"Swing Low   : "
-    f"{price_action['Swing_Low']}"
+    f"{price_action['PA_Swing_Low']}"
 )
 
 log.info("\n--- KEY LEVELS ---")

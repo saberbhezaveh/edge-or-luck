@@ -508,23 +508,23 @@ def print_timeframe_analysis(
     )
 
     log.info(
-        f"Higher High       : "
-        f"{price_action['Higher_High']}"
+        f"Bar Higher High   : "
+        f"{price_action['Bar_Higher_High']}"
     )
 
     log.info(
-        f"Higher Low        : "
-        f"{price_action['Higher_Low']}"
+        f"Bar Higher Low    : "
+        f"{price_action['Bar_Higher_Low']}"
     )
 
     log.info(
-        f"Lower High        : "
-        f"{price_action['Lower_High']}"
+        f"Bar Lower High    : "
+        f"{price_action['Bar_Lower_High']}"
     )
 
     log.info(
-        f"Lower Low         : "
-        f"{price_action['Lower_Low']}"
+        f"Bar Lower Low     : "
+        f"{price_action['Bar_Lower_Low']}"
     )
 
     log.info("")
