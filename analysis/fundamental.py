@@ -151,7 +151,7 @@ def analyze_fundamentals(symbol=CONFIG["general"]["default_symbol"]):
     """Fetch official SEC facts and current Alpaca close, then score fundamentals."""
     cik = get_cik(symbol)
     facts = _get_json(SEC_FACTS_URL.format(cik=cik))
-    bars = MultiTimeframeDataEngine().fetch_bars(symbol, "1D", days=FUND["price_lookback_days"])
+    bars = MultiTimeframeDataEngine().fetch_bars(symbol, "1D", days=FUND["price_lookback_days"], mode="historical")
     if bars.empty:
         raise ValueError(f"No current daily price data available for {symbol}.")
     return build_fundamental_analysis(symbol, facts, float(bars["close"].iloc[-1]))

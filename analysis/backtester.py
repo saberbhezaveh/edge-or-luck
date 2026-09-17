@@ -158,7 +158,7 @@ def run_backtest(
     commission_per_share=BACKTEST["commission_per_share"],
 ):
     """Backtest the current rules on recent 5Min bars, sampled every 15 minutes."""
-    data = MultiTimeframeDataEngine().get_all_timeframes(symbol=symbol)
+    data = MultiTimeframeDataEngine().get_all_timeframes(symbol=symbol, mode="historical")
     execution_bars = data["5Min"].copy()
     lookback_days = min(lookback_days, MAX_LOOKBACK_DAYS)
     cutoff = execution_bars.index[-1] - pd.Timedelta(days=lookback_days)

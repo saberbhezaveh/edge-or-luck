@@ -677,7 +677,7 @@ def main():
 
     log.info(f"Symbol: {SYMBOL}")
 
-    log.info(f"Feed  : {CONFIG['data']['feed'].upper()}")
+    log.info(f"Feed  : {CONFIG['data']['live_feed'].upper()} (live)")
 
     log.info(
         "Session: Regular Trading Hours "

@@ -14,7 +14,13 @@ rth_end = "16:00"
 four_hour_split = "13:30"          # custom 4H blocks: 09:30-13:30 and 13:30-16:00
 
 [data]
-feed = "iex"                        # "iex" (free) or "sip"
+# Feed decision (docs/data-feed-decision.md):
+#   historical / backtest -> SIP: 100% of US volume; free plan allows it for data >15 min old
+#   live analysis         -> IEX: the only real-time feed on the free plan (~2.5% of volume)
+subscription = "basic"              # "basic" (free) or "algo_trader_plus" (real-time SIP)
+historical_feed = "sip"             # "sip" or "iex"
+live_feed = "iex"                   # "iex"; "sip" only with algo_trader_plus
+sip_delay_minutes = 15              # basic plan: SIP requests must end at least this long ago
 timeframes = ["1D", "4H", "1H", "15Min", "5Min", "1Min"]
 
 [data.lookback_days]                # history requested per timeframe (4H is built from 1H)

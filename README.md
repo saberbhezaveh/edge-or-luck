@@ -89,6 +89,13 @@ Tests run fully offline on synthetic bars in `tests/fixtures/` (regenerate with
 connection fails. Tests that truly need Alpaca or SEC are marked
 `@pytest.mark.network` and run only with `RUN_NETWORK_TESTS=1`.
 
+## Market data feeds
+
+Backtests, market regime and fundamentals use **SIP** (all US volume; free for
+data older than 15 minutes). Live analysis uses **IEX** (the only real-time feed
+on Alpaca's free plan, about 2.5% of volume). Why, and when to revisit:
+[`docs/data-feed-decision.md`](docs/data-feed-decision.md).
+
 ## Logs
 
 Every run writes to `logs/trading-ai_<UTC date>.log` (git-ignored). Each line
@@ -151,6 +158,7 @@ trading-ai/
 ├── core/
 │   ├── config.py              loads config.toml (read-only)
 │   └── logging_setup.py       console + daily UTC log file for every run
+├── docs/                      design decisions
 ├── tests/                     pytest suite and offline fixtures
 ├── logs/                      runtime output (git-ignored)
 ├── scripts/

@@ -54,7 +54,33 @@ FOUR_HOUR_FIRST_END = _clock(SESSION["four_hour_split"])
 FOUR_HOUR_SECOND_START = FOUR_HOUR_FIRST_END
 FOUR_HOUR_SECOND_END = RTH_END
 
-DATA_FEED = {"iex": DataFeed.IEX, "sip": DataFeed.SIP}[DATA_CONFIG["feed"].lower()]
+FEEDS = {"iex": DataFeed.IEX, "sip": DataFeed.SIP}
+MODES = ("live", "historical")
+
+
+def resolve_feed(mode, now=None):
+    """Pick the Alpaca feed and latest allowed end time for a request.
+
+    mode="live": newest bars, used for current analysis (IEX on the free plan).
+    mode="historical": completed history for backtests and research (SIP; on
+    the free plan the request must end sip_delay_minutes ago, so the newest
+    bars are left out rather than mixed with IEX).
+    """
+    if mode not in MODES:
+        raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
+    now = now or datetime.now(timezone.utc)
+    name = DATA_CONFIG[f"{mode}_feed"].lower()
+    if name not in FEEDS:
+        raise ValueError(f"Unsupported feed {name!r}; use one of {sorted(FEEDS)}")
+    end = now
+    if name == "sip" and DATA_CONFIG["subscription"] == "basic":
+        if mode == "live":
+            raise ValueError(
+                "Real-time SIP needs the Algo Trader Plus subscription. "
+                "Set live_feed = \"iex\" or subscription = \"algo_trader_plus\" in config.toml."
+            )
+        end = now - timedelta(minutes=DATA_CONFIG["sip_delay_minutes"] + 1)
+    return FEEDS[name], end
 LOOKBACK_DAYS = DATA_CONFIG["lookback_days"]
 
 
@@ -91,7 +117,7 @@ class MultiTimeframeDataEngine:
         - 1Min
 
     Data feed:
-        IEX
+        live mode: IEX; historical mode: SIP (see config [data])
 
     Session:
         Regular Trading Hours only
@@ -437,7 +463,8 @@ class MultiTimeframeDataEngine:
         self,
         symbol,
         timeframe_name,
-        days
+        days,
+        mode="live"
     ):
 
         if timeframe_name == "4H":
@@ -449,9 +476,7 @@ class MultiTimeframeDataEngine:
             timeframe_name
         )
 
-        end = datetime.now(
-            timezone.utc
-        )
+        feed, end = resolve_feed(mode)
 
         start = (
             end
@@ -464,7 +489,7 @@ class MultiTimeframeDataEngine:
             timeframe=timeframe,
             start=start,
             end=end,
-            feed=DATA_FEED
+            feed=feed
         )
 
         bars = self.client.get_stock_bars(
@@ -474,7 +499,7 @@ class MultiTimeframeDataEngine:
         df = bars.df
 
         if df.empty:
-            log.warning("No %s bars returned for %s (%s to %s, feed %s)", timeframe_name, symbol, start, end, DATA_CONFIG["feed"])
+            log.warning("No %s bars returned for %s (%s to %s, feed %s)", timeframe_name, symbol, start, end, feed.value)
             return pd.DataFrame()
 
         # =================================================
@@ -569,8 +594,8 @@ class MultiTimeframeDataEngine:
         )
 
         log.debug(
-            "Fetched %s %s: %d bars %s -> %s (partial last bar: %s)",
-            symbol, timeframe_name, len(df),
+            "Fetched %s %s (%s feed, %s): %d bars %s -> %s (partial last bar: %s)",
+            symbol, timeframe_name, feed.value, mode, len(df),
             df.index[0] if len(df) else None,
             df.index[-1] if len(df) else None,
             bool(df["is_partial"].iloc[-1]) if len(df) else None,
@@ -865,7 +890,8 @@ class MultiTimeframeDataEngine:
         hourly_days=LOOKBACK_DAYS["1H"],
         fifteen_min_days=LOOKBACK_DAYS["15Min"],
         five_min_days=LOOKBACK_DAYS["5Min"],
-        one_min_days=LOOKBACK_DAYS["1Min"]
+        one_min_days=LOOKBACK_DAYS["1Min"],
+        mode="live"
     ):
 
         data = {}
@@ -877,7 +903,8 @@ class MultiTimeframeDataEngine:
         data["1D"] = self.fetch_bars(
             symbol=symbol,
             timeframe_name="1D",
-            days=daily_days
+            days=daily_days,
+            mode=mode
         )
 
         # =================================================
@@ -887,7 +914,8 @@ class MultiTimeframeDataEngine:
         data["1H"] = self.fetch_bars(
             symbol=symbol,
             timeframe_name="1H",
-            days=hourly_days
+            days=hourly_days,
+            mode=mode
         )
 
         # =================================================
@@ -907,7 +935,8 @@ class MultiTimeframeDataEngine:
         data["15Min"] = self.fetch_bars(
             symbol=symbol,
             timeframe_name="15Min",
-            days=fifteen_min_days
+            days=fifteen_min_days,
+            mode=mode
         )
 
         # =================================================
@@ -917,7 +946,8 @@ class MultiTimeframeDataEngine:
         data["5Min"] = self.fetch_bars(
             symbol=symbol,
             timeframe_name="5Min",
-            days=five_min_days
+            days=five_min_days,
+            mode=mode
         )
 
         # =================================================
@@ -927,7 +957,8 @@ class MultiTimeframeDataEngine:
         data["1Min"] = self.fetch_bars(
             symbol=symbol,
             timeframe_name="1Min",
-            days=one_min_days
+            days=one_min_days,
+            mode=mode
         )
 
         return data
@@ -950,7 +981,7 @@ def main():
     symbol = CONFIG["general"]["default_symbol"]
 
     log.info(f"\nSymbol : {symbol}")
-    log.info(f"Feed   : {DATA_CONFIG['feed'].upper()}")
+    log.info(f"Feed   : {resolve_feed('live')[0].value.upper()} (live)")
     log.info(
         "Session: Regular Trading Hours"
     )
