@@ -66,7 +66,13 @@ def store(tmp_path, monkeypatch):
 
 def test_symbol_limit_and_live_sip_are_rejected():
     with pytest.raises(ValueError, match="plan limit"):
-        MarketStream([f"S{i}" for i in range(31)], stream_factory=lambda: None)
+        MarketStream([f"S{i}" for i in range(31)], stream_factory=lambda: None, quote_symbols=[])
+    # 30 bar symbols fit alone, but not with quotes and trades on top (counted per channel)
+    MarketStream([f"S{i}" for i in range(30)], stream_factory=lambda: None, quote_symbols=[])
+    with pytest.raises(ValueError, match="32 subscriptions"):
+        MarketStream([f"S{i}" for i in range(30)], stream_factory=lambda: None, quote_symbols=["S0"])
+    default = MarketStream([f"S{i}" for i in range(24)], stream_factory=lambda: None)
+    assert default.quote_symbols == []                 # quote symbols must also be streamed for bars
     with pytest.raises(ValueError, match="Algo Trader Plus"):
         MarketStream(["AAPL"], feed_name="sip", stream_factory=lambda: None)
 
@@ -82,12 +88,13 @@ def test_session_is_recorded_with_reconnects_and_coverage(store):
                ("trades", SimpleNamespace(symbol="AAPL", price=100.0, size=5, timestamp=OPEN.to_pydatetime()))]
     clock = Clock(OPEN + pd.Timedelta("30min"))
     fake = FakeAlpacaStream(script)
-    stream = MarketStream(["aapl", "MSFT"], stream_factory=lambda: fake, clock=clock)
+    stream = MarketStream(["aapl", "MSFT"], stream_factory=lambda: fake, clock=clock, quote_symbols=["AAPL"])
 
     report = stream.run()
     stream_started = pd.Timestamp(stream.started_at)
 
     assert fake.subscribed["bars"] == ("AAPL", "MSFT")
+    assert fake.subscribed["quotes"] == ("AAPL",) and fake.subscribed["trades"] == ("AAPL",)
     assert stream.connect_attempts == 2 and len(stream.disconnects) == 1
     assert stream.counts == {"bars": 45, "quotes": 1, "trades": 1}
     assert stream.quotes["AAPL"].spread == pytest.approx(0.2)
@@ -137,3 +144,14 @@ def test_run_stops_at_the_requested_time(store):
     stream.run(until=OPEN + pd.Timedelta("1h"))
     assert fake.stopped.is_set()
     assert (store / "2026-06-01" / "health.json").exists()
+
+
+def test_fatal_server_error_stops_instead_of_reconnecting_forever(store):
+    script = [("log", (logging.INFO, "connecting to wss://stream.data.alpaca.markets/v2/iex")),
+              ("log", (logging.ERROR, "error: symbol limit exceeded (405)"))]
+    fake = FakeAlpacaStream(script, block=True)
+    stream = MarketStream(["AAPL"], stream_factory=lambda: fake, clock=Clock(OPEN))
+    report = stream.run(until=OPEN + pd.Timedelta("6h"))
+    assert fake.stopped.is_set()
+    assert "symbol limit exceeded" in report["fatal_error"]
+    assert stream.disconnects == []

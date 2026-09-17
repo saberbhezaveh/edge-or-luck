@@ -67,6 +67,10 @@ class _ConnectionCounter(logging.Handler):
 
     def emit(self, record):
         message = record.getMessage()
+        lowered = message.lower()
+        if any(text in lowered for text in STREAM["fatal_errors"]):
+            self.monitor.on_fatal(message)
+            return
         if message.startswith("connecting to"):
             self.monitor.on_connect_attempt()
         elif "restarting connection" in message or "reconnecting" in message or record.levelno >= logging.ERROR:
@@ -74,15 +78,22 @@ class _ConnectionCounter(logging.Handler):
 
 
 class MarketStream:
-    def __init__(self, symbols, feed_name=None, stream_factory=None, clock=None):
+    def __init__(self, symbols, feed_name=None, stream_factory=None, clock=None, quote_symbols=None):
         data = CONFIG["data"]
         self.feed_name = (feed_name or data["live_feed"]).lower()
-        limit = STREAM["max_symbols"][data["subscription"]]
+        limit = STREAM["max_subscriptions"][data["subscription"]]
         self.symbols = list(dict.fromkeys(symbol.upper() for symbol in symbols))
         if not self.symbols:
             raise ValueError("No symbols to stream")
-        if len(self.symbols) > limit:
-            raise ValueError(f"{len(self.symbols)} symbols exceed the {data['subscription']} plan limit of {limit}")
+        wanted = STREAM["quote_trade_symbols"] if quote_symbols is None else quote_symbols
+        self.quote_symbols = [s for s in dict.fromkeys(q.upper() for q in wanted) if s in self.symbols]
+        used = len(self.symbols) + 2 * len(self.quote_symbols)
+        if used > limit:
+            raise ValueError(
+                f"{len(self.symbols)} bar symbols + {len(self.quote_symbols)} quote/trade symbols x2 = {used} "
+                f"subscriptions, above the {data['subscription']} plan limit of {limit}"
+            )
+        self.fatal_error = None
         if self.feed_name == "sip" and data["subscription"] == "basic":
             raise ValueError("Real-time SIP streaming needs Algo Trader Plus; set live_feed = \"iex\".")
 
@@ -115,6 +126,11 @@ class MarketStream:
     def on_connect_attempt(self):
         self.connect_attempts += 1
         log.info("Stream connection attempt %d", self.connect_attempts)
+
+    def on_fatal(self, message):
+        if self.fatal_error is None:
+            self.fatal_error = message[:200]
+            log.error("Stream stopped: %s (retrying cannot fix this; check the plan limits in [stream])", message[:200])
 
     def on_disconnect(self, message):
         self.disconnects.append((pd.Timestamp(self.clock()), message[:200]))
@@ -207,6 +223,8 @@ class MarketStream:
         report = {"date": str(day), "feed": self.feed_name, "started_at": str(self.started_at),
                   "ended_at": str(now), "connect_attempts": self.connect_attempts,
                   "disconnects": [[str(t), m] for t, m in self.disconnects],
+                  "fatal_error": self.fatal_error,
+                  "subscriptions": {"bars": self.symbols, "quotes_trades": self.quote_symbols},
                   "messages": dict(self.counts), "symbols": {}}
         if session is None:
             report["note"] = "market closed"
@@ -239,8 +257,9 @@ class MarketStream:
 
         self.stream = self.stream_factory()
         self.stream.subscribe_bars(self.on_bar, *self.symbols)
-        self.stream.subscribe_quotes(self.on_quote, *self.symbols)
-        self.stream.subscribe_trades(self.on_trade, *self.symbols)
+        if self.quote_symbols:
+            self.stream.subscribe_quotes(self.on_quote, *self.quote_symbols)
+            self.stream.subscribe_trades(self.on_trade, *self.quote_symbols)
         self.started_at = pd.Timestamp(self.clock())
 
         worker = threading.Thread(target=self.stream.run, name="alpaca-stream", daemon=True)
@@ -248,6 +267,8 @@ class MarketStream:
         last_status = last_flush = time.monotonic()
         try:
             while worker.is_alive():
+                if self.fatal_error:
+                    break
                 if until is not None and pd.Timestamp(self.clock()) >= pd.Timestamp(until):
                     log.info("Session end reached; stopping stream")
                     break
@@ -282,8 +303,7 @@ def main():
     parser.add_argument("--until-close", action="store_true", help="stop at today's market close")
     args = parser.parse_args()
 
-    limit = STREAM["max_symbols"][CONFIG["data"]["subscription"]]
-    symbols = args.symbols or list(CONFIG["history"]["symbols"])[:limit]
+    symbols = args.symbols or list(CONFIG["history"]["symbols"])[:STREAM["bar_symbols"]]
     calendar = get_calendar()
     now = pd.Timestamp.now(tz="UTC")
     session = calendar.session(now.tz_convert(EASTERN).date())
@@ -294,9 +314,12 @@ def main():
         else:
             until = pd.Timestamp(session.close) + pd.Timedelta("2min")      # let the last minute bar arrive
     stream = MarketStream(symbols)
-    log.info(f"Streaming {len(stream.symbols)} symbols on {stream.feed_name}"
+    log.info(f"Streaming bars for {len(stream.symbols)} symbols, quotes/trades for {len(stream.quote_symbols)} "
+             f"({', '.join(stream.quote_symbols) or 'none'}) on {stream.feed_name}"
              + (f" until {until.tz_convert(EASTERN):%H:%M} ET" if until is not None else " (Ctrl+C to stop)"))
     report = stream.run(until=until)
+    if report.get("fatal_error"):
+        raise SystemExit(f"Stream failed: {report['fatal_error']}")
     covered = [v["coverage"] for v in report.get("symbols", {}).values() if v["coverage"] is not None]
     if covered:
         log.info(f"Minute-bar coverage: min {min(covered):.1%}, median {pd.Series(covered).median():.1%} "

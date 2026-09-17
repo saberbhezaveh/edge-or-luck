@@ -53,7 +53,13 @@ batch_size = 50                     # symbols per Alpaca bars request
 requests_per_minute = 180           # client-side throttle (Basic plan limit is 200/min)
 
 [stream]
-max_symbols = { basic = 30, algo_trader_plus = 10000 }
+# Plan limit on subscriptions. Counted per channel (bars + quotes + trades), the
+# conservative reading: on Basic, 30 bar symbols alone already use the whole limit.
+max_subscriptions = { basic = 30, algo_trader_plus = 100000 }
+bar_symbols = 24                    # default: minute bars for the first N universe symbols
+quote_trade_symbols = ["SPY", "QQQ", "AAPL"]   # quotes + trades only for these (each costs 2 subscriptions)
+# Errors that retrying cannot fix: stop immediately instead of reconnecting forever.
+fatal_errors = ["symbol limit exceeded", "connection limit exceeded", "insufficient subscription", "auth failed", "auth timeout", "not authenticated"]
 data_timeout_seconds = 120          # no market data for this long while subscribed -> reconnect
 status_every_seconds = 60           # heartbeat line in the log
 flush_every_seconds = 300           # write buffered live minute bars to disk
