@@ -1,6 +1,33 @@
 import pandas as pd
 import numpy as np
 
+SESSION_TIMEZONE = "America/New_York"
+
+
+def _session_keys(index):
+    """Trading date of each bar in New York time (the session it belongs to)."""
+    if index.tz is None:
+        index = index.tz_localize("UTC")
+    return pd.Index(index.tz_convert(SESSION_TIMEZONE).date, name="session")
+
+
+def session_vwap(df):
+    """Volume-weighted average price accumulated from each session's first bar.
+
+    Uses each bar's own VWAP (Alpaca's trade-weighted `vwap` column) when
+    present, otherwise the typical price (H+L+C)/3. On daily bars every bar is
+    its own session, so the value is that day's VWAP.
+    """
+    if "vwap" in df.columns:
+        price = df["vwap"].where(df["vwap"].notna(), (df["high"] + df["low"] + df["close"]) / 3)
+    else:
+        price = (df["high"] + df["low"] + df["close"]) / 3
+    volume = df["volume"].fillna(0)
+    session = _session_keys(df.index)
+    cumulative_price_volume = (price * volume).groupby(session).cumsum()
+    cumulative_volume = volume.groupby(session).cumsum()
+    return cumulative_price_volume / cumulative_volume.replace(0, np.nan)
+
 
 def calculate_vwap_support_indicators(df):
     """
@@ -25,27 +52,10 @@ def calculate_vwap_support_indicators(df):
     df = df.copy()
 
     # =========================================================
-    # VWAP
+    # SESSION VWAP (resets at every session open)
     # =========================================================
 
-    typical_price = (
-        df["high"]
-        + df["low"]
-        + df["close"]
-    ) / 3
-
-    cumulative_price_volume = (
-        typical_price * df["volume"]
-    ).cumsum()
-
-    cumulative_volume = (
-        df["volume"].cumsum()
-    )
-
-    df["VWAP"] = (
-        cumulative_price_volume
-        / cumulative_volume.replace(0, np.nan)
-    )
+    df["VWAP"] = session_vwap(df)
 
     # =========================================================
     # PRICE VS VWAP
@@ -66,13 +76,21 @@ def calculate_vwap_support_indicators(df):
     )
 
     # =========================================================
-    # VWAP SLOPE
+    # VWAP SLOPE (within the session; undefined for its first 5 bars)
     # =========================================================
 
+    session = _session_keys(df.index)
+    previous_vwap = df["VWAP"].groupby(session).shift(5)
     df["VWAP_slope"] = (
-        df["VWAP"].pct_change(5)
+        (df["VWAP"] / previous_vwap - 1)
         * 100
     )
+
+    typical_price = (
+        df["high"]
+        + df["low"]
+        + df["close"]
+    ) / 3
 
     df["VWAP_trend"] = "FLAT"
 

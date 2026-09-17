@@ -208,7 +208,7 @@ trading-ai/
 Found in the 2026-09-15 code review; they are scheduled on the plan
 (phase 2 and phase 10) and **make current signals unreliable**:
 
-1. VWAP accumulates over the whole history instead of resetting each session.
+1. ~~VWAP accumulates over the whole history~~ Fixed 2026-09-17: session VWAP resets at every open.
 2. Market-structure swings never register on the latest bar, so the structure score is usually 0.
 3. Historical volatility uses √252 on every timeframe; "previous day" and 52-week levels are wrong intraday.
 4. Intraday RVOL ignores the time-of-day volume profile.
