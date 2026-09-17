@@ -74,3 +74,17 @@ def test_get_all_timeframes_passes_mode_to_every_request():
     engine.get_all_timeframes("AAPL", mode="historical")
     assert len(engine.client.requests) == 5
     assert {request.feed for request in engine.client.requests} == {DataFeed.SIP}
+
+
+@pytest.mark.parametrize(("mode", "expected"), [("live", "split"), ("historical", "all")])
+def test_requests_ask_for_adjusted_prices(mode, expected):
+    engine = MultiTimeframeDataEngine.__new__(MultiTimeframeDataEngine)
+    engine.client = _CapturingClient()
+    engine.fetch_bars("NVDA", "1D", days=30, mode=mode)
+    assert engine.client.requests[0].adjustment.value == expected
+
+
+def test_unknown_adjustment_is_rejected(monkeypatch):
+    _with_data_config(monkeypatch, historical_adjustment="spinoff-ish")
+    with pytest.raises(ValueError, match="Unsupported adjustment"):
+        mtf.resolve_adjustment("historical")

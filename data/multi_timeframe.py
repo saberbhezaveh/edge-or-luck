@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 from alpaca.data.historical import StockHistoricalDataClient
 from alpaca.data.requests import StockBarsRequest
 from alpaca.data.timeframe import TimeFrame, TimeFrameUnit
-from alpaca.data.enums import DataFeed
+from alpaca.data.enums import Adjustment, DataFeed
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -56,6 +56,17 @@ FOUR_HOUR_SECOND_END = RTH_END
 
 FEEDS = {"iex": DataFeed.IEX, "sip": DataFeed.SIP}
 MODES = ("live", "historical")
+ADJUSTMENTS = {item.value: item for item in (Adjustment.RAW, Adjustment.SPLIT, Adjustment.DIVIDEND, Adjustment.ALL)}
+
+
+def resolve_adjustment(mode):
+    """Corporate-action adjustment for a request mode (Alpaca defaults to raw)."""
+    if mode not in MODES:
+        raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
+    name = DATA_CONFIG[f"{mode}_adjustment"].lower()
+    if name not in ADJUSTMENTS:
+        raise ValueError(f"Unsupported adjustment {name!r}; use one of {sorted(ADJUSTMENTS)}")
+    return ADJUSTMENTS[name]
 
 
 def resolve_feed(mode, now=None):
@@ -489,7 +500,8 @@ class MultiTimeframeDataEngine:
             timeframe=timeframe,
             start=start,
             end=end,
-            feed=feed
+            feed=feed,
+            adjustment=resolve_adjustment(mode)
         )
 
         bars = self.client.get_stock_bars(
@@ -594,8 +606,8 @@ class MultiTimeframeDataEngine:
         )
 
         log.debug(
-            "Fetched %s %s (%s feed, %s): %d bars %s -> %s (partial last bar: %s)",
-            symbol, timeframe_name, feed.value, mode, len(df),
+            "Fetched %s %s (%s feed, %s, adjustment %s): %d bars %s -> %s (partial last bar: %s)",
+            symbol, timeframe_name, feed.value, mode, resolve_adjustment(mode).value, len(df),
             df.index[0] if len(df) else None,
             df.index[-1] if len(df) else None,
             bool(df["is_partial"].iloc[-1]) if len(df) else None,

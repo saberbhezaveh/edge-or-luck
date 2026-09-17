@@ -21,6 +21,9 @@ subscription = "basic"              # "basic" (free) or "algo_trader_plus" (real
 historical_feed = "sip"             # "sip" or "iex"
 live_feed = "iex"                   # "iex"; "sip" only with algo_trader_plus
 sip_delay_minutes = 15              # basic plan: SIP requests must end at least this long ago
+# Corporate-action adjustment (docs/price-adjustment-decision.md). Alpaca's default is "raw".
+live_adjustment = "split"           # prices match the tape; no fake jumps on split days
+historical_adjustment = "all"       # splits + dividends: total-return prices for backtests
 timeframes = ["1D", "4H", "1H", "15Min", "5Min", "1Min"]
 
 [data.lookback_days]                # history requested per timeframe (4H is built from 1H)

@@ -96,6 +96,10 @@ data older than 15 minutes). Live analysis uses **IEX** (the only real-time feed
 on Alpaca's free plan, about 2.5% of volume). Why, and when to revisit:
 [`docs/data-feed-decision.md`](docs/data-feed-decision.md).
 
+Bars are adjusted for corporate actions: `split` for live analysis, `all`
+(splits and dividends) for history. Alpaca's default is raw; see
+[`docs/price-adjustment-decision.md`](docs/price-adjustment-decision.md).
+
 ## Logs
 
 Every run writes to `logs/trading-ai_<UTC date>.log` (git-ignored). Each line
