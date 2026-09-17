@@ -52,6 +52,15 @@ special_closures = [
 batch_size = 50                     # symbols per Alpaca bars request
 requests_per_minute = 180           # client-side throttle (Basic plan limit is 200/min)
 
+[stream]
+max_symbols = { basic = 30, algo_trader_plus = 10000 }
+data_timeout_seconds = 120          # no market data for this long while subscribed -> reconnect
+status_every_seconds = 60           # heartbeat line in the log
+flush_every_seconds = 300           # write buffered live minute bars to disk
+bar_buffer = 390                    # minute bars kept in memory per symbol (one session)
+stale_symbol_minutes = 5            # during the session, a symbol with no bar for this long is flagged
+dir = "data/store/stream"           # <date>/bars_<feed>.parquet and <date>/health.json
+
 [cache]
 enabled = true
 dir = "data/store/bars"             # git-ignored; safe to delete (it will be rebuilt)

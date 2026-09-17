@@ -67,6 +67,7 @@ Always run from the project root with the virtual environment active.
 | `python data/market_calendar.py --refresh` | Downloads Alpaca's official calendar to `data/store/` and lists any day where it differs from the built-in NYSE rules |
 | `python data/history.py` | Downloads long history (10y daily, 2y intraday) for the research universe into the cache, then writes a coverage and gaps report |
 | `python data/history.py --report-only` | Re-checks coverage and gaps of what is already downloaded |
+| `python data/stream.py --until-close` | Live minute bars, quotes and trades over WebSocket until the close, with auto-reconnect and a health report in `data/store/stream/<date>/` |
 | `python data/validate.py` | Data quality report for every cached series (invalid OHLC, duplicates, missing days, stale data, sparse sessions, jumps) |
 | `python data/multi_timeframe.py` | Downloads AAPL bars for 1D, 4H, 1H, 15Min, 5Min, 1Min |
 | `python analysis/mtf_technical.py` | Full technical report for AAPL on every timeframe |
@@ -165,6 +166,7 @@ trading-ai/
 │   ├── history.py             long-history download + coverage report
 │   ├── market_calendar.py     trading days, holidays, early closes
 │   ├── validate.py            data quality checks (blocks bad data)
+│   ├── stream.py              live WebSocket bars, quotes, trades
 │   └── multi_timeframe.py     Alpaca bar download, session filter, 4H build
 ├── technical/
 │   ├── trend.py               EMA/SMA, slopes, crosses, trend strength
