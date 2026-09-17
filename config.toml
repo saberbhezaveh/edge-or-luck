@@ -28,7 +28,7 @@ timeframes = ["1D", "4H", "1H", "15Min", "5Min", "1Min"]
 
 [data.lookback_days]                # history requested per timeframe (4H is built from 1H)
 "1D" = 500
-"1H" = 60
+"1H" = 60                            # built from 15Min bars aligned to 09:30
 "15Min" = 30
 "5Min" = 30
 "1Min" = 10
@@ -62,7 +62,7 @@ symbols = [
   "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "JPM", "XOM", "UNH",
   "JNJ", "PG", "HD", "COST", "CAT", "BA",
 ]
-years = { "1D" = 10, "1H" = 2, "15Min" = 2, "5Min" = 2, "1Min" = 2 }   # SIP history starts in 2016
+years = { "1D" = 10, "15Min" = 2, "5Min" = 2, "1Min" = 2 }   # SIP history starts in 2016; 1H/4H come from 15Min
 max_attempts = 5                    # per series, on rate limits or network errors
 retry_wait_seconds = 60
 partial_session_ratio = 0.8         # an intraday session with fewer bars than this share is "partial"

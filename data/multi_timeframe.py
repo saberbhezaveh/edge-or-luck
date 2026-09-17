@@ -485,8 +485,15 @@ class MultiTimeframeDataEngine:
 
         if timeframe_name == "4H":
             raise ValueError(
-                "4H is derived from 1H data."
+                "4H is derived from 15Min data; use get_all_timeframes()."
             )
+
+        if timeframe_name == "1H":
+            # Alpaca's hourly bars start on the clock hour (10:00, 11:00, ...),
+            # which drops 09:30-10:00. Build session-aligned hours from 15Min.
+            source = self.fetch_bars(symbol, "15Min", days, mode)
+            hourly = self.aggregate_session_bars(source, 60)
+            return self.add_bar_status(hourly, "1H") if not hourly.empty else hourly
 
         timeframe = self.get_timeframe(
             timeframe_name
@@ -648,6 +655,48 @@ class MultiTimeframeDataEngine:
     # =====================================================
     # BUILD PROFESSIONAL 4H BARS
     # =====================================================
+
+    @staticmethod
+    def _last_sessions(df, days):
+        """Keep whole trading days within `days` calendar days of the newest bar."""
+        eastern_days = df.index.tz_convert(EASTERN).normalize()
+        return df[eastern_days >= eastern_days[-1] - pd.Timedelta(days=days)]
+
+    @staticmethod
+    def aggregate_session_bars(df, minutes):
+        """Combine intraday bars into buckets anchored at each session's open.
+
+        With minutes=60 the hours are 09:30, 10:30, ... 15:30; the last bucket
+        of a day ends at the session close (16:00, or 13:00 on early closes).
+        OHLCV follows the source bars; VWAP is volume-weighted.
+        """
+        columns = ["open", "high", "low", "close", "volume", "trade_count", "vwap"]
+        if df.empty:
+            return pd.DataFrame(columns=columns, index=pd.DatetimeIndex([], tz="UTC", name="timestamp"))
+
+        data = df.drop(columns=[c for c in ("is_current_bar", "is_partial", "is_complete") if c in df.columns])
+        data = data.sort_index()
+        opens, _ = _session_bounds_utc(data.index)
+        valid = ~opens.isna()
+        data, opens = data[valid], opens[valid]
+        step = pd.Timedelta(minutes=minutes)
+        bucket_start = opens + ((data.index - opens) // step) * step
+        grouped = data.groupby(bucket_start)
+
+        result = pd.DataFrame({
+            "open": grouped["open"].first(),
+            "high": grouped["high"].max(),
+            "low": grouped["low"].min(),
+            "close": grouped["close"].last(),
+            "volume": grouped["volume"].sum(),
+        })
+        if "trade_count" in data.columns:
+            result["trade_count"] = grouped["trade_count"].sum()
+        if "vwap" in data.columns:
+            dollar_volume = (data["vwap"] * data["volume"]).groupby(bucket_start).sum()
+            result["vwap"] = (dollar_volume / result["volume"]).where(result["volume"] > 0)
+        result.index = pd.DatetimeIndex(result.index, tz="UTC", name="timestamp")
+        return result
 
     @staticmethod
     def build_4h_from_1h(df):
@@ -953,12 +1002,19 @@ class MultiTimeframeDataEngine:
         # 1H
         # =================================================
 
-        data["1H"] = self.fetch_bars(
+        # One 15Min download covers 15Min, 1H and 4H (all aligned to 09:30).
+        intraday_source = self.fetch_bars(
             symbol=symbol,
-            timeframe_name="1H",
-            days=hourly_days,
+            timeframe_name="15Min",
+            days=max(hourly_days, fifteen_min_days),
             mode=mode
         )
+
+        hourly = self.aggregate_session_bars(intraday_source, 60)
+        if not hourly.empty:
+            hourly = self._last_sessions(hourly, hourly_days)
+            hourly = self.add_bar_status(hourly, "1H")
+        data["1H"] = hourly
 
         # =================================================
         # 4H
@@ -974,11 +1030,9 @@ class MultiTimeframeDataEngine:
         # 15 MIN
         # =================================================
 
-        data["15Min"] = self.fetch_bars(
-            symbol=symbol,
-            timeframe_name="15Min",
-            days=fifteen_min_days,
-            mode=mode
+        data["15Min"] = (
+            self._last_sessions(intraday_source, fifteen_min_days)
+            if not intraday_source.empty else intraday_source
         )
 
         # =================================================

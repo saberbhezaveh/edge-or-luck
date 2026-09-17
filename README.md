@@ -131,7 +131,7 @@ never `print`.
 
 ```
 Alpaca (IEX bars, RTH only)
-  → data/multi_timeframe.py        6 timeframes, custom 4H, partial-bar flags
+  → data/multi_timeframe.py        6 timeframes; 1H and 4H built from 15Min aligned to 09:30
   → technical/*                    7 engines, each scores -100..+100
   → analysis/mtf_technical.py      runs all engines, reads last COMPLETE bar
   → analysis/mtf_alignment.py      one bias per timeframe → weighted MTF score

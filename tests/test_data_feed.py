@@ -72,7 +72,7 @@ def test_get_all_timeframes_passes_mode_to_every_request():
     engine = MultiTimeframeDataEngine.__new__(MultiTimeframeDataEngine)
     engine.client = _CapturingClient()
     engine.get_all_timeframes("AAPL", mode="historical")
-    assert len(engine.client.requests) == 5
+    assert len(engine.client.requests) == 4                    # 1D, 15Min (also feeds 1H and 4H), 5Min, 1Min
     assert {request.feed for request in engine.client.requests} == {DataFeed.SIP}
 
 

@@ -28,7 +28,7 @@ from data.market_calendar import EASTERN, get_calendar
 log = logging.getLogger("data.history")
 
 HISTORY = CONFIG["history"]
-TIMEFRAME_ORDER = ("1D", "1H", "15Min", "5Min", "1Min")
+TIMEFRAME_ORDER = ("1D", "15Min", "5Min", "1Min")  # 1H and 4H are built from 15Min
 
 
 def download_history(engine, symbols, timeframes, sleep=time.sleep):
