@@ -1,0 +1,7 @@
+# Direct dependencies (pinned). Python 3.13.
+# Full transitive pins: requirements-lock.txt
+alpaca-py==0.44.0
+numpy==2.5.3
+pandas==3.0.5
+python-dotenv==1.2.3
+requests==2.34.2
