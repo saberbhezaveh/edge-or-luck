@@ -1,0 +1,61 @@
+"""Shared test setup: project import path, offline guard and fixture data."""
+import os
+import socket
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+# Modules read keys at construction time; tests never use real ones.
+os.environ.setdefault("ALPACA_API_KEY", "test-key")
+os.environ.setdefault("ALPACA_SECRET_KEY", "test-secret")
+
+
+def pytest_collection_modifyitems(config, items):
+    if os.getenv("RUN_NETWORK_TESTS") == "1":
+        return
+    skip = pytest.mark.skip(reason="network test; set RUN_NETWORK_TESTS=1 to run")
+    for item in items:
+        if "network" in item.keywords:
+            item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def no_network(request, monkeypatch):
+    """Fail fast if a non-network test tries to open a connection."""
+    if "network" in request.keywords:
+        return
+
+    def guard(*args, **kwargs):
+        raise RuntimeError("Network access attempted in an offline test")
+
+    monkeypatch.setattr(socket.socket, "connect", guard)
+    monkeypatch.setattr(socket, "create_connection", guard)
+
+
+def load_bars(name):
+    frame = pd.read_csv(FIXTURES / name, index_col="timestamp")
+    frame.index = pd.to_datetime(frame.index, utc=True)
+    return frame
+
+
+@pytest.fixture
+def daily_bars():
+    return load_bars("bars_1d_uptrend.csv")
+
+
+@pytest.fixture
+def hourly_bars():
+    return load_bars("bars_1h_rth.csv")
+
+
+@pytest.fixture
+def five_min_bars():
+    return load_bars("bars_5min_rth.csv")

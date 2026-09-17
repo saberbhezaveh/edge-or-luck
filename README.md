@@ -75,6 +75,18 @@ Always run from the project root with the virtual environment active.
 
 The symbol comes from `default_symbol` in `config.toml` (currently `AAPL`).
 
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Tests run fully offline on synthetic bars in `tests/fixtures/` (regenerate with
+`python tests/fixtures/make_fixtures.py`). Any test that tries to open a network
+connection fails. Tests that truly need Alpaca or SEC are marked
+`@pytest.mark.network` and run only with `RUN_NETWORK_TESTS=1`.
+
 ## Logs
 
 Every run writes to `logs/trading-ai_<UTC date>.log` (git-ignored). Each line
@@ -136,11 +148,14 @@ trading-ai/
 ├── core/
 │   ├── config.py              loads config.toml (read-only)
 │   └── logging_setup.py       console + daily UTC log file for every run
+├── tests/                     pytest suite and offline fixtures
 ├── logs/                      runtime output (git-ignored)
 ├── test_alpaca.py             account connection check
 ├── get_price.py               latest-price example (legacy)
 ├── technical_analysis.py      old single-timeframe report (legacy)
 ├── config.toml                all tunable settings
+├── pytest.ini                 test settings
+├── requirements-dev.txt       test tools, pinned
 ├── requirements.txt           direct dependencies, pinned
 ├── requirements-lock.txt      full pinned environment
 └── .env.example               template for secrets
