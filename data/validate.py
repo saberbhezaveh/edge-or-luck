@@ -138,6 +138,11 @@ def validate_bars(bars, symbol, timeframe, as_of=None):
     # ---- jumps (bad ticks or unadjusted corporate actions)
     limit = RULES["jump_warn"]["1D" if timeframe == "1D" else "intraday"]
     moves = c.pct_change().abs()
+    if timeframe != "1D":
+        # The first bar of a session carries the overnight gap (earnings, news);
+        # that belongs to the daily check, not to bad-tick detection.
+        session_day = pd.Series(index.tz_convert(EASTERN).date, index=index)
+        moves = moves.where(session_day.eq(session_day.shift()))
     jumps = moves > limit
     if jumps.any():
         report.add(WARN, "price_jump", f"{int(jumps.sum())} moves above {limit:.0%}, e.g. {_examples(index[jumps])}", jumps.sum())

@@ -121,3 +121,14 @@ def test_engine_stops_on_corrupt_download(five, monkeypatch):
         engine.fetch_bars("TEST", "5Min", days=40, mode="historical")
     engine.client = _Client(five)
     assert len(engine.fetch_bars("TEST", "5Min", days=40, mode="historical")) == len(five)
+
+
+def test_overnight_gap_at_the_open_is_not_a_bad_tick(five):
+    bars = five.copy()
+    eastern = bars.index.tz_convert("America/New_York")
+    later = eastern.date >= sorted(set(eastern.date))[10]
+    bars.loc[later, ["open", "high", "low", "close", "vwap"]] *= 1.25      # earnings gap: every later bar is 25% higher
+    first_bar = bars.index[later][0]
+    bars.loc[first_bar, "open"] = five.loc[first_bar, "open"] * 1.25
+    report = validate_bars(bars, "TEST", "5Min", as_of=_as_of_after(five))
+    assert "price_jump" not in checks(report)
