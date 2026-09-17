@@ -27,7 +27,7 @@ python3.13 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-lock.txt     # exact tested versions
 
-cp .env.example .env                      # then edit .env
+[ -f .env ] || cp .env.example .env       # creates .env only if missing; then edit it
 ```
 
 Fill in `.env`:
