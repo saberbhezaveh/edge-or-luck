@@ -1,0 +1,981 @@
+from datetime import datetime, timedelta, timezone, time
+from zoneinfo import ZoneInfo
+
+import os
+import numpy as np
+import pandas as pd
+
+from dotenv import load_dotenv
+
+from alpaca.data.historical import StockHistoricalDataClient
+from alpaca.data.requests import StockBarsRequest
+from alpaca.data.timeframe import TimeFrame, TimeFrameUnit
+from alpaca.data.enums import DataFeed
+
+
+# =========================================================
+# CONFIGURATION
+# =========================================================
+
+load_dotenv()
+
+EASTERN = ZoneInfo("America/New_York")
+
+RTH_START = time(9, 30)
+RTH_END = time(16, 0)
+
+FOUR_HOUR_FIRST_START = time(9, 30)
+FOUR_HOUR_FIRST_END = time(13, 30)
+
+FOUR_HOUR_SECOND_START = time(13, 30)
+FOUR_HOUR_SECOND_END = time(16, 0)
+
+
+# =========================================================
+# MULTI-TIMEFRAME DATA ENGINE
+# =========================================================
+
+class MultiTimeframeDataEngine:
+    """
+    Professional Multi-Timeframe Market Data Engine.
+
+    Timeframes:
+        - 1D
+        - 4H
+        - 1H
+        - 15Min
+        - 5Min
+        - 1Min
+
+    Data feed:
+        IEX
+
+    Session:
+        Regular Trading Hours only
+        09:30 - 16:00 America/New_York
+
+    Important:
+        - Intraday data is explicitly filtered to RTH.
+        - Current/incomplete bars are identified.
+        - 4H is constructed from RTH 1H data.
+        - 4H uses two RTH blocks:
+              09:30 -> 13:30
+              13:30 -> 16:00
+        - 4H VWAP is volume-weighted from source bars.
+        - Daily bars become complete after 16:00 ET.
+    """
+
+    def __init__(self):
+
+        api_key = os.getenv("ALPACA_API_KEY")
+        secret_key = os.getenv("ALPACA_SECRET_KEY")
+
+        if not api_key or not secret_key:
+            raise ValueError(
+                "ALPACA_API_KEY or ALPACA_SECRET_KEY "
+                "not found in .env"
+            )
+
+        self.client = StockHistoricalDataClient(
+            api_key,
+            secret_key
+        )
+
+    # =====================================================
+    # TIMEFRAME MAPPING
+    # =====================================================
+
+    @staticmethod
+    def get_timeframe(timeframe_name):
+
+        mapping = {
+            "1Min": TimeFrame.Minute,
+
+            "5Min": TimeFrame(
+                5,
+                TimeFrameUnit.Minute
+            ),
+
+            "15Min": TimeFrame(
+                15,
+                TimeFrameUnit.Minute
+            ),
+
+            "1H": TimeFrame.Hour,
+
+            "1D": TimeFrame.Day,
+        }
+
+        if timeframe_name not in mapping:
+            raise ValueError(
+                f"Unsupported timeframe: {timeframe_name}"
+            )
+
+        return mapping[timeframe_name]
+
+    # =====================================================
+    # REGULAR TRADING HOURS FILTER
+    # =====================================================
+
+    @staticmethod
+    def filter_regular_session(df):
+
+        if df.empty:
+            return df
+
+        result = df.copy()
+
+        eastern_index = result.index.tz_convert(
+            EASTERN
+        )
+
+        session_mask = (
+            (eastern_index.time >= RTH_START)
+            &
+            (eastern_index.time < RTH_END)
+        )
+
+        result = result.loc[session_mask]
+
+        return result
+
+    # =====================================================
+    # 4H BAR END TIME
+    # =====================================================
+
+    @staticmethod
+    def get_4h_bar_end(timestamp):
+
+        """
+        Return the true end time of a custom RTH 4H block.
+
+        Blocks:
+
+            09:30 -> 13:30 ET
+            13:30 -> 16:00 ET
+
+        The second block is only 2.5 hours long,
+        even though it is represented as the second
+        custom 4H session block.
+        """
+
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.replace(
+                tzinfo=timezone.utc
+            )
+
+        eastern_timestamp = timestamp.astimezone(
+            EASTERN
+        )
+
+        current_time = eastern_timestamp.time()
+        current_date = eastern_timestamp.date()
+
+        if (
+            current_time >= FOUR_HOUR_FIRST_START
+            and
+            current_time < FOUR_HOUR_FIRST_END
+        ):
+
+            end_eastern = datetime.combine(
+                current_date,
+                FOUR_HOUR_FIRST_END,
+                tzinfo=EASTERN
+            )
+
+            return end_eastern.astimezone(
+                timezone.utc
+            )
+
+        if (
+            current_time >= FOUR_HOUR_SECOND_START
+            and
+            current_time < FOUR_HOUR_SECOND_END
+        ):
+
+            end_eastern = datetime.combine(
+                current_date,
+                FOUR_HOUR_SECOND_END,
+                tzinfo=EASTERN
+            )
+
+            return end_eastern.astimezone(
+                timezone.utc
+            )
+
+        return None
+
+    # =====================================================
+    # IDENTIFY COMPLETE / PARTIAL BAR
+    # =====================================================
+
+    @staticmethod
+    def add_bar_status(
+        df,
+        timeframe_name
+    ):
+
+        if df.empty:
+            return df
+
+        result = df.copy()
+
+        now_utc = datetime.now(
+            timezone.utc
+        )
+
+        # =================================================
+        # DAILY
+        # =================================================
+
+        if timeframe_name == "1D":
+
+            eastern_index = result.index.tz_convert(
+                EASTERN
+            )
+
+            now_eastern = now_utc.astimezone(
+                EASTERN
+            )
+
+            current_date = now_eastern.date()
+            current_time = now_eastern.time()
+
+            market_closed_today = (
+                current_time >= RTH_END
+            )
+
+            is_today = (
+                eastern_index.date == current_date
+            )
+
+            # A daily bar is current/partial only while
+            # today's RTH session is still active.
+            result["is_current_bar"] = (
+                is_today
+                &
+                (~pd.Series(
+                    market_closed_today,
+                    index=result.index
+                ))
+            )
+
+            result["is_partial"] = (
+                result["is_current_bar"]
+            )
+
+            result["is_complete"] = (
+                ~result["is_partial"]
+            )
+
+            return result
+
+        # =================================================
+        # DEFAULT INTRADAY STATUS
+        # =================================================
+
+        result["is_current_bar"] = False
+        result["is_partial"] = False
+        result["is_complete"] = True
+
+        if len(result) == 0:
+            return result
+
+        last_timestamp = result.index[-1]
+
+        if last_timestamp.tzinfo is None:
+            last_timestamp = last_timestamp.replace(
+                tzinfo=timezone.utc
+            )
+
+        # =================================================
+        # CUSTOM 4H STATUS
+        # =================================================
+
+        if timeframe_name == "4H":
+
+            bar_end = (
+                MultiTimeframeDataEngine
+                .get_4h_bar_end(
+                    last_timestamp
+                )
+            )
+
+            if (
+                bar_end is not None
+                and
+                now_utc < bar_end
+            ):
+
+                result.iloc[
+                    -1,
+                    result.columns.get_loc(
+                        "is_current_bar"
+                    )
+                ] = True
+
+                result.iloc[
+                    -1,
+                    result.columns.get_loc(
+                        "is_partial"
+                    )
+                ] = True
+
+                result.iloc[
+                    -1,
+                    result.columns.get_loc(
+                        "is_complete"
+                    )
+                ] = False
+
+            return result
+
+        # =================================================
+        # STANDARD INTRADAY STATUS
+        # =================================================
+
+        duration_minutes = {
+            "1Min": 1,
+            "5Min": 5,
+            "15Min": 15,
+            "1H": 60,
+        }.get(timeframe_name)
+
+        if duration_minutes is None:
+            return result
+
+        bar_end = (
+            last_timestamp
+            +
+            timedelta(
+                minutes=duration_minutes
+            )
+        )
+
+        if now_utc < bar_end:
+
+            result.iloc[
+                -1,
+                result.columns.get_loc(
+                    "is_current_bar"
+                )
+            ] = True
+
+            result.iloc[
+                -1,
+                result.columns.get_loc(
+                    "is_partial"
+                )
+            ] = True
+
+            result.iloc[
+                -1,
+                result.columns.get_loc(
+                    "is_complete"
+                )
+            ] = False
+
+        return result
+
+    # =====================================================
+    # FETCH RAW BARS
+    # =====================================================
+
+    def fetch_bars(
+        self,
+        symbol,
+        timeframe_name,
+        days
+    ):
+
+        if timeframe_name == "4H":
+            raise ValueError(
+                "4H is derived from 1H data."
+            )
+
+        timeframe = self.get_timeframe(
+            timeframe_name
+        )
+
+        end = datetime.now(
+            timezone.utc
+        )
+
+        start = (
+            end
+            -
+            timedelta(days=days)
+        )
+
+        request = StockBarsRequest(
+            symbol_or_symbols=symbol,
+            timeframe=timeframe,
+            start=start,
+            end=end,
+            feed=DataFeed.IEX
+        )
+
+        bars = self.client.get_stock_bars(
+            request
+        )
+
+        df = bars.df
+
+        if df.empty:
+            return pd.DataFrame()
+
+        # =================================================
+        # NORMALIZE MULTIINDEX
+        # =================================================
+
+        if isinstance(
+            df.index,
+            pd.MultiIndex
+        ):
+
+            df = df.reset_index()
+
+            if "symbol" in df.columns:
+
+                df = df.drop(
+                    columns=["symbol"]
+                )
+
+        else:
+
+            df = df.reset_index()
+
+        # =================================================
+        # TIMESTAMP
+        # =================================================
+
+        if "timestamp" in df.columns:
+
+            df["timestamp"] = pd.to_datetime(
+                df["timestamp"],
+                utc=True
+            )
+
+            df = df.set_index(
+                "timestamp"
+            )
+
+        # =================================================
+        # PREFERRED COLUMNS
+        # =================================================
+
+        preferred_columns = [
+            "open",
+            "high",
+            "low",
+            "close",
+            "volume",
+            "trade_count",
+            "vwap"
+        ]
+
+        existing_columns = [
+            column
+            for column in preferred_columns
+            if column in df.columns
+        ]
+
+        df = df[
+            existing_columns
+        ]
+
+        df = df.sort_index()
+
+        # =================================================
+        # RTH FILTER
+        # =================================================
+
+        if timeframe_name != "1D":
+
+            df = self.filter_regular_session(
+                df
+            )
+
+        # =================================================
+        # REMOVE DUPLICATE TIMESTAMPS
+        # =================================================
+
+        df = df[
+            ~df.index.duplicated(
+                keep="last"
+            )
+        ]
+
+        # =================================================
+        # BAR STATUS
+        # =================================================
+
+        df = self.add_bar_status(
+            df,
+            timeframe_name
+        )
+
+        return df
+
+    # =====================================================
+    # BUILD PROFESSIONAL 4H BARS
+    # =====================================================
+
+    @staticmethod
+    def build_4h_from_1h(df):
+
+        if df.empty:
+            return pd.DataFrame()
+
+        required = [
+            "open",
+            "high",
+            "low",
+            "close",
+            "volume"
+        ]
+
+        for column in required:
+
+            if column not in df.columns:
+
+                raise ValueError(
+                    f"Missing required column: "
+                    f"{column}"
+                )
+
+        data = df.copy()
+
+        # =================================================
+        # REMOVE STATUS COLUMNS FROM AGGREGATION INPUT
+        # =================================================
+
+        status_columns = [
+            "is_current_bar",
+            "is_partial",
+            "is_complete"
+        ]
+
+        existing_status_columns = [
+            column
+            for column in status_columns
+            if column in data.columns
+        ]
+
+        if existing_status_columns:
+
+            data = data.drop(
+                columns=existing_status_columns
+            )
+
+        # =================================================
+        # CONVERT TO NEW YORK TIME
+        # =================================================
+
+        data = data.tz_convert(
+            EASTERN
+        )
+
+        # =================================================
+        # GROUP BY TRADING DATE
+        # =================================================
+
+        sessions = []
+
+        for session_date, day in data.groupby(
+            data.index.date
+        ):
+
+            day = day.sort_index()
+
+            if day.empty:
+                continue
+
+            # =================================================
+            # FIRST RTH BLOCK
+            # 09:30 -> 13:30
+            # =================================================
+
+            morning = day.between_time(
+                "09:30",
+                "13:29:59"
+            )
+
+            # =================================================
+            # SECOND RTH BLOCK
+            # 13:30 -> 16:00
+            # =================================================
+
+            afternoon = day.between_time(
+                "13:30",
+                "15:59:59"
+            )
+
+            blocks = [
+                (
+                    "09:30",
+                    "13:30",
+                    morning
+                ),
+                (
+                    "13:30",
+                    "16:00",
+                    afternoon
+                )
+            ]
+
+            for (
+                start_label,
+                end_label,
+                block
+            ) in blocks:
+
+                if block.empty:
+                    continue
+
+                row = {}
+
+                # =================================================
+                # OHLCV
+                # =================================================
+
+                row["open"] = (
+                    block["open"].iloc[0]
+                )
+
+                row["high"] = (
+                    block["high"].max()
+                )
+
+                row["low"] = (
+                    block["low"].min()
+                )
+
+                row["close"] = (
+                    block["close"].iloc[-1]
+                )
+
+                row["volume"] = (
+                    block["volume"].sum()
+                )
+
+                # =================================================
+                # TRADE COUNT
+                # =================================================
+
+                if "trade_count" in block.columns:
+
+                    row["trade_count"] = (
+                        block["trade_count"].sum()
+                    )
+
+                # =================================================
+                # VOLUME-WEIGHTED VWAP
+                # =================================================
+
+                if "vwap" in block.columns:
+
+                    dollar_volume = (
+                        block["vwap"]
+                        *
+                        block["volume"]
+                    ).sum()
+
+                    total_volume = (
+                        block["volume"].sum()
+                    )
+
+                    if total_volume > 0:
+
+                        row["vwap"] = (
+                            dollar_volume
+                            /
+                            total_volume
+                        )
+
+                    else:
+
+                        row["vwap"] = np.nan
+
+                # =================================================
+                # TIMESTAMP
+                # =================================================
+
+                hour = int(
+                    start_label[:2]
+                )
+
+                minute = int(
+                    start_label[3:]
+                )
+
+                timestamp = pd.Timestamp(
+                    datetime.combine(
+                        session_date,
+                        time(
+                            hour,
+                            minute
+                        )
+                    ),
+                    tz=EASTERN
+                )
+
+                row["session_date"] = (
+                    session_date
+                )
+
+                row["bar_start"] = (
+                    start_label
+                )
+
+                row["bar_end"] = (
+                    end_label
+                )
+
+                sessions.append(
+                    (
+                        timestamp,
+                        row
+                    )
+                )
+
+        if not sessions:
+            return pd.DataFrame()
+
+        # =================================================
+        # BUILD DATAFRAME
+        # =================================================
+
+        rows = [
+            row
+            for timestamp, row
+            in sessions
+        ]
+
+        timestamps = [
+            timestamp
+            for timestamp, row
+            in sessions
+        ]
+
+        result = pd.DataFrame(
+            rows,
+            index=pd.DatetimeIndex(
+                timestamps
+            )
+        )
+
+        # =================================================
+        # RETURN UTC INDEX
+        # =================================================
+
+        result.index = (
+            result.index
+            .tz_convert("UTC")
+        )
+
+        result = result.sort_index()
+
+        # =================================================
+        # BAR COMPLETENESS
+        # =================================================
+
+        result = (
+            MultiTimeframeDataEngine
+            .add_bar_status(
+                result,
+                "4H"
+            )
+        )
+
+        return result
+
+    # =====================================================
+    # GET ALL TIMEFRAMES
+    # =====================================================
+
+    def get_all_timeframes(
+        self,
+        symbol,
+        daily_days=500,
+        hourly_days=60,
+        fifteen_min_days=30,
+        five_min_days=30,
+        one_min_days=10
+    ):
+
+        data = {}
+
+        # =================================================
+        # DAILY
+        # =================================================
+
+        data["1D"] = self.fetch_bars(
+            symbol=symbol,
+            timeframe_name="1D",
+            days=daily_days
+        )
+
+        # =================================================
+        # 1H
+        # =================================================
+
+        data["1H"] = self.fetch_bars(
+            symbol=symbol,
+            timeframe_name="1H",
+            days=hourly_days
+        )
+
+        # =================================================
+        # 4H
+        # =================================================
+
+        data["4H"] = (
+            self.build_4h_from_1h(
+                data["1H"]
+            )
+        )
+
+        # =================================================
+        # 15 MIN
+        # =================================================
+
+        data["15Min"] = self.fetch_bars(
+            symbol=symbol,
+            timeframe_name="15Min",
+            days=fifteen_min_days
+        )
+
+        # =================================================
+        # 5 MIN
+        # =================================================
+
+        data["5Min"] = self.fetch_bars(
+            symbol=symbol,
+            timeframe_name="5Min",
+            days=five_min_days
+        )
+
+        # =================================================
+        # 1 MIN
+        # =================================================
+
+        data["1Min"] = self.fetch_bars(
+            symbol=symbol,
+            timeframe_name="1Min",
+            days=one_min_days
+        )
+
+        return data
+
+
+# =========================================================
+# TEST
+# =========================================================
+
+if __name__ == "__main__":
+
+    print("=" * 70)
+    print(
+        "PROFESSIONAL MULTI-TIMEFRAME DATA ENGINE"
+    )
+    print("=" * 70)
+
+    engine = MultiTimeframeDataEngine()
+
+    symbol = "AAPL"
+
+    print(f"\nSymbol : {symbol}")
+    print("Feed   : IEX")
+    print(
+        "Session: Regular Trading Hours"
+    )
+    print(
+        "Time   : America/New_York"
+    )
+    print()
+
+    data = engine.get_all_timeframes(
+        symbol=symbol,
+
+        # Enough daily history for EMA200,
+        # volatility and structure.
+        daily_days=500,
+
+        # Enough 1H history for robust indicators.
+        hourly_days=60,
+
+        # Intraday history.
+        fifteen_min_days=30,
+        five_min_days=30,
+        one_min_days=10
+    )
+
+    for timeframe, df in data.items():
+
+        print("-" * 70)
+        print(timeframe)
+
+        if df.empty:
+
+            print("NO DATA")
+            continue
+
+        print(
+            f"Rows           : {len(df)}"
+        )
+
+        print(
+            f"Start          : {df.index[0]}"
+        )
+
+        print(
+            f"End            : {df.index[-1]}"
+        )
+
+        print(
+            f"Latest Close   : "
+            f"${df['close'].iloc[-1]:.2f}"
+        )
+
+        if "volume" in df.columns:
+
+            print(
+                f"Latest Volume  : "
+                f"{df['volume'].iloc[-1]:,.0f}"
+            )
+
+        if "is_current_bar" in df.columns:
+
+            print(
+                f"Latest Current : "
+                f"{df['is_current_bar'].iloc[-1]}"
+            )
+
+        if "is_complete" in df.columns:
+
+            print(
+                f"Latest Complete: "
+                f"{df['is_complete'].iloc[-1]}"
+            )
+
+        if "is_partial" in df.columns:
+
+            print(
+                f"Latest Partial : "
+                f"{df['is_partial'].iloc[-1]}"
+            )
+
+        print("\nLatest row:")
+
+        print(
+            df.tail(1).to_string()
+        )
+
+    print()
+
+    print("=" * 70)
+    print(
+        "MULTI-TIMEFRAME DATA ENGINE TEST COMPLETE"
+    )
+    print("=" * 70)
