@@ -1,6 +1,7 @@
 """SEC-based fundamental analysis with source URLs for every data request."""
 
 import os
+import logging
 import sys
 from pathlib import Path
 
@@ -13,6 +14,8 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from data.multi_timeframe import MultiTimeframeDataEngine
 from core.config import CONFIG
+
+log = logging.getLogger("analysis.fundamental")
 
 FUND = CONFIG["fundamental"]
 
@@ -144,17 +147,17 @@ def analyze_fundamentals(symbol=CONFIG["general"]["default_symbol"]):
 
 def print_fundamentals(analysis):
     """Print a concise, sourced fundamental summary."""
-    print("=" * 70)
-    print(f"FUNDAMENTAL ENGINE | {analysis['symbol']}")
-    print("=" * 70)
-    print(f"Fundamental Bias   : {analysis['fundamental_bias']}")
-    print(f"Fundamental Score  : {analysis['fundamental_score']:+.0f}/100")
-    print(f"Revenue Growth     : {analysis['revenue_growth_pct']}%")
-    print(f"Net Income Growth  : {analysis['net_income_growth_pct']}%")
-    print(f"Diluted EPS        : {analysis['diluted_eps']}")
-    print(f"Debt / Equity      : {analysis['debt_to_equity']}")
-    print(f"P/E                : {analysis['pe_ratio']}")
-    print(f"SEC Facts Source   : {analysis['sources']['company_facts']}")
+    log.info("=" * 70)
+    log.info(f"FUNDAMENTAL ENGINE | {analysis['symbol']}")
+    log.info("=" * 70)
+    log.info(f"Fundamental Bias   : {analysis['fundamental_bias']}")
+    log.info(f"Fundamental Score  : {analysis['fundamental_score']:+.0f}/100")
+    log.info(f"Revenue Growth     : {analysis['revenue_growth_pct']}%")
+    log.info(f"Net Income Growth  : {analysis['net_income_growth_pct']}%")
+    log.info(f"Diluted EPS        : {analysis['diluted_eps']}")
+    log.info(f"Debt / Equity      : {analysis['debt_to_equity']}")
+    log.info(f"P/E                : {analysis['pe_ratio']}")
+    log.info(f"SEC Facts Source   : {analysis['sources']['company_facts']}")
 
 
 def main():
@@ -162,4 +165,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    from core.logging_setup import run_main
+
+    run_main(main, "fundamental")

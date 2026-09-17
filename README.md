@@ -75,6 +75,22 @@ Always run from the project root with the virtual environment active.
 
 The symbol comes from `default_symbol` in `config.toml` (currently `AAPL`).
 
+## Logs
+
+Every run writes to `logs/trading-ai_<UTC date>.log` (git-ignored). Each line
+has a UTC timestamp, level, run id and module, for example:
+
+```
+2026-09-17T14:31:02.418Z | INFO    | run=6bd9e757 | analysis.entry_risk | Decision           : WAIT
+```
+
+The terminal shows the same reports as before; warnings and errors go to
+stderr, and a crash is written to the log with its full traceback (exit code 1).
+The file also records DEBUG details the terminal hides (data fetched, config
+file used, run duration). Levels and paths are set in `[logging]` in
+`config.toml`. In new code use `log = logging.getLogger("package.module")`,
+never `print`.
+
 ## How it fits together
 
 ```
@@ -118,7 +134,8 @@ trading-ai/
 │   ├── backtester.py          no-look-ahead backtest
 │   └── signal_logger.py       CSV decision log
 ├── core/
-│   └── config.py              loads config.toml (read-only)
+│   ├── config.py              loads config.toml (read-only)
+│   └── logging_setup.py       console + daily UTC log file for every run
 ├── logs/                      runtime output (git-ignored)
 ├── test_alpaca.py             account connection check
 ├── get_price.py               latest-price example (legacy)

@@ -1,5 +1,6 @@
 """Rule-based entry qualification and risk planning; this module never places orders."""
 
+import logging
 import sys
 from pathlib import Path
 
@@ -12,6 +13,8 @@ from analysis.mtf_alignment import TIMEFRAMES, build_mtf_alignment
 from analysis.mtf_technical import analyze_timeframe, safe_float
 from data.multi_timeframe import MultiTimeframeDataEngine
 from core.config import CONFIG
+
+log = logging.getLogger("analysis.entry_risk")
 
 ENTRY = CONFIG["entry"]
 
@@ -149,26 +152,26 @@ def analyze_symbol(symbol=CONFIG["general"]["default_symbol"]):
 def print_plan(symbol, plan):
     """Print the actionable decision, reasons, and levels if qualified."""
     mtf = plan["mtf"]
-    print("=" * 70)
-    print(f"ENTRY & RISK ENGINE | {symbol}")
-    print("=" * 70)
-    print(f"Decision           : {plan['action']}")
-    print(f"Candidate Direction: {plan['candidate_direction']}")
-    print(f"MTF Score          : {mtf['MTF_Alignment_Score']:+.2f}/100")
-    print(f"Alignment          : {mtf['alignment']}")
-    print(f"Confidence         : {mtf['confidence']} ({mtf['confidence_score']:.2f}/100)")
-    print(f"Conflict / Reversal: {mtf['conflict_level']} / {mtf['reversal_risk']}")
-    print(f"Execution Checks   : {plan['confirmation_count']}/10")
+    log.info("=" * 70)
+    log.info(f"ENTRY & RISK ENGINE | {symbol}")
+    log.info("=" * 70)
+    log.info(f"Decision           : {plan['action']}")
+    log.info(f"Candidate Direction: {plan['candidate_direction']}")
+    log.info(f"MTF Score          : {mtf['MTF_Alignment_Score']:+.2f}/100")
+    log.info(f"Alignment          : {mtf['alignment']}")
+    log.info(f"Confidence         : {mtf['confidence']} ({mtf['confidence_score']:.2f}/100)")
+    log.info(f"Conflict / Reversal: {mtf['conflict_level']} / {mtf['reversal_risk']}")
+    log.info(f"Execution Checks   : {plan['confirmation_count']}/10")
     for reason in plan["reasons"]:
-        print(f"Reason             : {reason}")
+        log.info(f"Reason             : {reason}")
     if plan["risk_plan"]:
         risk = plan["risk_plan"]
-        print("-" * 70)
-        print(f"Entry              : ${risk['entry']:.2f}")
-        print(f"Stop Loss          : ${risk['stop_loss']:.2f}")
-        print(f"Target 1 (1R)      : ${risk['target_1']:.2f}")
-        print(f"Target 2 (2R)      : ${risk['target_2']:.2f}")
-        print(f"Risk / Share       : ${risk['risk_per_share']:.2f}")
+        log.info("-" * 70)
+        log.info(f"Entry              : ${risk['entry']:.2f}")
+        log.info(f"Stop Loss          : ${risk['stop_loss']:.2f}")
+        log.info(f"Target 1 (1R)      : ${risk['target_1']:.2f}")
+        log.info(f"Target 2 (2R)      : ${risk['target_2']:.2f}")
+        log.info(f"Risk / Share       : ${risk['risk_per_share']:.2f}")
 
 
 def main():
@@ -177,4 +180,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    from core.logging_setup import run_main
+
+    run_main(main, "entry_risk")

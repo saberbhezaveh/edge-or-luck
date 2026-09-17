@@ -5,6 +5,7 @@ six timeframe biases are weighted in the final score, so an indicator is never
 counted once per higher-level aggregate.
 """
 
+import logging
 import sys
 from pathlib import Path
 
@@ -16,6 +17,8 @@ if str(PROJECT_ROOT) not in sys.path:
 from analysis.mtf_technical import analyze_timeframe, safe_float
 from data.multi_timeframe import MultiTimeframeDataEngine
 from core.config import CONFIG
+
+log = logging.getLogger("analysis.mtf_alignment")
 
 
 ALIGN = CONFIG["alignment"]
@@ -185,27 +188,27 @@ def analyze_symbol(symbol=CONFIG["general"]["default_symbol"]):
 
 def print_alignment(symbol, alignment):
     """Print a readable command-line report."""
-    print("=" * 70)
-    print(f"MTF ALIGNMENT ENGINE | {symbol}")
-    print("=" * 70)
-    print("Timeframe | Bias     | Score   | Complete signal bar")
-    print("-" * 70)
+    log.info("=" * 70)
+    log.info(f"MTF ALIGNMENT ENGINE | {symbol}")
+    log.info("=" * 70)
+    log.info("Timeframe | Bias     | Score   | Complete signal bar")
+    log.info("-" * 70)
     for name in TIMEFRAMES:
         value = alignment["timeframes"].get(name)
         if value is None:
-            print(f"{name:9} | NO COMPLETE DATA")
+            log.info(f"{name:9} | NO COMPLETE DATA")
         else:
-            print(f"{name:9} | {value['bias']:8} | {value['bias_score']:>6.2f} | {value['complete_bar_timestamp']}")
-    print("-" * 70)
-    print(f"HTF Bias          : {alignment['HTF_Bias']} ({alignment['HTF_Bias_Score']:+.2f})")
-    print(f"Intermediate Bias : {alignment['Intermediate_Bias']} ({alignment['Intermediate_Bias_Score']:+.2f})")
-    print(f"Execution Bias    : {alignment['Execution_Bias']} ({alignment['Execution_Bias_Score']:+.2f})")
-    print(f"MTF Score         : {alignment['MTF_Alignment_Score']:+.2f}/100")
-    print(f"Alignment         : {alignment['alignment']}")
-    print(f"Conflict          : {alignment['conflict_level']}")
-    print(f"Pullback Risk     : {alignment['pullback_risk']}")
-    print(f"Reversal Risk     : {alignment['reversal_risk']}")
-    print(f"Confidence        : {alignment['confidence']} ({alignment['confidence_score']:.2f}/100)")
+            log.info(f"{name:9} | {value['bias']:8} | {value['bias_score']:>6.2f} | {value['complete_bar_timestamp']}")
+    log.info("-" * 70)
+    log.info(f"HTF Bias          : {alignment['HTF_Bias']} ({alignment['HTF_Bias_Score']:+.2f})")
+    log.info(f"Intermediate Bias : {alignment['Intermediate_Bias']} ({alignment['Intermediate_Bias_Score']:+.2f})")
+    log.info(f"Execution Bias    : {alignment['Execution_Bias']} ({alignment['Execution_Bias_Score']:+.2f})")
+    log.info(f"MTF Score         : {alignment['MTF_Alignment_Score']:+.2f}/100")
+    log.info(f"Alignment         : {alignment['alignment']}")
+    log.info(f"Conflict          : {alignment['conflict_level']}")
+    log.info(f"Pullback Risk     : {alignment['pullback_risk']}")
+    log.info(f"Reversal Risk     : {alignment['reversal_risk']}")
+    log.info(f"Confidence        : {alignment['confidence']} ({alignment['confidence_score']:.2f}/100)")
 
 
 def main():
@@ -214,4 +217,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    from core.logging_setup import run_main
+
+    run_main(main, "mtf_alignment")

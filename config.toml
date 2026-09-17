@@ -104,3 +104,8 @@ output_dir = "logs/backtests"
 
 [logging]
 signal_log = "logs/signals.csv"
+dir = "logs"                        # one file per UTC day: <file_prefix>_YYYY-MM-DD.log
+file_prefix = "trading-ai"
+file_level = "DEBUG"                # everything, with UTC time, level, run id and module
+console_level = "INFO"              # terminal shows the plain report lines
+quiet_libraries = ["urllib3", "alpaca", "requests", "websockets", "asyncio"]

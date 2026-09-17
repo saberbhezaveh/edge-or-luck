@@ -1,6 +1,7 @@
 """Hard portfolio-risk gate for trade plans. It never submits an order."""
 
 import math
+import logging
 import sys
 from pathlib import Path
 
@@ -12,6 +13,8 @@ if str(PROJECT_ROOT) not in sys.path:
 from analysis.entry_risk import analyze_symbol
 from analysis.market_regime import analyze_market_regime
 from core.config import CONFIG
+
+log = logging.getLogger("analysis.risk_engine")
 
 
 DEFAULT_RISK_LIMITS = {
@@ -119,15 +122,17 @@ def main():
         analyze_symbol(symbol), symbol, account, sector=demo["sector"],
         market_context=market_context,
     )
-    print("=" * 70)
-    print(f"RISK ENGINE | {symbol} | DEMO ${demo['equity']:,.0f} PAPER ACCOUNT")
-    print("=" * 70)
-    print(f"Approved          : {decision['approved']}")
-    print(f"Allowed Shares    : {decision['shares']}")
-    print(f"Market Adjustment : {decision.get('market_size_multiplier', 1.0):.0%}")
+    log.info("=" * 70)
+    log.info(f"RISK ENGINE | {symbol} | DEMO ${demo['equity']:,.0f} PAPER ACCOUNT")
+    log.info("=" * 70)
+    log.info(f"Approved          : {decision['approved']}")
+    log.info(f"Allowed Shares    : {decision['shares']}")
+    log.info(f"Market Adjustment : {decision.get('market_size_multiplier', 1.0):.0%}")
     for reason in decision["reasons"]:
-        print(f"Reason            : {reason}")
+        log.info(f"Reason            : {reason}")
 
 
 if __name__ == "__main__":
-    main()
+    from core.logging_setup import run_main
+
+    run_main(main, "risk_engine")

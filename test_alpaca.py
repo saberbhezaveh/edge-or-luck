@@ -1,5 +1,9 @@
 import os
 from dotenv import load_dotenv
+
+from core.logging_setup import setup_logging
+
+log = setup_logging("test_alpaca")
 from alpaca.trading.client import TradingClient
 
 load_dotenv()
@@ -15,7 +19,7 @@ client = TradingClient(
 
 account = client.get_account()
 
-print("Connected to Alpaca!")
-print("Account status:", account.status)
-print("Cash:", account.cash)
-print("Portfolio value:", account.portfolio_value)
+log.info("Connected to Alpaca!")
+log.info(f"Account status: {account.status}")
+log.info(f"Cash: {account.cash}")
+log.info(f"Portfolio value: {account.portfolio_value}")

@@ -3,6 +3,10 @@ from datetime import datetime, timedelta, timezone
 
 from dotenv import load_dotenv
 
+from core.logging_setup import setup_logging
+
+log = setup_logging("technical_analysis")
+
 from alpaca.data.historical import StockHistoricalDataClient
 from alpaca.data.requests import StockBarsRequest
 from alpaca.data.timeframe import TimeFrame
@@ -158,11 +162,11 @@ market_structure = get_latest_market_structure_analysis(df)
 # MAIN OUTPUT
 # =========================================================
 
-print("\n==============================================")
-print("          AAPL TECHNICAL ANALYSIS")
-print("==============================================")
+log.info("\n==============================================")
+log.info("          AAPL TECHNICAL ANALYSIS")
+log.info("==============================================")
 
-print(
+log.info(
     f"\nClose: "
     f"${trend['close']:.2f}"
 )
@@ -172,118 +176,118 @@ print(
 # TREND
 # =========================================================
 
-print("\n==============================================")
-print("                 TREND")
-print("==============================================")
+log.info("\n==============================================")
+log.info("                 TREND")
+log.info("==============================================")
 
-print("\n--- TREND ---")
+log.info("\n--- TREND ---")
 
-print(
+log.info(
     f"Trend          : "
     f"{trend['trend']}"
 )
 
-print(
+log.info(
     f"Trend Strength : "
     f"{trend['trend_strength']:.0f}/100"
 )
 
-print("\n--- EMA ---")
+log.info("\n--- EMA ---")
 
-print(
+log.info(
     f"EMA9   : "
     f"${trend['EMA9']:.2f}"
 )
 
-print(
+log.info(
     f"EMA20  : "
     f"${trend['EMA20']:.2f}"
 )
 
-print(
+log.info(
     f"EMA50  : "
     f"${trend['EMA50']:.2f}"
 )
 
-print(
+log.info(
     f"EMA100 : "
     f"${trend['EMA100']:.2f}"
 )
 
-print(
+log.info(
     f"EMA200 : "
     f"${trend['EMA200']:.2f}"
 )
 
-print("\n--- SMA ---")
+log.info("\n--- SMA ---")
 
-print(
+log.info(
     f"SMA20  : "
     f"${trend['SMA20']:.2f}"
 )
 
-print(
+log.info(
     f"SMA50  : "
     f"${trend['SMA50']:.2f}"
 )
 
-print(
+log.info(
     f"SMA100 : "
     f"${trend['SMA100']:.2f}"
 )
 
-print(
+log.info(
     f"SMA200 : "
     f"${trend['SMA200']:.2f}"
 )
 
-print("\n--- EMA SLOPE ---")
+log.info("\n--- EMA SLOPE ---")
 
-print(
+log.info(
     f"EMA20 slope  : "
     f"{trend['EMA20_slope']:.4f}%"
 )
 
-print(
+log.info(
     f"EMA50 slope  : "
     f"{trend['EMA50_slope']:.4f}%"
 )
 
-print(
+log.info(
     f"EMA100 slope : "
     f"{trend['EMA100_slope']:.4f}%"
 )
 
-print(
+log.info(
     f"EMA200 slope : "
     f"{trend['EMA200_slope']:.4f}%"
 )
 
-print("\n--- PRICE vs EMA ---")
+log.info("\n--- PRICE vs EMA ---")
 
-print(
+log.info(
     f"Price vs EMA20  : "
     f"{trend['price_vs_EMA20_pct']:.2f}%"
 )
 
-print(
+log.info(
     f"Price vs EMA50  : "
     f"{trend['price_vs_EMA50_pct']:.2f}%"
 )
 
-print(
+log.info(
     f"Price vs EMA200 : "
     f"{trend['price_vs_EMA200_pct']:.2f}%"
 )
 
-print("\n--- CROSS SIGNALS ---")
+log.info("\n--- CROSS SIGNALS ---")
 
-print(
+log.info(
     f"Golden Cross 50/200 : "
     f"{trend['GoldenCross_50_200']}"
 )
 
-print(
+log.info(
     f"Death Cross 50/200  : "
     f"{trend['DeathCross_50_200']}"
 )
@@ -293,115 +297,115 @@ print(
 # MOMENTUM
 # =========================================================
 
-print("\n==============================================")
-print("              MOMENTUM ANALYSIS")
-print("==============================================")
+log.info("\n==============================================")
+log.info("              MOMENTUM ANALYSIS")
+log.info("==============================================")
 
-print("\n--- RSI ---")
+log.info("\n--- RSI ---")
 
-print(
+log.info(
     f"RSI7  : "
     f"{momentum['RSI7']:.2f}"
 )
 
-print(
+log.info(
     f"RSI14 : "
     f"{momentum['RSI14']:.2f}"
 )
 
-print(
+log.info(
     f"RSI21 : "
     f"{momentum['RSI21']:.2f}"
 )
 
-print("\n--- MACD ---")
+log.info("\n--- MACD ---")
 
-print(
+log.info(
     f"MACD           : "
     f"{momentum['MACD']:.2f}"
 )
 
-print(
+log.info(
     f"MACD Signal    : "
     f"{momentum['MACD_signal']:.2f}"
 )
 
-print(
+log.info(
     f"MACD Histogram : "
     f"{momentum['MACD_histogram']:.2f}"
 )
 
-print(
+log.info(
     f"MACD Cross Up   : "
     f"{momentum['MACD_cross_up']}"
 )
 
-print(
+log.info(
     f"MACD Cross Down : "
     f"{momentum['MACD_cross_down']}"
 )
 
-print("\n--- STOCHASTIC ---")
+log.info("\n--- STOCHASTIC ---")
 
-print(
+log.info(
     f"%K : "
     f"{momentum['Stoch_K']:.2f}"
 )
 
-print(
+log.info(
     f"%D : "
     f"{momentum['Stoch_D']:.2f}"
 )
 
-print("\n--- WILLIAMS %R ---")
+log.info("\n--- WILLIAMS %R ---")
 
-print(
+log.info(
     f"Williams %R : "
     f"{momentum['Williams_R']:.2f}"
 )
 
-print("\n--- ROC ---")
+log.info("\n--- ROC ---")
 
-print(
+log.info(
     f"ROC5  : "
     f"{momentum['ROC5']:.2f}%"
 )
 
-print(
+log.info(
     f"ROC10 : "
     f"{momentum['ROC10']:.2f}%"
 )
 
-print(
+log.info(
     f"ROC20 : "
     f"{momentum['ROC20']:.2f}%"
 )
 
-print("\n--- ADX / DIRECTIONAL MOVEMENT ---")
+log.info("\n--- ADX / DIRECTIONAL MOVEMENT ---")
 
-print(
+log.info(
     f"ADX     : "
     f"{momentum['ADX']:.2f}"
 )
 
-print(
+log.info(
     f"+DI     : "
     f"{momentum['Plus_DI']:.2f}"
 )
 
-print(
+log.info(
     f"-DI     : "
     f"{momentum['Minus_DI']:.2f}"
 )
 
-print("\n--- MOMENTUM SCORE ---")
+log.info("\n--- MOMENTUM SCORE ---")
 
-print(
+log.info(
     f"Momentum Score : "
     f"{momentum['momentum_score']:.0f}/100"
 )
 
-print(
+log.info(
     f"Momentum       : "
     f"{momentum['momentum']}"
 )
@@ -411,106 +415,106 @@ print(
 # VOLATILITY
 # =========================================================
 
-print("\n==============================================")
-print("             VOLATILITY ANALYSIS")
-print("==============================================")
+log.info("\n==============================================")
+log.info("             VOLATILITY ANALYSIS")
+log.info("==============================================")
 
-print("\n--- ATR ---")
+log.info("\n--- ATR ---")
 
-print(
+log.info(
     f"ATR7  : "
     f"${volatility['ATR7']:.2f}"
 )
 
-print(
+log.info(
     f"ATR14 : "
     f"${volatility['ATR14']:.2f}"
 )
 
-print(
+log.info(
     f"ATR21 : "
     f"${volatility['ATR21']:.2f}"
 )
 
-print("\n--- ATR % ---")
+log.info("\n--- ATR % ---")
 
-print(
+log.info(
     f"ATR7 %  : "
     f"{volatility['ATR7_pct']:.2f}%"
 )
 
-print(
+log.info(
     f"ATR14 % : "
     f"{volatility['ATR14_pct']:.2f}%"
 )
 
-print(
+log.info(
     f"ATR21 % : "
     f"{volatility['ATR21_pct']:.2f}%"
 )
 
-print("\n--- BOLLINGER BANDS ---")
+log.info("\n--- BOLLINGER BANDS ---")
 
-print(
+log.info(
     f"Middle : "
     f"${volatility['BB_middle']:.2f}"
 )
 
-print(
+log.info(
     f"Upper  : "
     f"${volatility['BB_upper']:.2f}"
 )
 
-print(
+log.info(
     f"Lower  : "
     f"${volatility['BB_lower']:.2f}"
 )
 
-print(
+log.info(
     f"BB Width : "
     f"{volatility['BB_width']:.2f}%"
 )
 
-print(
+log.info(
     f"BB %B    : "
     f"{volatility['BB_percent_b']:.2f}"
 )
 
-print("\n--- HISTORICAL VOLATILITY ---")
+log.info("\n--- HISTORICAL VOLATILITY ---")
 
-print(
+log.info(
     f"HV10 : "
     f"{volatility['HistoricalVolatility10']:.2f}%"
 )
 
-print(
+log.info(
     f"HV20 : "
     f"{volatility['HistoricalVolatility20']:.2f}%"
 )
 
-print(
+log.info(
     f"HV30 : "
     f"{volatility['HistoricalVolatility30']:.2f}%"
 )
 
-print("\n--- VOLATILITY REGIME ---")
+log.info("\n--- VOLATILITY REGIME ---")
 
-print(
+log.info(
     f"Volatility Percentile : "
     f"{volatility['volatility_percentile']:.2f}"
 )
 
-print(
+log.info(
     f"Volatility Regime     : "
     f"{volatility['volatility_regime']}"
 )
 
-print(
+log.info(
     f"Volatility Rising     : "
     f"{volatility['volatility_rising']}"
 )
 
-print(
+log.info(
     f"Volatility Score      : "
     f"{volatility['volatility_score']:.0f}/100"
 )
@@ -520,125 +524,125 @@ print(
 # VOLUME
 # =========================================================
 
-print("\n==============================================")
-print("                VOLUME ANALYSIS")
-print("==============================================")
+log.info("\n==============================================")
+log.info("                VOLUME ANALYSIS")
+log.info("==============================================")
 
-print("\n--- VOLUME ---")
+log.info("\n--- VOLUME ---")
 
-print(
+log.info(
     f"Volume       : "
     f"{volume['volume']:,.0f}"
 )
 
-print(
+log.info(
     f"Volume SMA10 : "
     f"{volume['Volume_SMA10']:,.0f}"
 )
 
-print(
+log.info(
     f"Volume SMA20 : "
     f"{volume['Volume_SMA20']:,.0f}"
 )
 
-print(
+log.info(
     f"Volume SMA50 : "
     f"{volume['Volume_SMA50']:,.0f}"
 )
 
-print("\n--- RELATIVE VOLUME ---")
+log.info("\n--- RELATIVE VOLUME ---")
 
-print(
+log.info(
     f"RVOL         : "
     f"{volume['RVOL']:.2f}x"
 )
 
-print(
+log.info(
     f"Volume Spike : "
     f"{volume['Volume_Spike']}"
 )
 
-print(
+log.info(
     f"Volume High  : "
     f"{volume['Volume_High']}"
 )
 
-print(
+log.info(
     f"Volume Low   : "
     f"{volume['Volume_Low']}"
 )
 
-print("\n--- OBV ---")
+log.info("\n--- OBV ---")
 
-print(
+log.info(
     f"OBV          : "
     f"{volume['OBV']:,.0f}"
 )
 
-print(
+log.info(
     f"OBV SMA20    : "
     f"{volume['OBV_SMA20']:,.0f}"
 )
 
-print(
+log.info(
     f"OBV Bullish  : "
     f"{volume['OBV_bullish']}"
 )
 
-print(
+log.info(
     f"OBV Slope    : "
     f"{volume['OBV_slope']:.2f}%"
 )
 
-print("\n--- MONEY FLOW INDEX ---")
+log.info("\n--- MONEY FLOW INDEX ---")
 
-print(
+log.info(
     f"MFI14          : "
     f"{volume['MFI14']:.2f}"
 )
 
-print(
+log.info(
     f"MFI Overbought : "
     f"{volume['MFI_overbought']}"
 )
 
-print(
+log.info(
     f"MFI Oversold   : "
     f"{volume['MFI_oversold']}"
 )
 
-print("\n--- ACCUMULATION / DISTRIBUTION ---")
+log.info("\n--- ACCUMULATION / DISTRIBUTION ---")
 
-print(
+log.info(
     f"AD Line      : "
     f"{volume['AD_Line']:,.0f}"
 )
 
-print(
+log.info(
     f"AD Bullish   : "
     f"{volume['AD_bullish']}"
 )
 
-print(
+log.info(
     f"AD Slope     : "
     f"{volume['AD_slope']:,.0f}"
 )
 
-print("\n--- VOLUME TREND ---")
+log.info("\n--- VOLUME TREND ---")
 
-print(
+log.info(
     f"Volume Trend : "
     f"{volume['Volume_trend']}"
 )
 
-print("\n--- VOLUME SCORE ---")
+log.info("\n--- VOLUME SCORE ---")
 
-print(
+log.info(
     f"Volume Score : "
     f"{volume['volume_score']:.0f}/100"
 )
 
-print(
+log.info(
     f"Volume Signal: "
     f"{volume['volume_signal']}"
 )
@@ -648,190 +652,190 @@ print(
 # PRICE ACTION
 # =========================================================
 
-print("\n==============================================")
-print("             PRICE ACTION")
-print("==============================================")
+log.info("\n==============================================")
+log.info("             PRICE ACTION")
+log.info("==============================================")
 
-print("\n--- CANDLE ---")
+log.info("\n--- CANDLE ---")
 
-print(
+log.info(
     f"Candle Range : "
     f"${price_action['candle_range']:.2f}"
 )
 
-print(
+log.info(
     f"Candle Body  : "
     f"${price_action['candle_body']:.2f}"
 )
 
-print(
+log.info(
     f"Upper Wick   : "
     f"${price_action['upper_wick']:.2f}"
 )
 
-print(
+log.info(
     f"Lower Wick   : "
     f"${price_action['lower_wick']:.2f}"
 )
 
-print(
+log.info(
     f"Bullish Candle : "
     f"{price_action['bullish_candle']}"
 )
 
-print(
+log.info(
     f"Bearish Candle : "
     f"{price_action['bearish_candle']}"
 )
 
-print("\n--- GAP ---")
+log.info("\n--- GAP ---")
 
-print(
+log.info(
     f"Gap %          : "
     f"{price_action['gap_pct']:.2f}%"
 )
 
-print(
+log.info(
     f"Gap Up         : "
     f"{price_action['gap_up']}"
 )
 
-print(
+log.info(
     f"Gap Down       : "
     f"{price_action['gap_down']}"
 )
 
-print(
+log.info(
     f"Large Gap Up   : "
     f"{price_action['large_gap_up']}"
 )
 
-print(
+log.info(
     f"Large Gap Down : "
     f"{price_action['large_gap_down']}"
 )
 
-print("\n--- PRICE ACTION MARKET STRUCTURE ---")
+log.info("\n--- PRICE ACTION MARKET STRUCTURE ---")
 
-print(
+log.info(
     f"Higher High : "
     f"{price_action['Higher_High']}"
 )
 
-print(
+log.info(
     f"Higher Low  : "
     f"{price_action['Higher_Low']}"
 )
 
-print(
+log.info(
     f"Lower High  : "
     f"{price_action['Lower_High']}"
 )
 
-print(
+log.info(
     f"Lower Low   : "
     f"{price_action['Lower_Low']}"
 )
 
-print(
+log.info(
     f"Swing High  : "
     f"{price_action['Swing_High']}"
 )
 
-print(
+log.info(
     f"Swing Low   : "
     f"{price_action['Swing_Low']}"
 )
 
-print("\n--- KEY LEVELS ---")
+log.info("\n--- KEY LEVELS ---")
 
-print(
+log.info(
     f"Recent Swing High : "
     f"${price_action['Recent_Swing_High']:.2f}"
 )
 
-print(
+log.info(
     f"Recent Swing Low  : "
     f"${price_action['Recent_Swing_Low']:.2f}"
 )
 
-print("\n--- BREAKOUT / BREAKDOWN ---")
+log.info("\n--- BREAKOUT / BREAKDOWN ---")
 
-print(
+log.info(
     f"Breakout : "
     f"{price_action['Breakout']}"
 )
 
-print(
+log.info(
     f"Breakout Strength : "
     f"{price_action['Breakout_strength']:.2f}%"
 )
 
-print(
+log.info(
     f"Breakdown : "
     f"{price_action['Breakdown']}"
 )
 
-print(
+log.info(
     f"Breakdown Strength : "
     f"{price_action['Breakdown_strength']:.2f}%"
 )
 
-print("\n--- CANDLESTICK PATTERNS ---")
+log.info("\n--- CANDLESTICK PATTERNS ---")
 
-print(
+log.info(
     f"Inside Bar       : "
     f"{price_action['Inside_Bar']}"
 )
 
-print(
+log.info(
     f"Outside Bar      : "
     f"{price_action['Outside_Bar']}"
 )
 
-print(
+log.info(
     f"Doji             : "
     f"{price_action['Doji']}"
 )
 
-print(
+log.info(
     f"Hammer           : "
     f"{price_action['Hammer']}"
 )
 
-print(
+log.info(
     f"Shooting Star    : "
     f"{price_action['Shooting_Star']}"
 )
 
-print(
+log.info(
     f"Bullish Engulfing: "
     f"{price_action['Bullish_Engulfing']}"
 )
 
-print(
+log.info(
     f"Bearish Engulfing: "
     f"{price_action['Bearish_Engulfing']}"
 )
 
-print(
+log.info(
     f"Bullish Marubozu : "
     f"{price_action['Bullish_Marubozu']}"
 )
 
-print(
+log.info(
     f"Bearish Marubozu : "
     f"{price_action['Bearish_Marubozu']}"
 )
 
-print("\n--- PRICE ACTION SCORE ---")
+log.info("\n--- PRICE ACTION SCORE ---")
 
-print(
+log.info(
     f"Price Action Score : "
     f"{price_action['price_action_score']:.0f}/100"
 )
 
-print(
+log.info(
     f"Price Action Signal: "
     f"{price_action['price_action_signal']}"
 )
@@ -841,202 +845,202 @@ print(
 # VWAP / SUPPORT / RESISTANCE
 # =========================================================
 
-print("\n==============================================")
-print("       VWAP / SUPPORT / RESISTANCE")
-print("==============================================")
+log.info("\n==============================================")
+log.info("       VWAP / SUPPORT / RESISTANCE")
+log.info("==============================================")
 
-print("\n--- VWAP ---")
+log.info("\n--- VWAP ---")
 
-print(
+log.info(
     f"VWAP : "
     f"${vwap_support['VWAP']:.2f}"
 )
 
-print(
+log.info(
     f"Price vs VWAP : "
     f"{vwap_support['price_vs_VWAP_pct']:.2f}%"
 )
 
-print(
+log.info(
     f"Above VWAP : "
     f"{vwap_support['above_VWAP']}"
 )
 
-print(
+log.info(
     f"Below VWAP : "
     f"{vwap_support['below_VWAP']}"
 )
 
-print(
+log.info(
     f"VWAP Slope : "
     f"{vwap_support['VWAP_slope']:.4f}%"
 )
 
-print(
+log.info(
     f"VWAP Trend : "
     f"{vwap_support['VWAP_trend']}"
 )
 
-print(
+log.info(
     f"VWAP20 : "
     f"${vwap_support['VWAP20']:.2f}"
 )
 
-print(
+log.info(
     f"VWAP50 : "
     f"${vwap_support['VWAP50']:.2f}"
 )
 
-print("\n--- PREVIOUS DAY ---")
+log.info("\n--- PREVIOUS DAY ---")
 
-print(
+log.info(
     f"Previous Day High : "
     f"${vwap_support['Previous_Day_High']:.2f}"
 )
 
-print(
+log.info(
     f"Previous Day Low  : "
     f"${vwap_support['Previous_Day_Low']:.2f}"
 )
 
-print(
+log.info(
     f"Distance to Day High : "
     f"{vwap_support['distance_to_previous_day_high_pct']:.2f}%"
 )
 
-print(
+log.info(
     f"Distance to Day Low : "
     f"{vwap_support['distance_to_previous_day_low_pct']:.2f}%"
 )
 
-print("\n--- PREVIOUS WEEK ---")
+log.info("\n--- PREVIOUS WEEK ---")
 
-print(
+log.info(
     f"Previous Week High : "
     f"${vwap_support['Previous_Week_High']:.2f}"
 )
 
-print(
+log.info(
     f"Previous Week Low : "
     f"${vwap_support['Previous_Week_Low']:.2f}"
 )
 
-print("\n--- 20 PERIOD LEVELS ---")
+log.info("\n--- 20 PERIOD LEVELS ---")
 
-print(
+log.info(
     f"Resistance 20 : "
     f"${vwap_support['Resistance_20']:.2f}"
 )
 
-print(
+log.info(
     f"Support 20 : "
     f"${vwap_support['Support_20']:.2f}"
 )
 
-print(
+log.info(
     f"Distance to Resistance 20 : "
     f"{vwap_support['distance_to_resistance20_pct']:.2f}%"
 )
 
-print(
+log.info(
     f"Distance to Support 20 : "
     f"{vwap_support['distance_to_support20_pct']:.2f}%"
 )
 
-print(
+log.info(
     f"Near Resistance 20 : "
     f"{vwap_support['near_resistance20']}"
 )
 
-print(
+log.info(
     f"Near Support 20 : "
     f"{vwap_support['near_support20']}"
 )
 
-print("\n--- 50 PERIOD LEVELS ---")
+log.info("\n--- 50 PERIOD LEVELS ---")
 
-print(
+log.info(
     f"Resistance 50 : "
     f"${vwap_support['Resistance_50']:.2f}"
 )
 
-print(
+log.info(
     f"Support 50 : "
     f"${vwap_support['Support_50']:.2f}"
 )
 
-print(
+log.info(
     f"Distance to Resistance 50 : "
     f"{vwap_support['distance_to_resistance50_pct']:.2f}%"
 )
 
-print(
+log.info(
     f"Distance to Support 50 : "
     f"{vwap_support['distance_to_support50_pct']:.2f}%"
 )
 
-print(
+log.info(
     f"Near Resistance 50 : "
     f"{vwap_support['near_resistance50']}"
 )
 
-print(
+log.info(
     f"Near Support 50 : "
     f"{vwap_support['near_support50']}"
 )
 
-print("\n--- 52 WEEK LEVELS ---")
+log.info("\n--- 52 WEEK LEVELS ---")
 
-print(
+log.info(
     f"52W High : "
     f"${vwap_support['52W_High']:.2f}"
 )
 
-print(
+log.info(
     f"52W Low : "
     f"${vwap_support['52W_Low']:.2f}"
 )
 
-print(
+log.info(
     f"Distance to 52W High : "
     f"{vwap_support['distance_to_52W_high_pct']:.2f}%"
 )
 
-print(
+log.info(
     f"Distance to 52W Low : "
     f"{vwap_support['distance_to_52W_low_pct']:.2f}%"
 )
 
-print("\n--- BREAK LEVELS ---")
+log.info("\n--- BREAK LEVELS ---")
 
-print(
+log.info(
     f"Break Above Resistance 20 : "
     f"{vwap_support['break_above_resistance20']}"
 )
 
-print(
+log.info(
     f"Break Below Support 20 : "
     f"{vwap_support['break_below_support20']}"
 )
 
-print(
+log.info(
     f"Break Above Resistance 50 : "
     f"{vwap_support['break_above_resistance50']}"
 )
 
-print(
+log.info(
     f"Break Below Support 50 : "
     f"{vwap_support['break_below_support50']}"
 )
 
-print("\n--- VWAP / LEVEL SCORE ---")
+log.info("\n--- VWAP / LEVEL SCORE ---")
 
-print(
+log.info(
     f"VWAP / Level Score : "
     f"{vwap_support['vwap_level_score']:.0f}/100"
 )
 
-print(
+log.info(
     f"VWAP / Level Signal : "
     f"{vwap_support['vwap_level_signal']}"
 )
@@ -1046,132 +1050,132 @@ print(
 # MARKET STRUCTURE
 # =========================================================
 
-print("\n==============================================")
-print("             MARKET STRUCTURE")
-print("==============================================")
+log.info("\n==============================================")
+log.info("             MARKET STRUCTURE")
+log.info("==============================================")
 
-print("\n--- SWING POINTS ---")
+log.info("\n--- SWING POINTS ---")
 
-print(
+log.info(
     f"Swing High : "
     f"{market_structure['Swing_High']}"
 )
 
-print(
+log.info(
     f"Swing Low  : "
     f"{market_structure['Swing_Low']}"
 )
 
-print("\n--- STRUCTURE EVENTS ---")
+log.info("\n--- STRUCTURE EVENTS ---")
 
-print(
+log.info(
     f"Higher High : "
     f"{market_structure['Higher_High']}"
 )
 
-print(
+log.info(
     f"Higher Low  : "
     f"{market_structure['Higher_Low']}"
 )
 
-print(
+log.info(
     f"Lower High  : "
     f"{market_structure['Lower_High']}"
 )
 
-print(
+log.info(
     f"Lower Low   : "
     f"{market_structure['Lower_Low']}"
 )
 
-print("\n--- SWING LEVELS ---")
+log.info("\n--- SWING LEVELS ---")
 
-print(
+log.info(
     f"Last Swing High : "
     f"${market_structure['Last_Swing_High']:.2f}"
 )
 
-print(
+log.info(
     f"Last Swing Low  : "
     f"${market_structure['Last_Swing_Low']:.2f}"
 )
 
-print(
+log.info(
     f"Previous Swing High : "
     f"${market_structure['Previous_Swing_High']:.2f}"
 )
 
-print(
+log.info(
     f"Previous Swing Low  : "
     f"${market_structure['Previous_Swing_Low']:.2f}"
 )
 
-print("\n--- BOS ---")
+log.info("\n--- BOS ---")
 
-print(
+log.info(
     f"Bullish BOS : "
     f"{market_structure['Bullish_BOS']}"
 )
 
-print(
+log.info(
     f"Bearish BOS : "
     f"{market_structure['Bearish_BOS']}"
 )
 
-print(
+log.info(
     f"BOS         : "
     f"{market_structure['BOS']}"
 )
 
-print("\n--- CHoCH ---")
+log.info("\n--- CHoCH ---")
 
-print(
+log.info(
     f"Bullish CHoCH : "
     f"{market_structure['Bullish_CHoCH']}"
 )
 
-print(
+log.info(
     f"Bearish CHoCH : "
     f"{market_structure['Bearish_CHoCH']}"
 )
 
-print(
+log.info(
     f"CHoCH         : "
     f"{market_structure['CHoCH']}"
 )
 
-print("\n--- STRUCTURE TREND ---")
+log.info("\n--- STRUCTURE TREND ---")
 
-print(
+log.info(
     f"Structure Trend : "
     f"{market_structure['Structure_Trend']}"
 )
 
-print("\n--- DISTANCE TO SWING LEVELS ---")
+log.info("\n--- DISTANCE TO SWING LEVELS ---")
 
-print(
+log.info(
     f"Distance to Swing High : "
     f"{market_structure['Distance_to_Swing_High_pct']:.2f}%"
 )
 
-print(
+log.info(
     f"Distance to Swing Low : "
     f"{market_structure['Distance_to_Swing_Low_pct']:.2f}%"
 )
 
-print("\n--- STRUCTURE SCORE ---")
+log.info("\n--- STRUCTURE SCORE ---")
 
-print(
+log.info(
     f"Structure Score    : "
     f"{market_structure['Structure_Score']:.0f}/100"
 )
 
-print(
+log.info(
     f"Structure Strength : "
     f"{market_structure['Structure_Strength']:.0f}/100"
 )
 
-print(
+log.info(
     f"Structure Signal   : "
     f"{market_structure['Structure_Signal']}"
 )
@@ -1181,6 +1185,6 @@ print(
 # COMPLETE
 # =========================================================
 
-print("\n==============================================")
-print("              ANALYSIS COMPLETE")
-print("==============================================\n")
+log.info("\n==============================================")
+log.info("              ANALYSIS COMPLETE")
+log.info("==============================================\n")

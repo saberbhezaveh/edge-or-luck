@@ -1,3 +1,4 @@
+import logging
 import sys
 from datetime import date, datetime, timedelta, timezone, time
 from pathlib import Path
@@ -19,6 +20,8 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from core.config import CONFIG
+
+log = logging.getLogger("data.multi_timeframe")
 
 
 # =========================================================
@@ -445,6 +448,7 @@ class MultiTimeframeDataEngine:
         df = bars.df
 
         if df.empty:
+            log.warning("No %s bars returned for %s (%s to %s, feed %s)", timeframe_name, symbol, start, end, DATA_CONFIG["feed"])
             return pd.DataFrame()
 
         # =================================================
@@ -536,6 +540,14 @@ class MultiTimeframeDataEngine:
         df = self.add_bar_status(
             df,
             timeframe_name
+        )
+
+        log.debug(
+            "Fetched %s %s: %d bars %s -> %s (partial last bar: %s)",
+            symbol, timeframe_name, len(df),
+            df.index[0] if len(df) else None,
+            df.index[-1] if len(df) else None,
+            bool(df["is_partial"].iloc[-1]) if len(df) else None,
         )
 
         return df
@@ -896,27 +908,27 @@ class MultiTimeframeDataEngine:
 # TEST
 # =========================================================
 
-if __name__ == "__main__":
+def main():
 
-    print("=" * 70)
-    print(
+    log.info("=" * 70)
+    log.info(
         "PROFESSIONAL MULTI-TIMEFRAME DATA ENGINE"
     )
-    print("=" * 70)
+    log.info("=" * 70)
 
     engine = MultiTimeframeDataEngine()
 
     symbol = CONFIG["general"]["default_symbol"]
 
-    print(f"\nSymbol : {symbol}")
-    print(f"Feed   : {DATA_CONFIG['feed'].upper()}")
-    print(
+    log.info(f"\nSymbol : {symbol}")
+    log.info(f"Feed   : {DATA_CONFIG['feed'].upper()}")
+    log.info(
         "Session: Regular Trading Hours"
     )
-    print(
+    log.info(
         "Time   : America/New_York"
     )
-    print()
+    log.info("")
 
     data = engine.get_all_timeframes(
         symbol=symbol,
@@ -936,69 +948,75 @@ if __name__ == "__main__":
 
     for timeframe, df in data.items():
 
-        print("-" * 70)
-        print(timeframe)
+        log.info("-" * 70)
+        log.info(timeframe)
 
         if df.empty:
 
-            print("NO DATA")
+            log.info("NO DATA")
             continue
 
-        print(
+        log.info(
             f"Rows           : {len(df)}"
         )
 
-        print(
+        log.info(
             f"Start          : {df.index[0]}"
         )
 
-        print(
+        log.info(
             f"End            : {df.index[-1]}"
         )
 
-        print(
+        log.info(
             f"Latest Close   : "
             f"${df['close'].iloc[-1]:.2f}"
         )
 
         if "volume" in df.columns:
 
-            print(
+            log.info(
                 f"Latest Volume  : "
                 f"{df['volume'].iloc[-1]:,.0f}"
             )
 
         if "is_current_bar" in df.columns:
 
-            print(
+            log.info(
                 f"Latest Current : "
                 f"{df['is_current_bar'].iloc[-1]}"
             )
 
         if "is_complete" in df.columns:
 
-            print(
+            log.info(
                 f"Latest Complete: "
                 f"{df['is_complete'].iloc[-1]}"
             )
 
         if "is_partial" in df.columns:
 
-            print(
+            log.info(
                 f"Latest Partial : "
                 f"{df['is_partial'].iloc[-1]}"
             )
 
-        print("\nLatest row:")
+        log.info("\nLatest row:")
 
-        print(
+        log.info(
             df.tail(1).to_string()
         )
 
-    print()
+    log.info("")
 
-    print("=" * 70)
-    print(
+    log.info("=" * 70)
+    log.info(
         "MULTI-TIMEFRAME DATA ENGINE TEST COMPLETE"
     )
-    print("=" * 70)
+    log.info("=" * 70)
+
+
+if __name__ == "__main__":
+    from core.logging_setup import run_main
+
+    run_main(main, "multi_timeframe")

@@ -1,5 +1,6 @@
 """Market and sector regime assessment using daily Alpaca ETF data."""
 
+import logging
 import sys
 from pathlib import Path
 
@@ -12,6 +13,8 @@ from analysis.mtf_alignment import _clamp, _signed_strength
 from analysis.mtf_technical import analyze_timeframe, safe_float
 from data.multi_timeframe import MultiTimeframeDataEngine
 from core.config import CONFIG
+
+log = logging.getLogger("analysis.market_regime")
 
 
 REGIME = CONFIG["regime"]
@@ -86,20 +89,20 @@ def analyze_market_regime():
 
 def print_market_regime(regime):
     """Print a compact market context report."""
-    print("=" * 70)
-    print("MARKET REGIME ENGINE")
-    print("=" * 70)
+    log.info("=" * 70)
+    log.info("MARKET REGIME ENGINE")
+    log.info("=" * 70)
     for symbol in REGIME_ASSETS:
         asset = regime["assets"].get(symbol)
         if asset:
-            print(f"{symbol:4} | {asset['bias']:8} | Score={asset['score']:+.2f} | Vol={asset['volatility_regime']}")
-    print("-" * 70)
-    print(f"Market Regime      : {regime['market_regime']}")
-    print(f"Market Score       : {regime['market_score']:+.2f}/100")
-    print(f"Trading Posture    : {regime['trading_posture']}")
-    print(f"SPY Volatility     : {regime['market_volatility_regime']}")
-    print(f"Technology Sector  : {regime['technology_sector_bias']}")
-    print(f"Data Sources       : {regime['data_sources']}")
+            log.info(f"{symbol:4} | {asset['bias']:8} | Score={asset['score']:+.2f} | Vol={asset['volatility_regime']}")
+    log.info("-" * 70)
+    log.info(f"Market Regime      : {regime['market_regime']}")
+    log.info(f"Market Score       : {regime['market_score']:+.2f}/100")
+    log.info(f"Trading Posture    : {regime['trading_posture']}")
+    log.info(f"SPY Volatility     : {regime['market_volatility_regime']}")
+    log.info(f"Technology Sector  : {regime['technology_sector_bias']}")
+    log.info(f"Data Sources       : {regime['data_sources']}")
 
 
 def main():
@@ -107,4 +110,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    from core.logging_setup import run_main
+
+    run_main(main, "market_regime")

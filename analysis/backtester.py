@@ -3,6 +3,7 @@
 This module only simulates decisions and fills; it never sends an order.
 """
 
+import logging
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,6 +19,8 @@ from analysis.entry_risk import build_entry_risk_plan
 from analysis.mtf_alignment import TIMEFRAMES, build_mtf_alignment
 from analysis.mtf_technical import analyze_timeframe
 from core.config import CONFIG, project_path
+
+log = logging.getLogger("analysis.backtester")
 from data.multi_timeframe import (
     EASTERN,
     FOUR_HOUR_FIRST_END,
@@ -220,20 +223,20 @@ def save_backtest(report, output_dir=DEFAULT_OUTPUT_DIR):
 def print_report(report, csv_path):
     """Print compact metrics and the durable CSV location."""
     metrics = report["metrics"]
-    print("=" * 70)
-    print(f"BACKTEST | {report['symbol']} | {report['lookback_days']} calendar days")
-    print("=" * 70)
-    print(f"Trades             : {metrics['trades']}")
+    log.info("=" * 70)
+    log.info(f"BACKTEST | {report['symbol']} | {report['lookback_days']} calendar days")
+    log.info("=" * 70)
+    log.info(f"Trades             : {metrics['trades']}")
     if metrics["trades"]:
-        print(f"Win Rate           : {metrics['win_rate_pct']:.2f}%")
-        print(f"Gross P&L / Share  : ${metrics['total_gross_pnl_per_share']:.2f}")
-        print(f"Est. Costs / Share : ${metrics['estimated_costs_per_share']:.2f}")
-        print(f"Net P&L / Share    : ${metrics['total_net_pnl_per_share']:.2f}")
-        print(f"Average R Multiple : {metrics['average_r_multiple']:.3f}")
-        print(f"Max Drawdown/Share : ${metrics['max_drawdown_per_share']:.2f}")
+        log.info(f"Win Rate           : {metrics['win_rate_pct']:.2f}%")
+        log.info(f"Gross P&L / Share  : ${metrics['total_gross_pnl_per_share']:.2f}")
+        log.info(f"Est. Costs / Share : ${metrics['estimated_costs_per_share']:.2f}")
+        log.info(f"Net P&L / Share    : ${metrics['total_net_pnl_per_share']:.2f}")
+        log.info(f"Average R Multiple : {metrics['average_r_multiple']:.3f}")
+        log.info(f"Max Drawdown/Share : ${metrics['max_drawdown_per_share']:.2f}")
     else:
-        print("Result             : No qualified entries under the current rules.")
-    print(f"Trades CSV         : {csv_path}")
+        log.info("Result             : No qualified entries under the current rules.")
+    log.info(f"Trades CSV         : {csv_path}")
 
 
 def main():
@@ -243,4 +246,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    from core.logging_setup import run_main
+
+    run_main(main, "backtester")

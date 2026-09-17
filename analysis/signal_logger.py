@@ -2,6 +2,7 @@
 
 import csv
 import json
+import logging
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,6 +14,8 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from analysis.entry_risk import analyze_symbol
 from core.config import CONFIG, project_path
+
+log = logging.getLogger("analysis.signal_logger")
 
 
 DEFAULT_LOG_PATH = project_path(CONFIG["logging"]["signal_log"])
@@ -90,6 +93,7 @@ def log_signal(symbol, plan, log_path=DEFAULT_LOG_PATH):
         if write_header:
             writer.writeheader()
         writer.writerow(plan_to_row(symbol, plan))
+    log.debug("Logged %s decision %s to %s", symbol.upper(), plan["action"], log_path)
     return log_path
 
 
@@ -97,11 +101,13 @@ def main():
     symbol = CONFIG["general"]["default_symbol"]
     plan = analyze_symbol(symbol)
     log_path = log_signal(symbol, plan)
-    print(f"Signal logged: {log_path}")
-    print(f"Decision     : {plan['action']}")
-    print(f"MTF Score    : {plan['mtf']['MTF_Alignment_Score']:+.2f}/100")
-    print(f"Confidence   : {plan['mtf']['confidence']} ({plan['mtf']['confidence_score']:.2f}/100)")
+    log.info(f"Signal logged: {log_path}")
+    log.info(f"Decision     : {plan['action']}")
+    log.info(f"MTF Score    : {plan['mtf']['MTF_Alignment_Score']:+.2f}/100")
+    log.info(f"Confidence   : {plan['mtf']['confidence']} ({plan['mtf']['confidence_score']:.2f}/100)")
 
 
 if __name__ == "__main__":
-    main()
+    from core.logging_setup import run_main
+
+    run_main(main, "signal_logger")
