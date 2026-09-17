@@ -48,6 +48,10 @@ special_closures = [
   "2018-12-05", "2025-01-09",
 ]
 
+[requests]
+batch_size = 50                     # symbols per Alpaca bars request
+requests_per_minute = 180           # client-side throttle (Basic plan limit is 200/min)
+
 [cache]
 enabled = true
 dir = "data/store/bars"             # git-ignored; safe to delete (it will be rebuilt)

@@ -1,5 +1,6 @@
 import logging
 import sys
+import time as time_module
 from datetime import date, datetime, timedelta, timezone, time
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -22,7 +23,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from core.config import CONFIG
 from data.bar_cache import BarCache, CacheKey
 from data.market_calendar import get_calendar
-from data.validate import check as check_quality
+from data.validate import DataQualityError, check as check_quality
 
 log = logging.getLogger("data.multi_timeframe")
 
@@ -483,6 +484,29 @@ class MultiTimeframeDataEngine:
         days,
         mode="live"
     ):
+        """Bars for one symbol; raises the symbol's error (e.g. DataQualityError)."""
+        results, errors = self.fetch_bars_many([symbol], timeframe_name, days, mode)
+        if symbol.upper() in errors:
+            raise errors[symbol.upper()]
+        return results[symbol.upper()]
+
+    # =====================================================
+    # FETCH MANY SYMBOLS WITH BATCHED REQUESTS
+    # =====================================================
+
+    def fetch_bars_many(
+        self,
+        symbols,
+        timeframe_name,
+        days,
+        mode="live"
+    ):
+        """Bars for many symbols using as few Alpaca requests as possible.
+
+        Returns (bars by symbol, errors by symbol). One bad symbol never stops
+        the others; its exception is returned instead of raised.
+        """
+        symbols = list(dict.fromkeys(symbol.upper() for symbol in symbols))
 
         if timeframe_name == "4H":
             raise ValueError(
@@ -492,71 +516,76 @@ class MultiTimeframeDataEngine:
         if timeframe_name == "1H":
             # Alpaca's hourly bars start on the clock hour (10:00, 11:00, ...),
             # which drops 09:30-10:00. Build session-aligned hours from 15Min.
-            source = self.fetch_bars(symbol, "15Min", days, mode)
-            hourly = self.aggregate_session_bars(source, 60)
-            if hourly.empty:
-                return hourly
-            check_quality(hourly, symbol, "1H", as_of=resolve_feed(mode)[1])
-            return self.add_bar_status(hourly, "1H")
+            sources, errors = self.fetch_bars_many(symbols, "15Min", days, mode)
+            results = {}
+            for symbol, source in sources.items():
+                try:
+                    hourly = self.aggregate_session_bars(source, 60)
+                    if not hourly.empty:
+                        check_quality(hourly, symbol, "1H", as_of=resolve_feed(mode)[1])
+                        hourly = self.add_bar_status(hourly, "1H")
+                    results[symbol] = hourly
+                except Exception as error:
+                    errors[symbol] = error
+            return results, errors
 
-        timeframe = self.get_timeframe(
-            timeframe_name
-        )
-
+        timeframe = self.get_timeframe(timeframe_name)
         feed, end = resolve_feed(mode)
-
-        start = (
-            end
-            -
-            timedelta(days=days)
-        )
-
+        start = end - timedelta(days=days)
         adjustment = resolve_adjustment(mode)
-
-        def download(range_start, range_end):
-            return self._download(symbol, timeframe, range_start, range_end, feed, adjustment)
-
         cache = getattr(self, "cache", None)
-        if cache is not None:
-            key = CacheKey(symbol.upper(), timeframe_name, feed.value, adjustment.value)
-            df = cache.get(key, start, end, download)
-        else:
-            df = download(start, end)
 
+        # 1) Which ranges does each symbol need? Group identical range ends.
+        keys = {symbol: CacheKey(symbol, timeframe_name, feed.value, adjustment.value) for symbol in symbols}
+        groups = {}
+        for symbol in symbols:
+            ranges = cache.plan(keys[symbol], start, end) if cache is not None else [(pd.Timestamp(start), pd.Timestamp(end))]
+            for range_start, range_end in ranges:
+                group = groups.setdefault(pd.Timestamp(range_end), {"start": pd.Timestamp(range_start), "symbols": []})
+                group["start"] = min(group["start"], pd.Timestamp(range_start))
+                group["symbols"].append(symbol)
+
+        # 2) One batched download per group.
+        prefetched = {symbol: [] for symbol in symbols}
+        for range_end, group in groups.items():
+            frames = self._download_many(group["symbols"], timeframe, group["start"], range_end, feed, adjustment)
+            for symbol in group["symbols"]:
+                prefetched[symbol].append((group["start"], range_end, frames.get(symbol)))
+
+        # 3) Feed each symbol through the cache from the prefetched data.
+        results, errors = {}, {}
+        for symbol in symbols:
+            def download(range_start, range_end, symbol=symbol):
+                range_start, range_end = pd.Timestamp(range_start), pd.Timestamp(range_end)
+                for have_start, have_end, frame in prefetched[symbol]:
+                    if frame is not None and have_start <= range_start and range_end <= have_end:
+                        return frame[(frame.index >= range_start) & (frame.index < range_end)]
+                log.debug("Unbatched download %s %s %s -> %s", symbol, timeframe_name, range_start, range_end)
+                return self._download_many([symbol], timeframe, range_start, range_end, feed, adjustment)[symbol]
+
+            try:
+                df = cache.get(keys[symbol], start, end, download) if cache is not None else download(start, end)
+                results[symbol] = self._finalize(df, symbol, timeframe_name, start, end, feed, adjustment, mode)
+            except Exception as error:
+                errors[symbol] = error
+                if not isinstance(error, DataQualityError):
+                    log.error("%s %s failed: %s", symbol, timeframe_name, error)
+        return results, errors
+
+    def _finalize(self, df, symbol, timeframe_name, start, end, feed, adjustment, mode):
+        """Session filter, de-duplication, quality check and bar status for one symbol."""
         if df.empty:
             log.warning("No %s bars returned for %s (%s to %s, feed %s)", timeframe_name, symbol, start, end, feed.value)
             return pd.DataFrame()
 
-        # =================================================
-        # RTH FILTER
-        # =================================================
-
         if timeframe_name != "1D":
+            df = self.filter_regular_session(df)
 
-            df = self.filter_regular_session(
-                df
-            )
-
-        # =================================================
-        # REMOVE DUPLICATE TIMESTAMPS
-        # =================================================
-
-        df = df[
-            ~df.index.duplicated(
-                keep="last"
-            )
-        ]
-
-        # =================================================
-        # BAR STATUS
-        # =================================================
+        df = df[~df.index.duplicated(keep="last")]
 
         check_quality(df, symbol, timeframe_name, as_of=end)
 
-        df = self.add_bar_status(
-            df,
-            timeframe_name
-        )
+        df = self.add_bar_status(df, timeframe_name)
 
         log.debug(
             "Fetched %s %s (%s feed, %s, adjustment %s): %d bars %s -> %s (partial last bar: %s)",
@@ -565,7 +594,6 @@ class MultiTimeframeDataEngine:
             df.index[-1] if len(df) else None,
             bool(df["is_partial"].iloc[-1]) if len(df) else None,
         )
-
         return df
 
     # =====================================================
@@ -573,90 +601,50 @@ class MultiTimeframeDataEngine:
     # =====================================================
 
     def _download(self, symbol, timeframe, start, end, feed, adjustment):
-        """One Alpaca request, normalized to a UTC-indexed OHLCV frame."""
+        """One symbol, one range (kept for callers and tests)."""
+        return self._download_many([symbol], timeframe, start, end, feed, adjustment)[symbol.upper()]
 
-        request = StockBarsRequest(
-            symbol_or_symbols=symbol,
-            timeframe=timeframe,
-            start=start,
-            end=end,
-            feed=feed,
-            adjustment=adjustment
-        )
+    def _download_many(self, symbols, timeframe, start, end, feed, adjustment):
+        """Download one range for many symbols in batches; returns a UTC OHLCV frame per symbol."""
+        columns = ["open", "high", "low", "close", "volume", "trade_count", "vwap"]
+        symbols = [symbol.upper() for symbol in symbols]
+        empty = lambda: pd.DataFrame(columns=columns, index=pd.DatetimeIndex([], tz="UTC", name="timestamp"))
+        frames = {symbol: empty() for symbol in symbols}
+        batch_size = CONFIG["requests"]["batch_size"]
 
-        bars = self.client.get_stock_bars(
-            request
-        )
-
-        df = bars.df
-
-        if df.empty:
-            return pd.DataFrame(columns=["open", "high", "low", "close", "volume", "trade_count", "vwap"],
-                                index=pd.DatetimeIndex([], tz="UTC", name="timestamp"))
-
-        # =================================================
-        # NORMALIZE MULTIINDEX
-        # =================================================
-
-        if isinstance(
-            df.index,
-            pd.MultiIndex
-        ):
+        for offset in range(0, len(symbols), batch_size):
+            batch = symbols[offset:offset + batch_size]
+            request = StockBarsRequest(
+                symbol_or_symbols=batch[0] if len(batch) == 1 else batch,
+                timeframe=timeframe,
+                start=start,
+                end=end,
+                feed=feed,
+                adjustment=adjustment
+            )
+            self._throttle()
+            df = self.client.get_stock_bars(request).df
+            self.request_count = getattr(self, "request_count", 0) + 1
+            if df.empty:
+                continue
 
             df = df.reset_index()
+            if "symbol" not in df.columns:
+                df["symbol"] = batch[0]
+            df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
+            for symbol, part in df.groupby("symbol", sort=False):
+                part = part.set_index("timestamp")
+                frames[str(symbol).upper()] = part[[c for c in columns if c in part.columns]].sort_index()
+        return frames
 
-            if "symbol" in df.columns:
-
-                df = df.drop(
-                    columns=["symbol"]
-                )
-
-        else:
-
-            df = df.reset_index()
-
-        # =================================================
-        # TIMESTAMP
-        # =================================================
-
-        if "timestamp" in df.columns:
-
-            df["timestamp"] = pd.to_datetime(
-                df["timestamp"],
-                utc=True
-            )
-
-            df = df.set_index(
-                "timestamp"
-            )
-
-        # =================================================
-        # PREFERRED COLUMNS
-        # =================================================
-
-        preferred_columns = [
-            "open",
-            "high",
-            "low",
-            "close",
-            "volume",
-            "trade_count",
-            "vwap"
-        ]
-
-        existing_columns = [
-            column
-            for column in preferred_columns
-            if column in df.columns
-        ]
-
-        df = df[
-            existing_columns
-        ]
-
-        df = df.sort_index()
-
-        return df
+    def _throttle(self):
+        """Space requests to stay under the configured requests per minute."""
+        interval = 60.0 / CONFIG["requests"]["requests_per_minute"]
+        now = time_module.monotonic()
+        last = getattr(self, "_last_request_at", None)
+        if last is not None and now - last < interval:
+            time_module.sleep(interval - (now - last))
+        self._last_request_at = time_module.monotonic()
 
     # =====================================================
     # BUILD PROFESSIONAL 4H BARS
@@ -990,80 +978,59 @@ class MultiTimeframeDataEngine:
         one_min_days=LOOKBACK_DAYS["1Min"],
         mode="live"
     ):
+        """All six timeframes for one symbol; raises that symbol's error."""
+        data, errors = self.get_all_timeframes_many(
+            [symbol], daily_days, hourly_days, fifteen_min_days, five_min_days, one_min_days, mode
+        )
+        if symbol.upper() in errors:
+            raise errors[symbol.upper()]
+        return data[symbol.upper()]
+
+    def get_all_timeframes_many(
+        self,
+        symbols,
+        daily_days=LOOKBACK_DAYS["1D"],
+        hourly_days=LOOKBACK_DAYS["1H"],
+        fifteen_min_days=LOOKBACK_DAYS["15Min"],
+        five_min_days=LOOKBACK_DAYS["5Min"],
+        one_min_days=LOOKBACK_DAYS["1Min"],
+        mode="live"
+    ):
+        """All six timeframes for many symbols with batched requests.
+
+        One 15Min download per symbol covers 15Min, 1H and 4H (all aligned to
+        09:30). Returns (timeframes by symbol, first error by symbol).
+        """
+        symbols = list(dict.fromkeys(symbol.upper() for symbol in symbols))
+        errors = {}
+
+        daily, failed = self.fetch_bars_many(symbols, "1D", daily_days, mode)
+        errors.update(failed)
+        intraday, failed = self.fetch_bars_many(symbols, "15Min", max(hourly_days, fifteen_min_days), mode)
+        errors.update({k: v for k, v in failed.items() if k not in errors})
+        five, failed = self.fetch_bars_many(symbols, "5Min", five_min_days, mode)
+        errors.update({k: v for k, v in failed.items() if k not in errors})
+        one, failed = self.fetch_bars_many(symbols, "1Min", one_min_days, mode)
+        errors.update({k: v for k, v in failed.items() if k not in errors})
 
         data = {}
-
-        # =================================================
-        # DAILY
-        # =================================================
-
-        data["1D"] = self.fetch_bars(
-            symbol=symbol,
-            timeframe_name="1D",
-            days=daily_days,
-            mode=mode
-        )
-
-        # =================================================
-        # 1H
-        # =================================================
-
-        # One 15Min download covers 15Min, 1H and 4H (all aligned to 09:30).
-        intraday_source = self.fetch_bars(
-            symbol=symbol,
-            timeframe_name="15Min",
-            days=max(hourly_days, fifteen_min_days),
-            mode=mode
-        )
-
-        hourly = self.aggregate_session_bars(intraday_source, 60)
-        if not hourly.empty:
-            hourly = self._last_sessions(hourly, hourly_days)
-            hourly = self.add_bar_status(hourly, "1H")
-        data["1H"] = hourly
-
-        # =================================================
-        # 4H
-        # =================================================
-
-        data["4H"] = (
-            self.build_4h_from_1h(
-                data["1H"]
-            )
-        )
-
-        # =================================================
-        # 15 MIN
-        # =================================================
-
-        data["15Min"] = (
-            self._last_sessions(intraday_source, fifteen_min_days)
-            if not intraday_source.empty else intraday_source
-        )
-
-        # =================================================
-        # 5 MIN
-        # =================================================
-
-        data["5Min"] = self.fetch_bars(
-            symbol=symbol,
-            timeframe_name="5Min",
-            days=five_min_days,
-            mode=mode
-        )
-
-        # =================================================
-        # 1 MIN
-        # =================================================
-
-        data["1Min"] = self.fetch_bars(
-            symbol=symbol,
-            timeframe_name="1Min",
-            days=one_min_days,
-            mode=mode
-        )
-
-        return data
+        for symbol in symbols:
+            if symbol in errors:
+                continue
+            source = intraday[symbol]
+            hourly = self.aggregate_session_bars(source, 60)
+            if not hourly.empty:
+                hourly = self._last_sessions(hourly, hourly_days)
+                hourly = self.add_bar_status(hourly, "1H")
+            data[symbol] = {
+                "1D": daily[symbol],
+                "1H": hourly,
+                "4H": self.build_4h_from_1h(hourly),
+                "15Min": self._last_sessions(source, fifteen_min_days) if not source.empty else source,
+                "5Min": five[symbol],
+                "1Min": one[symbol],
+            }
+        return data, errors
 
 
 # =========================================================

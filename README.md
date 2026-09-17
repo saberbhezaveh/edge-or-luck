@@ -73,6 +73,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/mtf_alignment.py` | Combines timeframes into one bias, confidence and conflict level |
 | `python analysis/entry_risk.py` | Decision: LONG / SHORT / WAIT, with entry, stop and targets |
 | `python analysis/market_regime.py` | Market regime from SPY, QQQ, XLK: BULL / BEAR / SIDEWAYS / HIGH_VOLATILITY |
+| `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan (demo $100k account) |
 | `python analysis/fundamental.py` | SEC-based fundamental score for AAPL |
 | `python analysis/signal_logger.py` | Appends the current AAPL decision to `logs/signals.csv` |
@@ -181,7 +182,8 @@ trading-ai/
 │   ├── market_regime.py       market and sector regime
 │   ├── fundamental.py         SEC XBRL fundamentals
 │   ├── backtester.py          no-look-ahead backtest
-│   └── signal_logger.py       CSV decision log
+│   ├── signal_logger.py       CSV decision log
+│   └── universe_scan.py       many-symbol scan with batched downloads
 ├── core/
 │   ├── config.py              loads config.toml (read-only)
 │   └── logging_setup.py       console + daily UTC log file for every run

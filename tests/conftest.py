@@ -65,3 +65,13 @@ def hourly_bars():
 @pytest.fixture
 def five_min_bars():
     return load_bars("bars_5min_rth.csv")
+
+
+@pytest.fixture(autouse=True)
+def no_request_throttle(request, monkeypatch):
+    """Offline tests never wait between fake requests."""
+    if "network" in request.keywords or request.node.get_closest_marker("throttle"):
+        return
+    from data.multi_timeframe import MultiTimeframeDataEngine
+
+    monkeypatch.setattr(MultiTimeframeDataEngine, "_throttle", lambda self: None)

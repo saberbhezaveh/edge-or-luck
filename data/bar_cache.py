@@ -128,6 +128,23 @@ class BarCache:
         relative = ((new - old).abs() / old.abs().where(old.abs() > 0, 1.0)).max().max()
         return bool(relative > self.tolerance)
 
+    def plan(self, key, start, end):
+        """Ranges get() will download for this request (before any restatement re-download)."""
+        start, end = _utc(start), _utc(end)
+        cached, meta = self.load(key)
+        if cached is None:
+            return [(start, end)]
+        ranges = []
+        coverage_start = _utc(meta["coverage_start"])
+        coverage_end = _utc(meta["coverage_end"])
+        if start < coverage_start:
+            ranges.append((start, coverage_start))
+            coverage_start = start
+        if end - coverage_end > self.refresh_after:
+            refetch_from = max(coverage_start, (cached.index[-1] if len(cached) else coverage_end) - _overlap(key.timeframe))
+            ranges.append((refetch_from, end))
+        return ranges
+
     def get(self, key, start, end, download: Callable):
         """Bars in [start, end), using the cache and calling download(start, end) only as needed."""
         start, end = _utc(start), _utc(end)
