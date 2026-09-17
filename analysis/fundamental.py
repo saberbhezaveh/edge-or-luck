@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import requests
+from dotenv import load_dotenv
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -24,11 +25,22 @@ SEC_TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 SEC_FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 # SEC asks automated clients to identify themselves. Set SEC_USER_AGENT in .env
 # to an identifiable contact string before using this in production.
-SEC_USER_AGENT = os.getenv("SEC_USER_AGENT", "trading-ai research client")
+load_dotenv(PROJECT_ROOT / ".env")
+SEC_USER_AGENT = os.getenv("SEC_USER_AGENT", "").strip()
+
+
+def _sec_headers():
+    """SEC rejects anonymous automated requests; require a name and email."""
+    if "@" not in SEC_USER_AGENT:
+        raise ValueError(
+            "SEC_USER_AGENT is missing or has no email. Add a line like "
+            '`SEC_USER_AGENT="Your Name you@example.com"` to .env.'
+        )
+    return {"User-Agent": SEC_USER_AGENT, "Accept-Encoding": "gzip, deflate"}
 
 
 def _get_json(url):
-    response = requests.get(url, headers={"User-Agent": SEC_USER_AGENT, "Accept-Encoding": "gzip, deflate"}, timeout=30)
+    response = requests.get(url, headers=_sec_headers(), timeout=30)
     response.raise_for_status()
     return response.json()
 

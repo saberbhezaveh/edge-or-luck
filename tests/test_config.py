@@ -38,3 +38,13 @@ def test_override_file(tmp_path):
     path = tmp_path / "alt.toml"
     path.write_text('[entry]\nmin_confirmations = 99\n')
     assert load_config(path)["entry"]["min_confirmations"] == 99
+
+
+def test_sec_user_agent_requires_email(monkeypatch):
+    import analysis.fundamental as fundamental
+
+    monkeypatch.setattr(fundamental, "SEC_USER_AGENT", "no contact")
+    with pytest.raises(ValueError, match="SEC_USER_AGENT"):
+        fundamental._sec_headers()
+    monkeypatch.setattr(fundamental, "SEC_USER_AGENT", "Name name@example.com")
+    assert fundamental._sec_headers()["User-Agent"] == "Name name@example.com"
