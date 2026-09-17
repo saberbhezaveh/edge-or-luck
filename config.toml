@@ -24,6 +24,21 @@ timeframes = ["1D", "4H", "1H", "15Min", "5Min", "1Min"]
 "5Min" = 30
 "1Min" = 10
 
+[calendar]
+# Alpaca's calendar (1970-2029) is the source of truth once cached with
+# `python data/market_calendar.py --refresh`. Without the cache, NYSE rules
+# below are used (holidays, 13:00 early closes, known special closures).
+cache_file = "data/store/market_calendar.csv"
+early_close = "13:00"
+rules_first_year = 2000
+rules_last_year = 2035
+# Unscheduled full-day closures that no rule can predict.
+special_closures = [
+  "2001-09-11", "2001-09-12", "2001-09-13", "2001-09-14",
+  "2004-06-11", "2007-01-02", "2012-10-29", "2012-10-30",
+  "2018-12-05", "2025-01-09",
+]
+
 [alignment]
 # Weight of each timeframe in the final multi-timeframe score.
 timeframe_weights = { "1D" = 0.35, "4H" = 0.25, "1H" = 0.16, "15Min" = 0.11, "5Min" = 0.08, "1Min" = 0.05 }

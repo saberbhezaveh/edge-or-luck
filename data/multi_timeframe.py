@@ -20,6 +20,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from core.config import CONFIG
+from data.market_calendar import get_calendar
 
 log = logging.getLogger("data.multi_timeframe")
 
@@ -55,6 +56,22 @@ FOUR_HOUR_SECOND_END = RTH_END
 
 DATA_FEED = {"iex": DataFeed.IEX, "sip": DataFeed.SIP}[DATA_CONFIG["feed"].lower()]
 LOOKBACK_DAYS = DATA_CONFIG["lookback_days"]
+
+
+def _session_bounds_utc(index):
+    """Per-row (open, close) of the trading session in UTC; NaT on non-trading days."""
+    calendar = get_calendar()
+    eastern_dates = index.tz_convert(EASTERN).date
+    bounds = {}
+    for day in set(eastern_dates):
+        session = calendar.session(day)
+        bounds[day] = (
+            (pd.Timestamp(session.open).tz_convert("UTC"), pd.Timestamp(session.close).tz_convert("UTC"))
+            if session else (pd.NaT, pd.NaT)
+        )
+    opens = pd.DatetimeIndex([bounds[day][0] for day in eastern_dates], tz="UTC")
+    closes = pd.DatetimeIndex([bounds[day][1] for day in eastern_dates], tz="UTC")
+    return opens, closes
 
 
 # =========================================================
@@ -151,14 +168,13 @@ class MultiTimeframeDataEngine:
 
         result = df.copy()
 
-        eastern_index = result.index.tz_convert(
-            EASTERN
-        )
-
+        # Trading days only, from the session open to that day's close
+        # (13:00 ET on early-close days), per the market calendar.
+        opens, closes = _session_bounds_utc(result.index)
         session_mask = (
-            (eastern_index.time >= RTH_START)
+            (result.index >= opens)
             &
-            (eastern_index.time < RTH_END)
+            (result.index < closes)
         )
 
         result = result.loc[session_mask]
@@ -197,16 +213,19 @@ class MultiTimeframeDataEngine:
         current_time = eastern_timestamp.time()
         current_date = eastern_timestamp.date()
 
+        session = get_calendar().session(current_date)
+        if session is None or eastern_timestamp >= session.close:
+            return None
+
         if (
             current_time >= FOUR_HOUR_FIRST_START
             and
             current_time < FOUR_HOUR_FIRST_END
         ):
 
-            end_eastern = datetime.combine(
-                current_date,
-                FOUR_HOUR_FIRST_END,
-                tzinfo=EASTERN
+            end_eastern = min(
+                datetime.combine(current_date, FOUR_HOUR_FIRST_END, tzinfo=EASTERN),
+                session.close,
             )
 
             return end_eastern.astimezone(
@@ -219,10 +238,9 @@ class MultiTimeframeDataEngine:
             current_time < FOUR_HOUR_SECOND_END
         ):
 
-            end_eastern = datetime.combine(
-                current_date,
-                FOUR_HOUR_SECOND_END,
-                tzinfo=EASTERN
+            end_eastern = min(
+                datetime.combine(current_date, FOUR_HOUR_SECOND_END, tzinfo=EASTERN),
+                session.close,
             )
 
             return end_eastern.astimezone(
@@ -267,8 +285,10 @@ class MultiTimeframeDataEngine:
             current_date = now_eastern.date()
             current_time = now_eastern.time()
 
+            today_session = get_calendar().session(current_date)
             market_closed_today = (
-                current_time >= RTH_END
+                today_session is None
+                or now_eastern >= today_session.close
             )
 
             is_today = (
@@ -377,6 +397,12 @@ class MultiTimeframeDataEngine:
                 minutes=duration_minutes
             )
         )
+
+        session = get_calendar().session(
+            pd.Timestamp(last_timestamp).tz_convert(EASTERN).date()
+        )
+        if session is not None:
+            bar_end = min(bar_end, session.close)
 
         if now_utc < bar_end:
 
@@ -646,15 +672,18 @@ class MultiTimeframeDataEngine:
                 _one_second_before(FOUR_HOUR_SECOND_END).strftime("%H:%M:%S")
             )
 
+            session = get_calendar().session(session_date)
+            close_time = session.close.time() if session else FOUR_HOUR_SECOND_END
+
             blocks = [
                 (
                     FOUR_HOUR_FIRST_START.strftime("%H:%M"),
-                    FOUR_HOUR_FIRST_END.strftime("%H:%M"),
+                    min(FOUR_HOUR_FIRST_END, close_time).strftime("%H:%M"),
                     morning
                 ),
                 (
                     FOUR_HOUR_SECOND_START.strftime("%H:%M"),
-                    FOUR_HOUR_SECOND_END.strftime("%H:%M"),
+                    min(FOUR_HOUR_SECOND_END, close_time).strftime("%H:%M"),
                     afternoon
                 )
             ]

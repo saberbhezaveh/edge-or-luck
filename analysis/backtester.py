@@ -21,13 +21,7 @@ from analysis.mtf_technical import analyze_timeframe
 from core.config import CONFIG, project_path
 
 log = logging.getLogger("analysis.backtester")
-from data.multi_timeframe import (
-    EASTERN,
-    FOUR_HOUR_FIRST_END,
-    FOUR_HOUR_FIRST_START,
-    FOUR_HOUR_SECOND_END,
-    MultiTimeframeDataEngine,
-)
+from data.multi_timeframe import EASTERN, MultiTimeframeDataEngine, _session_bounds_utc
 
 
 BACKTEST = CONFIG["backtest"]
@@ -42,17 +36,17 @@ def _completed_slice(dataframe, timeframe, evaluation_time):
         return dataframe[dataframe.index.tz_convert(EASTERN).date < evaluation_date]
 
     if timeframe == "4H":
-        eastern = dataframe.index.tz_convert(EASTERN)
-        anchor = datetime(2000, 1, 3)
-        first_block = datetime.combine(anchor, FOUR_HOUR_FIRST_END) - datetime.combine(anchor, FOUR_HOUR_FIRST_START)
-        second_block = datetime.combine(anchor, FOUR_HOUR_SECOND_END) - datetime.combine(anchor, FOUR_HOUR_FIRST_END)
-        durations = pd.to_timedelta(
-            [first_block if value.time() == FOUR_HOUR_FIRST_START else second_block for value in eastern]
+        # A 4H block ends at 13:30 / 16:00 ET, or earlier on an early-close day.
+        completed_at = pd.DatetimeIndex(
+            [MultiTimeframeDataEngine.get_4h_bar_end(value.to_pydatetime()) for value in dataframe.index]
         )
-        completed_at = dataframe.index + durations
     else:
         durations = {"1H": "1h", "15Min": "15min", "5Min": "5min", "1Min": "1min"}
         completed_at = dataframe.index + pd.Timedelta(durations[timeframe])
+        _, session_closes = _session_bounds_utc(dataframe.index)
+        completed_at = completed_at.where(
+            session_closes.isna() | (completed_at <= session_closes), session_closes
+        )
     return dataframe[completed_at <= evaluation_time]
 
 

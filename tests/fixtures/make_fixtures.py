@@ -7,10 +7,15 @@ not real AAPL data: a steady uptrend for daily bars and RTH-only intraday bars.
 """
 from pathlib import Path
 
+import sys
+
 import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1]))
+
+from data.market_calendar import rules_calendar  # noqa: E402
 
 
 def _ohlcv(index, drift, seed, start=100.0, vol=0.01):
@@ -30,10 +35,13 @@ def _ohlcv(index, drift, seed, start=100.0, vol=0.01):
 
 
 def _rth_index(days, freq):
+    """RTH timestamps on real trading days (holidays skipped, early closes honoured)."""
+    calendar = rules_calendar()
     stamps = []
-    for day in pd.bdate_range("2026-06-01", periods=days):
-        session = pd.date_range(f"{day.date()} 09:30", f"{day.date()} 15:59", freq=freq, tz="America/New_York")
-        stamps.extend(session.tz_convert("UTC"))
+    for day in calendar.trading_days("2026-06-01", "2026-12-31")[:days]:
+        session = calendar.session(day)
+        bars = pd.date_range(session.open, session.close, freq=freq, inclusive="left")
+        stamps.extend(bars.tz_convert("UTC"))
     return pd.DatetimeIndex(stamps)
 
 
