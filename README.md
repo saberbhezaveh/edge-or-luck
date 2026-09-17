@@ -63,6 +63,8 @@ Always run from the project root with the virtual environment active.
 | Command | What it does |
 |---|---|
 | `python scripts/check_alpaca.py` | Checks the Paper account connection (status, cash, equity) |
+| `python data/market_calendar.py` | Upcoming trading sessions, holidays and 13:00 early closes |
+| `python data/market_calendar.py --refresh` | Downloads Alpaca's official calendar to `data/store/` and lists any day where it differs from the built-in NYSE rules |
 | `python data/multi_timeframe.py` | Downloads AAPL bars for 1D, 4H, 1H, 15Min, 5Min, 1Min |
 | `python analysis/mtf_technical.py` | Full technical report for AAPL on every timeframe |
 | `python analysis/mtf_alignment.py` | Combines timeframes into one bias, confidence and conflict level |
@@ -127,7 +129,8 @@ that combines them.
 ```
 trading-ai/
 ├── data/
-│   └── multi_timeframe.py     Alpaca bar download, RTH filter, 4H build
+│   ├── market_calendar.py     trading days, holidays, early closes
+│   └── multi_timeframe.py     Alpaca bar download, session filter, 4H build
 ├── technical/
 │   ├── trend.py               EMA/SMA, slopes, crosses, trend strength
 │   ├── momentum.py            RSI, MACD, Stochastic, Williams %R, ROC, ADX
