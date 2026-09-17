@@ -11,13 +11,11 @@ if str(PROJECT_ROOT) not in sys.path:
 from analysis.mtf_alignment import _clamp, _signed_strength
 from analysis.mtf_technical import analyze_timeframe, safe_float
 from data.multi_timeframe import MultiTimeframeDataEngine
+from core.config import CONFIG
 
 
-REGIME_ASSETS = {
-    "SPY": 0.50,  # Broad U.S. equity market
-    "QQQ": 0.30,  # Nasdaq / growth leadership
-    "XLK": 0.20,  # Technology sector confirmation
-}
+REGIME = CONFIG["regime"]
+REGIME_ASSETS = dict(REGIME["assets"])
 
 
 def build_asset_regime(result):
@@ -27,8 +25,9 @@ def build_asset_regime(result):
     volatility = result["volatility"]
     trend_score = _signed_strength(trend["trend"], trend["trend_strength"])
     momentum_score = _clamp(safe_float(momentum["momentum_score"]))
-    score = _clamp(0.60 * trend_score + 0.40 * momentum_score)
-    bias = "BULLISH" if score >= 25 else "BEARISH" if score <= -25 else "NEUTRAL"
+    score = _clamp(REGIME["trend_weight"] * trend_score + REGIME["momentum_weight"] * momentum_score)
+    threshold = REGIME["asset_bias_threshold"]
+    bias = "BULLISH" if score >= threshold else "BEARISH" if score <= -threshold else "NEUTRAL"
     return {
         "bias": bias,
         "score": round(score, 2),
@@ -48,13 +47,13 @@ def build_market_regime(asset_regimes):
     score = sum(available[symbol]["score"] * REGIME_ASSETS[symbol] for symbol in available) / weight_total
     spy_volatility = available.get("SPY", {}).get("volatility_regime", "NORMAL")
 
-    if spy_volatility in {"HIGH", "EXTREME"}:
+    if spy_volatility in REGIME["high_volatility_states"]:
         market_regime = "HIGH_VOLATILITY"
         trading_posture = "DEFENSIVE"
-    elif score >= 30:
+    elif score >= REGIME["bull_bear_threshold"]:
         market_regime = "BULL"
         trading_posture = "RISK_ON"
-    elif score <= -30:
+    elif score <= -REGIME["bull_bear_threshold"]:
         market_regime = "BEAR"
         trading_posture = "DEFENSIVE"
     else:
@@ -78,7 +77,7 @@ def analyze_market_regime():
     engine = MultiTimeframeDataEngine()
     asset_regimes = {}
     for symbol in REGIME_ASSETS:
-        data = engine.fetch_bars(symbol, "1D", days=500)
+        data = engine.fetch_bars(symbol, "1D", days=REGIME["lookback_days"])
         result = analyze_timeframe(data)
         if result is not None:
             asset_regimes[symbol] = build_asset_regime(result)

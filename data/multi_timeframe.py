@@ -1,4 +1,6 @@
-from datetime import datetime, timedelta, timezone, time
+import sys
+from datetime import date, datetime, timedelta, timezone, time
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import os
@@ -12,6 +14,12 @@ from alpaca.data.requests import StockBarsRequest
 from alpaca.data.timeframe import TimeFrame, TimeFrameUnit
 from alpaca.data.enums import DataFeed
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from core.config import CONFIG
+
 
 # =========================================================
 # CONFIGURATION
@@ -19,16 +27,31 @@ from alpaca.data.enums import DataFeed
 
 load_dotenv()
 
-EASTERN = ZoneInfo("America/New_York")
+SESSION = CONFIG["session"]
+DATA_CONFIG = CONFIG["data"]
 
-RTH_START = time(9, 30)
-RTH_END = time(16, 0)
 
-FOUR_HOUR_FIRST_START = time(9, 30)
-FOUR_HOUR_FIRST_END = time(13, 30)
+def _clock(text):
+    return datetime.strptime(text, "%H:%M").time()
 
-FOUR_HOUR_SECOND_START = time(13, 30)
-FOUR_HOUR_SECOND_END = time(16, 0)
+
+def _one_second_before(value):
+    return (datetime.combine(date.min, value) - timedelta(seconds=1)).time()
+
+
+EASTERN = ZoneInfo(SESSION["timezone"])
+
+RTH_START = _clock(SESSION["rth_start"])
+RTH_END = _clock(SESSION["rth_end"])
+
+FOUR_HOUR_FIRST_START = RTH_START
+FOUR_HOUR_FIRST_END = _clock(SESSION["four_hour_split"])
+
+FOUR_HOUR_SECOND_START = FOUR_HOUR_FIRST_END
+FOUR_HOUR_SECOND_END = RTH_END
+
+DATA_FEED = {"iex": DataFeed.IEX, "sip": DataFeed.SIP}[DATA_CONFIG["feed"].lower()]
+LOOKBACK_DAYS = DATA_CONFIG["lookback_days"]
 
 
 # =========================================================
@@ -412,7 +435,7 @@ class MultiTimeframeDataEngine:
             timeframe=timeframe,
             start=start,
             end=end,
-            feed=DataFeed.IEX
+            feed=DATA_FEED
         )
 
         bars = self.client.get_stock_bars(
@@ -597,8 +620,8 @@ class MultiTimeframeDataEngine:
             # =================================================
 
             morning = day.between_time(
-                "09:30",
-                "13:29:59"
+                FOUR_HOUR_FIRST_START.strftime("%H:%M"),
+                _one_second_before(FOUR_HOUR_FIRST_END).strftime("%H:%M:%S")
             )
 
             # =================================================
@@ -607,19 +630,19 @@ class MultiTimeframeDataEngine:
             # =================================================
 
             afternoon = day.between_time(
-                "13:30",
-                "15:59:59"
+                FOUR_HOUR_SECOND_START.strftime("%H:%M"),
+                _one_second_before(FOUR_HOUR_SECOND_END).strftime("%H:%M:%S")
             )
 
             blocks = [
                 (
-                    "09:30",
-                    "13:30",
+                    FOUR_HOUR_FIRST_START.strftime("%H:%M"),
+                    FOUR_HOUR_FIRST_END.strftime("%H:%M"),
                     morning
                 ),
                 (
-                    "13:30",
-                    "16:00",
+                    FOUR_HOUR_SECOND_START.strftime("%H:%M"),
+                    FOUR_HOUR_SECOND_END.strftime("%H:%M"),
                     afternoon
                 )
             ]
@@ -797,11 +820,11 @@ class MultiTimeframeDataEngine:
     def get_all_timeframes(
         self,
         symbol,
-        daily_days=500,
-        hourly_days=60,
-        fifteen_min_days=30,
-        five_min_days=30,
-        one_min_days=10
+        daily_days=LOOKBACK_DAYS["1D"],
+        hourly_days=LOOKBACK_DAYS["1H"],
+        fifteen_min_days=LOOKBACK_DAYS["15Min"],
+        five_min_days=LOOKBACK_DAYS["5Min"],
+        one_min_days=LOOKBACK_DAYS["1Min"]
     ):
 
         data = {}
@@ -883,10 +906,10 @@ if __name__ == "__main__":
 
     engine = MultiTimeframeDataEngine()
 
-    symbol = "AAPL"
+    symbol = CONFIG["general"]["default_symbol"]
 
     print(f"\nSymbol : {symbol}")
-    print("Feed   : IEX")
+    print(f"Feed   : {DATA_CONFIG['feed'].upper()}")
     print(
         "Session: Regular Trading Hours"
     )
@@ -900,15 +923,15 @@ if __name__ == "__main__":
 
         # Enough daily history for EMA200,
         # volatility and structure.
-        daily_days=500,
+        daily_days=LOOKBACK_DAYS["1D"],
 
         # Enough 1H history for robust indicators.
-        hourly_days=60,
+        hourly_days=LOOKBACK_DAYS["1H"],
 
         # Intraday history.
-        fifteen_min_days=30,
-        five_min_days=30,
-        one_min_days=10
+        fifteen_min_days=LOOKBACK_DAYS["15Min"],
+        five_min_days=LOOKBACK_DAYS["5Min"],
+        one_min_days=LOOKBACK_DAYS["1Min"]
     )
 
     for timeframe, df in data.items():

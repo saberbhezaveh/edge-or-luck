@@ -11,6 +11,9 @@ if str(PROJECT_ROOT) not in sys.path:
 from analysis.mtf_alignment import TIMEFRAMES, build_mtf_alignment
 from analysis.mtf_technical import analyze_timeframe, safe_float
 from data.multi_timeframe import MultiTimeframeDataEngine
+from core.config import CONFIG
+
+ENTRY = CONFIG["entry"]
 
 
 def _positive(value):
@@ -28,7 +31,7 @@ def _execution_confirmation(result, direction):
 
     if direction == "LONG":
         checks = {
-            "momentum": safe_float(momentum["momentum_score"]) >= 30,
+            "momentum": safe_float(momentum["momentum_score"]) >= ENTRY["momentum_confirmation"],
             "above_vwap": bool(vwap["above_VWAP"]),
             "structure": structure["Structure_Trend"] == "BULLISH",
             "breakout": bool(price_action["Breakout"]),
@@ -36,7 +39,7 @@ def _execution_confirmation(result, direction):
         }
     else:
         checks = {
-            "momentum": safe_float(momentum["momentum_score"]) <= -30,
+            "momentum": safe_float(momentum["momentum_score"]) <= -ENTRY["momentum_confirmation"],
             "below_vwap": bool(vwap["below_VWAP"]),
             "structure": structure["Structure_Trend"] == "BEARISH",
             "breakdown": bool(price_action["Breakdown"]),
@@ -55,44 +58,46 @@ def _levels(result, direction):
     if close <= 0 or atr is None:
         return None
 
+    stop_distance = ENTRY["stop_atr_multiple"] * atr
+    target_1_r, target_2_r = ENTRY["target_1_r"], ENTRY["target_2_r"]
     support = _positive(vwap["Support_20"])
     resistance = _positive(vwap["Resistance_20"])
     if direction == "LONG":
         entry = max(close, resistance or close)
-        stop = min(value for value in (support, entry - 1.5 * atr) if value is not None)
+        stop = min(value for value in (support, entry - stop_distance) if value is not None)
         if stop >= entry:
-            stop = entry - 1.5 * atr
+            stop = entry - stop_distance
         risk = entry - stop
         return {
             "entry": round(entry, 2), "stop_loss": round(stop, 2),
-            "target_1": round(entry + risk, 2), "target_2": round(entry + 2 * risk, 2),
-            "risk_per_share": round(risk, 2), "reward_risk_target_2": 2.0,
+            "target_1": round(entry + target_1_r * risk, 2), "target_2": round(entry + target_2_r * risk, 2),
+            "risk_per_share": round(risk, 2), "reward_risk_target_2": float(target_2_r),
         }
 
     entry = min(close, support or close)
-    stop = max(value for value in (resistance, entry + 1.5 * atr) if value is not None)
+    stop = max(value for value in (resistance, entry + stop_distance) if value is not None)
     if stop <= entry:
-        stop = entry + 1.5 * atr
+        stop = entry + stop_distance
     risk = stop - entry
     return {
         "entry": round(entry, 2), "stop_loss": round(stop, 2),
-        "target_1": round(entry - risk, 2), "target_2": round(entry - 2 * risk, 2),
-        "risk_per_share": round(risk, 2), "reward_risk_target_2": 2.0,
+        "target_1": round(entry - target_1_r * risk, 2), "target_2": round(entry - target_2_r * risk, 2),
+        "risk_per_share": round(risk, 2), "reward_risk_target_2": float(target_2_r),
     }
 
 
 def build_entry_risk_plan(results, alignment=None):
     """Return LONG, SHORT or WAIT plus a deterministic paper-trade plan.
 
-    A trade requires: aligned HTF direction, an MTF score of at least 25 in that
+    A trade requires: aligned HTF direction, an MTF score of at least [entry].min_mtf_score in that
     direction, no high conflict/reversal risk, moderate-or-better confidence,
     and at least three execution confirmations across 5Min and 1Min.
     """
     alignment = alignment or build_mtf_alignment(results)
     direction = None
-    if alignment["HTF_Bias"] == "BULLISH" and alignment["MTF_Alignment_Score"] >= 25:
+    if alignment["HTF_Bias"] == "BULLISH" and alignment["MTF_Alignment_Score"] >= ENTRY["min_mtf_score"]:
         direction = "LONG"
-    elif alignment["HTF_Bias"] == "BEARISH" and alignment["MTF_Alignment_Score"] <= -25:
+    elif alignment["HTF_Bias"] == "BEARISH" and alignment["MTF_Alignment_Score"] <= -ENTRY["min_mtf_score"]:
         direction = "SHORT"
 
     reasons = []
@@ -108,17 +113,21 @@ def build_entry_risk_plan(results, alignment=None):
     confirmations = {}
     count = 0
     if direction:
-        for timeframe in ("5Min", "1Min"):
+        for timeframe in ENTRY["execution_timeframes"]:
             result = results.get(timeframe)
             if result is not None:
                 checks, subtotal = _execution_confirmation(result, direction)
                 confirmations[timeframe] = checks
                 count += subtotal
-        if count < 3:
-            reasons.append(f"Only {count}/10 execution confirmations are present; need at least 3.")
+        if count < ENTRY["min_confirmations"]:
+            reasons.append(
+                f"Only {count}/10 execution confirmations are present; "
+                f"need at least {ENTRY['min_confirmations']}."
+            )
 
     action = direction if direction and not reasons else "WAIT"
-    levels = _levels(results["5Min"], direction) if action != "WAIT" and "5Min" in results else None
+    level_timeframe = ENTRY["level_timeframe"]
+    levels = _levels(results[level_timeframe], direction) if action != "WAIT" and level_timeframe in results else None
     return {
         "action": action,
         "candidate_direction": direction or "NONE",
@@ -130,7 +139,7 @@ def build_entry_risk_plan(results, alignment=None):
     }
 
 
-def analyze_symbol(symbol="AAPL"):
+def analyze_symbol(symbol=CONFIG["general"]["default_symbol"]):
     """Fetch, analyze, align, and build a non-executing trade plan."""
     data = MultiTimeframeDataEngine().get_all_timeframes(symbol=symbol)
     results = {name: analyze_timeframe(data[name]) for name in TIMEFRAMES if not data[name].empty}
@@ -163,7 +172,8 @@ def print_plan(symbol, plan):
 
 
 def main():
-    print_plan("AAPL", analyze_symbol("AAPL"))
+    symbol = CONFIG["general"]["default_symbol"]
+    print_plan(symbol, analyze_symbol(symbol))
 
 
 if __name__ == "__main__":

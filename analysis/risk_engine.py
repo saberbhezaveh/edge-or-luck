@@ -11,15 +11,20 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from analysis.entry_risk import analyze_symbol
 from analysis.market_regime import analyze_market_regime
+from core.config import CONFIG
 
 
 DEFAULT_RISK_LIMITS = {
-    "risk_per_trade_pct": 0.005,       # 0.5% of equity
-    "max_daily_loss_pct": 0.02,        # 2% of equity
-    "max_position_pct": 0.10,          # 10% of equity per symbol
-    "max_portfolio_exposure_pct": 0.50, # 50% gross exposure
-    "max_sector_exposure_pct": 0.25,   # 25% gross exposure per sector
+    key: CONFIG["risk"][key]
+    for key in (
+        "risk_per_trade_pct",
+        "max_daily_loss_pct",
+        "max_position_pct",
+        "max_portfolio_exposure_pct",
+        "max_sector_exposure_pct",
+    )
 }
+SIZE = CONFIG["risk"]["regime_size_multiplier"]
 
 
 def _position_value(position):
@@ -33,15 +38,15 @@ def _market_multiplier(action, market_context, sector):
     regime = market_context["market_regime"]
     technology_bias = market_context.get("technology_sector_bias", "UNKNOWN")
     if regime == "HIGH_VOLATILITY":
-        return 0.25, "High market volatility: position size reduced to 25%."
+        return SIZE["high_volatility"], f"High market volatility: position size reduced to {SIZE['high_volatility']:.0%}."
     if action == "LONG" and regime == "BEAR":
         if sector == "Technology" and technology_bias == "BEARISH":
-            return 0.25, "Bear market and bearish technology sector: LONG size reduced to 25%."
-        return 0.50, "Bear market: LONG size reduced to 50%."
+            return SIZE["bear_long_bearish_tech"], f"Bear market and bearish technology sector: LONG size reduced to {SIZE['bear_long_bearish_tech']:.0%}."
+        return SIZE["bear_long"], f"Bear market: LONG size reduced to {SIZE['bear_long']:.0%}."
     if action == "SHORT" and regime == "BULL":
-        return 0.50, "Bull market: SHORT size reduced to 50%."
+        return SIZE["bull_short"], f"Bull market: SHORT size reduced to {SIZE['bull_short']:.0%}."
     if regime == "SIDEWAYS":
-        return 0.75, "Sideways market: position size reduced to 75%."
+        return SIZE["sideways"], f"Sideways market: position size reduced to {SIZE['sideways']:.0%}."
     return 1.0, "Market regime supports normal position sizing."
 
 
@@ -106,15 +111,16 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
 
 def main():
     # Demonstration only; replace this with live paper-account values later.
-    account = {"equity": 100_000, "daily_realized_pnl": 0}
-    symbol = "AAPL"
+    demo = CONFIG["risk"]["demo"]
+    account = {"equity": demo["equity"], "daily_realized_pnl": 0}
+    symbol = CONFIG["general"]["default_symbol"]
     market_context = analyze_market_regime()
     decision = evaluate_trade(
-        analyze_symbol(symbol), symbol, account, sector="Technology",
+        analyze_symbol(symbol), symbol, account, sector=demo["sector"],
         market_context=market_context,
     )
     print("=" * 70)
-    print(f"RISK ENGINE | {symbol} | DEMO $100,000 PAPER ACCOUNT")
+    print(f"RISK ENGINE | {symbol} | DEMO ${demo['equity']:,.0f} PAPER ACCOUNT")
     print("=" * 70)
     print(f"Approved          : {decision['approved']}")
     print(f"Allowed Shares    : {decision['shares']}")

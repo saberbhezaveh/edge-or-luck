@@ -12,9 +12,10 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from analysis.entry_risk import analyze_symbol
+from core.config import CONFIG, project_path
 
 
-DEFAULT_LOG_PATH = PROJECT_ROOT / "logs" / "signals.csv"
+DEFAULT_LOG_PATH = project_path(CONFIG["logging"]["signal_log"])
 
 FIELDNAMES = (
     "logged_at_utc",
@@ -93,7 +94,7 @@ def log_signal(symbol, plan, log_path=DEFAULT_LOG_PATH):
 
 
 def main():
-    symbol = "AAPL"
+    symbol = CONFIG["general"]["default_symbol"]
     plan = analyze_symbol(symbol)
     log_path = log_signal(symbol, plan)
     print(f"Signal logged: {log_path}")

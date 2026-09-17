@@ -12,6 +12,9 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from data.multi_timeframe import MultiTimeframeDataEngine
+from core.config import CONFIG
+
+FUND = CONFIG["fundamental"]
 
 
 SEC_TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
@@ -97,17 +100,20 @@ def build_fundamental_analysis(symbol, facts, latest_price):
 
     score = 0
     if revenue_growth is not None:
-        score += 25 if revenue_growth >= 10 else 10 if revenue_growth > 0 else -20
+        points = FUND["points_revenue"]
+        score += points["strong"] if revenue_growth >= FUND["revenue_growth_strong_pct"] else points["positive"] if revenue_growth > 0 else points["negative"]
     if income_current is not None:
-        score += 20 if income_current > 0 else -25
+        score += FUND["points_net_income"]["profit"] if income_current > 0 else FUND["points_net_income"]["loss"]
     if income_growth is not None:
-        score += 15 if income_growth > 0 else -15
+        score += FUND["points_income_growth"]["positive"] if income_growth > 0 else FUND["points_income_growth"]["negative"]
     if debt_to_equity is not None:
-        score += 15 if debt_to_equity < 1 else 5 if debt_to_equity < 2 else -15
+        points, limits = FUND["points_debt"], FUND["debt_to_equity"]
+        score += points["low"] if debt_to_equity < limits["low"] else points["medium"] if debt_to_equity < limits["medium"] else points["high"]
     if pe_ratio is not None:
-        score += 15 if pe_ratio < 35 else 5 if pe_ratio < 60 else -10
+        points, limits = FUND["points_pe"], FUND["pe"]
+        score += points["cheap"] if pe_ratio < limits["cheap"] else points["fair"] if pe_ratio < limits["fair"] else points["expensive"]
     score = max(-100, min(100, score))
-    bias = "BULLISH" if score >= 30 else "BEARISH" if score <= -30 else "NEUTRAL"
+    bias = "BULLISH" if score >= FUND["bias_threshold"] else "BEARISH" if score <= -FUND["bias_threshold"] else "NEUTRAL"
 
     cik = get_cik(symbol)
     source_url = SEC_FACTS_URL.format(cik=cik)
@@ -126,11 +132,11 @@ def build_fundamental_analysis(symbol, facts, latest_price):
     }
 
 
-def analyze_fundamentals(symbol="AAPL"):
+def analyze_fundamentals(symbol=CONFIG["general"]["default_symbol"]):
     """Fetch official SEC facts and current Alpaca close, then score fundamentals."""
     cik = get_cik(symbol)
     facts = _get_json(SEC_FACTS_URL.format(cik=cik))
-    bars = MultiTimeframeDataEngine().fetch_bars(symbol, "1D", days=10)
+    bars = MultiTimeframeDataEngine().fetch_bars(symbol, "1D", days=FUND["price_lookback_days"])
     if bars.empty:
         raise ValueError(f"No current daily price data available for {symbol}.")
     return build_fundamental_analysis(symbol, facts, float(bars["close"].iloc[-1]))
@@ -152,7 +158,7 @@ def print_fundamentals(analysis):
 
 
 def main():
-    print_fundamentals(analyze_fundamentals("AAPL"))
+    print_fundamentals(analyze_fundamentals(CONFIG["general"]["default_symbol"]))
 
 
 if __name__ == "__main__":

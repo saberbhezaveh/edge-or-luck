@@ -15,14 +15,15 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from analysis.mtf_technical import analyze_timeframe, safe_float
 from data.multi_timeframe import MultiTimeframeDataEngine
+from core.config import CONFIG
 
 
-TIMEFRAMES = ("1D", "4H", "1H", "15Min", "5Min", "1Min")
+ALIGN = CONFIG["alignment"]
+TIMEFRAMES = tuple(CONFIG["data"]["timeframes"])
 
 # Strategic timeframes dominate; 1Min supplies execution context only.
 TIMEFRAME_WEIGHTS = {
-    "1D": 0.35, "4H": 0.25, "1H": 0.16,
-    "15Min": 0.11, "5Min": 0.08, "1Min": 0.05,
+    **ALIGN["timeframe_weights"],
 }
 
 
@@ -65,11 +66,12 @@ def build_timeframe_bias(result):
     vwap_score = _clamp(safe_float(vwap_support["vwap_level_score"]))
     structure_score = _clamp(safe_float(structure["Structure_Score"]))
     bias_score = _clamp(
-        0.40 * trend_score + 0.25 * momentum_score
-        + 0.20 * vwap_score + 0.15 * structure_score
+        ALIGN["bias_weights"]["trend"] * trend_score + ALIGN["bias_weights"]["momentum"] * momentum_score
+        + ALIGN["bias_weights"]["vwap_level"] * vwap_score + ALIGN["bias_weights"]["structure"] * structure_score
     )
 
-    bias = "BULLISH" if bias_score >= 25 else "BEARISH" if bias_score <= -25 else "NEUTRAL"
+    threshold = ALIGN["bias_threshold"]
+    bias = "BULLISH" if bias_score >= threshold else "BEARISH" if bias_score <= -threshold else "NEUTRAL"
     volume_confirmation = min(1.0, abs(safe_float(volume["volume_score"])) / 100.0)
     return {
         "bias": bias,
@@ -89,17 +91,18 @@ def _group_bias(timeframe_biases, timeframes):
         return 0.0, "NEUTRAL"
     total_weight = sum(TIMEFRAME_WEIGHTS[name] for name in names)
     score = sum(timeframe_biases[name]["bias_score"] * TIMEFRAME_WEIGHTS[name] for name in names) / total_weight
-    label = "BULLISH" if score >= 25 else "BEARISH" if score <= -25 else "NEUTRAL"
+    threshold = ALIGN["bias_threshold"]
+    label = "BULLISH" if score >= threshold else "BEARISH" if score <= -threshold else "NEUTRAL"
     return round(score, 2), label
 
 
 def _alignment_label(score, agreement):
-    if abs(score) < 15:
+    if abs(score) < ALIGN["neutral_score"]:
         return "MIXED / NEUTRAL"
     direction = "BULLISH" if score > 0 else "BEARISH"
-    if agreement >= 0.85:
+    if agreement >= ALIGN["strong_agreement"]:
         return f"STRONG {direction} ALIGNMENT"
-    if agreement >= 0.65:
+    if agreement >= ALIGN["moderate_agreement"]:
         return f"MODERATE {direction} ALIGNMENT"
     return f"WEAK {direction} ALIGNMENT"
 
@@ -118,24 +121,25 @@ def build_mtf_alignment(results):
         value["bias_score"] * TIMEFRAME_WEIGHTS[name]
         for name, value in timeframe_biases.items()
     ) / used_weight)
-    htf_score, htf_bias = _group_bias(timeframe_biases, ("1D", "4H"))
-    intermediate_score, intermediate_bias = _group_bias(timeframe_biases, ("1H", "15Min"))
-    execution_score, execution_bias = _group_bias(timeframe_biases, ("5Min", "1Min"))
+    htf_score, htf_bias = _group_bias(timeframe_biases, ALIGN["htf_group"])
+    intermediate_score, intermediate_bias = _group_bias(timeframe_biases, ALIGN["intermediate_group"])
+    execution_score, execution_bias = _group_bias(timeframe_biases, ALIGN["execution_group"])
 
     dominant_sign = 1 if score > 0 else -1 if score < 0 else 0
     agreement = sum(
         TIMEFRAME_WEIGHTS[name] for name, value in timeframe_biases.items()
-        if dominant_sign and value["bias_score"] * dominant_sign >= 15
+        if dominant_sign and value["bias_score"] * dominant_sign >= ALIGN["agreement_min_score"]
     ) / used_weight if dominant_sign else 0.0
     conflict_ratio = sum(
         TIMEFRAME_WEIGHTS[name] for name, value in timeframe_biases.items()
-        if dominant_sign and value["bias_score"] * dominant_sign <= -15
+        if dominant_sign and value["bias_score"] * dominant_sign <= -ALIGN["agreement_min_score"]
     ) / used_weight if dominant_sign else 0.0
-    conflict_level = "HIGH" if conflict_ratio >= 0.35 else "MODERATE" if conflict_ratio >= 0.15 else "LOW"
+    conflict_level = "HIGH" if conflict_ratio >= ALIGN["high_conflict_ratio"] else "MODERATE" if conflict_ratio >= ALIGN["moderate_conflict_ratio"] else "LOW"
 
-    htf_sign = 1 if htf_score >= 25 else -1 if htf_score <= -25 else 0
-    intermediate_sign = 1 if intermediate_score >= 25 else -1 if intermediate_score <= -25 else 0
-    execution_sign = 1 if execution_score >= 25 else -1 if execution_score <= -25 else 0
+    threshold = ALIGN["bias_threshold"]
+    htf_sign = 1 if htf_score >= threshold else -1 if htf_score <= -threshold else 0
+    intermediate_sign = 1 if intermediate_score >= threshold else -1 if intermediate_score <= -threshold else 0
+    execution_sign = 1 if execution_score >= threshold else -1 if execution_score <= -threshold else 0
     if htf_sign and intermediate_sign == -htf_sign:
         pullback_risk, reversal_risk = "HIGH", "HIGH"
     elif htf_sign and execution_sign == -htf_sign:
@@ -149,8 +153,13 @@ def build_mtf_alignment(results):
         value["volume_confirmation"] * TIMEFRAME_WEIGHTS[name]
         for name, value in timeframe_biases.items()
     ) / used_weight
-    confidence_score = _clamp(abs(score) * 0.55 + agreement * 35 + volume_confirmation * 10, 0, 100)
-    confidence = "HIGH" if confidence_score >= 75 else "MODERATE" if confidence_score >= 50 else "LOW"
+    confidence_score = _clamp(
+        abs(score) * ALIGN["confidence_score_weight"]
+        + agreement * ALIGN["confidence_agreement_weight"]
+        + volume_confirmation * ALIGN["confidence_volume_weight"],
+        0, 100,
+    )
+    confidence = "HIGH" if confidence_score >= ALIGN["high_confidence"] else "MODERATE" if confidence_score >= ALIGN["moderate_confidence"] else "LOW"
 
     return {
         "timeframes": timeframe_biases,
@@ -167,7 +176,7 @@ def build_mtf_alignment(results):
     }
 
 
-def analyze_symbol(symbol="AAPL"):
+def analyze_symbol(symbol=CONFIG["general"]["default_symbol"]):
     """Fetch, analyze, and align all configured timeframes for one symbol."""
     data = MultiTimeframeDataEngine().get_all_timeframes(symbol=symbol)
     results = {name: analyze_timeframe(data[name]) for name in TIMEFRAMES if not data[name].empty}
@@ -200,7 +209,8 @@ def print_alignment(symbol, alignment):
 
 
 def main():
-    print_alignment("AAPL", analyze_symbol("AAPL"))
+    symbol = CONFIG["general"]["default_symbol"]
+    print_alignment(symbol, analyze_symbol(symbol))
 
 
 if __name__ == "__main__":

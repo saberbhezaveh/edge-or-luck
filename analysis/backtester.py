@@ -17,11 +17,19 @@ if str(PROJECT_ROOT) not in sys.path:
 from analysis.entry_risk import build_entry_risk_plan
 from analysis.mtf_alignment import TIMEFRAMES, build_mtf_alignment
 from analysis.mtf_technical import analyze_timeframe
-from data.multi_timeframe import EASTERN, MultiTimeframeDataEngine
+from core.config import CONFIG, project_path
+from data.multi_timeframe import (
+    EASTERN,
+    FOUR_HOUR_FIRST_END,
+    FOUR_HOUR_FIRST_START,
+    FOUR_HOUR_SECOND_END,
+    MultiTimeframeDataEngine,
+)
 
 
-DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "logs" / "backtests"
-MAX_LOOKBACK_DAYS = 10  # Limited by the currently configured 1Min data history.
+BACKTEST = CONFIG["backtest"]
+DEFAULT_OUTPUT_DIR = project_path(BACKTEST["output_dir"])
+MAX_LOOKBACK_DAYS = BACKTEST["max_lookback_days"]  # Limited by the configured 1Min data history.
 
 
 def _completed_slice(dataframe, timeframe, evaluation_time):
@@ -32,8 +40,11 @@ def _completed_slice(dataframe, timeframe, evaluation_time):
 
     if timeframe == "4H":
         eastern = dataframe.index.tz_convert(EASTERN)
+        anchor = datetime(2000, 1, 3)
+        first_block = datetime.combine(anchor, FOUR_HOUR_FIRST_END) - datetime.combine(anchor, FOUR_HOUR_FIRST_START)
+        second_block = datetime.combine(anchor, FOUR_HOUR_SECOND_END) - datetime.combine(anchor, FOUR_HOUR_FIRST_END)
         durations = pd.to_timedelta(
-            ["4h" if value.time().hour == 9 and value.time().minute == 30 else "2h30min" for value in eastern]
+            [first_block if value.time() == FOUR_HOUR_FIRST_START else second_block for value in eastern]
         )
         completed_at = dataframe.index + durations
     else:
@@ -61,9 +72,9 @@ def simulate_trade(
     entry_index,
     direction,
     risk_plan,
-    max_holding_bars=24,
-    slippage_bps=1.0,
-    commission_per_share=0.005,
+    max_holding_bars=BACKTEST["max_holding_bars"],
+    slippage_bps=BACKTEST["slippage_bps"],
+    commission_per_share=BACKTEST["commission_per_share"],
 ):
     """Simulate one filled trade. Stop wins ties to avoid optimistic results."""
     entry = risk_plan["entry"]
@@ -142,12 +153,12 @@ def _trade_metrics(trades):
 
 
 def run_backtest(
-    symbol="AAPL",
+    symbol=CONFIG["general"]["default_symbol"],
     lookback_days=MAX_LOOKBACK_DAYS,
-    evaluation_stride=3,
-    max_holding_bars=24,
-    slippage_bps=1.0,
-    commission_per_share=0.005,
+    evaluation_stride=BACKTEST["evaluation_stride"],
+    max_holding_bars=BACKTEST["max_holding_bars"],
+    slippage_bps=BACKTEST["slippage_bps"],
+    commission_per_share=BACKTEST["commission_per_share"],
 ):
     """Backtest the current rules on recent 5Min bars, sampled every 15 minutes."""
     data = MultiTimeframeDataEngine().get_all_timeframes(symbol=symbol)
@@ -226,7 +237,7 @@ def print_report(report, csv_path):
 
 
 def main():
-    report = run_backtest("AAPL")
+    report = run_backtest(CONFIG["general"]["default_symbol"])
     csv_path = save_backtest(report)
     print_report(report, csv_path)
 

@@ -16,6 +16,7 @@ if str(PROJECT_ROOT) not in sys.path:
 # IMPORTS
 # =========================================================
 
+from core.config import CONFIG
 from data.multi_timeframe import MultiTimeframeDataEngine
 
 from technical.trend import (
@@ -58,16 +59,9 @@ from technical.market_structure import (
 # CONFIGURATION
 # =========================================================
 
-SYMBOL = "AAPL"
+SYMBOL = CONFIG["general"]["default_symbol"]
 
-TIMEFRAMES = [
-    "1D",
-    "4H",
-    "1H",
-    "15Min",
-    "5Min",
-    "1Min"
-]
+TIMEFRAMES = list(CONFIG["data"]["timeframes"])
 
 
 # =========================================================
@@ -680,7 +674,7 @@ def main():
 
     print(f"Symbol: {SYMBOL}")
 
-    print("Feed  : IEX")
+    print(f"Feed  : {CONFIG['data']['feed'].upper()}")
 
     print(
         "Session: Regular Trading Hours "
@@ -705,15 +699,15 @@ def main():
         symbol=SYMBOL,
 
         # Daily history
-        daily_days=500,
+        daily_days=CONFIG["data"]["lookback_days"]["1D"],
 
         # 1H history
-        hourly_days=60,
+        hourly_days=CONFIG["data"]["lookback_days"]["1H"],
 
         # Intraday history
-        fifteen_min_days=30,
-        five_min_days=30,
-        one_min_days=10
+        fifteen_min_days=CONFIG["data"]["lookback_days"]["15Min"],
+        five_min_days=CONFIG["data"]["lookback_days"]["5Min"],
+        one_min_days=CONFIG["data"]["lookback_days"]["1Min"]
     )
 
     # -----------------------------------------------------

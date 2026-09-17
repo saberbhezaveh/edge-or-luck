@@ -40,6 +40,22 @@ Fill in `.env`:
 
 `.env` is ignored by git. Never commit keys.
 
+## Configuration
+
+All tunable numbers live in **`config.toml`**: default symbol, trading session,
+data feed and lookbacks, timeframe and engine weights, alignment and entry
+thresholds, risk limits, regime rules, fundamental scoring and backtest costs.
+Change behaviour there, not in the code. It is loaded once by `core/config.py`
+(read-only). To try another file without touching the main one:
+
+```bash
+TRADING_AI_CONFIG=experiments/tight_risk.toml python analysis/risk_engine.py
+```
+
+Indicator internals inside `technical/*.py` (periods and point scores) are
+still in code; they move to the config when those engines are reworked
+(plan phase 2).
+
 ## Run it
 
 Always run from the project root with the virtual environment active.
@@ -57,7 +73,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/signal_logger.py` | Appends the current AAPL decision to `logs/signals.csv` |
 | `python analysis/backtester.py` | Backtests the entry rules on recent 5Min data; CSV in `logs/backtests/` |
 
-The symbol is currently `AAPL` in each script's `main()`.
+The symbol comes from `default_symbol` in `config.toml` (currently `AAPL`).
 
 ## How it fits together
 
@@ -101,10 +117,13 @@ trading-ai/
 │   ├── fundamental.py         SEC XBRL fundamentals
 │   ├── backtester.py          no-look-ahead backtest
 │   └── signal_logger.py       CSV decision log
+├── core/
+│   └── config.py              loads config.toml (read-only)
 ├── logs/                      runtime output (git-ignored)
 ├── test_alpaca.py             account connection check
 ├── get_price.py               latest-price example (legacy)
 ├── technical_analysis.py      old single-timeframe report (legacy)
+├── config.toml                all tunable settings
 ├── requirements.txt           direct dependencies, pinned
 ├── requirements-lock.txt      full pinned environment
 └── .env.example               template for secrets
