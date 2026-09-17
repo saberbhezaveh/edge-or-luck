@@ -1,3 +1,11 @@
+"""LEGACY: first single-timeframe (daily) AAPL report. Superseded by analysis/mtf_technical.py; kept for reference only."""
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 import os
 from datetime import datetime, timedelta, timezone
 
@@ -5,7 +13,7 @@ from dotenv import load_dotenv
 
 from core.logging_setup import setup_logging
 
-log = setup_logging("technical_analysis")
+log = setup_logging("legacy.technical_analysis")
 
 from alpaca.data.historical import StockHistoricalDataClient
 from alpaca.data.requests import StockBarsRequest

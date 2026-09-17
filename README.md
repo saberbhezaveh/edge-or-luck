@@ -62,7 +62,7 @@ Always run from the project root with the virtual environment active.
 
 | Command | What it does |
 |---|---|
-| `python test_alpaca.py` | Checks the Paper account connection (status, cash, equity) |
+| `python scripts/check_alpaca.py` | Checks the Paper account connection (status, cash, equity) |
 | `python data/multi_timeframe.py` | Downloads AAPL bars for 1D, 4H, 1H, 15Min, 5Min, 1Min |
 | `python analysis/mtf_technical.py` | Full technical report for AAPL on every timeframe |
 | `python analysis/mtf_alignment.py` | Combines timeframes into one bias, confidence and conflict level |
@@ -150,9 +150,9 @@ trading-ai/
 │   └── logging_setup.py       console + daily UTC log file for every run
 ├── tests/                     pytest suite and offline fixtures
 ├── logs/                      runtime output (git-ignored)
-├── test_alpaca.py             account connection check
-├── get_price.py               latest-price example (legacy)
-├── technical_analysis.py      old single-timeframe report (legacy)
+├── scripts/
+│   ├── check_alpaca.py        account connection check
+│   └── legacy/                old first scripts, reference only (not maintained)
 ├── config.toml                all tunable settings
 ├── pytest.ini                 test settings
 ├── requirements-dev.txt       test tools, pinned
