@@ -100,6 +100,15 @@ Bars are adjusted for corporate actions: `split` for live analysis, `all`
 (splits and dividends) for history. Alpaca's default is raw; see
 [`docs/price-adjustment-decision.md`](docs/price-adjustment-decision.md).
 
+## Local data cache
+
+Downloaded bars are kept in `data/store/bars/` (Parquet, git-ignored), one file
+per symbol, timeframe, feed and adjustment. The next run downloads only bars
+that are new since then; a repeat within 60 seconds makes no request at all.
+If cached prices changed (a split or dividend restated history), that series is
+downloaded again in full. Settings: `[cache]` in `config.toml`. Deleting the
+folder is always safe.
+
 ## Logs
 
 Every run writes to `logs/trading-ai_<UTC date>.log` (git-ignored). Each line

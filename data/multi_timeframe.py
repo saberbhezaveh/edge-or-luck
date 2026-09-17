@@ -20,6 +20,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from core.config import CONFIG
+from data.bar_cache import BarCache, CacheKey
 from data.market_calendar import get_calendar
 
 log = logging.getLogger("data.multi_timeframe")
@@ -145,7 +146,7 @@ class MultiTimeframeDataEngine:
         - Daily bars become complete after 16:00 ET.
     """
 
-    def __init__(self):
+    def __init__(self, cache=None):
 
         api_key = os.getenv("ALPACA_API_KEY")
         secret_key = os.getenv("ALPACA_SECRET_KEY")
@@ -159,6 +160,10 @@ class MultiTimeframeDataEngine:
         self.client = StockHistoricalDataClient(
             api_key,
             secret_key
+        )
+
+        self.cache = cache if cache is not None else (
+            BarCache() if CONFIG["cache"]["enabled"] else None
         )
 
     # =====================================================
@@ -495,13 +500,75 @@ class MultiTimeframeDataEngine:
             timedelta(days=days)
         )
 
+        adjustment = resolve_adjustment(mode)
+
+        def download(range_start, range_end):
+            return self._download(symbol, timeframe, range_start, range_end, feed, adjustment)
+
+        cache = getattr(self, "cache", None)
+        if cache is not None:
+            key = CacheKey(symbol.upper(), timeframe_name, feed.value, adjustment.value)
+            df = cache.get(key, start, end, download)
+        else:
+            df = download(start, end)
+
+        if df.empty:
+            log.warning("No %s bars returned for %s (%s to %s, feed %s)", timeframe_name, symbol, start, end, feed.value)
+            return pd.DataFrame()
+
+        # =================================================
+        # RTH FILTER
+        # =================================================
+
+        if timeframe_name != "1D":
+
+            df = self.filter_regular_session(
+                df
+            )
+
+        # =================================================
+        # REMOVE DUPLICATE TIMESTAMPS
+        # =================================================
+
+        df = df[
+            ~df.index.duplicated(
+                keep="last"
+            )
+        ]
+
+        # =================================================
+        # BAR STATUS
+        # =================================================
+
+        df = self.add_bar_status(
+            df,
+            timeframe_name
+        )
+
+        log.debug(
+            "Fetched %s %s (%s feed, %s, adjustment %s): %d bars %s -> %s (partial last bar: %s)",
+            symbol, timeframe_name, feed.value, mode, adjustment.value, len(df),
+            df.index[0] if len(df) else None,
+            df.index[-1] if len(df) else None,
+            bool(df["is_partial"].iloc[-1]) if len(df) else None,
+        )
+
+        return df
+
+    # =====================================================
+    # DOWNLOAD ONE RANGE FROM ALPACA
+    # =====================================================
+
+    def _download(self, symbol, timeframe, start, end, feed, adjustment):
+        """One Alpaca request, normalized to a UTC-indexed OHLCV frame."""
+
         request = StockBarsRequest(
             symbol_or_symbols=symbol,
             timeframe=timeframe,
             start=start,
             end=end,
             feed=feed,
-            adjustment=resolve_adjustment(mode)
+            adjustment=adjustment
         )
 
         bars = self.client.get_stock_bars(
@@ -511,8 +578,8 @@ class MultiTimeframeDataEngine:
         df = bars.df
 
         if df.empty:
-            log.warning("No %s bars returned for %s (%s to %s, feed %s)", timeframe_name, symbol, start, end, feed.value)
-            return pd.DataFrame()
+            return pd.DataFrame(columns=["open", "high", "low", "close", "volume", "trade_count", "vwap"],
+                                index=pd.DatetimeIndex([], tz="UTC", name="timestamp"))
 
         # =================================================
         # NORMALIZE MULTIINDEX
@@ -575,43 +642,6 @@ class MultiTimeframeDataEngine:
         ]
 
         df = df.sort_index()
-
-        # =================================================
-        # RTH FILTER
-        # =================================================
-
-        if timeframe_name != "1D":
-
-            df = self.filter_regular_session(
-                df
-            )
-
-        # =================================================
-        # REMOVE DUPLICATE TIMESTAMPS
-        # =================================================
-
-        df = df[
-            ~df.index.duplicated(
-                keep="last"
-            )
-        ]
-
-        # =================================================
-        # BAR STATUS
-        # =================================================
-
-        df = self.add_bar_status(
-            df,
-            timeframe_name
-        )
-
-        log.debug(
-            "Fetched %s %s (%s feed, %s, adjustment %s): %d bars %s -> %s (partial last bar: %s)",
-            symbol, timeframe_name, feed.value, mode, resolve_adjustment(mode).value, len(df),
-            df.index[0] if len(df) else None,
-            df.index[-1] if len(df) else None,
-            bool(df["is_partial"].iloc[-1]) if len(df) else None,
-        )
 
         return df
 

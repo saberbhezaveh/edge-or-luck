@@ -48,6 +48,12 @@ special_closures = [
   "2018-12-05", "2025-01-09",
 ]
 
+[cache]
+enabled = true
+dir = "data/store/bars"             # git-ignored; safe to delete (it will be rebuilt)
+refresh_after_seconds = 60          # a repeat request within this many seconds makes no API call
+price_tolerance = 0.00005           # overlap price change above this (0.005%) = history restated -> re-download
+
 [alignment]
 # Weight of each timeframe in the final multi-timeframe score.
 timeframe_weights = { "1D" = 0.35, "4H" = 0.25, "1H" = 0.16, "15Min" = 0.11, "5Min" = 0.08, "1Min" = 0.05 }
