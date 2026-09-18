@@ -1,6 +1,11 @@
 import pandas as pd
 import numpy as np
 
+from core.config import CONFIG
+from technical.true_range import average_true_range, wilder_average
+
+MOMENTUM = CONFIG["momentum"]
+
 
 def calculate_momentum_indicators(df):
     """
@@ -149,22 +154,9 @@ def calculate_momentum_indicators(df):
 
     high = df["high"]
     low = df["low"]
-    close = df["close"]
 
     prev_high = high.shift(1)
     prev_low = low.shift(1)
-    prev_close = close.shift(1)
-
-    # True Range
-
-    tr1 = high - low
-    tr2 = (high - prev_close).abs()
-    tr3 = (low - prev_close).abs()
-
-    true_range = pd.concat(
-        [tr1, tr2, tr3],
-        axis=1
-    ).max(axis=1)
 
     # Directional Movement
 
@@ -189,24 +181,14 @@ def calculate_momentum_indicators(df):
         index=df.index
     )
 
-    # Wilder smoothing
+    # Wilder smoothing. The ATR here is the same column the volatility engine
+    # reports and the trade plan sizes stops with: one true range, one ATR.
 
-    period = 14
+    period = int(MOMENTUM["adx_period"])
 
-    atr = true_range.ewm(
-        alpha=1 / period,
-        adjust=False
-    ).mean()
-
-    plus_dm_smoothed = plus_dm.ewm(
-        alpha=1 / period,
-        adjust=False
-    ).mean()
-
-    minus_dm_smoothed = minus_dm.ewm(
-        alpha=1 / period,
-        adjust=False
-    ).mean()
+    atr = average_true_range(df, period)
+    plus_dm_smoothed = wilder_average(plus_dm, period)
+    minus_dm_smoothed = wilder_average(minus_dm, period)
 
     df["Plus_DI"] = (
         100
@@ -228,10 +210,7 @@ def calculate_momentum_indicators(df):
             .replace(0, np.nan)
     )
 
-    df["ADX"] = dx.ewm(
-        alpha=1 / period,
-        adjust=False
-    ).mean()
+    df["ADX"] = wilder_average(dx, period)
 
     # =========================================================
     # MOMENTUM SCORE

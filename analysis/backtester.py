@@ -53,11 +53,12 @@ def _completed_slice(dataframe, timeframe, evaluation_time):
 def _results_as_of(data, evaluation_time):
     """Run the existing technical engine using only data available then."""
     results = {}
+    daily = _completed_slice(data["1D"], "1D", evaluation_time)
     for timeframe in TIMEFRAMES:
         history = _completed_slice(data[timeframe], timeframe, evaluation_time)
         if history.empty:
             return None
-        result = analyze_timeframe(history)
+        result = analyze_timeframe(history, timeframe, daily=daily)
         if result is None:
             return None
         results[timeframe] = result

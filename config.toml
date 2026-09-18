@@ -119,6 +119,11 @@ rising_lookback_bars = 5
 regime_thresholds = { low = 20, high = 80, extreme = 95 }   # percentile cut-offs
 score_points = { rising = 10, high_vol = 10, low_vol = -10, above_bb_middle = 10, near_bb_upper = 10 }
 
+[momentum]
+# The rest of the momentum periods (RSI, MACD, Stochastic, ROC) move here when
+# that engine is reworked; ADX is listed now because it shares ATR's smoothing.
+adx_period = 14                     # Wilder smoothing for +DI / -DI / ADX
+
 [volume]
 # Relative volume is measured against the time of day: intraday volume is
 # J-shaped (SPY 5Min: 09:30 ~3.4x the median bar, 13:45 ~0.76x, 15:55 ~8.6x),

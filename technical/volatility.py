@@ -19,6 +19,7 @@ import pandas as pd
 
 from core.config import CONFIG
 from technical.sessions import session_starts
+from technical.true_range import average_true_range, true_range  # noqa: F401
 
 VOLATILITY = CONFIG["volatility"]
 
@@ -83,19 +84,6 @@ def resolve_timeframe(df, timeframe=None):
     return inferred
 
 
-def true_range(df):
-    """Classic true range: today's span, or the gap from the previous close."""
-    previous_close = df["close"].shift(1)
-    return pd.concat(
-        [
-            df["high"] - df["low"],
-            (df["high"] - previous_close).abs(),
-            (df["low"] - previous_close).abs(),
-        ],
-        axis=1,
-    ).max(axis=1)
-
-
 def bar_returns(df, timeframe):
     """Log returns, with each session's first (overnight) return removed intraday."""
     returns = np.log(df["close"] / df["close"].shift(1))
@@ -139,10 +127,9 @@ def calculate_volatility_indicators(df, timeframe=None):
     # =========================================================
     # ATR
     # =========================================================
-    tr = true_range(df)
     for period in VOLATILITY["atr_periods"]:
         period = int(period)
-        df[f"ATR{period}"] = tr.ewm(alpha=1 / period, adjust=False).mean()
+        average_true_range(df, period)
         df[f"ATR{period}_pct"] = df[f"ATR{period}"] / df["close"] * 100
 
     # =========================================================

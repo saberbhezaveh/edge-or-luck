@@ -54,7 +54,8 @@ TRADING_AI_CONFIG=experiments/tight_risk.toml python analysis/risk_engine.py
 
 Indicator internals inside `technical/*.py` (periods and point scores) move
 into the config as each engine is reworked in plan phase 2. Done so far:
-`[structure]`, `[volatility]`, `[levels]` and `[volume]`; the rest are still in code.
+`[structure]`, `[volatility]`, `[levels]`, `[volume]` and `[momentum].adx_period`;
+the rest are still in code.
 
 ## Run it
 
@@ -177,6 +178,7 @@ trading-ai/
 │   ├── daily_levels.py        previous day / week and 52-week levels, from daily sessions
 │   ├── vwap_support.py        session VWAP, support/resistance, level score
 │   ├── market_structure.py    swings, HH/HL/LH/LL, BOS, CHoCH
+│   ├── true_range.py          true range and Wilder averages, computed once per frame
 │   └── sessions.py            shared session helpers (trading date, session start)
 ├── analysis/
 │   ├── mtf_technical.py       per-timeframe technical analysis
