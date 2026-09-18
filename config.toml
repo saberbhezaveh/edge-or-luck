@@ -119,6 +119,25 @@ rising_lookback_bars = 5
 regime_thresholds = { low = 20, high = 80, extreme = 95 }   # percentile cut-offs
 score_points = { rising = 10, high_vol = 10, low_vol = -10, above_bb_middle = 10, near_bb_upper = 10 }
 
+[volume]
+# Relative volume is measured against the time of day: intraday volume is
+# J-shaped (SPY 5Min: 09:30 ~3.4x the median bar, 13:45 ~0.76x, 15:55 ~8.6x),
+# so a flat average would just be reporting the clock (technical/volume_profile.py).
+rvol_sessions = 20                  # baseline = median of this many PREVIOUS sessions, per slot
+rvol_min_sessions = 5               # fewer than this -> no RVOL rather than a bad one
+sma_periods = [10, 20, 50]          # plain volume averages, used for the volume trend
+spike_rvol = 2.0
+high_rvol = 1.5
+low_rvol = 0.5
+obv_slope_bars = 5
+mfi_period = 14
+mfi_overbought = 80
+mfi_oversold = 20
+score_rvol_high = 1.5
+score_rvol_low = 0.75
+score_points = { rvol_high = 20, rvol_low = -10, obv = 20, mfi = 20, accumulation = 20, volume_trend_up = 20, volume_trend_down = -10 }
+signal_threshold = 50
+
 [levels]
 # Reference levels measured in days, not in bars: they are read from daily
 # sessions and broadcast onto the timeframe being analysed (technical/daily_levels.py).

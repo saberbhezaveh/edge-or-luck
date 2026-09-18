@@ -455,8 +455,13 @@ def print_timeframe_analysis(
     )
 
     log.info(
-        f"RVOL               : "
+        f"RVOL (this bar)    : "
         f"{safe_float(volume['RVOL']):.2f}x"
+    )
+
+    log.info(
+        f"RVOL (session)     : "
+        f"{safe_float(volume['RVOL_day']):.2f}x"
     )
 
     log.info(

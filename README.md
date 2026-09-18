@@ -54,7 +54,7 @@ TRADING_AI_CONFIG=experiments/tight_risk.toml python analysis/risk_engine.py
 
 Indicator internals inside `technical/*.py` (periods and point scores) move
 into the config as each engine is reworked in plan phase 2. Done so far:
-`[structure]`, `[volatility]` and `[levels]`; the rest are still in code.
+`[structure]`, `[volatility]`, `[levels]` and `[volume]`; the rest are still in code.
 
 ## Run it
 
@@ -217,7 +217,10 @@ Found in the 2026-09-15 code review; they are scheduled on the plan
    and on 1D are comparable.
    ~~"Previous day" and 52-week levels are wrong intraday~~ Fixed 2026-09-18: day-based levels are
    read from daily sessions and broadcast onto the timeframe being analysed.
-4. Intraday RVOL ignores the time-of-day volume profile.
+4. ~~Intraday RVOL ignores the time-of-day volume profile~~ Fixed 2026-09-18: RVOL is measured
+   against the median volume of the same slot of the session. On SPY 5-minute bars the old
+   code called the 15:55 bar a "volume spike" in 99.8% of sessions; now the flag rate is flat
+   across the day and the median RVOL spread from open to midday fell from 9.2x to 1.1x.
 5. Fundamentals may compare the wrong fiscal periods; debt uses only the current portion.
 6. The backtest covers 10 days and 4 trades, so its results mean nothing statistically.
 
