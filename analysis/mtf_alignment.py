@@ -34,20 +34,6 @@ def _clamp(value, lower=-100.0, upper=100.0):
     return max(lower, min(upper, value))
 
 
-def _directional_score(label, bullish="BULLISH", bearish="BEARISH"):
-    if label == bullish:
-        return 100.0
-    if label == bearish:
-        return -100.0
-    return 0.0
-
-
-def _signed_strength(label, value, bullish="BULLISH", bearish="BEARISH"):
-    return _directional_score(label, bullish, bearish) / 100.0 * abs(
-        _clamp(safe_float(value))
-    )
-
-
 def build_timeframe_bias(result):
     """Reduce one real ``analyze_timeframe`` result to one directional bias.
 
@@ -64,7 +50,8 @@ def build_timeframe_bias(result):
     structure = result["market_structure"]
     volume = result["volume"]
 
-    trend_score = _signed_strength(trend["trend"], trend["trend_strength"])
+    # trend_strength is signed (-100..+100) like the other engine scores.
+    trend_score = _clamp(safe_float(trend["trend_strength"]))
     momentum_score = _clamp(safe_float(momentum["momentum_score"]))
     vwap_score = _clamp(safe_float(vwap_support["vwap_level_score"]))
     structure_score = _clamp(safe_float(structure["Structure_Score"]))

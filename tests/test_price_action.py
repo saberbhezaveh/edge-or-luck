@@ -46,3 +46,81 @@ def test_full_timeframe_analysis_keeps_both_engines_values(five):
     expected = calculate_market_structure(five)["Higher_High"]
     pd.testing.assert_series_equal(data["Higher_High"], expected, check_names=False)
     assert "Bar_Higher_High" in result["price_action"] and "PA_Swing_High" in result["price_action"]
+
+
+# ---------------------------------------------------------------- candle patterns
+
+def candles(rows):
+    """A frame of hand-built candles: (open, high, low, close) per bar."""
+    index = pd.date_range("2026-06-01 13:30", periods=len(rows), freq="5min", tz="UTC")
+    frame = pd.DataFrame(rows, columns=["open", "high", "low", "close"], index=index, dtype=float)
+    frame["volume"] = 1_000_000.0
+    frame.index.name = "timestamp"
+    return frame
+
+
+FLAT = (100.0, 100.4, 99.6, 100.0)
+
+
+def test_candle_geometry_is_measured_the_way_it_is_drawn():
+    df = candles([FLAT, (100.0, 101.0, 99.0, 100.6)])
+    result = calculate_price_action_indicators(df)
+    bar = result.iloc[1]
+
+    assert bar["candle_range"] == pytest.approx(2.0)          # high - low
+    assert bar["candle_body"] == pytest.approx(0.6)           # close - open
+    assert bar["upper_wick"] == pytest.approx(0.4)            # high - max(open, close)
+    assert bar["lower_wick"] == pytest.approx(1.0)            # min(open, close) - low
+    assert bar["body_to_range"] == pytest.approx(0.3)
+
+
+def test_a_doji_is_a_candle_with_almost_no_body():
+    df = candles([FLAT, (100.0, 100.5, 99.5, 100.0), (100.0, 100.5, 99.5, 100.45)])
+    result = calculate_price_action_indicators(df)
+    assert bool(result["Doji"].iloc[1])
+    assert not bool(result["Doji"].iloc[2])
+
+
+def test_a_hammer_has_a_long_lower_wick_and_almost_no_upper_one():
+    hammer = (100.0, 100.3, 99.0, 100.2)
+    inverted = (100.0, 101.3, 99.9, 100.2)
+    result = calculate_price_action_indicators(candles([FLAT, hammer, inverted]))
+    assert bool(result["Hammer"].iloc[1])
+    assert not bool(result["Hammer"].iloc[2])
+    assert bool(result["Shooting_Star"].iloc[2])
+    assert not bool(result["Shooting_Star"].iloc[1])
+
+
+def test_bullish_engulfing_needs_a_down_bar_swallowed_by_an_up_bar():
+    down = (101.0, 101.1, 99.9, 100.0)
+    engulfing = (99.9, 101.2, 99.8, 101.1)
+    too_small = (100.2, 101.0, 100.1, 100.9)
+    result = calculate_price_action_indicators(candles([FLAT, down, engulfing, down, too_small]))
+    assert bool(result["Bullish_Engulfing"].iloc[2])
+    assert not bool(result["Bullish_Engulfing"].iloc[4])
+
+
+def test_bearish_engulfing_is_the_mirror_image():
+    up = (100.0, 101.1, 99.9, 101.0)
+    engulfing = (101.1, 101.2, 99.8, 99.9)
+    result = calculate_price_action_indicators(candles([FLAT, up, engulfing]))
+    assert bool(result["Bearish_Engulfing"].iloc[2])
+    assert not bool(result["Bullish_Engulfing"].iloc[2])
+
+
+def test_a_marubozu_has_no_wicks_to_speak_of():
+    marubozu = (100.0, 101.02, 99.98, 101.0)
+    wicked = (100.0, 101.5, 99.5, 101.0)
+    result = calculate_price_action_indicators(candles([FLAT, marubozu, wicked]))
+    assert bool(result["Bullish_Marubozu"].iloc[1])
+    assert not bool(result["Bullish_Marubozu"].iloc[2])
+
+
+def test_patterns_never_look_at_the_next_bar():
+    df = candles([FLAT, (101.0, 101.1, 99.9, 100.0), (99.9, 101.2, 99.8, 101.1), FLAT])
+    full = calculate_price_action_indicators(df)
+    partial = calculate_price_action_indicators(df.iloc[:3])
+    for column in ["Doji", "Hammer", "Shooting_Star", "Bullish_Engulfing", "Bearish_Engulfing"]:
+        pd.testing.assert_series_equal(
+            full[column].iloc[:3], partial[column], check_names=False, check_freq=False
+        )

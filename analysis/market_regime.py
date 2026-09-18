@@ -9,7 +9,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from analysis.mtf_alignment import _clamp, _signed_strength
+from analysis.mtf_alignment import _clamp
 from analysis.mtf_technical import analyze_timeframe, safe_float
 from data.multi_timeframe import MultiTimeframeDataEngine
 from core.config import CONFIG
@@ -26,7 +26,7 @@ def build_asset_regime(result):
     trend = result["trend"]
     momentum = result["momentum"]
     volatility = result["volatility"]
-    trend_score = _signed_strength(trend["trend"], trend["trend_strength"])
+    trend_score = _clamp(safe_float(trend["trend_strength"]))
     momentum_score = _clamp(safe_float(momentum["momentum_score"]))
     score = _clamp(REGIME["trend_weight"] * trend_score + REGIME["momentum_weight"] * momentum_score)
     threshold = REGIME["asset_bias_threshold"]

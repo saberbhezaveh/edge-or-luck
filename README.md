@@ -54,8 +54,8 @@ TRADING_AI_CONFIG=experiments/tight_risk.toml python analysis/risk_engine.py
 
 Indicator internals inside `technical/*.py` (periods and point scores) move
 into the config as each engine is reworked in plan phase 2. Done so far:
-`[structure]`, `[volatility]`, `[levels]`, `[volume]` and `[momentum].adx_period`;
-the rest are still in code.
+`[structure]`, `[volatility]`, `[levels]`, `[volume]`, `[momentum]` and `[trend]`;
+only `price_action.py` still holds its numbers in code.
 
 ## Run it
 
@@ -223,8 +223,11 @@ Found in the 2026-09-15 code review; they are scheduled on the plan
    against the median volume of the same slot of the session. On SPY 5-minute bars the old
    code called the 15:55 bar a "volume spike" in 99.8% of sessions; now the flag rate is flat
    across the day and the median RVOL spread from open to midday fell from 9.2x to 1.1x.
-5. Fundamentals may compare the wrong fiscal periods; debt uses only the current portion.
-6. The backtest covers 10 days and 4 trades, so its results mean nothing statistically.
+5. ~~No indicator was checked against a published reference~~ Fixed 2026-09-18: RSI now
+   reproduces Wilder's own worked example (it was off by up to 19.8 points), the trend score
+   runs -100..+100 instead of 0..100, and Bollinger uses the population deviation.
+6. Fundamentals may compare the wrong fiscal periods; debt uses only the current portion.
+7. The backtest covers 10 days and 4 trades, so its results mean nothing statistically.
 
 ## Plan
 

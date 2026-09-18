@@ -11,6 +11,7 @@ memoise their result as a column, so whichever engine runs first pays for it and
 the rest read it back. They write into the frame they are given, which is safe
 because every engine copies its input before calling them.
 """
+import numpy as np
 import pandas as pd
 
 TRUE_RANGE = "True_Range"
@@ -30,8 +31,24 @@ def true_range(df):
 
 
 def wilder_average(series, period):
-    """Wilder's smoothing: an EMA with alpha = 1 / period."""
-    return series.ewm(alpha=1 / int(period), adjust=False).mean()
+    """Wilder's smoothing, seeded the way Wilder defined it.
+
+    The recurrence is avg += (x - avg) / period, started from the simple average
+    of the first `period` observations. Seeding from the very first observation
+    instead -- what a bare `ewm(alpha=1/period)` does -- makes an "N-period"
+    indicator report a number after two bars, which is how a 14-period ATR ends
+    up quoted off three bars of history. Before the window fills there is no
+    value, so the result is NaN there.
+    """
+    period = int(period)
+    valid = series.dropna()
+    if len(valid) < period:
+        return pd.Series(np.nan, index=series.index, dtype="float64")
+
+    seeded = valid.astype("float64").copy()
+    seeded.iloc[: period - 1] = np.nan
+    seeded.iloc[period - 1] = valid.iloc[:period].mean()
+    return seeded.ewm(alpha=1 / period, adjust=False).mean().reindex(series.index)
 
 
 def ensure_true_range(df):

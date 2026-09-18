@@ -139,7 +139,10 @@ def calculate_volatility_indicators(df, timeframe=None):
     bb_std = float(VOLATILITY["bb_std"])
 
     df["BB_middle"] = df["close"].rolling(bb_period).mean()
-    rolling_std = df["close"].rolling(bb_period).std()
+    # Population standard deviation (ddof=0), as Bollinger defined it and as
+    # charting platforms compute it. pandas defaults to the sample deviation,
+    # which made the bands about 2.6% too wide at 20 periods.
+    rolling_std = df["close"].rolling(bb_period).std(ddof=0)
     df["BB_upper"] = df["BB_middle"] + bb_std * rolling_std
     df["BB_lower"] = df["BB_middle"] - bb_std * rolling_std
     df["BB_width"] = (df["BB_upper"] - df["BB_lower"]) / df["BB_middle"] * 100

@@ -204,3 +204,58 @@ def test_no_look_ahead(five_min_bars):
         pd.testing.assert_series_equal(
             full[column].iloc[:cut], partial[column], check_names=False, check_freq=False
         )
+
+
+# ---------------------------------------------------------------- Bollinger Bands
+
+def reference_bollinger(closes, period, deviations):
+    """Bollinger's definition: the population standard deviation of the window."""
+    middle, upper, lower = [], [], []
+    for position in range(len(closes)):
+        if position + 1 < period:
+            middle.append(np.nan); upper.append(np.nan); lower.append(np.nan)
+            continue
+        window = np.asarray(closes[position + 1 - period : position + 1], dtype=float)
+        mean = window.mean()
+        spread = np.sqrt(((window - mean) ** 2).mean())        # ddof = 0
+        middle.append(mean)
+        upper.append(mean + deviations * spread)
+        lower.append(mean - deviations * spread)
+    return np.array(middle), np.array(upper), np.array(lower)
+
+
+def test_bollinger_bands_match_the_definition(five_min_bars):
+    period = int(VOLATILITY["bb_period"])
+    deviations = float(VOLATILITY["bb_std"])
+    result = calculate_volatility_indicators(five_min_bars, timeframe="5Min")
+
+    middle, upper, lower = reference_bollinger(five_min_bars["close"].tolist(), period, deviations)
+    np.testing.assert_allclose(result["BB_middle"].to_numpy(), middle, rtol=1e-12)
+    np.testing.assert_allclose(result["BB_upper"].to_numpy(), upper, rtol=1e-12)
+    np.testing.assert_allclose(result["BB_lower"].to_numpy(), lower, rtol=1e-12)
+
+
+def test_bollinger_uses_the_population_deviation_not_the_sample_one(five_min_bars):
+    """pandas defaults to ddof=1, which made the bands ~2.6% too wide at 20 periods."""
+    period = int(VOLATILITY["bb_period"])
+    result = calculate_volatility_indicators(five_min_bars, timeframe="5Min")
+
+    sample = five_min_bars["close"].rolling(period).std(ddof=1)
+    population = five_min_bars["close"].rolling(period).std(ddof=0)
+    width = (result["BB_upper"] - result["BB_middle"]) / float(VOLATILITY["bb_std"])
+
+    pd.testing.assert_series_equal(width, population, check_names=False)
+    assert not np.allclose(width.dropna(), sample.dropna())
+    assert (sample / population).dropna().round(6).eq(round(np.sqrt(period / (period - 1)), 6)).all()
+
+
+def test_percent_b_is_zero_at_the_lower_band_and_one_at_the_upper(five_min_bars):
+    result = calculate_volatility_indicators(five_min_bars, timeframe="5Min")
+    at_lower = (result["close"] - result["BB_lower"]) / (result["BB_upper"] - result["BB_lower"])
+    pd.testing.assert_series_equal(result["BB_percent_b"], at_lower, check_names=False)
+
+
+def test_band_width_is_the_span_as_a_share_of_the_middle(five_min_bars):
+    result = calculate_volatility_indicators(five_min_bars, timeframe="5Min")
+    expected = (result["BB_upper"] - result["BB_lower"]) / result["BB_middle"] * 100
+    pd.testing.assert_series_equal(result["BB_width"], expected, check_names=False)

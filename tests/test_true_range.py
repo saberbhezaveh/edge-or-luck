@@ -37,14 +37,26 @@ def reference_true_range(df):
 
 
 def reference_wilder(series, period):
-    """Wilder smoothing as a plain recurrence; a gap holds the last average."""
+    """Wilder's smoothing written as a plain loop: SMA seed, then avg += (x-avg)/n.
+
+    Undefined until `period` observations exist; a gap afterwards holds the last
+    average, which is what an unadjusted EWM does.
+    """
     values = []
+    seed = []
     average = None
     for value in series:
         if pd.isna(value):
             values.append(np.nan if average is None else average)
             continue
-        average = value if average is None else average + (value - average) / period
+        if average is None:
+            seed.append(value)
+            if len(seed) < period:
+                values.append(np.nan)
+                continue
+            average = sum(seed) / period
+        else:
+            average += (value - average) / period
         values.append(average)
     return pd.Series(values, index=series.index)
 
@@ -104,13 +116,16 @@ def test_the_whole_pipeline_computes_true_range_once(five_min_bars, daily_bars):
 
 def test_a_cached_column_is_reused(five_min_bars):
     df = five_min_bars.copy()
-    ensure_true_range(df)
     marker = pd.Series(-1.0, index=df.index)
     df[TRUE_RANGE] = marker
 
     with patch.object(true_range_module, "true_range", side_effect=AssertionError("recomputed")):
         pd.testing.assert_series_equal(ensure_true_range(df), marker, check_names=False)
-        assert (average_true_range(df, 14) == -1.0).all()
+        # ATR is derived from the cached column, not from the bars
+        assert (average_true_range(df, 14).dropna() == -1.0).all()
+
+    df["ATR14"] = 7.0
+    assert (average_true_range(df, 14) == 7.0).all()          # an existing ATR is left alone
 
 
 def test_momentum_and_volatility_agree_on_atr(five_min_bars):

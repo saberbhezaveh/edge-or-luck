@@ -119,10 +119,36 @@ rising_lookback_bars = 5
 regime_thresholds = { low = 20, high = 80, extreme = 95 }   # percentile cut-offs
 score_points = { rising = 10, high_vol = 10, low_vol = -10, above_bb_middle = 10, near_bb_upper = 10 }
 
+[trend]
+ema_periods = [9, 20, 50, 100, 200]
+sma_periods = [20, 50, 100, 200]
+# trend_strength runs -100..+100 like every other engine score: each test pays
+# its points when it passes and loses them when it fails. It used to pay 0 on
+# failure, so a perfectly bearish chart scored 0 instead of -100 and the trend
+# engine -- 40% of the directional bias -- could never argue for a short.
+strength_points = { close_above_ema = 20, ema_stack = 20, slope = 10 }
+stack = [[20, 50], [50, 100], [100, 200]]   # EMA pairs that must be in order
+slope_periods = [20, 50]
+fast_cross = [20, 50]
+slow_cross = [50, 200]
+
 [momentum]
-# The rest of the momentum periods (RSI, MACD, Stochastic, ROC) move here when
-# that engine is reworked; ADX is listed now because it shares ATR's smoothing.
+rsi_periods = [7, 14, 21]
+rsi_reference_period = 14
+macd_fast = 12
+macd_slow = 26
+macd_signal = 9
+stochastic_period = 14
+stochastic_smoothing = 3
+stochastic_overbought = 80
+stochastic_oversold = 20
+williams_period = 14
+roc_periods = [5, 10, 20]
 adx_period = 14                     # Wilder smoothing for +DI / -DI / ADX
+adx_trending = 25                   # ADX above this means a real trend
+score_points = { rsi = 20, macd = 20, stochastic = 15, roc = 15, directional = 15, adx_confirmation = 15 }
+roc_reference_period = 10           # the ROC that feeds the score
+signal_threshold = 50
 
 [volume]
 # Relative volume is measured against the time of day: intraday volume is
