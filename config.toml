@@ -119,6 +119,16 @@ rising_lookback_bars = 5
 regime_thresholds = { low = 20, high = 80, extreme = 95 }   # percentile cut-offs
 score_points = { rising = 10, high_vol = 10, low_vol = -10, above_bb_middle = 10, near_bb_upper = 10 }
 
+[levels]
+# Reference levels measured in days, not in bars: they are read from daily
+# sessions and broadcast onto the timeframe being analysed (technical/daily_levels.py).
+week_sessions = 5                   # "previous week" = this many closed sessions
+year_sessions = 252                 # "52 weeks" = this many closed sessions
+rolling_periods = [20, 50]          # per-timeframe swing support/resistance, in bars
+near_level_pct = 1.0                # price within this % of a level counts as "at" it
+score_points = { above_vwap = 25, vwap_trend = 20, above_previous_day_high = 15, break_resistance = 20, break_support = -20, near_resistance = -10, near_support = 10 }
+signal_threshold = 40               # |score| >= this -> BULLISH / BEARISH
+
 [structure]
 swing_window = 2                    # a swing high/low needs this many bars on each side; confirmed that many bars later
 bos_memory_bars = 10                # a break of structure keeps counting in the score for this many bars

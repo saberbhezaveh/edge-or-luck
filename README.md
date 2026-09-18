@@ -54,7 +54,7 @@ TRADING_AI_CONFIG=experiments/tight_risk.toml python analysis/risk_engine.py
 
 Indicator internals inside `technical/*.py` (periods and point scores) move
 into the config as each engine is reworked in plan phase 2. Done so far:
-`[structure]` and `[volatility]`; the rest are still in code.
+`[structure]`, `[volatility]` and `[levels]`; the rest are still in code.
 
 ## Run it
 
@@ -174,8 +174,10 @@ trading-ai/
 │   ├── volatility.py          ATR, Bollinger, historical volatility (per-timeframe), regime
 │   ├── volume.py              RVOL, OBV, MFI, A/D line
 │   ├── price_action.py        candles, gaps, patterns, breakouts
-│   ├── vwap_support.py        VWAP, support/resistance, 52-week levels
-│   └── market_structure.py    swings, HH/HL/LH/LL, BOS, CHoCH
+│   ├── daily_levels.py        previous day / week and 52-week levels, from daily sessions
+│   ├── vwap_support.py        session VWAP, support/resistance, level score
+│   ├── market_structure.py    swings, HH/HL/LH/LL, BOS, CHoCH
+│   └── sessions.py            shared session helpers (trading date, session start)
 ├── analysis/
 │   ├── mtf_technical.py       per-timeframe technical analysis
 │   ├── mtf_alignment.py       multi-timeframe alignment and confidence
@@ -212,7 +214,9 @@ Found in the 2026-09-15 code review; they are scheduled on the plan
 2. ~~Market-structure swings never register on the latest bar~~ Fixed 2026-09-17: confirmed swings, persistent structure score.
 3. ~~Historical volatility uses √252 on every timeframe~~ Fixed 2026-09-17: annualised with the
    bars-per-year of each timeframe, and intraday HV skips the overnight return, so HV20 on 5Min
-   and on 1D are comparable. "Previous day" and 52-week levels are still wrong intraday.
+   and on 1D are comparable.
+   ~~"Previous day" and 52-week levels are wrong intraday~~ Fixed 2026-09-18: day-based levels are
+   read from daily sessions and broadcast onto the timeframe being analysed.
 4. Intraday RVOL ignores the time-of-day volume profile.
 5. Fundamentals may compare the wrong fiscal periods; debt uses only the current portion.
 6. The backtest covers 10 days and 4 trades, so its results mean nothing statistically.

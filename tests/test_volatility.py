@@ -4,7 +4,6 @@ import pandas as pd
 import pytest
 
 from core.config import CONFIG
-from data.market_calendar import rules_calendar
 from technical.volatility import (
     annualization_factor,
     bar_returns,
@@ -14,35 +13,12 @@ from technical.volatility import (
     percentile_lookback,
 )
 
+from tests.conftest import frame_from_close, rth_index
+
 VOLATILITY = CONFIG["volatility"]
 
 
 # ---------------------------------------------------------------- helpers
-
-def rth_index(sessions, freq, start="2026-06-01"):
-    """RTH timestamps on real trading days, like the committed fixtures."""
-    calendar = rules_calendar()
-    stamps = []
-    for day in calendar.trading_days(start, "2026-12-31")[:sessions]:
-        session = calendar.session(day)
-        bars = pd.date_range(session.open, session.close, freq=freq, inclusive="left")
-        stamps.extend(bars.tz_convert("UTC"))
-    return pd.DatetimeIndex(stamps, name="timestamp")
-
-
-def frame_from_close(index, close):
-    close = pd.Series(np.asarray(close, dtype=float), index=index)
-    return pd.DataFrame(
-        {
-            "open": close.shift(1).fillna(close.iloc[0]),
-            "high": close * 1.001,
-            "low": close * 0.999,
-            "close": close,
-            "volume": 1_000_000.0,
-        },
-        index=index,
-    )
-
 
 def alternating_close(n, step, start=100.0):
     """Prices whose log returns alternate +step / -step exactly."""

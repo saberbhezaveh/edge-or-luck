@@ -121,7 +121,7 @@ def get_last_complete_bar(df):
 # TECHNICAL ANALYSIS
 # =========================================================
 
-def analyze_timeframe(df, timeframe=None):
+def analyze_timeframe(df, timeframe=None, daily=None):
 
     if df.empty:
         return None
@@ -175,7 +175,7 @@ def analyze_timeframe(df, timeframe=None):
     # VWAP / SUPPORT / RESISTANCE
     # -----------------------------------------------------
 
-    data = calculate_vwap_support_indicators(data)
+    data = calculate_vwap_support_indicators(data, daily=daily)
 
     # -----------------------------------------------------
     # MARKET STRUCTURE
@@ -731,7 +731,7 @@ def main():
 
             continue
 
-        result = analyze_timeframe(df, timeframe)
+        result = analyze_timeframe(df, timeframe, daily=data.get("1D"))
 
         results[timeframe] = result
 

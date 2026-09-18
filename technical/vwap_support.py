@@ -1,7 +1,11 @@
 import pandas as pd
 import numpy as np
 
+from core.config import CONFIG
+from technical.daily_levels import add_daily_levels
 from technical.sessions import SESSION_TIMEZONE, session_keys as _session_keys  # noqa: F401
+
+LEVELS = CONFIG["levels"]
 
 
 def session_vwap(df):
@@ -22,7 +26,7 @@ def session_vwap(df):
     return cumulative_price_volume / cumulative_volume.replace(0, np.nan)
 
 
-def calculate_vwap_support_indicators(df):
+def calculate_vwap_support_indicators(df, daily=None):
     """
     Calculate VWAP and support/resistance indicators.
 
@@ -32,14 +36,15 @@ def calculate_vwap_support_indicators(df):
     - VWAP distance %
     - VWAP trend
     - Rolling VWAP
-    - Previous Day High / Low
-    - Previous Week High / Low
-    - Rolling support / resistance
-    - 20 / 50 period highs and lows
-    - 52-week high / low
-    - Distance to support / resistance
-    - Support / resistance proximity
+    - Previous day / week high, low and close, from daily sessions
+    - 52-week high / low, from daily sessions plus today so far
+    - Rolling support / resistance over the timeframe's own bars
+    - Distance to each level and proximity flags
     - VWAP / level score
+
+    `daily` is the symbol's daily bars. The day-based levels are read from them,
+    so they mean the same thing on every timeframe. Without them a 52-week level
+    cannot exist on a month of 5-minute bars and stays NaN rather than wrong.
     """
 
     df = df.copy()
@@ -120,87 +125,22 @@ def calculate_vwap_support_indicators(df):
         )
 
     # =========================================================
-    # PREVIOUS DAY HIGH / LOW
+    # DAY-BASED LEVELS (previous day / week, 52 weeks)
+    #
+    # Read from daily sessions, never from the running timeframe, so
+    # "previous day" is never "previous 5-minute bar".
     # =========================================================
 
-    df["Previous_Day_High"] = (
-        df["high"].shift(1)
-    )
-
-    df["Previous_Day_Low"] = (
-        df["low"].shift(1)
-    )
+    df = add_daily_levels(df, daily)
 
     # =========================================================
-    # PREVIOUS WEEK HIGH / LOW
+    # ROLLING SUPPORT / RESISTANCE (in bars of THIS timeframe)
     # =========================================================
 
-    # For daily data, calculate the previous
-    # 5 trading-day high / low.
-
-    df["Previous_Week_High"] = (
-        df["high"]
-        .rolling(5)
-        .max()
-        .shift(1)
-    )
-
-    df["Previous_Week_Low"] = (
-        df["low"]
-        .rolling(5)
-        .min()
-        .shift(1)
-    )
-
-    # =========================================================
-    # ROLLING SUPPORT / RESISTANCE
-    # =========================================================
-
-    df["Resistance_20"] = (
-        df["high"]
-        .rolling(20)
-        .max()
-        .shift(1)
-    )
-
-    df["Support_20"] = (
-        df["low"]
-        .rolling(20)
-        .min()
-        .shift(1)
-    )
-
-    df["Resistance_50"] = (
-        df["high"]
-        .rolling(50)
-        .max()
-        .shift(1)
-    )
-
-    df["Support_50"] = (
-        df["low"]
-        .rolling(50)
-        .min()
-        .shift(1)
-    )
-
-    # =========================================================
-    # 52-WEEK HIGH / LOW
-    # =========================================================
-
-    # Approximately 252 trading days.
-
-    df["52W_High"] = (
-        df["high"]
-        .rolling(252)
-        .max()
-    )
-
-    df["52W_Low"] = (
-        df["low"]
-        .rolling(252)
-        .min()
-    )
+    for period in LEVELS["rolling_periods"]:
+        period = int(period)
+        df[f"Resistance_{period}"] = df["high"].rolling(period).max().shift(1)
+        df[f"Support_{period}"] = df["low"].rolling(period).min().shift(1)
 
     # =========================================================
     # DISTANCE TO LEVELS
@@ -213,332 +153,116 @@ def calculate_vwap_support_indicators(df):
             * 100
         )
 
-    df["distance_to_previous_day_high_pct"] = (
-        distance_pct(df["Previous_Day_High"])
-    )
+    df["distance_to_previous_day_high_pct"] = distance_pct(df["Previous_Day_High"])
+    df["distance_to_previous_day_low_pct"] = distance_pct(df["Previous_Day_Low"])
+    df["distance_to_previous_week_high_pct"] = distance_pct(df["Previous_Week_High"])
+    df["distance_to_previous_week_low_pct"] = distance_pct(df["Previous_Week_Low"])
+    df["distance_to_52W_high_pct"] = distance_pct(df["52W_High"])
+    df["distance_to_52W_low_pct"] = distance_pct(df["52W_Low"])
 
-    df["distance_to_previous_day_low_pct"] = (
-        distance_pct(df["Previous_Day_Low"])
-    )
-
-    df["distance_to_resistance20_pct"] = (
-        distance_pct(df["Resistance_20"])
-    )
-
-    df["distance_to_support20_pct"] = (
-        distance_pct(df["Support_20"])
-    )
-
-    df["distance_to_resistance50_pct"] = (
-        distance_pct(df["Resistance_50"])
-    )
-
-    df["distance_to_support50_pct"] = (
-        distance_pct(df["Support_50"])
-    )
-
-    df["distance_to_52W_high_pct"] = (
-        distance_pct(df["52W_High"])
-    )
-
-    df["distance_to_52W_low_pct"] = (
-        distance_pct(df["52W_Low"])
-    )
+    for period in LEVELS["rolling_periods"]:
+        period = int(period)
+        df[f"distance_to_resistance{period}_pct"] = distance_pct(df[f"Resistance_{period}"])
+        df[f"distance_to_support{period}_pct"] = distance_pct(df[f"Support_{period}"])
 
     # =========================================================
-    # NEAR SUPPORT / RESISTANCE
+    # NEAR / BROKEN LEVELS
     # =========================================================
 
-    # Within 1% of a level.
+    near = float(LEVELS["near_level_pct"])
 
-    df["near_resistance20"] = (
-        df["distance_to_resistance20_pct"]
-        >= -1.0
-    ) & (
-        df["distance_to_resistance20_pct"]
-        <= 1.0
-    )
-
-    df["near_support20"] = (
-        df["distance_to_support20_pct"]
-        >= -1.0
-    ) & (
-        df["distance_to_support20_pct"]
-        <= 1.0
-    )
-
-    df["near_resistance50"] = (
-        df["distance_to_resistance50_pct"]
-        >= -1.0
-    ) & (
-        df["distance_to_resistance50_pct"]
-        <= 1.0
-    )
-
-    df["near_support50"] = (
-        df["distance_to_support50_pct"]
-        >= -1.0
-    ) & (
-        df["distance_to_support50_pct"]
-        <= 1.0
-    )
+    for period in LEVELS["rolling_periods"]:
+        period = int(period)
+        resistance_distance = df[f"distance_to_resistance{period}_pct"]
+        support_distance = df[f"distance_to_support{period}_pct"]
+        df[f"near_resistance{period}"] = resistance_distance.abs() <= near
+        df[f"near_support{period}"] = support_distance.abs() <= near
+        df[f"break_above_resistance{period}"] = df["close"] > df[f"Resistance_{period}"]
+        df[f"break_below_support{period}"] = df["close"] < df[f"Support_{period}"]
 
     # =========================================================
-    # BREAK ABOVE / BELOW LEVELS
+    # VWAP / LEVEL SCORE
     # =========================================================
 
-    df["break_above_resistance20"] = (
-        df["close"]
-        > df["Resistance_20"]
+    points = LEVELS["score_points"]
+    score = pd.Series(0.0, index=df.index)
+
+    score += np.where(df["above_VWAP"], points["above_vwap"], -points["above_vwap"])
+    score += np.select(
+        [df["VWAP_trend"] == "UP", df["VWAP_trend"] == "DOWN"],
+        [points["vwap_trend"], -points["vwap_trend"]],
+        0,
     )
-
-    df["break_below_support20"] = (
-        df["close"]
-        < df["Support_20"]
-    )
-
-    df["break_above_resistance50"] = (
-        df["close"]
-        > df["Resistance_50"]
-    )
-
-    df["break_below_support50"] = (
-        df["close"]
-        < df["Support_50"]
-    )
-
-    # =========================================================
-    # VWAP SCORE
-    # =========================================================
-
-    score = pd.Series(
-        0.0,
-        index=df.index
-    )
-
-    # Price above VWAP
     score += np.where(
-        df["above_VWAP"],
-        25,
-        -25
+        df["close"] > df["Previous_Day_High"], points["above_previous_day_high"], 0
     )
 
-    # VWAP trend
-    score += np.where(
-        df["VWAP_trend"] == "UP",
-        20,
-        np.where(
-            df["VWAP_trend"] == "DOWN",
-            -20,
-            0
-        )
-    )
+    fast = int(LEVELS["rolling_periods"][0])
+    score += np.where(df[f"break_above_resistance{fast}"], points["break_resistance"], 0)
+    score += np.where(df[f"break_below_support{fast}"], points["break_support"], 0)
+    score += np.where(df[f"near_resistance{fast}"], points["near_resistance"], 0)
+    score += np.where(df[f"near_support{fast}"], points["near_support"], 0)
 
-    # Price above previous day high
-    score += np.where(
-        df["close"] > df["Previous_Day_High"],
-        15,
-        0
-    )
-
-    # Price above 20-period resistance
-    score += np.where(
-        df["break_above_resistance20"],
-        20,
-        0
-    )
-
-    # Price below 20-period support
-    score += np.where(
-        df["break_below_support20"],
-        -20,
-        0
-    )
-
-    # Price near resistance
-    score += np.where(
-        df["near_resistance20"],
-        -10,
-        0
-    )
-
-    # Price near support
-    score += np.where(
-        df["near_support20"],
-        10,
-        0
-    )
-
-    df["vwap_level_score"] = score.clip(
-        -100,
-        100
-    )
+    df["vwap_level_score"] = score.clip(-100, 100)
 
     # =========================================================
     # SIGNAL
     # =========================================================
 
+    threshold = float(LEVELS["signal_threshold"])
     df["vwap_level_signal"] = "NEUTRAL"
-
-    df.loc[
-        df["vwap_level_score"] >= 40,
-        "vwap_level_signal"
-    ] = "BULLISH"
-
-    df.loc[
-        df["vwap_level_score"] <= -40,
-        "vwap_level_signal"
-    ] = "BEARISH"
+    df.loc[df["vwap_level_score"] >= threshold, "vwap_level_signal"] = "BULLISH"
+    df.loc[df["vwap_level_score"] <= -threshold, "vwap_level_signal"] = "BEARISH"
 
     return df
 
 
 def get_latest_vwap_support_analysis(df):
-    """
-    Return latest VWAP and support/resistance analysis.
-    """
-
+    """Latest VWAP, day-based levels and rolling support/resistance."""
     latest = df.iloc[-1]
 
-    return {
+    summary = {
+        "VWAP": latest["VWAP"],
+        "price_vs_VWAP_pct": latest["price_vs_VWAP_pct"],
+        "above_VWAP": bool(latest["above_VWAP"]),
+        "below_VWAP": bool(latest["below_VWAP"]),
+        "VWAP_slope": latest["VWAP_slope"],
+        "VWAP_trend": latest["VWAP_trend"],
+        "VWAP20": latest["VWAP20"],
+        "VWAP50": latest["VWAP50"],
 
-        "VWAP":
-            latest["VWAP"],
+        "Day_High": latest["Day_High"],
+        "Day_Low": latest["Day_Low"],
+        "gap_pct": latest["gap_pct"],
 
-        "price_vs_VWAP_pct":
-            latest["price_vs_VWAP_pct"],
+        "Previous_Day_High": latest["Previous_Day_High"],
+        "Previous_Day_Low": latest["Previous_Day_Low"],
+        "Previous_Day_Close": latest["Previous_Day_Close"],
+        "Previous_Week_High": latest["Previous_Week_High"],
+        "Previous_Week_Low": latest["Previous_Week_Low"],
+        "52W_High": latest["52W_High"],
+        "52W_Low": latest["52W_Low"],
 
-        "above_VWAP":
-            bool(latest["above_VWAP"]),
+        "distance_to_previous_day_high_pct": latest["distance_to_previous_day_high_pct"],
+        "distance_to_previous_day_low_pct": latest["distance_to_previous_day_low_pct"],
+        "distance_to_previous_week_high_pct": latest["distance_to_previous_week_high_pct"],
+        "distance_to_previous_week_low_pct": latest["distance_to_previous_week_low_pct"],
+        "distance_to_52W_high_pct": latest["distance_to_52W_high_pct"],
+        "distance_to_52W_low_pct": latest["distance_to_52W_low_pct"],
 
-        "below_VWAP":
-            bool(latest["below_VWAP"]),
-
-        "VWAP_slope":
-            latest["VWAP_slope"],
-
-        "VWAP_trend":
-            latest["VWAP_trend"],
-
-        "VWAP20":
-            latest["VWAP20"],
-
-        "VWAP50":
-            latest["VWAP50"],
-
-        "Previous_Day_High":
-            latest["Previous_Day_High"],
-
-        "Previous_Day_Low":
-            latest["Previous_Day_Low"],
-
-        "Previous_Week_High":
-            latest["Previous_Week_High"],
-
-        "Previous_Week_Low":
-            latest["Previous_Week_Low"],
-
-        "Resistance_20":
-            latest["Resistance_20"],
-
-        "Support_20":
-            latest["Support_20"],
-
-        "Resistance_50":
-            latest["Resistance_50"],
-
-        "Support_50":
-            latest["Support_50"],
-
-        "52W_High":
-            latest["52W_High"],
-
-        "52W_Low":
-            latest["52W_Low"],
-
-        "distance_to_previous_day_high_pct":
-            latest[
-                "distance_to_previous_day_high_pct"
-            ],
-
-        "distance_to_previous_day_low_pct":
-            latest[
-                "distance_to_previous_day_low_pct"
-            ],
-
-        "distance_to_resistance20_pct":
-            latest[
-                "distance_to_resistance20_pct"
-            ],
-
-        "distance_to_support20_pct":
-            latest[
-                "distance_to_support20_pct"
-            ],
-
-        "distance_to_resistance50_pct":
-            latest[
-                "distance_to_resistance50_pct"
-            ],
-
-        "distance_to_support50_pct":
-            latest[
-                "distance_to_support50_pct"
-            ],
-
-        "distance_to_52W_high_pct":
-            latest[
-                "distance_to_52W_high_pct"
-            ],
-
-        "distance_to_52W_low_pct":
-            latest[
-                "distance_to_52W_low_pct"
-            ],
-
-        "near_resistance20":
-            bool(latest["near_resistance20"]),
-
-        "near_support20":
-            bool(latest["near_support20"]),
-
-        "near_resistance50":
-            bool(latest["near_resistance50"]),
-
-        "near_support50":
-            bool(latest["near_support50"]),
-
-        "break_above_resistance20":
-            bool(
-                latest[
-                    "break_above_resistance20"
-                ]
-            ),
-
-        "break_below_support20":
-            bool(
-                latest[
-                    "break_below_support20"
-                ]
-            ),
-
-        "break_above_resistance50":
-            bool(
-                latest[
-                    "break_above_resistance50"
-                ]
-            ),
-
-        "break_below_support50":
-            bool(
-                latest[
-                    "break_below_support50"
-                ]
-            ),
-
-        "vwap_level_score":
-            latest["vwap_level_score"],
-
-        "vwap_level_signal":
-            latest["vwap_level_signal"],
+        "vwap_level_score": latest["vwap_level_score"],
+        "vwap_level_signal": latest["vwap_level_signal"],
     }
+
+    for period in LEVELS["rolling_periods"]:
+        period = int(period)
+        summary[f"Resistance_{period}"] = latest[f"Resistance_{period}"]
+        summary[f"Support_{period}"] = latest[f"Support_{period}"]
+        summary[f"distance_to_resistance{period}_pct"] = latest[f"distance_to_resistance{period}_pct"]
+        summary[f"distance_to_support{period}_pct"] = latest[f"distance_to_support{period}_pct"]
+        summary[f"near_resistance{period}"] = bool(latest[f"near_resistance{period}"])
+        summary[f"near_support{period}"] = bool(latest[f"near_support{period}"])
+        summary[f"break_above_resistance{period}"] = bool(latest[f"break_above_resistance{period}"])
+        summary[f"break_below_support{period}"] = bool(latest[f"break_below_support{period}"])
+
+    return summary
