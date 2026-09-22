@@ -170,6 +170,10 @@ trading-ai/
 │   ├── validate.py            data quality checks (blocks bad data)
 │   ├── stream.py              live WebSocket bars, quotes, trades
 │   └── multi_timeframe.py     Alpaca bar download, session filter, 4H build
+├── db/
+│   ├── database.py            connect, migrate, dump the schema
+│   ├── migrations/            numbered schema migrations (source of truth)
+│   └── schema.sql             generated, readable copy of the schema
 ├── technical/
 │   ├── trend.py               EMA/SMA, slopes, crosses, trend strength
 │   ├── momentum.py            RSI, MACD, Stochastic, Williams %R, ROC, ADX
@@ -229,6 +233,28 @@ Found in the 2026-09-15 code review; they are scheduled on the plan
    runs -100..+100 instead of 0..100, and Bollinger uses the population deviation.
 6. Fundamentals may compare the wrong fiscal periods; debt uses only the current portion.
 7. The backtest covers 10 days and 4 trades, so its results mean nothing statistically.
+
+## The trading record (database)
+
+Everything the system sees, decides, predicts, sends and receives goes into one
+SQLite file, `data/store/trading.db` (backtests use `data/store/backtest.db`, so
+they never mix with the trading record).
+
+```bash
+python db/database.py              # create or upgrade the database
+python db/database.py --backtest   # the same for the backtest database
+python db/database.py --dump       # regenerate db/schema.sql after adding a migration
+```
+
+The schema is built by numbered migrations in `db/migrations/`; `db/schema.sql`
+is a generated copy to read. The database enforces its own guarantees:
+
+- decisions, predictions, vetoes, orders, fills and the rest are **append-only**
+  — an edit or a delete is refused; a correction is a new row
+- an order is refused unless a prediction for its decision was written before it
+- a WAIT / NO_TRADE / ABSTAIN decision can never place an order
+- fills can never add up to more than the order; a client order id is used once
+- timestamps must be UTC ISO-8601, JSON must be valid, values must be in range
 
 ## No look-ahead
 

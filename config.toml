@@ -278,6 +278,15 @@ slippage_bps = 1.0
 commission_per_share = 0.005
 output_dir = "logs/backtests"
 
+[database]
+# Everything the system decides, predicts, orders and learns from.
+# Paper/live and backtests never share a file, so a backtest can never pollute
+# the trading record (records are append-only and cannot be deleted).
+path = "data/store/trading.db"
+backtest_path = "data/store/backtest.db"
+busy_timeout_ms = 5000              # wait this long for a lock held by another process
+min_sqlite_version = "3.37.0"       # STRICT tables
+
 [logging]
 signal_log = "logs/signals.csv"
 dir = "logs"                        # one file per UTC day: <file_prefix>_YYYY-MM-DD.log
