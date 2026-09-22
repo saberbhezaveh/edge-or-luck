@@ -19,11 +19,20 @@ def _freeze(value):
     return value
 
 
+def read_config(path=None):
+    """Read a TOML config file: (frozen config, path, the exact bytes parsed).
+
+    The bytes are kept so the trading record can store the config a run really
+    used, even if the file on disk changes while the process is running.
+    """
+    config_path = Path(path or os.getenv("TRADING_AI_CONFIG") or DEFAULT_CONFIG_PATH)
+    raw = config_path.read_bytes()
+    return _freeze(tomllib.loads(raw.decode("utf-8"))), config_path, raw
+
+
 def load_config(path=None):
     """Read and freeze a TOML config file."""
-    config_path = Path(path or os.getenv("TRADING_AI_CONFIG") or DEFAULT_CONFIG_PATH)
-    with config_path.open("rb") as handle:
-        return _freeze(tomllib.load(handle))
+    return read_config(path)[0]
 
 
 def project_path(relative):
@@ -32,4 +41,4 @@ def project_path(relative):
     return path if path.is_absolute() else PROJECT_ROOT / path
 
 
-CONFIG = load_config()
+CONFIG, CONFIG_PATH, CONFIG_BYTES = read_config()

@@ -30,6 +30,7 @@ from core.config import CONFIG  # noqa: E402
 from data.market_calendar import get_calendar  # noqa: E402
 from data.multi_timeframe import BAR_MINUTES  # noqa: E402
 from db.database import open_database  # noqa: E402
+from db.provenance import capture, store  # noqa: E402
 
 log = logging.getLogger("db.journal")
 
@@ -105,14 +106,26 @@ def transaction(connection):
 
 # ---------------------------------------------------------------- runs
 
-def start_run(connection, kind, notes=None, started_at=None):
-    """Open a run. Its code and config provenance is recorded by a later plan task."""
+def start_run(connection, kind, notes=None, started_at=None, provenance=None):
+    """Open a run, recording exactly which code, config and libraries it uses.
+
+    `provenance` defaults to the current checkout (db.provenance.capture), which
+    refuses a paper or live run from uncommitted code.
+    """
     from core.logging_setup import RUN_ID
 
-    cursor = connection.execute(
-        "INSERT INTO runs (kind, started_at, log_run_id, host, notes) VALUES (?, ?, ?, ?, ?)",
-        (kind, utc(started_at or now()), RUN_ID, socket.gethostname(), notes),
-    )
+    provenance = provenance if provenance is not None else capture(kind)
+    with transaction(connection):
+        store(connection, provenance)
+        cursor = connection.execute(
+            "INSERT INTO runs (kind, started_at, log_run_id, host, notes, git_commit, git_dirty, code_patch_hash,"
+            " config_hash, config_path, environment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                kind, utc(started_at or now()), RUN_ID, socket.gethostname(), notes,
+                provenance.commit, int(provenance.dirty), provenance.patch_hash,
+                provenance.config_hash, provenance.config_path, to_json(provenance.environment),
+            ),
+        )
     return cursor.lastrowid
 
 

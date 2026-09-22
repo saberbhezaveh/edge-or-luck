@@ -174,6 +174,7 @@ trading-ai/
 │   ├── database.py            connect, migrate, dump the schema
 │   ├── journal.py             record decisions and predictions; audit the record
 │   ├── reports.py             reports on the record (trades not taken)
+│   ├── provenance.py          which code, config and libraries a run used; rebuild it
 │   ├── migrations/            numbered schema migrations (source of truth)
 │   └── schema.sql             generated, readable copy of the schema
 ├── technical/
@@ -279,6 +280,19 @@ codes of the rules that blocked it (`low_confidence`, `high_conflict`,
 ```bash
 python db/reports.py not-taken                    # which rules block trades, and were they right?
 python db/reports.py not-taken --since 2026-09-01 --csv not_taken.csv
+```
+
+Every run records exactly what it executed: the git commit, and if the tree had
+uncommitted changes, the patch (tracked changes and untracked files — never
+ignored files such as `.env` or `data/`); the exact bytes of the config it
+parsed; and the Python, SQLite and library versions. The git state is pinned
+when the process starts, so a `git pull` under a running loop cannot rewrite its
+record. Paper and live runs refuse to start from uncommitted code.
+
+```bash
+python db/provenance.py show --decision 42            # which code and config made decision 42
+python db/provenance.py show --run 7 --config --patch
+python db/provenance.py rebuild --run 7 --into /tmp/run7   # the exact source tree, byte for byte
 ```
 
 ## No look-ahead

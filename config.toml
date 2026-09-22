@@ -294,6 +294,11 @@ min_sqlite_version = "3.37.0"       # STRICT tables
 # The backtester can hold overnight today, so predictions may too. Set this to
 # true when phase 6 decides that positions close before 16:00.
 end_at_session_close = false
+# Runs of these kinds refuse to start from uncommitted code: a paper or live
+# decision must come from a commit anyone can check out. Other kinds (backtest,
+# scan, research, test) may run dirty; their patch is stored with the run.
+require_clean_tree = ["paper", "live"]
+max_patch_bytes = 5000000           # a dirty run with a bigger patch than this is refused
 
 [logging]
 signal_log = "logs/signals.csv"

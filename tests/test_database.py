@@ -25,10 +25,11 @@ REQUIRED_TABLES = {
     "runs", "brain_signals", "decisions", "predictions", "orders", "fills", "positions",
     "daily_pnl", "risk_vetoes", "llm_calls", "regimes",            # from the plan
     "configs", "outcomes", "order_events",                           # needed by the plan's later tasks
+    "code_patches",                                                  # 0002: what a dirty run changed
 }
 APPEND_ONLY = [
     "configs", "regimes", "decisions", "brain_signals", "predictions", "outcomes",
-    "risk_vetoes", "orders", "order_events", "fills", "positions", "llm_calls",
+    "risk_vetoes", "orders", "order_events", "fills", "positions", "llm_calls", "code_patches",
 ]
 
 
@@ -80,7 +81,10 @@ def full_chain(db):
     """One row in every table, linked the way the system will write them."""
     config = "a" * 64
     db.execute("INSERT INTO configs (hash, content, created_at) VALUES (?, '[x]', ?)", (config, T0))
-    run = db.execute("INSERT INTO runs (kind, started_at, config_hash) VALUES ('paper', ?, ?)", (T0, config)).lastrowid
+    db.execute("INSERT INTO code_patches (hash, patch, files, created_at) VALUES (?, 'diff', '[\"a.py\"]', ?)",
+               ("b" * 64, T0))
+    run = db.execute("INSERT INTO runs (kind, started_at, config_hash, git_dirty, code_patch_hash)"
+                     " VALUES ('paper', ?, ?, 1, ?)", (T0, config, "b" * 64)).lastrowid
     regime = db.execute("INSERT INTO regimes (run_id, as_of, scope, key, label) VALUES (?, ?, 'market', 'US', 'BULL')",
                         (run, T0)).lastrowid
     decision = add_decision(db, run, regime_id=regime)
@@ -107,7 +111,7 @@ def full_chain(db):
 def test_a_fresh_database_gets_every_table(db):
     assert set(tables(db)) == REQUIRED_TABLES
     views = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'view'")}
-    assert views == {"order_status", "decision_journal"}
+    assert views == {"order_status", "decision_journal", "decision_provenance"}
     assert current_version(db) == latest_version()
 
 
@@ -126,12 +130,11 @@ def test_schema_sql_is_the_schema_the_migrations_produce():
 def test_a_failing_migration_leaves_the_database_untouched(tmp_path, db):
     directory = tmp_path / "migrations"
     shutil.copytree(database.MIGRATIONS_DIR, directory)
-    (directory / "0002_broken.sql").write_text(
-        "CREATE TABLE half_done (id INTEGER PRIMARY KEY);\nTHIS IS NOT SQL;\n"
-    )
-    with pytest.raises(MigrationError, match="0002_broken.sql failed and was rolled back"):
+    broken = f"{latest_version() + 1:04d}_broken.sql"
+    (directory / broken).write_text("CREATE TABLE half_done (id INTEGER PRIMARY KEY);\nTHIS IS NOT SQL;\n")
+    with pytest.raises(MigrationError, match=f"{broken} failed and was rolled back"):
         migrate(db, directory)
-    assert current_version(db) == 1
+    assert current_version(db) == latest_version()
     assert "half_done" not in tables(db)
 
 
