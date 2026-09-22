@@ -52,10 +52,11 @@ Change behaviour there, not in the code. It is loaded once by `core/config.py`
 TRADING_AI_CONFIG=experiments/tight_risk.toml python analysis/risk_engine.py
 ```
 
-Indicator internals inside `technical/*.py` (periods and point scores) move
-into the config as each engine is reworked in plan phase 2. Done so far:
-`[structure]`, `[volatility]`, `[levels]`, `[volume]`, `[momentum]` and `[trend]`;
-only `price_action.py` still holds its numbers in code.
+Every indicator period, threshold and score point, and every risk limit and
+weight, is read from the config. `tests/test_no_magic_numbers.py` parses
+`technical/` and `analysis/` and fails on any number written straight into the
+code; the few that are part of a definition (the RSI midline, typical price
+`(H+L+C)/3`, basis points) are listed there with a reason.
 
 ## Run it
 

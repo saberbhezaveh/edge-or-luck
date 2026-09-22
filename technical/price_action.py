@@ -1,10 +1,17 @@
-import pandas as pd
-import numpy as np
+"""Price action: candle geometry, gaps, bar structure, swings, breakouts, patterns.
 
+Every threshold and score point comes from config.toml [price_action]. The
+geometry itself (body, wicks, range) is definitional and has no parameters.
+"""
+import numpy as np
+import pandas as pd
+
+from core.config import CONFIG
 from technical.market_structure import _confirmed_swings
 from technical.sessions import session_gap_pct
 
-PA_SWING_WINDOW = 1
+PRICE_ACTION = CONFIG["price_action"]
+PA_SWING_WINDOW = int(PRICE_ACTION["swing_window"])
 
 
 def calculate_price_action_indicators(df):
@@ -105,13 +112,9 @@ def calculate_price_action_indicators(df):
 
     df["gap_down"] = df["gap_pct"] < 0
 
-    df["large_gap_up"] = (
-        df["gap_pct"] >= 1.0
-    )
-
-    df["large_gap_down"] = (
-        df["gap_pct"] <= -1.0
-    )
+    large_gap = float(PRICE_ACTION["large_gap_pct"])
+    df["large_gap_up"] = df["gap_pct"] >= large_gap
+    df["large_gap_down"] = df["gap_pct"] <= -large_gap
 
     # =========================================================
     # HIGHER HIGH / LOWER HIGH
@@ -239,22 +242,19 @@ def calculate_price_action_indicators(df):
     # DOJI
     # =========================================================
 
-    df["Doji"] = (
-        df["body_to_range"] <= 0.10
-    )
+    df["Doji"] = df["body_to_range"] <= float(PRICE_ACTION["doji_body_ratio"])
 
     # =========================================================
     # HAMMER
     # =========================================================
 
+    wick_bodies = float(PRICE_ACTION["rejection_wick_bodies"])
+    max_body = float(PRICE_ACTION["rejection_max_body_ratio"])
+
     df["Hammer"] = (
-        (df["lower_wick"] >=
-         df["candle_body_abs"] * 2)
-        &
-        (df["upper_wick"] <=
-         df["candle_body_abs"])
-        &
-        (df["body_to_range"] <= 0.50)
+        (df["lower_wick"] >= df["candle_body_abs"] * wick_bodies)
+        & (df["upper_wick"] <= df["candle_body_abs"])
+        & (df["body_to_range"] <= max_body)
     )
 
     # =========================================================
@@ -262,13 +262,9 @@ def calculate_price_action_indicators(df):
     # =========================================================
 
     df["Shooting_Star"] = (
-        (df["upper_wick"] >=
-         df["candle_body_abs"] * 2)
-        &
-        (df["lower_wick"] <=
-         df["candle_body_abs"])
-        &
-        (df["body_to_range"] <= 0.50)
+        (df["upper_wick"] >= df["candle_body_abs"] * wick_bodies)
+        & (df["lower_wick"] <= df["candle_body_abs"])
+        & (df["body_to_range"] <= max_body)
     )
 
     # =========================================================
@@ -327,9 +323,7 @@ def calculate_price_action_indicators(df):
     # MARUBOZU
     # =========================================================
 
-    small_wick = (
-        df["candle_range"] * 0.05
-    )
+    small_wick = df["candle_range"] * float(PRICE_ACTION["marubozu_wick_ratio"])
 
     df["Bullish_Marubozu"] = (
         current_bullish
@@ -351,122 +345,32 @@ def calculate_price_action_indicators(df):
     # PRICE ACTION SCORE
     # =========================================================
 
-    score = pd.Series(
-        0.0,
-        index=df.index
-    )
+    points = PRICE_ACTION["score_points"]
 
-    # Bullish candle
-    score += np.where(
-        df["bullish_candle"],
-        10,
-        np.where(
-            df["bearish_candle"],
-            -10,
-            0
-        )
-    )
+    def mirrored(bullish, bearish, weight):
+        return np.where(df[bullish], weight, 0) - np.where(df[bearish], weight, 0)
 
-    # Higher High
-    score += np.where(
-        df["Bar_Higher_High"],
-        10,
-        0
-    )
+    score = pd.Series(0.0, index=df.index)
+    score += mirrored("bullish_candle", "bearish_candle", points["candle"])
+    score += np.where(df["Bar_Higher_High"], points["bar_high_low"], 0)
+    score += np.where(df["Bar_Higher_Low"], points["bar_high_low"], 0)
+    score -= np.where(df["Bar_Lower_High"], points["bar_high_low"], 0)
+    score -= np.where(df["Bar_Lower_Low"], points["bar_high_low"], 0)
+    score += mirrored("Breakout", "Breakdown", points["breakout"])
+    score += mirrored("Hammer", "Shooting_Star", points["rejection"])
+    score += mirrored("Bullish_Engulfing", "Bearish_Engulfing", points["engulfing"])
+    score += mirrored("Bullish_Marubozu", "Bearish_Marubozu", points["marubozu"])
 
-    # Higher Low
-    score += np.where(
-        df["Bar_Higher_Low"],
-        10,
-        0
-    )
-
-    # Lower High
-    score += np.where(
-        df["Bar_Lower_High"],
-        -10,
-        0
-    )
-
-    # Lower Low
-    score += np.where(
-        df["Bar_Lower_Low"],
-        -10,
-        0
-    )
-
-    # Breakout
-    score += np.where(
-        df["Breakout"],
-        25,
-        0
-    )
-
-    # Breakdown
-    score += np.where(
-        df["Breakdown"],
-        -25,
-        0
-    )
-
-    # Bullish patterns
-    score += np.where(
-        df["Hammer"],
-        10,
-        0
-    )
-
-    score += np.where(
-        df["Bullish_Engulfing"],
-        15,
-        0
-    )
-
-    score += np.where(
-        df["Bullish_Marubozu"],
-        10,
-        0
-    )
-
-    # Bearish patterns
-    score += np.where(
-        df["Shooting_Star"],
-        -10,
-        0
-    )
-
-    score += np.where(
-        df["Bearish_Engulfing"],
-        -15,
-        0
-    )
-
-    score += np.where(
-        df["Bearish_Marubozu"],
-        -10,
-        0
-    )
-
-    df["price_action_score"] = score.clip(
-        -100,
-        100
-    )
+    df["price_action_score"] = score.clip(-100, 100)
 
     # =========================================================
-    # PRICE ACTION CLASSIFICATION
+    # CLASSIFICATION
     # =========================================================
 
+    threshold = float(PRICE_ACTION["signal_threshold"])
     df["price_action_signal"] = "NEUTRAL"
-
-    df.loc[
-        df["price_action_score"] >= 30,
-        "price_action_signal"
-    ] = "BULLISH"
-
-    df.loc[
-        df["price_action_score"] <= -30,
-        "price_action_signal"
-    ] = "BEARISH"
+    df.loc[df["price_action_score"] >= threshold, "price_action_signal"] = "BULLISH"
+    df.loc[df["price_action_score"] <= -threshold, "price_action_signal"] = "BEARISH"
 
     return df
 

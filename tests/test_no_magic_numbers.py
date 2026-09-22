@@ -1,0 +1,151 @@
+"""Every tunable number lives in config.toml, and stays there.
+
+Scans the source of technical/ (indicator periods, thresholds, score points)
+and analysis/ (risk limits, weights, entry rules) with the Python parser, not
+with regular expressions, and fails on any numeric literal that is neither
+trivial, benign by its position, nor listed in DEFINITIONAL with a reason.
+
+Benign by position -- these never encode a trading decision:
+  * the digits argument of round()
+  * a string repeated for a log separator, e.g. "=" * 70
+  * a slice or a list index, e.g. text[:160], periods[-2]
+
+A new threshold written straight into the code fails this test. The fix is to
+put it in config.toml; DEFINITIONAL is only for numbers that are part of a
+definition and would be wrong to tune.
+"""
+import ast
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+SCANNED = ["technical", "analysis"]
+
+TRIVIAL = {0, 1, 100}          # identity, and the percent / score scale (with its minus sign)
+
+DEFINITIONAL = {
+    ("technical/market_structure.py", 2): "both swing sides agree: +1 + +1",
+    ("technical/momentum.py", 50): "the midline of RSI's 0..100 scale, and RSI of a flat tape",
+    ("technical/volume.py", 50): "the midline of MFI's 0..100 scale, and MFI of a window with no flow",
+    ("technical/volume.py", 3): "typical price = (high + low + close) / 3",
+    ("technical/vwap_support.py", 3): "typical price = (high + low + close) / 3",
+    ("technical/volatility.py", 5): "bar length in minutes, used only to recognise a 5Min index",
+    ("technical/volatility.py", 15): "bar length in minutes, used only to recognise a 15Min index",
+    ("technical/volatility.py", 60): "minutes per hour / seconds per minute",
+    ("technical/volatility.py", 240): "bar length in minutes, used only to recognise a 4H index",
+    ("technical/volatility.py", 3): "fewest bars from which a spacing can be measured",
+    ("technical/volatility.py", 0.5): "timeframe recognition tolerance, in minutes",
+    ("technical/volatility.py", 0.1): "timeframe recognition tolerance, as a share of the bar",
+    ("analysis/backtester.py", 10_000): "basis points per unit",
+    ("analysis/backtester.py", 2): "a round trip pays commission on two legs",
+    ("analysis/fundamental.py", 30): "HTTP timeout for SEC requests, in seconds",
+}
+
+
+def _parents(tree):
+    parents = {}
+    for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            parents[child] = node
+    return parents
+
+
+def _benign(node, parents):
+    child, parent = node, parents.get(node)
+    while isinstance(parent, ast.UnaryOp):                 # -2, -1.0
+        child, parent = parent, parents.get(parent)
+    if isinstance(parent, ast.Call) and getattr(parent.func, "id", None) == "round" and child in parent.args[1:]:
+        return True
+    if isinstance(parent, ast.keyword) and parent.arg == "ndigits":
+        return True
+    if isinstance(parent, ast.Slice):
+        return True
+    if isinstance(parent, ast.Subscript) and parent.slice is child:
+        return True
+    if isinstance(parent, ast.BinOp) and isinstance(parent.op, ast.Mult):
+        other = parent.right if parent.left is child else parent.left
+        if isinstance(other, ast.Constant) and isinstance(other.value, str):
+            return True
+    return False
+
+
+def numeric_literals(source, filename="<source>"):
+    """(line, value) for every non-trivial, non-benign number in the source."""
+    tree = ast.parse(source, filename)
+    parents = _parents(tree)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            if abs(node.value) in TRIVIAL or _benign(node, parents):
+                continue
+            yield node.lineno, node.value
+
+
+def scanned_files():
+    return sorted(path for folder in SCANNED for path in (ROOT / folder).glob("*.py"))
+
+
+def all_literals():
+    for path in scanned_files():
+        relative = path.relative_to(ROOT).as_posix()
+        lines = path.read_text().splitlines()
+        for lineno, value in numeric_literals(path.read_text(), relative):
+            yield relative, lineno, value, lines[lineno - 1].strip()
+
+
+# ---------------------------------------------------------------- the rule
+
+def test_no_tunable_number_is_written_into_the_code():
+    offenders = [
+        f"{file}:{line}  {value!r}  ->  {text}"
+        for file, line, value, text in all_literals()
+        if (file, value) not in DEFINITIONAL
+    ]
+    assert not offenders, (
+        "Numbers written straight into the code. Put each one in config.toml, "
+        "or, if it is part of a definition, add it to DEFINITIONAL with a reason:\n  "
+        + "\n  ".join(offenders)
+    )
+
+
+def test_every_definitional_exception_is_still_used():
+    """A stale entry would quietly allow the same number to come back as a tunable."""
+    used = {(file, value) for file, _, value, _ in all_literals()}
+    stale = sorted(set(DEFINITIONAL) - used, key=str)
+    assert not stale, f"remove these from DEFINITIONAL, they no longer occur: {stale}"
+
+
+def test_every_exception_explains_itself():
+    assert all(len(reason) > 15 for reason in DEFINITIONAL.values())
+
+
+def test_the_scan_covers_every_engine_and_every_analysis_module():
+    names = {path.relative_to(ROOT).as_posix() for path in scanned_files()}
+    for required in ["technical/price_action.py", "technical/momentum.py", "technical/trend.py",
+                     "analysis/risk_engine.py", "analysis/entry_risk.py", "analysis/mtf_alignment.py"]:
+        assert required in names
+
+
+# ---------------------------------------------------------------- the scanner has teeth
+
+@pytest.mark.parametrize("snippet,expected", [
+    ("df['Doji'] = body_to_range <= 0.10", [0.10]),
+    ("score += np.where(rsi > 70, 20, -20)", [70, 20, 20]),
+    ("stop = entry - 1.5 * atr", [1.5]),
+    ("max_risk = equity * 0.005", [0.005]),
+    ("window = df['close'].rolling(20).mean()", [20]),
+])
+def test_the_scanner_catches_a_hard_coded_threshold(snippet, expected):
+    assert sorted(value for _, value in numeric_literals(snippet)) == sorted(expected)
+
+
+@pytest.mark.parametrize("snippet", [
+    "x = round(value, 2)",
+    "log.info('=' * 70)",
+    "reason = str(error)[:160]",
+    "slow = periods[-2]",
+    "df['yesterday'] = df['close'].shift(1)",
+    "score = score.clip(-100, 100)",
+])
+def test_the_scanner_ignores_benign_numbers(snippet):
+    assert list(numeric_literals(snippet)) == []

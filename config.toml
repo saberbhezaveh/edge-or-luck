@@ -161,6 +161,7 @@ spike_rvol = 2.0
 high_rvol = 1.5
 low_rvol = 0.5
 obv_slope_bars = 5
+signal_line_period = 20              # OBV and A/D are compared with their own moving average over this many bars
 mfi_period = 14
 mfi_overbought = 80
 mfi_oversold = 20
@@ -169,12 +170,26 @@ score_rvol_low = 0.75
 score_points = { rvol_high = 20, rvol_low = -10, obv = 20, mfi = 20, accumulation = 20, volume_trend_up = 20, volume_trend_down = -10 }
 signal_threshold = 50
 
+[price_action]
+swing_window = 1                    # a swing bar needs this many bars on each side (confirmed that many bars later)
+large_gap_pct = 1.0                 # a session gap at least this big, in %, is "large"
+doji_body_ratio = 0.10              # body / range at most this -> doji
+rejection_wick_bodies = 2.0         # hammer / shooting star: the long wick is at least this many bodies
+rejection_max_body_ratio = 0.50     # ... and the body is at most this share of the range
+marubozu_wick_ratio = 0.05          # marubozu: each wick at most this share of the range
+# Bar-to-bar comparisons, breakouts past the last confirmed swing, and candle
+# patterns. Each bullish item has a bearish mirror with the same weight.
+score_points = { candle = 10, bar_high_low = 10, breakout = 25, rejection = 10, engulfing = 15, marubozu = 10 }
+signal_threshold = 30
+
 [levels]
 # Reference levels measured in days, not in bars: they are read from daily
 # sessions and broadcast onto the timeframe being analysed (technical/daily_levels.py).
 week_sessions = 5                   # "previous week" = this many closed sessions
 year_sessions = 252                 # "52 weeks" = this many closed sessions
 rolling_periods = [20, 50]          # per-timeframe swing support/resistance, in bars
+rolling_vwap_periods = [20, 50]     # volume-weighted average price over the last N bars
+vwap_slope_bars = 5                 # session VWAP slope is measured over this many bars
 near_level_pct = 1.0                # price within this % of a level counts as "at" it
 score_points = { above_vwap = 25, vwap_trend = 20, above_previous_day_high = 15, break_resistance = 20, break_support = -20, near_resistance = -10, near_support = 10 }
 signal_threshold = 40               # |score| >= this -> BULLISH / BEARISH

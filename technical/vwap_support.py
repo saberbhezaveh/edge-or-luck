@@ -78,7 +78,7 @@ def calculate_vwap_support_indicators(df, daily=None):
     # =========================================================
 
     session = _session_keys(df.index)
-    previous_vwap = df["VWAP"].groupby(session).shift(5)
+    previous_vwap = df["VWAP"].groupby(session).shift(int(LEVELS["vwap_slope_bars"]))
     df["VWAP_slope"] = (
         (df["VWAP"] / previous_vwap - 1)
         * 100
@@ -106,7 +106,8 @@ def calculate_vwap_support_indicators(df, daily=None):
     # ROLLING VWAP
     # =========================================================
 
-    for period in [20, 50]:
+    for period in LEVELS["rolling_vwap_periods"]:
+        period = int(period)
 
         price_volume = (
             typical_price

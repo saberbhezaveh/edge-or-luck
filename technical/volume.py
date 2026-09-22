@@ -58,8 +58,9 @@ def calculate_volume_indicators(df):
     # =========================================================
     direction = np.sign(df["close"].diff().fillna(0.0))
     df["OBV"] = (direction * df["volume"]).cumsum()
-    df["OBV_SMA20"] = df["OBV"].rolling(20).mean()
-    df["OBV_bullish"] = df["OBV"] > df["OBV_SMA20"]
+    signal_line = int(VOLUME["signal_line_period"])
+    df[f"OBV_SMA{signal_line}"] = df["OBV"].rolling(signal_line).mean()
+    df["OBV_bullish"] = df["OBV"] > df[f"OBV_SMA{signal_line}"]
 
     # Net volume over the last N bars, in units of an average bar. The old
     # pct_change was meaningless: OBV starts at zero and changes sign.
@@ -82,8 +83,8 @@ def calculate_volume_indicators(df):
     bar_range = (df["high"] - df["low"]).replace(0, np.nan)
     money_flow_multiplier = ((df["close"] - df["low"]) - (df["high"] - df["close"])) / bar_range
     df["AD_Line"] = (money_flow_multiplier.fillna(0.0) * df["volume"]).cumsum()
-    df["AD_SMA20"] = df["AD_Line"].rolling(20).mean()
-    df["AD_bullish"] = df["AD_Line"] > df["AD_SMA20"]
+    df[f"AD_SMA{signal_line}"] = df["AD_Line"].rolling(signal_line).mean()
+    df["AD_bullish"] = df["AD_Line"] > df[f"AD_SMA{signal_line}"]
     df["AD_slope"] = df["AD_Line"].diff(slope_bars) / (average_volume * slope_bars)
 
     # =========================================================
@@ -145,7 +146,6 @@ def get_latest_volume_analysis(df):
         "Volume_High": bool(latest["Volume_High"]),
         "Volume_Low": bool(latest["Volume_Low"]),
         "OBV": latest["OBV"],
-        "OBV_SMA20": latest["OBV_SMA20"],
         "OBV_bullish": bool(latest["OBV_bullish"]),
         "OBV_slope": latest["OBV_slope"],
         "MFI": latest["MFI"],
@@ -161,4 +161,6 @@ def get_latest_volume_analysis(df):
     }
     for period in VOLUME["sma_periods"]:
         summary[f"Volume_SMA{int(period)}"] = latest[f"Volume_SMA{int(period)}"]
+    signal_line = int(VOLUME["signal_line_period"])
+    summary[f"OBV_SMA{signal_line}"] = latest[f"OBV_SMA{signal_line}"]
     return summary
