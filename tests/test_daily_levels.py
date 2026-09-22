@@ -82,19 +82,6 @@ def test_previous_week_spans_the_configured_number_of_sessions():
     assert result.loc[mask, "Previous_Week_High"].iloc[0] == pytest.approx(expected)
 
 
-def test_gap_is_measured_from_the_previous_close_to_this_open():
-    df = intraday_frame(4)
-    result = add_daily_levels(df.copy())
-    dates = sorted(set(session_dates(df.index)))
-
-    previous_close = by_session(df, "close", "last")[dates[1]]
-    this_open = by_session(df, "open", "first")[dates[2]]
-    expected = (this_open - previous_close) / previous_close * 100
-
-    mask = session_dates(df.index) == dates[2]
-    assert result.loc[mask, "gap_pct"].iloc[0] == pytest.approx(expected)
-
-
 # ---------------------------------------------------------------- 52 weeks
 
 def test_52_week_levels_need_daily_bars():
@@ -166,7 +153,7 @@ def test_levels_do_not_change_when_later_bars_are_removed():
 
     for column in ["Previous_Day_High", "Previous_Day_Low", "Previous_Day_Close",
                    "Previous_Week_High", "Previous_Week_Low", "Day_High", "Day_Low",
-                   "52W_High", "52W_Low", "gap_pct"]:
+                   "52W_High", "52W_Low"]:
         pd.testing.assert_series_equal(
             full[column].iloc[:cut], partial[column], check_names=False, check_freq=False
         )
@@ -208,7 +195,7 @@ def test_the_vwap_engine_uses_the_daily_levels(five_min_bars, daily_bars):
 
     for column in ["Previous_Day_High", "Previous_Day_Low", "Previous_Day_Close",
                    "Previous_Week_High", "Previous_Week_Low", "52W_High", "52W_Low",
-                   "Day_High", "Day_Low", "gap_pct"]:
+                   "Day_High", "Day_Low"]:
         assert column in result.columns
 
     for period in LEVELS["rolling_periods"]:

@@ -103,6 +103,4 @@ def add_daily_levels(df, daily=None):
     df["52W_High"] = pd.concat([prior_high, day_high], axis=1).max(axis=1).where(prior_high.notna())
     df["52W_Low"] = pd.concat([prior_low, day_low], axis=1).min(axis=1).where(prior_low.notna())
 
-    session_open = df["open"].groupby(session_keys(df.index)).transform("first")
-    df["gap_pct"] = (session_open - df["Previous_Day_Close"]) / df["Previous_Day_Close"] * 100
     return df

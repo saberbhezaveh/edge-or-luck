@@ -2,6 +2,7 @@ import pandas as pd
 import numpy as np
 
 from technical.market_structure import _confirmed_swings
+from technical.sessions import session_gap_pct
 
 PA_SWING_WINDOW = 1
 
@@ -94,19 +95,15 @@ def calculate_price_action_indicators(df):
         df["close"].shift(1)
     )
 
-    df["gap_pct"] = (
-        (df["open"] - previous_close)
-        / previous_close
-        * 100
-    )
+    # A gap is the session's open against the previous session's close. It
+    # used to be measured bar to bar, which on intraday bars is just the next
+    # print -- and a later engine then overwrote gap_pct with the real session
+    # gap, leaving the flags below derived from a different number.
+    df["gap_pct"] = session_gap_pct(df)
 
-    df["gap_up"] = (
-        df["open"] > previous_close
-    )
+    df["gap_up"] = df["gap_pct"] > 0
 
-    df["gap_down"] = (
-        df["open"] < previous_close
-    )
+    df["gap_down"] = df["gap_pct"] < 0
 
     df["large_gap_up"] = (
         df["gap_pct"] >= 1.0

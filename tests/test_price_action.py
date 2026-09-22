@@ -124,3 +124,41 @@ def test_patterns_never_look_at_the_next_bar():
         pd.testing.assert_series_equal(
             full[column].iloc[:3], partial[column], check_names=False, check_freq=False
         )
+
+
+
+# ---------------------------------------------------------------- gaps
+
+def test_a_gap_is_the_session_open_against_the_previous_session_close(five_min_bars):
+    from technical.sessions import session_keys
+
+    result = calculate_price_action_indicators(five_min_bars)
+    sessions = pd.Index(session_keys(five_min_bars.index))
+    dates = sorted(set(sessions))
+
+    previous_close = five_min_bars["close"][sessions == dates[1]].iloc[-1]
+    this_open = five_min_bars["open"][sessions == dates[2]].iloc[0]
+    expected = (this_open - previous_close) / previous_close * 100
+
+    today = result[sessions == dates[2]]
+    assert today["gap_pct"].to_numpy() == pytest.approx(np.full(len(today), expected))   # whole session
+    assert today["gap_pct"].nunique() == 1
+    assert result[sessions == dates[0]]["gap_pct"].isna().all()     # nothing before the first session
+
+
+def test_bars_inside_a_session_do_not_gap():
+    """Bar to bar, the next 5-minute open is just the next print, not a gap."""
+    index = pd.date_range("2026-06-01 13:30", periods=78, freq="5min", tz="UTC")
+    close = 100 + np.arange(78) * 0.3
+    df = pd.DataFrame({"open": close - 0.25, "high": close + 0.1, "low": close - 0.4,
+                       "close": close, "volume": 1.0}, index=index)
+    result = calculate_price_action_indicators(df)
+    assert result["gap_pct"].isna().all()                           # single session: no previous close
+    assert not result["large_gap_up"].any()
+
+
+def test_gap_flags_agree_with_gap_pct(five_min_bars):
+    result = calculate_price_action_indicators(five_min_bars)
+    known = result["gap_pct"].notna()
+    assert (result.loc[known, "gap_up"] == (result.loc[known, "gap_pct"] > 0)).all()
+    assert (result.loc[known, "large_gap_up"] == (result.loc[known, "gap_pct"] >= 1.0)).all()

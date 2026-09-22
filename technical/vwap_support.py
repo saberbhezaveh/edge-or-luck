@@ -233,7 +233,6 @@ def get_latest_vwap_support_analysis(df):
 
         "Day_High": latest["Day_High"],
         "Day_Low": latest["Day_Low"],
-        "gap_pct": latest["gap_pct"],
 
         "Previous_Day_High": latest["Previous_Day_High"],
         "Previous_Day_Low": latest["Previous_Day_Low"],
