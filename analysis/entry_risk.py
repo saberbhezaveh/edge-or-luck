@@ -10,7 +10,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from analysis.mtf_alignment import TIMEFRAMES, build_mtf_alignment
-from analysis.mtf_technical import analyze_timeframe, safe_float
+from analysis.mtf_technical import analyze_timeframes, safe_float
 from data.multi_timeframe import MultiTimeframeDataEngine
 from core.config import CONFIG
 
@@ -145,7 +145,7 @@ def build_entry_risk_plan(results, alignment=None):
 def analyze_symbol(symbol=CONFIG["general"]["default_symbol"]):
     """Fetch, analyze, align, and build a non-executing trade plan."""
     data = MultiTimeframeDataEngine().get_all_timeframes(symbol=symbol)
-    results = {name: analyze_timeframe(data[name]) for name in TIMEFRAMES if not data[name].empty}
+    results = analyze_timeframes(data, TIMEFRAMES)
     return build_entry_risk_plan(results, build_mtf_alignment(results))
 
 

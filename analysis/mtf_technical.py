@@ -271,6 +271,24 @@ def analyze_timeframe(df, timeframe=None, daily=None):
     }
 
 
+def analyze_timeframes(data, timeframes=None):
+    """Analyse every available timeframe of one symbol.
+
+    Each frame is analysed with its own timeframe name and with the symbol's
+    daily bars, which the day-based levels (previous day, 52 weeks) and the
+    volatility annualisation need. Every caller goes through here so no entry
+    point can quietly skip them again.
+    """
+    daily = data.get("1D")
+    results = {}
+    for timeframe in timeframes or TIMEFRAMES:
+        frame = data.get(timeframe)
+        if frame is None or frame.empty:
+            continue
+        results[timeframe] = analyze_timeframe(frame, timeframe, daily=daily)
+    return results
+
+
 # =========================================================
 # PRINT TIMEFRAME ANALYSIS
 # =========================================================

@@ -18,7 +18,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from analysis.entry_risk import build_entry_risk_plan
 from analysis.mtf_alignment import TIMEFRAMES, build_mtf_alignment
-from analysis.mtf_technical import analyze_timeframe
+from analysis.mtf_technical import analyze_timeframes
 from core.config import CONFIG
 
 log = logging.getLogger("analysis.universe_scan")
@@ -36,7 +36,7 @@ def scan(engine, symbols, mode="live"):
                          "alignment": "", "reason": str(errors[symbol])[:160]})
             continue
         try:
-            results = {tf: analyze_timeframe(data[symbol][tf]) for tf in TIMEFRAMES if not data[symbol][tf].empty}
+            results = analyze_timeframes(data[symbol], TIMEFRAMES)
             alignment = build_mtf_alignment(results)
             plan = build_entry_risk_plan(results, alignment)
             rows.append({"symbol": symbol, "action": plan["action"], "score": alignment["MTF_Alignment_Score"],

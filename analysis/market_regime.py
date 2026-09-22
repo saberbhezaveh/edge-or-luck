@@ -81,7 +81,7 @@ def analyze_market_regime():
     asset_regimes = {}
     for symbol in REGIME_ASSETS:
         data = engine.fetch_bars(symbol, "1D", days=REGIME["lookback_days"], mode="historical")
-        result = analyze_timeframe(data)
+        result = analyze_timeframe(data, "1D", daily=data)
         if result is not None:
             asset_regimes[symbol] = build_asset_regime(result)
     return build_market_regime(asset_regimes)

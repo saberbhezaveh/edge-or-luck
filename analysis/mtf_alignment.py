@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from analysis.mtf_technical import analyze_timeframe, safe_float
+from analysis.mtf_technical import analyze_timeframes, safe_float
 from data.multi_timeframe import MultiTimeframeDataEngine
 from core.config import CONFIG
 
@@ -169,7 +169,7 @@ def build_mtf_alignment(results):
 def analyze_symbol(symbol=CONFIG["general"]["default_symbol"]):
     """Fetch, analyze, and align all configured timeframes for one symbol."""
     data = MultiTimeframeDataEngine().get_all_timeframes(symbol=symbol)
-    results = {name: analyze_timeframe(data[name]) for name in TIMEFRAMES if not data[name].empty}
+    results = analyze_timeframes(data, TIMEFRAMES)
     return build_mtf_alignment(results)
 
 
