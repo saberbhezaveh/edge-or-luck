@@ -37,49 +37,54 @@ def session_slots(index):
     return pd.Index(times, name="slot")
 
 
-def _slot_table(volume, index):
-    """volume laid out as sessions x slots, plus the (session, slot) key per bar."""
-    sessions = pd.Index(session_keys(index), name="session")
-    slots = session_slots(index)
-    frame = pd.DataFrame({"session": sessions, "slot": slots, "volume": np.asarray(volume)})
-    table = frame.pivot_table(index="session", columns="slot", values="volume", aggfunc="last")
-    key = pd.MultiIndex.from_arrays([frame["session"], frame["slot"]])
-    return table.sort_index(), key
+def _layout(df):
+    """Volume laid out as sessions x slots, and each bar's (row, column) in it."""
+    sessions = pd.Index(session_keys(df.index), name="session")
+    slots = session_slots(df.index)
+    frame = pd.DataFrame({"session": sessions, "slot": slots, "volume": df["volume"].to_numpy()})
+    frame = frame.drop_duplicates(["session", "slot"], keep="last")
+    table = frame.pivot(index="session", columns="slot", values="volume").sort_index()
+    return table, table.index.get_indexer(sessions), table.columns.get_indexer(slots)
 
 
-def _broadcast(table, key, index):
-    """Put a sessions x slots table back on the bar index."""
-    flat = table.rename_axis(index="_session", columns="_slot").reset_index()
-    long = flat.melt(id_vars="_session", var_name="_slot", value_name="_value")
-    lookup = long.set_index(["_session", "_slot"])["_value"]
-    return pd.Series(lookup.reindex(key).to_numpy(), index=index)
+def _broadcast(table, rows, columns, index):
+    """Put a sessions x slots table back on the bar index, by position."""
+    return pd.Series(table.to_numpy(dtype="float64")[rows, columns], index=index)
+
+
+def _per_slot_baseline(table, sessions, min_sessions):
+    """Median of the same slot over the previous sessions (never the current one)."""
+    return table.shift(1).rolling(sessions, min_periods=min_sessions).median()
+
+
+def _cumulative_baseline(table, sessions, min_sessions):
+    """Median volume traded from the open through each slot, over previous sessions."""
+    cumulative = table.cumsum(axis=1, skipna=True).where(table.notna())
+    return _per_slot_baseline(cumulative, sessions, min_sessions)
+
+
+def _window(sessions, min_sessions):
+    return int(sessions or VOLUME["rvol_sessions"]), int(min_sessions or VOLUME["rvol_min_sessions"])
 
 
 def volume_baseline(df, sessions=None, min_sessions=None):
     """Typical volume for each bar's slot, from previous sessions only."""
-    sessions = int(sessions or VOLUME["rvol_sessions"])
-    min_sessions = int(min_sessions or VOLUME["rvol_min_sessions"])
-
-    table, key = _slot_table(df["volume"], df.index)
-    baseline = table.shift(1).rolling(sessions, min_periods=min_sessions).median()
-    return _broadcast(baseline, key, df.index)
+    table, rows, columns = _layout(df)
+    return _broadcast(_per_slot_baseline(table, *_window(sessions, min_sessions)), rows, columns, df.index)
 
 
 def cumulative_volume_baseline(df, sessions=None, min_sessions=None):
     """Typical volume traded from the open through each bar's slot."""
-    sessions = int(sessions or VOLUME["rvol_sessions"])
-    min_sessions = int(min_sessions or VOLUME["rvol_min_sessions"])
-
-    table, key = _slot_table(df["volume"], df.index)
-    cumulative = table.cumsum(axis=1, skipna=True).where(table.notna())
-    baseline = cumulative.shift(1).rolling(sessions, min_periods=min_sessions).median()
-    return _broadcast(baseline, key, df.index)
+    table, rows, columns = _layout(df)
+    return _broadcast(_cumulative_baseline(table, *_window(sessions, min_sessions)), rows, columns, df.index)
 
 
 def relative_volume(df):
     """Per-bar RVOL, session-to-date RVOL, and the baselines behind them."""
-    baseline = volume_baseline(df)
-    cumulative_baseline = cumulative_volume_baseline(df)
+    table, rows, columns = _layout(df)                 # built once, used for both baselines
+    window = _window(None, None)
+    baseline = _broadcast(_per_slot_baseline(table, *window), rows, columns, df.index)
+    cumulative_baseline = _broadcast(_cumulative_baseline(table, *window), rows, columns, df.index)
     traded = df["volume"].groupby(pd.Index(session_keys(df.index), name="session")).cumsum()
 
     return pd.DataFrame(

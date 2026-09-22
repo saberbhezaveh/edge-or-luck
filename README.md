@@ -229,6 +229,15 @@ Found in the 2026-09-15 code review; they are scheduled on the plan
 6. Fundamentals may compare the wrong fiscal periods; debt uses only the current portion.
 7. The backtest covers 10 days and 4 trades, so its results mean nothing statistically.
 
+## No look-ahead
+
+`tests/test_no_look_ahead.py` finds every `calculate_*` engine in `technical/`
+automatically and checks it, and the whole `analyze_timeframe` pipeline, two ways:
+truncating the frame and scrambling every bar after a cut. Nothing before the
+cut may change. The harness is tested against deliberately leaky engines —
+`shift(-1)`, centred windows, whole-series statistics, whole-session highs — so
+a green run means something. A new engine is covered the moment it exists.
+
 ## Plan
 
 Work is done strictly in order, against a written list kept outside this repository.
