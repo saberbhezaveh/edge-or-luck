@@ -89,3 +89,31 @@ def test_engine_never_requests_alpaca_hourly_bars(five, monkeypatch):
     assert engine.client.timeframes == ["15Min"]
     assert hourly.index.tz_convert("America/New_York")[0].strftime("%H:%M") == "09:30"
     assert {"is_complete", "is_partial"} <= set(hourly.columns)
+
+
+# ---------------------------------------------------------------- when a bar is complete
+
+@pytest.mark.parametrize("timeframe,start,expected", [
+    ("5Min", "2026-09-22 09:30", "2026-09-22 09:35"),
+    ("1Min", "2026-09-22 15:59", "2026-09-22 16:00"),
+    ("1H", "2026-09-22 15:30", "2026-09-22 16:00"),          # the last hourly block is 30 minutes
+    ("1H", "2026-11-27 12:30", "2026-11-27 13:00"),          # day after Thanksgiving closes at 13:00
+    ("4H", "2026-09-22 09:30", "2026-09-22 13:30"),
+    ("4H", "2026-09-22 13:30", "2026-09-22 16:00"),
+    ("4H", "2026-11-27 09:30", "2026-11-27 13:00"),
+    ("1D", "2026-09-22 00:00", "2026-09-22 16:00"),
+    ("1D", "2026-11-27 00:00", "2026-11-27 13:00"),
+])
+def test_bar_completed_at(timeframe, start, expected):
+    from data.multi_timeframe import bar_completed_at
+
+    zone = "America/New_York"
+    index = pd.DatetimeIndex([pd.Timestamp(start, tz=zone).tz_convert("UTC")])
+    assert bar_completed_at(index, timeframe)[0] == pd.Timestamp(expected, tz=zone)
+
+
+def test_a_4h_bar_outside_a_session_has_no_end():
+    from data.multi_timeframe import bar_completed_at
+
+    index = pd.DatetimeIndex([pd.Timestamp("2026-09-22 04:00", tz="UTC")])
+    assert pd.isna(bar_completed_at(index, "4H")[0])

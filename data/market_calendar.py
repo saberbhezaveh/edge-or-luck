@@ -170,6 +170,50 @@ class MarketCalendar:
         session = self.session(moment.tz_convert(EASTERN).date())
         return bool(session and session.open <= moment < session.close)
 
+    def add_trading_minutes(self, start, minutes, end_at_session_close=False):
+        """The moment `minutes` of regular trading time after `start`.
+
+        Nights, weekends, holidays and early closes are skipped, so the result is
+        always inside a session. Starting outside one, the clock starts at the
+        next open. With end_at_session_close the result never passes the close
+        of the session the clock started in -- an intraday horizon.
+        """
+        moment = pd.Timestamp(start)
+        if moment.tzinfo is None:
+            raise ValueError("add_trading_minutes needs a timezone-aware time")
+        if minutes <= 0:
+            raise ValueError("minutes must be positive")
+        moment = moment.tz_convert(EASTERN)
+        remaining = pd.Timedelta(minutes=minutes)
+        first_close = None
+
+        day = moment.date()
+        while True:
+            session = self.session(day)
+            if session is None or moment >= session.close:
+                day = self.next_trading_day(day)
+                if day is None:
+                    raise ValueError(f"the calendar ends before {minutes} trading minutes after {start}")
+                moment = pd.Timestamp(self.session(day).open)
+                continue
+            if moment < session.open:
+                moment = pd.Timestamp(session.open)
+            if first_close is None:
+                first_close = pd.Timestamp(session.close)
+            available = pd.Timestamp(session.close) - moment
+            if remaining <= available:
+                moment = moment + remaining
+                break
+            remaining -= available
+            if end_at_session_close:
+                moment = pd.Timestamp(session.close)
+                break
+            moment = pd.Timestamp(session.close)
+
+        if end_at_session_close:
+            moment = min(moment, first_close)
+        return moment.tz_convert("UTC")
+
     def to_frame(self):
         return pd.DataFrame(
             {"date": [s.day.isoformat() for s in self._sessions.values()],

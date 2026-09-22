@@ -53,6 +53,7 @@ RTH_END = _clock(SESSION["rth_end"])
 
 FOUR_HOUR_FIRST_START = RTH_START
 FOUR_HOUR_FIRST_END = _clock(SESSION["four_hour_split"])
+BAR_MINUTES = {"1Min": 1, "5Min": 5, "15Min": 15, "1H": 60}
 
 FOUR_HOUR_SECOND_START = FOUR_HOUR_FIRST_END
 FOUR_HOUR_SECOND_END = RTH_END
@@ -70,6 +71,27 @@ def resolve_adjustment(mode):
     if name not in ADJUSTMENTS:
         raise ValueError(f"Unsupported adjustment {name!r}; use one of {sorted(ADJUSTMENTS)}")
     return ADJUSTMENTS[name]
+
+
+def bar_completed_at(index, timeframe):
+    """When each bar, identified by its start time, is fully known.
+
+    Intraday bars end one bar length later, but never after that session's
+    close (the 15:30 hourly bar ends at 16:00, the 12:30 one at 13:00 on an early
+    close). 4H blocks end at 13:30 / 16:00 ET or the early close. A daily bar is
+    complete at its session's close.
+    """
+    index = pd.DatetimeIndex(index)
+    _, closes = _session_bounds_utc(index)
+    if timeframe == "1D":
+        return pd.DatetimeIndex(closes)
+    if timeframe == "4H":
+        # outside a session there is no block, and no end: NaT
+        return pd.DatetimeIndex(pd.to_datetime(
+            [MultiTimeframeDataEngine.get_4h_bar_end(value.to_pydatetime()) for value in index], utc=True
+        ))
+    ends = index + pd.Timedelta(minutes=BAR_MINUTES[timeframe])
+    return ends.where(closes.isna() | (ends <= closes), closes)
 
 
 def resolve_feed(mode, now=None):

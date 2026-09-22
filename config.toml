@@ -287,6 +287,14 @@ backtest_path = "data/store/backtest.db"
 busy_timeout_ms = 5000              # wait this long for a lock held by another process
 min_sqlite_version = "3.37.0"       # STRICT tables
 
+[journal]
+# A prediction's horizon is [backtest].max_holding_bars bars of [entry].level_timeframe,
+# counted in regular trading minutes (nights, weekends and holidays skipped), so
+# a live prediction means exactly what a backtest trade is held for.
+# The backtester can hold overnight today, so predictions may too. Set this to
+# true when phase 6 decides that positions close before 16:00.
+end_at_session_close = false
+
 [logging]
 signal_log = "logs/signals.csv"
 dir = "logs"                        # one file per UTC day: <file_prefix>_YYYY-MM-DD.log

@@ -172,6 +172,7 @@ trading-ai/
 │   └── multi_timeframe.py     Alpaca bar download, session filter, 4H build
 ├── db/
 │   ├── database.py            connect, migrate, dump the schema
+│   ├── journal.py             record decisions and predictions; audit the record
 │   ├── migrations/            numbered schema migrations (source of truth)
 │   └── schema.sql             generated, readable copy of the schema
 ├── technical/
@@ -255,6 +256,18 @@ is a generated copy to read. The database enforces its own guarantees:
 - a WAIT / NO_TRADE / ABSTAIN decision can never place an order
 - fills can never add up to more than the order; a client order id is used once
 - timestamps must be UTC ISO-8601, JSON must be valid, values must be in range
+
+`db/journal.py` is how the system writes into it. `record_plan` stores an Entry &
+Risk plan as a decision and, for LONG or SHORT, its prediction — reference price,
+target, stop, confidence, rationale and a horizon of `[backtest].max_holding_bars`
+bars counted in trading minutes — in one transaction, stamped at the moment of
+decision. A trade decision therefore never exists without its prediction, and
+the schema refuses any order placed before it.
+
+```bash
+python db/journal.py --audit              # every trade predicted before its order and fills?
+python db/journal.py --audit --backtest
+```
 
 ## No look-ahead
 

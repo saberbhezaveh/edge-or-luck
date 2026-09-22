@@ -21,7 +21,7 @@ from analysis.mtf_technical import analyze_timeframe
 from core.config import CONFIG, project_path
 
 log = logging.getLogger("analysis.backtester")
-from data.multi_timeframe import EASTERN, MultiTimeframeDataEngine, _session_bounds_utc
+from data.multi_timeframe import EASTERN, MultiTimeframeDataEngine, bar_completed_at
 
 
 BACKTEST = CONFIG["backtest"]
@@ -35,19 +35,7 @@ def _completed_slice(dataframe, timeframe, evaluation_time):
         evaluation_date = evaluation_time.tz_convert(EASTERN).date()
         return dataframe[dataframe.index.tz_convert(EASTERN).date < evaluation_date]
 
-    if timeframe == "4H":
-        # A 4H block ends at 13:30 / 16:00 ET, or earlier on an early-close day.
-        completed_at = pd.DatetimeIndex(
-            [MultiTimeframeDataEngine.get_4h_bar_end(value.to_pydatetime()) for value in dataframe.index]
-        )
-    else:
-        durations = {"1H": "1h", "15Min": "15min", "5Min": "5min", "1Min": "1min"}
-        completed_at = dataframe.index + pd.Timedelta(durations[timeframe])
-        _, session_closes = _session_bounds_utc(dataframe.index)
-        completed_at = completed_at.where(
-            session_closes.isna() | (completed_at <= session_closes), session_closes
-        )
-    return dataframe[completed_at <= evaluation_time]
+    return dataframe[bar_completed_at(dataframe.index, timeframe) <= evaluation_time]
 
 
 def _results_as_of(data, evaluation_time):

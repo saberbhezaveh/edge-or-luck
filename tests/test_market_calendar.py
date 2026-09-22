@@ -112,3 +112,33 @@ def test_daily_bar_status_uses_session_close(monkeypatch):
 
     FrozenDatetime.now_value = pd.Timestamp("2026-11-27 12:30", tz="America/New_York").to_pydatetime()
     assert bool(Engine.add_bar_status(daily, "1D")["is_partial"].iloc[0])
+
+
+# ---------------------------------------------------------------- trading minutes
+
+ET_ZONE = "America/New_York"
+
+
+@pytest.mark.parametrize("start,minutes,intraday,expected", [
+    ("2026-09-22 10:00", 120, False, "2026-09-22 12:00"),     # inside a session
+    ("2026-09-22 15:00", 120, False, "2026-09-23 10:30"),     # carries over the night
+    ("2026-09-22 15:00", 120, True, "2026-09-22 16:00"),      # intraday: stops at the close
+    ("2026-09-22 20:00", 120, True, "2026-09-23 11:30"),      # after hours: starts at the next open
+    ("2026-09-25 15:30", 60, False, "2026-09-28 10:00"),      # Friday -> Monday
+    ("2026-11-26 10:00", 60, False, "2026-11-27 10:30"),      # Thanksgiving is skipped
+    ("2026-11-27 12:30", 60, False, "2026-11-30 10:00"),      # early close at 13:00
+    ("2026-11-27 12:30", 60, True, "2026-11-27 13:00"),       # early close, intraday
+])
+def test_add_trading_minutes(start, minutes, intraday, expected):
+    from data.market_calendar import rules_calendar
+
+    got = rules_calendar().add_trading_minutes(pd.Timestamp(start, tz=ET_ZONE), minutes, end_at_session_close=intraday)
+    assert got == pd.Timestamp(expected, tz=ET_ZONE)
+    assert str(got.tz) == "UTC"
+
+
+def test_add_trading_minutes_refuses_a_naive_time():
+    from data.market_calendar import rules_calendar
+
+    with pytest.raises(ValueError, match="timezone-aware"):
+        rules_calendar().add_trading_minutes(pd.Timestamp("2026-09-22 10:00"), 60)

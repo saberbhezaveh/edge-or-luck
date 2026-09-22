@@ -4,6 +4,8 @@ import logging
 import sys
 from pathlib import Path
 
+import pandas as pd
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -11,7 +13,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from analysis.mtf_alignment import TIMEFRAMES, build_mtf_alignment
 from analysis.mtf_technical import analyze_timeframes, safe_float
-from data.multi_timeframe import MultiTimeframeDataEngine
+from data.multi_timeframe import MultiTimeframeDataEngine, bar_completed_at
 from core.config import CONFIG
 
 log = logging.getLogger("analysis.entry_risk")
@@ -89,6 +91,17 @@ def _levels(result, direction):
     }
 
 
+def data_as_of(results):
+    """When the newest bar behind these results was complete (not when it began)."""
+    moments = [
+        bar_completed_at(pd.DatetimeIndex([result["complete_bar_timestamp"]]), timeframe)[0]
+        for timeframe, result in results.items()
+        if result is not None and result.get("complete_bar_timestamp") is not None
+    ]
+    moments = [moment for moment in moments if not pd.isna(moment)]
+    return max(moments) if moments else None
+
+
 def build_entry_risk_plan(results, alignment=None):
     """Return LONG, SHORT or WAIT plus a deterministic paper-trade plan.
 
@@ -131,6 +144,14 @@ def build_entry_risk_plan(results, alignment=None):
     action = direction if direction and not reasons else "WAIT"
     level_timeframe = ENTRY["level_timeframe"]
     levels = _levels(results[level_timeframe], direction) if action != "WAIT" and level_timeframe in results else None
+
+    # A trade needs a stop. Without one (no ATR or price, or a risk that rounds
+    # to nothing) there is nothing to size and nothing to predict: wait.
+    if action != "WAIT" and (levels is None or levels["risk_per_share"] <= 0):
+        reasons.append("No usable entry and stop levels on the level timeframe; cannot size a trade.")
+        action, levels = "WAIT", None
+
+    signal = results.get(level_timeframe)
     return {
         "action": action,
         "candidate_direction": direction or "NONE",
@@ -139,6 +160,8 @@ def build_entry_risk_plan(results, alignment=None):
         "confirmation_count": count,
         "risk_plan": levels,
         "mtf": alignment,
+        "signal_bar": None if signal is None else signal["complete_bar_timestamp"],
+        "data_as_of": data_as_of(results),
     }
 
 
