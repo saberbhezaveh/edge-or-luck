@@ -173,6 +173,7 @@ trading-ai/
 ├── db/
 │   ├── database.py            connect, migrate, dump the schema
 │   ├── journal.py             record decisions and predictions; audit the record
+│   ├── reports.py             reports on the record (trades not taken)
 │   ├── migrations/            numbered schema migrations (source of truth)
 │   └── schema.sql             generated, readable copy of the schema
 ├── technical/
@@ -267,6 +268,17 @@ the schema refuses any order placed before it.
 ```bash
 python db/journal.py --audit              # every trade predicted before its order and fills?
 python db/journal.py --audit --backtest
+```
+
+A WAIT is recorded with the trade it did not take: a hypothetical prediction in
+the candidate direction with the levels it would have used, or, when there was
+no direction at all, a NEUTRAL marker from the last close. Each WAIT carries the
+codes of the rules that blocked it (`low_confidence`, `high_conflict`,
+`few_confirmations`, ...). Hypothetical predictions can never back an order.
+
+```bash
+python db/reports.py not-taken                    # which rules block trades, and were they right?
+python db/reports.py not-taken --since 2026-09-01 --csv not_taken.csv
 ```
 
 ## No look-ahead

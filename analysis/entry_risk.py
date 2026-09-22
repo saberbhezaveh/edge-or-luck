@@ -116,15 +116,22 @@ def build_entry_risk_plan(results, alignment=None):
     elif alignment["HTF_Bias"] == "BEARISH" and alignment["MTF_Alignment_Score"] <= -ENTRY["min_mtf_score"]:
         direction = "SHORT"
 
-    reasons = []
+    # Each reason has a stable code, so reports can ask which rule keeps
+    # blocking trades -- and whether it was right to.
+    reasons, blockers = [], []
+
+    def block(code, text):
+        blockers.append(code)
+        reasons.append(text)
+
     if direction is None:
-        reasons.append("HTF bias and MTF score do not support one trade direction.")
+        block("no_direction", "HTF bias and MTF score do not support one trade direction.")
     if alignment["confidence"] == "LOW":
-        reasons.append("MTF confidence is LOW; wait for stronger confirmation.")
+        block("low_confidence", "MTF confidence is LOW; wait for stronger confirmation.")
     if alignment["conflict_level"] == "HIGH":
-        reasons.append("Multi-timeframe conflict is HIGH.")
+        block("high_conflict", "Multi-timeframe conflict is HIGH.")
     if alignment["reversal_risk"] == "HIGH":
-        reasons.append("Reversal risk is HIGH.")
+        block("high_reversal_risk", "Reversal risk is HIGH.")
 
     confirmations = {}
     count = 0
@@ -136,29 +143,41 @@ def build_entry_risk_plan(results, alignment=None):
                 confirmations[timeframe] = checks
                 count += subtotal
         if count < ENTRY["min_confirmations"]:
-            reasons.append(
+            block(
+                "few_confirmations",
                 f"Only {count}/10 execution confirmations are present; "
-                f"need at least {ENTRY['min_confirmations']}."
+                f"need at least {ENTRY['min_confirmations']}.",
             )
 
     action = direction if direction and not reasons else "WAIT"
     level_timeframe = ENTRY["level_timeframe"]
-    levels = _levels(results[level_timeframe], direction) if action != "WAIT" and level_timeframe in results else None
+    signal = results.get(level_timeframe)
+
+    # Levels for the candidate direction, whether or not it is taken: a trade
+    # needs them to be sized, a WAIT needs them to be judged later.
+    levels = _levels(signal, direction) if direction and signal is not None else None
+    if levels is not None and levels["risk_per_share"] <= 0:
+        levels = None
 
     # A trade needs a stop. Without one (no ATR or price, or a risk that rounds
     # to nothing) there is nothing to size and nothing to predict: wait.
-    if action != "WAIT" and (levels is None or levels["risk_per_share"] <= 0):
-        reasons.append("No usable entry and stop levels on the level timeframe; cannot size a trade.")
-        action, levels = "WAIT", None
+    if action != "WAIT" and levels is None:
+        block("no_levels", "No usable entry and stop levels on the level timeframe; cannot size a trade.")
+        action = "WAIT"
 
-    signal = results.get(level_timeframe)
+    trading = action != "WAIT"
     return {
         "action": action,
         "candidate_direction": direction or "NONE",
         "reasons": reasons or ["All entry, alignment, and risk checks passed."],
         "execution_confirmations": confirmations,
         "confirmation_count": count,
-        "risk_plan": levels,
+        "blockers": blockers,
+        "risk_plan": levels if trading else None,
+        # The trade that was not taken, for "what would have happened". Never
+        # sized, never sent: it lives apart from risk_plan on purpose.
+        "hypothetical_risk_plan": None if trading else levels,
+        "last_close": None if signal is None else _positive(signal["trend"]["close"]),
         "mtf": alignment,
         "signal_bar": None if signal is None else signal["complete_bar_timestamp"],
         "data_as_of": data_as_of(results),

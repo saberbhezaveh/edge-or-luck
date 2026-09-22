@@ -230,3 +230,155 @@ def test_a_trade_that_cannot_be_given_a_stop_becomes_a_wait(monkeypatch, levels)
     plan = build_entry_risk_plan(results)
     assert plan["action"] == "WAIT" and plan["risk_plan"] is None
     assert any("cannot size a trade" in reason for reason in plan["reasons"])
+
+
+# ---------------------------------------------------------------- the trades not taken
+
+def wait_plan(candidate="LONG", blockers=("low_confidence",), hypothetical=True, last_close=100.5):
+    plan = long_plan(action="WAIT", risk_plan=None)
+    plan["candidate_direction"] = candidate or "NONE"
+    plan["blockers"] = list(blockers)
+    plan["reasons"] = [f"blocked by {code}" for code in blockers]
+    plan["last_close"] = last_close
+    if hypothetical and candidate == "LONG":
+        plan["hypothetical_risk_plan"] = {"entry": 100.0, "stop_loss": 98.0, "target_1": 102.0, "target_2": 104.0,
+                                          "risk_per_share": 2.0, "reward_risk_target_2": 2.0}
+    elif hypothetical and candidate == "SHORT":
+        plan["hypothetical_risk_plan"] = {"entry": 100.0, "stop_loss": 102.0, "target_1": 98.0, "target_2": 96.0,
+                                          "risk_per_share": 2.0, "reward_risk_target_2": 2.0}
+    else:
+        plan["hypothetical_risk_plan"] = None
+    return plan
+
+
+def test_a_wait_with_a_candidate_records_the_trade_it_did_not_take(db, run):
+    _, prediction_id = record_plan(db, run, "AAPL", wait_plan(), decided_at=INSIDE_A_SESSION)
+    row = db.execute("SELECT * FROM predictions WHERE id = ?", (prediction_id,)).fetchone()
+    assert row["hypothetical"] == 1 and row["direction"] == "LONG"
+    assert (row["reference"], row["target"], row["stop"]) == (100.0, 104.0, 98.0)
+    assert row["rationale"].startswith("NOT TAKEN (low_confidence)")
+
+
+def test_a_wait_without_a_direction_is_a_neutral_marker_from_the_last_close(db, run):
+    plan = wait_plan(candidate=None, blockers=("no_direction",), hypothetical=False, last_close=100.5)
+    _, prediction_id = record_plan(db, run, "AAPL", plan, decided_at=INSIDE_A_SESSION)
+    row = db.execute("SELECT * FROM predictions WHERE id = ?", (prediction_id,)).fetchone()
+    assert row["hypothetical"] == 1 and row["direction"] == "NEUTRAL"
+    assert row["reference"] == 100.5 and row["target"] is None and row["stop"] is None
+
+
+def test_a_wait_with_nothing_to_measure_from_is_recorded_alone(db, run):
+    plan = wait_plan(candidate=None, blockers=("no_direction",), hypothetical=False, last_close=None)
+    _, prediction_id = record_plan(db, run, "AAPL", plan, decided_at=INSIDE_A_SESSION)
+    assert prediction_id is None and count(db, "decisions") == 1
+
+
+def test_the_blockers_are_stored_with_the_decision(db, run):
+    decision_id, _ = record_plan(db, run, "AAPL", wait_plan(blockers=("low_confidence", "high_conflict")),
+                                 decided_at=INSIDE_A_SESSION)
+    stored = db.execute("SELECT json_extract(details, '$.blockers') FROM decisions WHERE id = ?",
+                        (decision_id,)).fetchone()[0]
+    assert stored == '["low_confidence","high_conflict"]'
+
+
+def test_a_trade_not_taken_can_never_back_an_order(db, run):
+    decision_id, _ = record_plan(db, run, "AAPL", wait_plan(), decided_at=INSIDE_A_SESSION)
+    with pytest.raises(sqlite3.IntegrityError):
+        _order(db, decision_id, INSIDE_A_SESSION + pd.Timedelta(seconds=2))
+
+
+def test_the_engine_gives_every_wait_what_the_journal_needs(monkeypatch):
+    """A real WAIT from the engine carries its blockers, its close, and -- with a
+    candidate direction -- the levels it would have traded."""
+    data = {"1D": load_bars("bars_1d_uptrend.csv"), "1H": load_bars("bars_1h_rth.csv"),
+            "5Min": load_bars("bars_5min_rth.csv")}
+    results = analyze_timeframes(data, ["1D", "1H", "5Min"])
+    monkeypatch.setattr(entry_risk, "ENTRY", {**entry_risk.ENTRY, "min_confirmations": 99})   # force a WAIT
+    plan = build_entry_risk_plan(results)
+    assert plan["action"] == "WAIT" and plan["risk_plan"] is None
+    assert "few_confirmations" in plan["blockers"]
+    assert plan["candidate_direction"] in ("LONG", "SHORT")
+    hypothetical = plan["hypothetical_risk_plan"]
+    assert hypothetical and hypothetical["risk_per_share"] > 0
+    assert plan["last_close"] > 0
+
+
+def test_a_trade_plan_is_unchanged_by_the_hypothetical_levels():
+    data = {"1D": load_bars("bars_1d_uptrend.csv"), "1H": load_bars("bars_1h_rth.csv"),
+            "5Min": load_bars("bars_5min_rth.csv")}
+    plan = build_entry_risk_plan(analyze_timeframes(data, ["1D", "1H", "5Min"]))
+    if plan["action"] == "WAIT":
+        pytest.skip("fixture does not produce a trade")
+    assert plan["risk_plan"] and plan["hypothetical_risk_plan"] is None and plan["blockers"] == []
+
+
+# ---------------------------------------------------------------- the report
+
+def _label(db, prediction_id, exit_reason, r_multiple):
+    db.execute("INSERT INTO outcomes (prediction_id, labeled_at, resolved_at, exit_reason, r_multiple, return_pct)"
+               " VALUES (?, ?, ?, ?, ?, ?)",
+               (prediction_id, journal.utc(INSIDE_A_SESSION + pd.Timedelta(hours=3)),
+                journal.utc(INSIDE_A_SESSION + pd.Timedelta(hours=2)), exit_reason, r_multiple, r_multiple * 2.0))
+
+
+def test_the_report_of_trades_not_taken(db, run):
+    from db.reports import not_taken, not_taken_summary
+
+    at = INSIDE_A_SESSION
+    _, lost = record_plan(db, run, "AAPL", wait_plan(blockers=("low_confidence",)), decided_at=at)
+    _, won = record_plan(db, run, "MSFT", wait_plan(candidate="SHORT", blockers=("low_confidence", "high_conflict")),
+                         decided_at=at + pd.Timedelta(minutes=5))
+    record_plan(db, run, "NVDA", wait_plan(blockers=("few_confirmations",)), decided_at=at + pd.Timedelta(minutes=10))
+    record_plan(db, run, "TSLA", wait_plan(candidate=None, blockers=("no_direction",), hypothetical=False),
+                decided_at=at + pd.Timedelta(minutes=15))
+    record_plan(db, run, "SPY", long_plan(), decided_at=at + pd.Timedelta(minutes=20))       # a trade: excluded
+    _label(db, lost, "stop", -1.0)
+    _label(db, won, "target", 2.0)
+
+    frame = not_taken(db, at=at + pd.Timedelta(hours=1))
+    assert list(frame["symbol"]) == ["AAPL", "MSFT", "NVDA", "TSLA"]
+    assert list(frame["status"]) == ["labeled", "labeled", "open", "open"]
+    assert list(frame["verdict"].fillna("-")) == ["waiting_was_right", "missed_winner", "-", "-"]
+
+    later = not_taken(db, at=at + pd.Timedelta(days=3))                  # horizons have passed, no labels yet
+    assert list(later["status"]) == ["labeled", "labeled", "awaiting_label", "awaiting_label"]
+
+    summary = not_taken_summary(frame).set_index("blocker")
+    assert summary.loc["ALL", "not_taken"] == 4 and summary.loc["ALL", "with_direction"] == 3
+    assert summary.loc["ALL", "labeled"] == 2 and summary.loc["ALL", "right_pct"] == 50.0
+    assert summary.loc["low_confidence", "not_taken"] == 2                # counted under each of its rules
+    assert summary.loc["low_confidence", "waiting_was_right"] == 1
+    assert summary.loc["low_confidence", "missed_winner"] == 1
+    assert summary.loc["high_conflict", "missed_winner"] == 1
+    assert summary.loc["no_direction", "with_direction"] == 0
+    assert summary.loc["low_confidence", "avg_r_not_taken"] == 0.5
+
+
+def test_the_report_can_be_limited_to_a_period(db, run):
+    from db.reports import not_taken
+
+    for symbol, moment in (("AAPL", "2026-07-27 14:00"), ("MSFT", "2026-07-28 14:00")):
+        moment = pd.Timestamp(moment, tz="UTC")
+        record_plan(db, run, symbol, {**wait_plan(), "data_as_of": moment}, decided_at=moment)
+    assert list(not_taken(db, since="2026-07-28")["symbol"]) == ["MSFT"]
+    assert list(not_taken(db, until="2026-07-28")["symbol"]) == ["AAPL"]
+
+
+def test_the_report_on_an_empty_record(db):
+    from db.reports import not_taken, not_taken_summary
+
+    frame = not_taken(db)
+    assert frame.empty and not_taken_summary(frame).empty
+
+
+def test_the_report_command_writes_a_csv(tmp_path, monkeypatch, db, run):
+    import db.reports as reports
+
+    record_plan(db, run, "AAPL", wait_plan(blockers=("low_confidence", "high_conflict")), decided_at=INSIDE_A_SESSION)
+    out = tmp_path / "not_taken.csv"
+    monkeypatch.setattr(reports, "open_database", lambda backtest=False: db)
+    monkeypatch.setattr("sys.argv", ["reports.py", "not-taken", "--csv", str(out)])
+    reports.main()
+    written = pd.read_csv(out)
+    assert list(written["symbol"]) == ["AAPL"]
+    assert written.loc[0, "blockers"] == "low_confidence,high_conflict"

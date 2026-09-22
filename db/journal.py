@@ -142,18 +142,43 @@ def _confidence(alignment):
     return None if value is None else float(value) / 100.0
 
 
-def _rationale(plan):
-    risk = plan["risk_plan"]
-    levels = (
-        f"entry {risk['entry']}, stop {risk['stop_loss']}, target {risk['target_2']} "
-        f"(1R {risk['risk_per_share']}, R:R {risk['reward_risk_target_2']})"
-    )
-    return " | ".join(list(plan["reasons"]) + [levels])
+def _rationale(plan, risk, prefix=None):
+    parts = ([prefix] if prefix else []) + list(plan["reasons"])
+    if risk:
+        parts.append(
+            f"entry {risk['entry']}, stop {risk['stop_loss']}, target {risk['target_2']} "
+            f"(1R {risk['risk_per_share']}, R:R {risk['reward_risk_target_2']})"
+        )
+    return " | ".join(parts)
+
+
+def _prediction_for(plan):
+    """What to predict for this plan: (direction, hypothetical, levels, reference) or None.
+
+    A trade predicts its own levels. A WAIT with a candidate direction predicts
+    the trade it did not take, from the same levels it would have used. A WAIT
+    with no direction at all predicts nothing about direction: it is NEUTRAL,
+    measured from the last close, so the labeler can still ask what move was
+    missed.
+    """
+    action = plan["action"]
+    if action in TRADING_ACTIONS:
+        risk = plan["risk_plan"]
+        return action, 0, risk, float(risk["entry"])
+    candidate = plan.get("candidate_direction")
+    hypothetical = plan.get("hypothetical_risk_plan")
+    if candidate in TRADING_ACTIONS and hypothetical:
+        return candidate, 1, hypothetical, float(hypothetical["entry"])
+    if plan.get("last_close"):
+        return "NEUTRAL", 1, None, float(plan["last_close"])
+    return None
 
 
 def record_plan(connection, run_id, symbol, plan, decided_at=None, calendar=None):
-    """Record one Entry & Risk plan: the decision, and for a trade its prediction.
+    """Record one Entry & Risk plan: the decision and its prediction.
 
+    A trade gets a real prediction; a WAIT gets a hypothetical one (see
+    _prediction_for), so the trades that were not taken can be judged too.
     Both rows are written in one transaction, so a LONG or SHORT decision can
     never exist without its prediction. The prediction is timestamped with the
     decision, before any order. Returns (decision_id, prediction_id or None).
@@ -170,8 +195,11 @@ def record_plan(connection, run_id, symbol, plan, decided_at=None, calendar=None
         "mtf": alignment,
         "execution_confirmations": plan.get("execution_confirmations", {}),
         "confirmation_count": plan.get("confirmation_count"),
+        "blockers": list(plan.get("blockers", [])),
         "risk_plan": risk,
+        "hypothetical_risk_plan": plan.get("hypothetical_risk_plan"),
     }
+    prediction = _prediction_for(plan)
 
     with transaction(connection):
         decision_id = connection.execute(
@@ -193,20 +221,25 @@ def record_plan(connection, run_id, symbol, plan, decided_at=None, calendar=None
         ).lastrowid
 
         prediction_id = None
-        if action in TRADING_ACTIONS:
+        if prediction is not None:
+            direction, hypothetical, levels, reference = prediction
+            prefix = None if not hypothetical else (
+                f"NOT TAKEN ({', '.join(plan.get('blockers', [])) or 'wait'})"
+            )
             prediction_id = connection.execute(
                 "INSERT INTO predictions (decision_id, created_at, direction, hypothetical, reference, target,"
-                " stop, horizon_until, confidence, rationale) VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?)",
+                " stop, horizon_until, confidence, rationale) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     decision_id,
                     utc(decided_at),
-                    action,
-                    float(risk["entry"]),
-                    float(risk["target_2"]),
-                    float(risk["stop_loss"]),
+                    direction,
+                    hypothetical,
+                    reference,
+                    None if levels is None else float(levels["target_2"]),
+                    None if levels is None else float(levels["stop_loss"]),
                     utc(horizon_until(decided_at, calendar)),
                     _confidence(alignment),
-                    _rationale(plan),
+                    _rationale(plan, levels, prefix),
                 ),
             ).lastrowid
 
