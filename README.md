@@ -175,6 +175,7 @@ trading-ai/
 │   ├── journal.py             record decisions and predictions; audit the record
 │   ├── reports.py             reports on the record (trades not taken)
 │   ├── provenance.py          which code, config and libraries a run used; rebuild it
+│   ├── labeler.py             attach the real outcome once a horizon has passed
 │   ├── migrations/            numbered schema migrations (source of truth)
 │   └── schema.sql             generated, readable copy of the schema
 ├── technical/
@@ -293,6 +294,17 @@ record. Paper and live runs refuse to start from uncommitted code.
 python db/provenance.py show --decision 42            # which code and config made decision 42
 python db/provenance.py show --run 7 --config --patch
 python db/provenance.py rebuild --run 7 --into /tmp/run7   # the exact source tree, byte for byte
+```
+
+Once a prediction's horizon has passed — and only then — the labeler attaches
+what really happened, from the bars: `target`, `stop`, `horizon`, or `no_fill`
+when the market never traded at the entry, with R, return and the furthest move
+each way. A bar that covers the stop counts as a stop even if it also covers the
+target: inside one bar the order is unknowable, so the loss is assumed.
+
+```bash
+python db/labeler.py            # label every prediction that is due
+python db/labeler.py --dry-run
 ```
 
 ## No look-ahead
