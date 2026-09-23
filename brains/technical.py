@@ -25,6 +25,11 @@ from pathlib import Path
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+# Run as a script, Python puts this file's own folder first on the import path,
+# where a module named technical.py sits next to the technical/ package it must
+# not become. Take that folder out before importing anything.
+if sys.path and Path(sys.path[0] or ".").resolve() == Path(__file__).resolve().parent:
+    del sys.path[0]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
