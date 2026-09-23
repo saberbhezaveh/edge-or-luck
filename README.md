@@ -79,8 +79,8 @@ Always run from the project root with the virtual environment active.
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan (demo $100k account) |
 | `python analysis/fundamental.py` | SEC-based fundamental score for AAPL |
-| `python analysis/signal_logger.py` | Appends the current AAPL decision to `logs/signals.csv` |
-| `python analysis/backtester.py` | Backtests the entry rules on recent 5Min data; CSV in `logs/backtests/` |
+| `python analysis/signal_logger.py` | Records the current AAPL decision in the trading database, and appends a line to `logs/signals.csv` |
+| `python analysis/backtester.py` | Backtests the entry rules on recent 5Min data; records every trade in the backtest database, CSV in `logs/backtests/` |
 
 The symbol comes from `default_symbol` in `config.toml` (currently `AAPL`).
 
@@ -151,8 +151,8 @@ Alpaca (IEX bars, RTH only)
   → analysis/entry_risk.py         LONG / SHORT / WAIT + entry, stop, 1R, 2R
   → analysis/risk_engine.py        sizing and hard limits (can veto)
        ↑ analysis/market_regime.py market context shrinks position size
-  → analysis/signal_logger.py      audit log
-    analysis/backtester.py         replays the same rules on history
+  → analysis/signal_logger.py      records the decision in the trading record
+    analysis/backtester.py         replays the same rules on history, into the backtest record
 ```
 
 Planned layers (not built yet): database memory, execution engine, fundamental,
@@ -197,7 +197,7 @@ trading-ai/
 │   ├── market_regime.py       market and sector regime
 │   ├── fundamental.py         SEC XBRL fundamentals
 │   ├── backtester.py          no-look-ahead backtest
-│   ├── signal_logger.py       CSV decision log
+│   ├── signal_logger.py       records a decision, then writes the CSV report
 │   └── universe_scan.py       many-symbol scan with batched downloads
 ├── core/
 │   ├── config.py              loads config.toml (read-only)
@@ -271,6 +271,14 @@ the schema refuses any order placed before it.
 python db/journal.py --audit              # every trade predicted before its order and fills?
 python db/journal.py --audit --backtest
 ```
+
+Both entry points write there, and the CSV files are only a report of what was
+written. `analysis/signal_logger.py` opens a `scan` run, records the decision and
+its prediction, and then appends the same line to `logs/signals.csv`.
+`analysis/backtester.py` opens a `backtest` run against `data/store/backtest.db`
+and records every replayed trade as a decision, a prediction, an order and its
+fill, so a backtest can be audited and labelled exactly like a live decision —
+and a test proves a backtest can never reach the live trading record.
 
 A WAIT is recorded with the trade it did not take: a hypothetical prediction in
 the candidate direction with the levels it would have used, or, when there was

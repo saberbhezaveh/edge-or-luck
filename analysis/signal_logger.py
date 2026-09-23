@@ -1,4 +1,9 @@
-"""Append non-executing Entry & Risk Engine decisions to a CSV audit log."""
+"""Record Entry & Risk decisions in the trading database, and mirror them to a CSV.
+
+The database is the record: every decision, with the prediction that goes with
+it and the exact code and config behind it. The CSV stays as a report to read
+and to hand around.
+"""
 
 import csv
 import json
@@ -14,6 +19,8 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from analysis.entry_risk import analyze_symbol
 from core.config import CONFIG, project_path
+from db.database import open_database
+from db.journal import record_plan, recording
 
 log = logging.getLogger("analysis.signal_logger")
 
@@ -83,9 +90,9 @@ def plan_to_row(symbol, plan, logged_at=None):
     }
 
 
-def log_signal(symbol, plan, log_path=DEFAULT_LOG_PATH):
+def log_signal(symbol, plan, log_path=None):
     """Append a plan and return the CSV path; creates the log on first use."""
-    log_path = Path(log_path)
+    log_path = Path(log_path or DEFAULT_LOG_PATH)             # read when called, not at import
     log_path.parent.mkdir(parents=True, exist_ok=True)
     write_header = not log_path.exists() or log_path.stat().st_size == 0
     with log_path.open("a", newline="", encoding="utf-8") as csv_file:
@@ -97,10 +104,21 @@ def log_signal(symbol, plan, log_path=DEFAULT_LOG_PATH):
     return log_path
 
 
+def record_and_log(connection, run_id, symbol, plan, log_path=None):
+    """Write one plan to the record, then mirror it to the CSV report."""
+    decision_id, prediction_id = record_plan(connection, run_id, symbol, plan)
+    csv_path = log_signal(symbol, plan, log_path)
+    log.debug("Recorded %s as decision %s (prediction %s)", symbol.upper(), decision_id, prediction_id)
+    return decision_id, prediction_id, csv_path
+
+
 def main():
     symbol = CONFIG["general"]["default_symbol"]
     plan = analyze_symbol(symbol)
-    log_path = log_signal(symbol, plan)
+    connection = open_database()
+    with recording(connection, "scan", notes=f"signal_logger {symbol.upper()}") as run_id:
+        decision_id, prediction_id, log_path = record_and_log(connection, run_id, symbol, plan)
+    log.info(f"Decision     : #{decision_id}" + (f" with prediction #{prediction_id}" if prediction_id else ""))
     log.info(f"Signal logged: {log_path}")
     log.info(f"Decision     : {plan['action']}")
     log.info(f"MTF Score    : {plan['mtf']['MTF_Alignment_Score']:+.2f}/100")

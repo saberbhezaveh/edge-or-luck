@@ -177,6 +177,7 @@ def run_backtest(
             execution_bars, index, plan["action"], plan["risk_plan"],
             max_holding_bars, slippage_bps, commission_per_share,
         )
+        trade["plan"] = plan                      # for the record; not part of the CSV
         trades.append(trade)
         next_available_index = execution_bars.index.get_loc(trade["exit_timestamp"]) + 1
 
@@ -192,9 +193,42 @@ def run_backtest(
     }
 
 
-def save_backtest(report, output_dir=DEFAULT_OUTPUT_DIR):
+def record_backtest(connection, report, run_id=None):
+    """Write a backtest's trades into the backtest database.
+
+    Each simulated trade becomes what a real one would: a decision, the
+    prediction made with it, the entry order with its own client order id, and
+    the fill. The exit is not an order here -- it is the outcome, which
+    db/labeler.py works out from the bars, independently of this simulation.
+    """
+    from db.journal import record_plan, start_run, utc
+
+    run_id = run_id if run_id is not None else start_run(connection, "backtest",
+                                                         notes=f"{report['symbol']} {report['lookback_days']}d")
+    recorded = []
+    for number, trade in enumerate(report["trades"]):
+        plan = trade.get("plan")
+        if plan is None:
+            continue
+        decided_at = pd.Timestamp(trade["entry_timestamp"])
+        decision_id, prediction_id = record_plan(connection, run_id, report["symbol"], plan, decided_at=decided_at)
+        order_id = connection.execute(
+            "INSERT INTO orders (decision_id, client_order_id, created_at, symbol, side, order_type,"
+            " time_in_force, qty, limit_price, expected_price) VALUES (?, ?, ?, ?, ?, 'limit', 'day', 1, ?, ?)",
+            (decision_id, f"bt-{run_id}-{number}", utc(decided_at), report["symbol"],
+             "buy" if trade["direction"] == "LONG" else "sell", trade["signal_entry"], trade["signal_entry"]),
+        ).lastrowid
+        connection.execute("INSERT INTO order_events (order_id, at, event) VALUES (?, ?, 'fill')",
+                           (order_id, utc(decided_at)))
+        connection.execute("INSERT INTO fills (order_id, at, qty, price) VALUES (?, ?, 1, ?)",
+                           (order_id, utc(decided_at), trade["entry"]))
+        recorded.append({"decision_id": decision_id, "prediction_id": prediction_id, "order_id": order_id})
+    return run_id, recorded
+
+
+def save_backtest(report, output_dir=None):
     """Save all simulated trades, including an empty CSV when no trade qualified."""
-    output_dir = Path(output_dir)
+    output_dir = Path(output_dir or DEFAULT_OUTPUT_DIR)       # read when called, not at import
     output_dir.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     path = output_dir / f"{report['symbol'].lower()}_backtest_{timestamp}.csv"
@@ -223,9 +257,16 @@ def print_report(report, csv_path):
 
 
 def main():
+    from db.database import open_database
+    from db.journal import finish_run
+
     report = run_backtest(CONFIG["general"]["default_symbol"])
+    connection = open_database(backtest=True)                 # never the trading record
+    run_id, recorded = record_backtest(connection, report)
+    finish_run(connection, run_id)
     csv_path = save_backtest(report)
     print_report(report, csv_path)
+    log.info(f"Recorded           : run {run_id}, {len(recorded)} trades in the backtest database")
 
 
 if __name__ == "__main__":
