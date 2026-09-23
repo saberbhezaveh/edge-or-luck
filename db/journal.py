@@ -16,7 +16,7 @@ import math
 import socket
 import sys
 from contextlib import contextmanager
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from pathlib import Path
 
 import numpy as np
@@ -26,7 +26,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from core import timestamps  # noqa: E402
 from core.config import CONFIG  # noqa: E402
+from core.signal import BrainSignal  # noqa: E402
+from core.timestamps import now  # noqa: E402
 from data.market_calendar import get_calendar  # noqa: E402
 from data.multi_timeframe import BAR_MINUTES  # noqa: E402
 from db.database import open_database  # noqa: E402
@@ -44,16 +47,16 @@ class JournalError(ValueError):
 
 # ---------------------------------------------------------------- values
 
-def utc(moment):
-    """ISO-8601 UTC with milliseconds and a Z, the only form the schema accepts."""
-    stamp = pd.Timestamp(moment)
-    if stamp.tzinfo is None:
-        raise JournalError(f"refusing a naive timestamp: {moment!r}")
-    return stamp.tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+def utc(value):
+    """ISO-8601 UTC with milliseconds and a Z, the only form the schema accepts.
 
-
-def now():
-    return pd.Timestamp(datetime.now(timezone.utc))
+    The format itself lives in core/timestamps.py, so the journal, the brains
+    and the reports cannot drift apart on what a timestamp looks like.
+    """
+    try:
+        return timestamps.utc(value)
+    except ValueError as error:
+        raise JournalError(str(error)) from error
 
 
 def jsonable(value):
@@ -185,6 +188,23 @@ def _prediction_for(plan):
     if plan.get("last_close"):
         return "NEUTRAL", 1, None, float(plan["last_close"])
     return None
+
+
+def record_signal(connection, run_id, signal, decision_id=None):
+    """Store one brain's answer, exactly as the contract shaped it.
+
+    `signal` is a core.signal.BrainSignal, which has already refused anything
+    incoherent; the table then refuses anything the contract somehow let past.
+    Pass `decision_id` when the signal fed a decision that is already written.
+    """
+    if not isinstance(signal, BrainSignal):
+        raise JournalError(f"a brain signal must be a BrainSignal, got {type(signal).__name__}")
+    row = signal.to_row(run_id, decision_id)
+    columns = ", ".join(row)
+    placeholders = ", ".join(f":{column}" for column in row)
+    return connection.execute(
+        f"INSERT INTO brain_signals ({columns}) VALUES ({placeholders})", row
+    ).lastrowid
 
 
 def record_plan(connection, run_id, symbol, plan, decided_at=None, calendar=None):

@@ -201,6 +201,8 @@ trading-ai/
 │   └── universe_scan.py       many-symbol scan with batched downloads
 ├── core/
 │   ├── config.py              loads config.toml (read-only)
+│   ├── signal.py              the BrainSignal contract every brain answers in
+│   ├── timestamps.py          one definition of a UTC timestamp, for every layer
 │   └── logging_setup.py       console + daily UTC log file for every run
 ├── docs/                      design decisions
 ├── tests/                     pytest suite and offline fixtures
@@ -237,6 +239,43 @@ Found in the 2026-09-15 code review; they are scheduled on the plan
    runs -100..+100 instead of 0..100, and Bollinger uses the population deviation.
 6. Fundamentals may compare the wrong fiscal periods; debt uses only the current portion.
 7. The backtest covers 10 days and 4 trades, so its results mean nothing statistically.
+
+## What a brain may say
+
+Every brain — technical today; regime, fundamental, macro, news, quant and the
+local LLM later — answers in one shape, `core.signal.BrainSignal`, so the Meta
+Brain can combine answers it did not have to understand individually. The shape
+is enforced by the contract, not described in a comment:
+
+- **direction is the sign of the score.** Above zero is LONG, below is SHORT,
+  exactly zero is NEUTRAL. They cannot disagree, because direction is not a
+  second opinion. Conviction lives in `confidence`: a weak bullish read is LONG
+  with a low confidence, never NEUTRAL with a score of +5.
+- **abstain means "I don't know".** Then the score is exactly 0, the direction
+  is NEUTRAL, and `weighted_score` is 0 — an abstaining brain cannot still pull
+  the weighted sum. Its measured confidence is reported anyway, since a low
+  confidence is usually what caused it. NEUTRAL *without* abstain is a
+  different answer: "I looked, and there is no edge here."
+- **every signal says why**, with at least one reason carrying a stable code,
+  so reports can count which reasons keep appearing. A signal with a view also
+  says **where from**, with at least one source. An abstention may have no
+  sources: missing data is a common reason to abstain.
+- **nothing is newer than the signal.** `data_as_of` and every source's `as_of`
+  are at or before `created_at`.
+- the horizon comes from `[brains].horizons`, a closed vocabulary — the Meta
+  Brain cannot compare `5d` with `one week`.
+
+```python
+BrainSignal(brain="technical", symbol="AAPL", score=42.0, confidence=0.61,
+            horizon="intraday", version="technical/1.0", data_as_of=last_complete_bar,
+            reasons=[("htf_aligned", "Daily and 1H are both bullish.")],
+            sources=[Source(kind="bars", ref="AAPL 5Min bars", as_of=last_complete_bar)])
+```
+
+The fields are exactly the columns of the `brain_signals` table, so
+`journal.record_signal` stores a signal without translation and it comes back
+equal. The tests put real signals through the real schema in both directions,
+so the contract and the table cannot drift apart.
 
 ## The trading record (database)
 
