@@ -207,6 +207,21 @@ signal_threshold = 40
 # with "one week", so the vocabulary is closed and lives here.
 horizons = ["intraday", "1d", "5d", "20d", "60d"]
 
+# How sure a brain has to be before it names a side at all. Below this it says
+# "I don't know" instead of a weak direction: an abstention costs nothing, a
+# wrong direction costs a trade.
+# Measured, not chosen by taste: over the cached universe (31 symbols, the
+# 2026-09-16 close) the technical brain's confidence came out bimodal -- seven
+# symbols between 0.02 and 0.28, the other twenty-four between 0.48 and 0.94,
+# with nothing in between. Any threshold in (0.28, 0.48] produces the same
+# split; 0.35 sits inside that valley. NOT yet validated against outcomes --
+# whether these abstentions were right is phase 7.
+min_confidence = 0.35
+volume_weight = 0.15                # how much volume confirmation can trim confidence
+# Structural contradictions the weighted net score can hide: the higher
+# timeframes pointing one way while the rest point the other.
+structure_penalty = { high_reversal = 0.45, elevated_pullback = 0.85 }
+
 [alignment]
 # Weight of each timeframe in the final multi-timeframe score.
 timeframe_weights = { "1D" = 0.35, "4H" = 0.25, "1H" = 0.16, "15Min" = 0.11, "5Min" = 0.08, "1Min" = 0.05 }

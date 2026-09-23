@@ -39,10 +39,14 @@ from analysis.mtf_technical import analyze_timeframes  # noqa: E402
 from core.config import CONFIG  # noqa: E402
 from core.signal import BrainSignal, Reason, SignalError, Source, horizon_for  # noqa: E402
 from core.timestamps import now  # noqa: E402
+from data.market_calendar import get_calendar  # noqa: E402
 from data.multi_timeframe import MultiTimeframeDataEngine, bar_completed_at  # noqa: E402
 from db.journal import horizon_minutes  # noqa: E402
 
 log = logging.getLogger("brains.technical")
+
+BRAINS = CONFIG["brains"]
+STALE_AFTER = CONFIG["validation"]["stale_after_minutes"]
 
 BRAIN = "technical"
 VERSION = "technical/1.0"          # the contract this brain answers in, not a tunable
@@ -57,6 +61,79 @@ def _bar_end(timeframe, bias):
         return None
     end = bar_completed_at(pd.DatetimeIndex([stamp]), timeframe)[0]
     return None if pd.isna(end) else end
+
+
+# ------------------------------------------------------------------ confidence
+
+def _freshness(alignment, data_as_of, created_at, calendar=None):
+    """How much the age of the newest bar should cost, while the market is open.
+
+    Between sessions the last bar of the day IS the newest thing there is, so
+    age means nothing then. During the session a bar older than the staleness
+    limit for the fastest timeframe read costs proportionally: at twice the
+    limit the brain is half as sure.
+    """
+    if data_as_of is None:
+        return 0.0
+    calendar = calendar or get_calendar()
+    if not calendar.is_open(created_at):
+        return 1.0
+    limits = [STALE_AFTER[name] for name in alignment["timeframes"] if name in STALE_AFTER]
+    if not limits:
+        return 1.0
+    limit = float(min(limits))
+    age = (pd.Timestamp(created_at) - pd.Timestamp(data_as_of)) / pd.Timedelta(minutes=1)
+    return limit / max(limit, age)
+
+
+def _structure(alignment):
+    """What a contradiction between the timeframe groups costs."""
+    penalty = BRAINS["structure_penalty"]
+    factor = 1.0
+    if alignment["reversal_risk"] == "HIGH":
+        factor *= penalty["high_reversal"]
+    if alignment["pullback_risk"] in ("HIGH", "ELEVATED"):
+        factor *= penalty["elevated_pullback"]
+    return factor
+
+
+def technical_confidence(alignment, data_as_of=None, created_at=None, calendar=None):
+    """How much this brain trusts its own score, and what each doubt cost.
+
+    Deliberately **not** a function of the score. Strength is what the score
+    says; confidence is a separate question -- how much of the evidence points
+    one way, how much of it there was, how fresh it is, and whether the
+    timeframes contradict each other. The MTF `confidence_score` mixes the two
+    (it adds |score| in), which is why this brain does not use it.
+
+    Doubts multiply rather than average: a contradiction destroys certainty, it
+    does not get averaged away by whatever still agrees. Every factor is in
+    0..1, so the result is too.
+    """
+    factors = {
+        # Net share of the timeframe weight leaning one way, after the part leaning against.
+        "net_agreement": max(0.0, alignment["agreement"] - alignment["conflict_ratio"]),
+        # Weight of the timeframes that could actually be analysed. Evidence you
+        # do not have cannot make you sure.
+        "coverage": float(alignment["weight_used"]),
+        "freshness": _freshness(alignment, data_as_of, created_at, calendar),
+        "structure": _structure(alignment),
+        "volume": 1 - BRAINS["volume_weight"] * (1 - alignment["volume_confirmation"]),
+    }
+    confidence = 1.0
+    for value in factors.values():
+        confidence *= value
+    return min(1.0, max(0.0, confidence)), factors
+
+
+def _confidence_reason(confidence, factors):
+    weakest = min(factors, key=factors.get)
+    return Reason(
+        code="confidence",
+        text=f"Confidence {confidence:.2f} = " + " x ".join(
+            f"{name} {value:.2f}" for name, value in factors.items()
+        ) + f"; the weakest is {weakest}.",
+    )
 
 
 def _reasons(alignment):
@@ -126,42 +203,54 @@ REQUIRED = (
 )
 
 
-def signal_from_alignment(symbol, alignment, as_of=None, created_at=None):
-    """One BrainSignal from an MTF alignment -- the shape everything else goes through."""
+def signal_from_alignment(symbol, alignment, as_of=None, created_at=None, calendar=None):
+    """One BrainSignal from an MTF alignment -- the shape everything else goes through.
+
+    Below [brains].min_confidence the brain names no side at all. The score it
+    was about to give is kept in a reason, so nothing is lost: an abstention
+    costs nothing, a weak direction costs a trade.
+    """
     missing = [key for key in REQUIRED if key not in alignment]
     if missing:
         raise SignalError(f"this is not a complete MTF alignment; it is missing {missing}")
+    symbol = str(symbol).upper()
     created_at = now() if created_at is None else created_at
+    as_of = as_of if as_of is not None else created_at
+    score = float(alignment["MTF_Alignment_Score"])
+    confidence, factors = technical_confidence(alignment, as_of, created_at, calendar)
+    reasons = _reasons(alignment) + [_confidence_reason(confidence, factors)]
+    shared = dict(brain=BRAIN, symbol=symbol, horizon=horizon_for(horizon_minutes()), version=VERSION,
+                  data_as_of=as_of, created_at=created_at, sources=_sources(symbol, alignment))
+
+    if confidence < BRAINS["min_confidence"]:
+        return BrainSignal.abstained(
+            confidence=confidence, **shared,
+            reasons=reasons + [Reason(
+                code="low_confidence",
+                text=f"Withholding a {'LONG' if score > 0 else 'SHORT' if score < 0 else 'NEUTRAL'} "
+                     f"read of {score:+.1f}: confidence {confidence:.2f} is below the "
+                     f"{BRAINS['min_confidence']:.2f} this brain needs to name a side.")],
+        )
+
     return BrainSignal(
-        brain=BRAIN,
-        symbol=str(symbol).upper(),
         # The technical score IS the MTF alignment score. No second formula.
-        score=float(alignment["MTF_Alignment_Score"]),
-        # Provisional: the real confidence, and the abstention it implies, is
-        # the next plan task. Until then this is the MTF confidence rescaled.
-        confidence=float(alignment["confidence_score"]) / SCORE_SCALE,
-        horizon=horizon_for(horizon_minutes()),
-        version=VERSION,
-        data_as_of=as_of if as_of is not None else created_at,
-        created_at=created_at,
-        reasons=_reasons(alignment),
-        sources=_sources(str(symbol).upper(), alignment),
+        score=score, confidence=confidence, reasons=reasons, **shared,
     )
 
 
-def technical_signal(symbol, results, alignment=None, created_at=None):
+def technical_signal(symbol, results, alignment=None, created_at=None, calendar=None):
     """One BrainSignal for `symbol` from already-computed timeframe results."""
     if not any(result is not None for result in results.values()):
         return abstain(symbol, Reason(code="no_analysis",
                                       text="No timeframe produced a complete analysis, "
                                            "so there is nothing to read."), created_at)
     alignment = alignment if alignment is not None else build_mtf_alignment(results)
-    return signal_from_alignment(symbol, alignment, data_as_of(results), created_at)
+    return signal_from_alignment(symbol, alignment, data_as_of(results), created_at, calendar)
 
 
-def signal_from_plan(symbol, plan, created_at=None):
+def signal_from_plan(symbol, plan, created_at=None, calendar=None):
     """The same signal, from an Entry & Risk plan that already carries the alignment."""
-    return signal_from_alignment(symbol, plan["mtf"], plan.get("data_as_of"), created_at)
+    return signal_from_alignment(symbol, plan["mtf"], plan.get("data_as_of"), created_at, calendar)
 
 
 def analyze_symbol(symbol=CONFIG["general"]["default_symbol"]):

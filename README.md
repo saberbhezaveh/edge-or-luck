@@ -294,8 +294,40 @@ when that bar **closed** rather than when it opened. Every decision the signal
 logger records now stores the brain's own signal beside it, so the record keeps
 what each brain said and not only what was decided.
 
-Its confidence is still the MTF confidence rescaled to 0..1. The real one, and
-the abstention that follows from it, is the next task.
+Its confidence answers a different question from its score. The score says how
+strongly the evidence leans; confidence says how much of the evidence there
+was, how much of it agreed, how fresh it was, and whether the timeframes
+contradict each other. It is deliberately **not** a function of the score — the
+MTF `confidence_score` mixes `|score|` in, which is why the brain does not use
+it. The doubts multiply rather than average, because a contradiction destroys
+certainty instead of being averaged away:
+
+```
+confidence = net_agreement x coverage x freshness x structure x volume
+```
+
+- **net_agreement** — the share of the timeframe weight leaning one way, minus
+  the share leaning against
+- **coverage** — the share of the weight that could actually be analysed;
+  evidence you did not have cannot make you sure
+- **freshness** — during a session, a bar older than `[validation].stale_after_minutes`
+  for the fastest timeframe read costs proportionally (at twice the limit the
+  brain is half as sure). Between sessions the last bar of the day *is* the
+  newest thing there is, so age costs nothing then
+- **structure** — what a contradiction between the timeframe groups costs
+  (`[brains].structure_penalty`), since the weighted net score can hide one
+- **volume** — a small trim when volume does not confirm
+
+Below `[brains].min_confidence` the brain names **no side at all**: it abstains,
+and keeps the read it was about to give in a `low_confidence` reason, so nothing
+is lost. An abstention costs nothing; a weak direction costs a trade.
+
+That threshold was measured, not chosen. Over the cached universe (31 symbols
+at the 2026-09-16 close) the confidence came out bimodal — seven symbols
+between 0.02 and 0.28, the other twenty-four between 0.48 and 0.94, and nothing
+in between. Any threshold in that gap produces the same split; 0.35 sits inside
+it. Whether those abstentions were *right* is a different question, and it
+needs outcomes: phase 7.
 
 ## The trading record (database)
 

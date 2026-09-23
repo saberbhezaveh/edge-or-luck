@@ -68,8 +68,11 @@ def test_the_direction_follows_the_score(score, direction):
     assert signal.direction == direction
 
 
-def test_confidence_is_the_mtf_confidence_on_a_zero_to_one_scale():
-    assert technical.signal_from_alignment("AAPL", alignment(confidence_score=62.0), AT, AT).confidence == 0.62
+def test_confidence_is_the_brains_own_not_the_mtf_confidence_score():
+    """The MTF confidence mixes |score| in; this brain keeps strength and certainty apart."""
+    loud = technical.signal_from_alignment("AAPL", alignment(confidence_score=95.0), AT, AT)
+    quiet = technical.signal_from_alignment("AAPL", alignment(confidence_score=5.0), AT, AT)
+    assert loud.confidence == quiet.confidence
 
 
 def test_a_bearish_read_can_actually_argue_for_a_short():
@@ -171,9 +174,13 @@ def test_a_real_signal_survives_the_record(db, results):
 def test_logging_a_decision_also_records_what_the_brain_said(db, results, monkeypatch, tmp_path):
     import analysis.signal_logger as signal_logger
 
+    # The fixture bars are from July; judged from today, during a session, they
+    # would be stale enough to abstain. Judge them from their own moment.
+    plan = build_entry_risk_plan(results)
+    monkeypatch.setattr(technical, "now", lambda: plan["data_as_of"] + pd.Timedelta(minutes=1))
     monkeypatch.setattr(signal_logger, "DEFAULT_LOG_PATH", tmp_path / "signals.csv")
     run = journal.start_run(db, "test", started_at=AT)
-    decision_id, _, _ = signal_logger.record_and_log(db, run, "AAPL", build_entry_risk_plan(results))
+    decision_id, _, _ = signal_logger.record_and_log(db, run, "AAPL", plan)
     row = db.execute("SELECT * FROM brain_signals WHERE decision_id = ?", (decision_id,)).fetchone()
     assert row is not None and row["brain"] == "technical"
     assert BrainSignal.from_row(row).score == build_mtf_alignment(results)["MTF_Alignment_Score"]
