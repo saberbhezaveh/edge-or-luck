@@ -79,6 +79,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan (demo $100k account) |
 | `python analysis/fundamental.py` | SEC-based fundamental score for AAPL |
+| `python brains/technical.py [SYMBOL]` | The technical brain's signal: score, direction, confidence, every reason and source |
 | `python analysis/signal_logger.py` | Records the current AAPL decision in the trading database, and appends a line to `logs/signals.csv` |
 | `python analysis/backtester.py` | Backtests the entry rules on recent 5Min data; records every trade in the backtest database, CSV in `logs/backtests/` |
 
@@ -148,6 +149,7 @@ Alpaca (IEX bars, RTH only)
   → technical/*                    7 engines, each scores -100..+100
   → analysis/mtf_technical.py      runs all engines, reads last COMPLETE bar
   → analysis/mtf_alignment.py      one bias per timeframe → weighted MTF score
+  → brains/technical.py            that score as a BrainSignal: why, from where, as of when
   → analysis/entry_risk.py         LONG / SHORT / WAIT + entry, stop, 1R, 2R
   → analysis/risk_engine.py        sizing and hard limits (can veto)
        ↑ analysis/market_regime.py market context shrinks position size
@@ -189,6 +191,8 @@ trading-ai/
 │   ├── market_structure.py    swings, HH/HL/LH/LL, BOS, CHoCH
 │   ├── true_range.py          true range and Wilder averages, computed once per frame
 │   └── sessions.py            shared session helpers (trading date, session start)
+├── brains/
+│   └── technical.py           the MTF read as one BrainSignal
 ├── analysis/
 │   ├── mtf_technical.py       per-timeframe technical analysis
 │   ├── mtf_alignment.py       multi-timeframe alignment and confidence
@@ -276,6 +280,22 @@ The fields are exactly the columns of the `brain_signals` table, so
 `journal.record_signal` stores a signal without translation and it comes back
 equal. The tests put real signals through the real schema in both directions,
 so the contract and the table cannot drift apart.
+
+### The technical brain
+
+`brains/technical.py` is the first brain to answer in it. Its score **is** the
+MTF alignment score — no second formula is layered on top, because those
+weights have never been validated out-of-sample (phases 4 and 7) and another
+layer would only hide that. What the brain adds is the contract: a direction
+that cannot disagree with the score, the horizon the view applies to (derived
+from `[backtest].max_holding_bars`, not written down next to it), one reason
+per timeframe plus the structural ones, and one source per timeframe dated
+when that bar **closed** rather than when it opened. Every decision the signal
+logger records now stores the brain's own signal beside it, so the record keeps
+what each brain said and not only what was decided.
+
+Its confidence is still the MTF confidence rescaled to 0..1. The real one, and
+the abstention that follows from it, is the next task.
 
 ## The trading record (database)
 

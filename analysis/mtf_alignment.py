@@ -163,6 +163,13 @@ def build_mtf_alignment(results):
         "reversal_risk": reversal_risk,
         "confidence": confidence,
         "confidence_score": round(confidence_score, 2),
+        # The shares the labels above were derived from, kept so a brain can
+        # say *how much* of the timeframe weight agreed rather than only that
+        # agreement was "STRONG".
+        "agreement": round(agreement, 4),
+        "conflict_ratio": round(conflict_ratio, 4),
+        "volume_confirmation": round(volume_confirmation, 4),
+        "weight_used": round(used_weight, 4),
     }
 
 

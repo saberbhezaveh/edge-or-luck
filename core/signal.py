@@ -49,12 +49,43 @@ LONG, SHORT, NEUTRAL = "LONG", "SHORT", "NEUTRAL"
 DIRECTIONS = (LONG, SHORT, NEUTRAL)
 SCORE_SCALE = 100.0                       # scores run -100..+100, like every engine score
 IDENTIFIER = re.compile(r"[a-z][a-z0-9_]*\Z")
+# One 1Min bar is one minute, so bars per session IS minutes per session.
+SESSION_MINUTES = float(CONFIG["volatility"]["bars_per_session"]["1Min"])
+INTRADAY = "intraday"
+SESSIONS = re.compile(r"([0-9]+)d\Z")
 
-__all__ = ["BrainSignal", "Reason", "Source", "SignalError", "LONG", "SHORT", "NEUTRAL"]
+__all__ = ["BrainSignal", "Reason", "Source", "SignalError", "horizon_for",
+           "LONG", "SHORT", "NEUTRAL", "INTRADAY"]
 
 
 class SignalError(ValueError):
     """A brain tried to say something the contract does not allow."""
+
+
+def horizon_for(minutes):
+    """Name a horizon of `minutes` trading minutes in the shared vocabulary.
+
+    A brain should never hard-code the name of its own horizon next to the
+    setting that decides it: when [backtest].max_holding_bars changes, the
+    name must follow it by itself. Anything that fits inside one session is
+    "intraday"; otherwise the shortest configured "<n>d" that covers it.
+    """
+    minutes = _number(minutes, "a horizon in minutes")
+    if minutes <= 0:
+        raise SignalError(f"a horizon must be a positive number of minutes, got {minutes}")
+    if minutes <= SESSION_MINUTES and INTRADAY in BRAINS["horizons"]:
+        return INTRADAY
+    sessions = math.ceil(minutes / SESSION_MINUTES)
+    by_length = sorted(
+        (int(match.group(1)), name)
+        for name, match in ((name, SESSIONS.match(name)) for name in BRAINS["horizons"]) if match
+    )
+    if not by_length:
+        raise SignalError(f"[brains].horizons has no '<n>d' horizon for {sessions} sessions")
+    for length, name in by_length:
+        if length >= sessions:
+            return name
+    return by_length[-1][1]
 
 
 # ---------------------------------------------------------------- values

@@ -28,6 +28,20 @@ def run(db):
     return journal.start_run(db, "test", started_at=AT, provenance=STATE)
 
 
+def alignment(score=55.0, confidence_score=62.0, bias="BULLISH"):
+    """A complete MTF alignment, the shape build_mtf_alignment really returns."""
+    return {
+        "MTF_Alignment_Score": score, "confidence_score": confidence_score, "confidence": "MODERATE",
+        "alignment": f"MODERATE {bias} ALIGNMENT", "agreement": 0.78, "conflict_ratio": 0.0,
+        "volume_confirmation": 0.5, "weight_used": 1.0, "conflict_level": "LOW",
+        "pullback_risk": "LOW", "reversal_risk": "LOW",
+        "HTF_Bias": bias, "HTF_Bias_Score": score, "Intermediate_Bias": bias,
+        "Intermediate_Bias_Score": score, "Execution_Bias": bias, "Execution_Bias_Score": score,
+        "timeframes": {"5Min": {"bias": bias, "bias_score": score, "volume_confirmation": 0.5,
+                                "complete_bar_timestamp": AT - pd.Timedelta(minutes=5)}},
+    }
+
+
 def plan(action="LONG", entry=100.0, stop=None, target=None):
     short = action == "SHORT"
     stop = stop if stop is not None else (entry + 2.0 if short else entry - 2.0)
@@ -40,10 +54,7 @@ def plan(action="LONG", entry=100.0, stop=None, target=None):
             "entry": entry, "stop_loss": stop, "target_1": (entry + target) / 2, "target_2": target,
             "risk_per_share": abs(entry - stop), "reward_risk_target_2": 2.0},
         "hypothetical_risk_plan": None, "last_close": entry,
-        "mtf": {"MTF_Alignment_Score": 55.0, "confidence_score": 62.0, "alignment": "BULLISH",
-                "HTF_Bias": "BULLISH", "Intermediate_Bias": "BULLISH", "Execution_Bias": "BULLISH",
-                "confidence": "MODERATE", "conflict_level": "LOW", "pullback_risk": "LOW",
-                "reversal_risk": "LOW", "confidence_score": 62.0},
+        "mtf": alignment(),
         "signal_bar": AT - pd.Timedelta(minutes=5), "data_as_of": AT,
     }
 
