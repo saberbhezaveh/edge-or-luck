@@ -231,6 +231,26 @@ def record_regime(connection, run_id, regime, as_of=None):
     return written
 
 
+def record_intraday_regime(connection, run_id, reading, as_of=None):
+    """Store what kind of day it is, and return the row's id.
+
+    Kept apart from `record_regime` because the two have different clocks: the
+    market regime is a daily snapshot, while the shape of the day changes as the
+    day goes on and is recorded with every scan. A decision points at the row
+    that was true when it was made (`decisions.regime_id`), so "what kind of day
+    was it?" is answerable for every intraday decision without guessing.
+    """
+    as_of = utc(as_of if as_of is not None else now())
+    up = reading.get("intraday_up_pct")
+    return connection.execute(
+        "INSERT INTO regimes (run_id, as_of, scope, key, label, score, inputs)"
+        " VALUES (?, ?, 'intraday', 'US', ?, ?, ?)",
+        (run_id, as_of, reading.get("day_type", "UNKNOWN"),
+         None if up is None else max(-100.0, min(100.0, (up - 50.0) * 2.0)),
+         to_json(reading)),
+    ).lastrowid
+
+
 def record_signal(connection, run_id, signal, decision_id=None):
     """Store one brain's answer, exactly as the contract shaped it.
 
@@ -248,7 +268,7 @@ def record_signal(connection, run_id, signal, decision_id=None):
     ).lastrowid
 
 
-def record_plan(connection, run_id, symbol, plan, decided_at=None, calendar=None):
+def record_plan(connection, run_id, symbol, plan, decided_at=None, calendar=None, regime_id=None):
     """Record one Entry & Risk plan: the decision and its prediction.
 
     A trade gets a real prediction; a WAIT gets a hypothetical one (see
@@ -278,7 +298,8 @@ def record_plan(connection, run_id, symbol, plan, decided_at=None, calendar=None
     with transaction(connection):
         decision_id = connection.execute(
             "INSERT INTO decisions (run_id, symbol, decided_at, bar_timestamp, data_as_of, action, candidate,"
-            " score, confidence, setup, reasons, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " score, confidence, setup, regime_id, reasons, details)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 run_id,
                 symbol.upper(),
@@ -290,6 +311,7 @@ def record_plan(connection, run_id, symbol, plan, decided_at=None, calendar=None
                 alignment.get("MTF_Alignment_Score"),
                 _confidence(alignment),
                 plan.get("setup"),
+                regime_id,
                 to_json(list(plan.get("reasons", []))),
                 to_json(details),
             ),

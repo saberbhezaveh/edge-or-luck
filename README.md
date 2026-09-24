@@ -81,6 +81,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/breadth.py` | How many members are above their MA50 / MA200, and advance / decline |
 | `python analysis/intermarket.py` | Treasury yields and the curve, the dollar, gold and oil |
 | `python analysis/correlation.py` | Which names move together, and which groups are one position |
+| `python analysis/intraday_regime.py` | Trend day, range day or reversal, from the opening range |
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan (demo $100k account) |
 | `python analysis/fundamental.py` | SEC-based fundamental score for AAPL |
@@ -212,6 +213,7 @@ trading-ai/
 │   ├── breadth.py             how many members are above their averages
 │   ├── intermarket.py         rates, the dollar and commodities
 │   ├── correlation.py         which names are really the same trade
+│   ├── intraday_regime.py     what kind of day this is
 │   ├── fundamental.py         SEC XBRL fundamentals
 │   ├── backtester.py          no-look-ahead backtest
 │   ├── signal_logger.py       records a decision, then writes the CSV report
@@ -487,6 +489,42 @@ risk-off market where everything moves together.
 The matrix is stored with the regime each run, and each name also gets its own
 `regimes` row saying whether it is `GROUPED` or `ALONE` and how correlated it is
 with everything else — so phase 6 can ask the question without parsing JSON.
+
+## What kind of day this is
+
+A trend day and a range day punish opposite behaviour: on a trend day price
+leaves the opening range and keeps going, so fading the break loses; on a range
+day it returns to the middle all session, so chasing the break loses. The weekly
+regime cannot tell them apart — both happen inside a BULL market.
+
+The shape of the day is read from the first hour's high and low, then:
+
+| | |
+|---|---|
+| `TREND_UP` / `TREND_DOWN` | price left the opening range and is still outside it |
+| `REVERSAL` | price broke **both** sides |
+| `RANGE` | it never held a break — including a break that came back, which is a failed break |
+| `UNKNOWN` | less than `min_minutes` of the session has passed |
+
+A break only counts once price is `trend_excursion` opening-range widths beyond
+the range, so one bar poking out is not a trend day. Before the first hour is
+over the answer is `UNKNOWN`, and that is not a failure — the day genuinely has
+not shown itself, and a label invented at 09:35 would be noise sold as
+information.
+
+Intraday breadth (how many members are up on the day) is **optional**: the shape
+of the day is legible from the proxy alone, and a single-symbol scan should not
+have to fetch a whole universe to know it.
+
+The reading is recorded on its own clock — `record_intraday_regime`, separate
+from the daily snapshot, because the shape of the day changes as the day goes
+on — and every decision points at the row that was true when it was made
+(`decisions.regime_id`). So "what kind of day was that decision made in?" is
+answerable for every intraday decision without guessing.
+
+The same session, read twice on 2026-09-16: a `TREND_UP` at noon with 75% of
+members up, and a `REVERSAL` by the close with 44% up. That is why it is read
+point-in-time.
 
 ## What kind of trade this is
 

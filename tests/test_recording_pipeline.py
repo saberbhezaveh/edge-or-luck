@@ -89,6 +89,9 @@ def test_the_signal_logger_records_a_scan_run_in_the_trading_database(db, monkey
 
     monkeypatch.setattr(signal_logger, "open_database", fake_open)
     monkeypatch.setattr(signal_logger, "analyze_symbol", lambda symbol: plan())
+    monkeypatch.setattr(signal_logger, "analyze_intraday_regime",
+                        lambda *args, **kwargs: {"day_type": "RANGE", "day_reason": "test",
+                                                 "intraday_up_pct": 50.0})
     monkeypatch.setattr(signal_logger, "DEFAULT_LOG_PATH", tmp_path / "signals.csv")
     signal_logger.main()
 

@@ -18,10 +18,11 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from analysis.entry_risk import analyze_symbol
+from analysis.intraday_regime import analyze_intraday_regime
 from brains.technical import signal_from_plan
 from core.config import CONFIG, project_path
 from db.database import open_database
-from db.journal import record_plan, record_signal, recording
+from db.journal import record_intraday_regime, record_plan, record_signal, recording
 
 log = logging.getLogger("analysis.signal_logger")
 
@@ -107,13 +108,13 @@ def log_signal(symbol, plan, log_path=None):
     return log_path
 
 
-def record_and_log(connection, run_id, symbol, plan, log_path=None):
+def record_and_log(connection, run_id, symbol, plan, log_path=None, regime_id=None):
     """Write one plan to the record, then mirror it to the CSV report.
 
     The technical brain's own signal is stored beside the decision it fed, so
     the record keeps what each brain said, not only what was decided.
     """
-    decision_id, prediction_id = record_plan(connection, run_id, symbol, plan)
+    decision_id, prediction_id = record_plan(connection, run_id, symbol, plan, regime_id=regime_id)
     record_signal(connection, run_id, signal_from_plan(symbol, plan), decision_id=decision_id)
     csv_path = log_signal(symbol, plan, log_path)
     log.debug("Recorded %s as decision %s (prediction %s)", symbol.upper(), decision_id, prediction_id)
@@ -125,12 +126,18 @@ def main():
     plan = analyze_symbol(symbol)
     connection = open_database()
     with recording(connection, "scan", notes=f"signal_logger {symbol.upper()}") as run_id:
-        decision_id, prediction_id, log_path = record_and_log(connection, run_id, symbol, plan)
+        # What kind of day it is, from the proxy alone: a single-symbol scan
+        # should not have to fetch a whole universe to know that.
+        day = analyze_intraday_regime()
+        regime_id = record_intraday_regime(connection, run_id, day)
+        decision_id, prediction_id, log_path = record_and_log(connection, run_id, symbol, plan,
+                                                              regime_id=regime_id)
     log.info(f"Decision     : #{decision_id}" + (f" with prediction #{prediction_id}" if prediction_id else ""))
     log.info(f"Signal logged: {log_path}")
     log.info(f"Decision     : {plan['action']}")
     log.info(f"MTF Score    : {plan['mtf']['MTF_Alignment_Score']:+.2f}/100")
     log.info(f"Confidence   : {plan['mtf']['confidence']} ({plan['mtf']['confidence_score']:.2f}/100)")
+    log.info(f"Day type     : {day['day_type']} ({day['day_reason']})")
 
 
 if __name__ == "__main__":

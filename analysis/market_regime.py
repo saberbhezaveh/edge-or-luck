@@ -257,12 +257,18 @@ def main():
     from db.database import open_database
     from db.journal import record_regime, recording
 
+    from analysis.intraday_regime import analyze_intraday_regime, print_intraday_regime
+    from db.journal import record_intraday_regime
+
     regime = analyze_market_regime()
     print_market_regime(regime)
+    day = analyze_intraday_regime(members=CONFIG["breadth"]["symbols"])
+    print_intraday_regime(day)
     connection = open_database()
     with recording(connection, "scan", notes="market_regime") as run_id:
         rows = record_regime(connection, run_id, regime)
-    log.info("Recorded %d regime rows (market, names, sectors) in the trading record.", rows)
+        record_intraday_regime(connection, run_id, day)
+    log.info("Recorded %d regime rows (market, names, sectors) plus the shape of the day.", rows)
 
 
 if __name__ == "__main__":

@@ -307,6 +307,20 @@ asset_bias_threshold = 25
 bull_bear_threshold = 30
 high_volatility_states = ["HIGH", "EXTREME"]
 
+[regime.intraday]
+# What KIND of day this is, which is a different question from which way the
+# market has been going for weeks. A trend day and a range day punish opposite
+# behaviour: chasing a break is right on one and wrong on the other.
+proxy = "SPY"                       # the market's stand-in for the shape of the day
+timeframe = "5Min"
+lookback_days = 5
+opening_minutes = 60                # the opening range: the first hour of the session
+min_minutes = 60                    # before this much has elapsed, the day has not shown itself
+# A break only counts once price is this far beyond the opening range, measured
+# in opening-range widths, so one bar poking out is not a trend day.
+trend_excursion = 0.5
+gap_flat_pct = 0.15                 # a gap smaller than this share of price is not a gap
+
 [regime.vix]
 # The market's own fear gauge, as a number rather than an inference from price.
 # VIX is not on Alpaca. FRED carries the index itself (daily close, free, long
