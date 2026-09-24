@@ -79,6 +79,7 @@ Always run from the project root with the virtual environment active.
 | `python data/fred.py VIXCLS --refresh` | Download a FRED series into the local cache |
 | `python analysis/sectors.py` | The eleven sector ETFs ranked against SPY, with the phase of the rotation |
 | `python analysis/breadth.py` | How many members are above their MA50 / MA200, and advance / decline |
+| `python analysis/intermarket.py` | Treasury yields and the curve, the dollar, gold and oil |
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan (demo $100k account) |
 | `python analysis/fundamental.py` | SEC-based fundamental score for AAPL |
@@ -208,6 +209,7 @@ trading-ai/
 │   ├── market_regime.py       market and sector regime
 │   ├── sectors.py             the eleven sector ETFs, ranked against SPY
 │   ├── breadth.py             how many members are above their averages
+│   ├── intermarket.py         rates, the dollar and commodities
 │   ├── fundamental.py         SEC XBRL fundamentals
 │   ├── backtester.py          no-look-ahead backtest
 │   ├── signal_logger.py       records a decision, then writes the CSV report
@@ -426,6 +428,34 @@ to the `regimes` table each time `market_regime.py` runs: one append-only row
 for the market with everything in its `inputs`, and one row per sector. So
 "what did the world look like when this decision was made" is answerable from
 the record alone.
+
+## What the rest of the world is doing
+
+Four things move underneath every equity decision: the price of money (the 2-
+and 10-year Treasury yields and the shape between them), the currency stocks
+are priced in, and the two commodities that feed through into everything else.
+None of it is a trading signal — it is context, stored with the regime so that
+later work can ask whether the context mattered.
+
+Sources are mixed deliberately. Rates, the dollar index and crude come from
+FRED because they are *published series*, not tradable funds; a fund that rolls
+futures drifts away from the thing it is named after, which is exactly why VIXY
+was rejected for the VIX. Gold is the one exception — FRED's LBMA gold series
+were discontinued — and GLD is a physically backed trust rather than a futures
+roll, so it tracks spot closely enough to stand in. A test pins that gold is
+the *only* series allowed to come from a fund.
+
+A yield moves in **basis points** and a price moves in **percent**, so each
+series declares which it is: a 2-year going from 3.50 to 3.75 moved 25 bps, not
+7%. The two legs of the curve are read only on the dates they share, so the
+spread is never the difference between two different days. Everything obeys the
+same point-in-time rule as the VIX.
+
+```
+2-year Treasury       :      3.19 %        -0.3 bps over 21 sessions (FALLING, 9th pct)
+10-year Treasury      :      4.25 %       -10.9 bps over 21 sessions (FALLING, 47th pct)
+10y - 2y curve        :     105.3 bps     (STEEP, -10.6 bps)
+```
 
 ## What kind of trade this is
 

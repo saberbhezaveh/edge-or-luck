@@ -320,6 +320,59 @@ max_age_days = 5                    # a cache older than this is refetched (a lo
 percentile_sessions = 252           # one trading year of closes behind the percentile
 thresholds = { low = 20, high = 80, extreme = 95 }   # percentile cut-offs, as in [volatility]
 
+[intermarket]
+# What the rest of the world is doing while stocks do what they do: the price
+# of money, the currency it is priced in, and the two commodities that move
+# everything else.
+#
+# Sources are mixed on purpose. Rates, the dollar index and crude are published
+# series, not tradable funds, so they come from FRED -- an ETF that rolls
+# futures (USO, VIXY) drifts away from what it is named after, which would make
+# a historical percentile meaningless. Gold is the exception: FRED's LBMA gold
+# series were discontinued, and GLD is a physically backed trust rather than a
+# futures roll, so it tracks spot closely enough to use.
+lookback_days = 800                 # daily history requested for the Alpaca-sourced series
+trend_sessions = 21                 # "rising" or "falling" is measured over a month
+percentile_sessions = 252           # where today sits in its own year
+curve_flat_bps = 25                 # |10y - 2y| below this counts as FLAT
+cache_dir = "data/store/fred"       # <cache_dir>/<SERIES_ID>.csv
+max_age_days = 5
+
+[intermarket.series.two_year]
+source = "fred"
+id = "DGS2"
+label = "2-year Treasury"
+unit = "%"
+change = "bps"                      # a yield moves in basis points, not percent
+
+[intermarket.series.ten_year]
+source = "fred"
+id = "DGS10"
+label = "10-year Treasury"
+unit = "%"
+change = "bps"
+
+[intermarket.series.dollar]
+source = "fred"
+id = "DTWEXBGS"
+label = "Broad dollar index"
+unit = "index"
+change = "pct"
+
+[intermarket.series.oil]
+source = "fred"
+id = "DCOILWTICO"
+label = "WTI crude"
+unit = "$/bbl"
+change = "pct"
+
+[intermarket.series.gold]
+source = "alpaca"
+id = "GLD"
+label = "Gold (GLD)"
+unit = "$"
+change = "pct"
+
 [breadth]
 # Breadth asks how MANY names are doing well, not how much the index moved.
 # The honest limit today: there is no S&P 500 member list in this project yet

@@ -12,6 +12,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from analysis.mtf_alignment import _clamp
 from analysis.mtf_technical import analyze_timeframe, safe_float
 from analysis.breadth import analyze_breadth, build_breadth
+from analysis.intermarket import analyze_intermarket, build_intermarket, print_intermarket
 from analysis.sectors import analyze_sectors, build_sector_rotation
 from core.config import CONFIG
 from core.text import ordinal
@@ -85,7 +86,7 @@ def build_vix(series, at=None):
     }
 
 
-def build_market_regime(asset_regimes, vix=None, sectors=None, breadth=None):
+def build_market_regime(asset_regimes, vix=None, sectors=None, breadth=None, intermarket=None):
     """Combine SPY, QQQ and XLK into a market posture for downstream engines."""
     available = {symbol: asset_regimes[symbol] for symbol in REGIME_ASSETS if symbol in asset_regimes}
     if not available:
@@ -115,6 +116,10 @@ def build_market_regime(asset_regimes, vix=None, sectors=None, breadth=None):
         sources += f"; FRED {VIX['series']} (close of {vix['vix_observed_on']})"
     if sectors["sectors"]:
         sources += f"; {len(sectors['sectors'])} sector ETFs against SPY (close of {sectors['sectors_as_of']})"
+    intermarket = intermarket if intermarket is not None else build_intermarket({})
+    named = [name for name, item in intermarket["intermarket"].items() if item["value"] is not None]
+    if named:
+        sources += f"; intermarket: {', '.join(named)}"
     breadth = breadth if breadth is not None else build_breadth({})
     if breadth["breadth_members"]:
         sources += (f"; breadth over {breadth['breadth_members']} members of "
@@ -129,6 +134,7 @@ def build_market_regime(asset_regimes, vix=None, sectors=None, breadth=None):
         **vix,
         **sectors,
         **breadth,
+        **intermarket,
         "data_sources": sources,
     }
 
@@ -161,6 +167,15 @@ def load_breadth(at=None, engine=None):
         return build_breadth({})
 
 
+def load_intermarket(at=None, engine=None):
+    """Rates, the dollar and commodities; a failure is reported, not fatal."""
+    try:
+        return analyze_intermarket(at, engine)
+    except Exception as error:
+        log.warning("No intermarket reading available: %s", error)
+        return build_intermarket({})
+
+
 def analyze_market_regime(at=None):
     """Fetch daily ETF data and calculate the current market regime."""
     engine = MultiTimeframeDataEngine()
@@ -171,7 +186,7 @@ def analyze_market_regime(at=None):
         if result is not None:
             asset_regimes[symbol] = build_asset_regime(result)
     return build_market_regime(asset_regimes, load_vix(at), load_sectors(at, engine),
-                               load_breadth(at, engine))
+                               load_breadth(at, engine), load_intermarket(at, engine))
 
 
 def print_market_regime(regime):
@@ -195,6 +210,8 @@ def print_market_regime(regime):
                  f"({regime['vix_state']}, {ordinal(regime['vix_percentile'])} percentile of "
                  f"{VIX['percentile_sessions']} sessions, close of {regime['vix_observed_on']})")
     log.info(f"Technology Sector  : {regime['technology_sector_bias']}")
+    if any(item["value"] is not None for item in regime.get("intermarket", {}).values()):
+        print_intermarket(regime)
     if regime.get("breadth_members"):
         shortest = min(CONFIG["breadth"]["ma_periods"])
         longest = max(CONFIG["breadth"]["ma_periods"])
