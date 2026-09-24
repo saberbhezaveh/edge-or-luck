@@ -12,6 +12,7 @@ import pytest
 
 import analysis.market_regime as market_regime
 from core.config import CONFIG
+from core.text import ordinal
 from data import fred
 
 VIX = CONFIG["regime"]["vix"]
@@ -234,7 +235,7 @@ def test_a_regime_built_without_a_reading_still_works():
     (21, "21st"), (22, "22nd"), (43.4, "43rd"), (100, "100th"),
 ])
 def test_a_percentile_reads_like_english(number, text):
-    assert market_regime.ordinal(number) == text
+    assert ordinal(number) == text
 
 
 def test_the_reading_is_plain_json_so_it_can_be_recorded():

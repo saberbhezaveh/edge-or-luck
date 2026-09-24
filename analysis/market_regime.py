@@ -11,7 +11,9 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from analysis.mtf_alignment import _clamp
 from analysis.mtf_technical import analyze_timeframe, safe_float
+from analysis.sectors import analyze_sectors, build_sector_rotation
 from core.config import CONFIG
+from core.text import ordinal
 from core.timestamps import now
 from data import fred
 from data.multi_timeframe import MultiTimeframeDataEngine
@@ -43,13 +45,6 @@ def build_asset_regime(result):
         "volatility_regime": volatility["volatility_regime"],
         "complete_bar_timestamp": result["complete_bar_timestamp"],
     }
-
-
-def ordinal(number):
-    """1st, 2nd, 3rd, 4th ... 11th, 12th, 13th."""
-    number = int(round(number))
-    suffix = "th" if 10 <= number % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th")
-    return f"{number}{suffix}"
 
 
 def vix_state(percentile):
@@ -89,7 +84,7 @@ def build_vix(series, at=None):
     }
 
 
-def build_market_regime(asset_regimes, vix=None):
+def build_market_regime(asset_regimes, vix=None, sectors=None):
     """Combine SPY, QQQ and XLK into a market posture for downstream engines."""
     available = {symbol: asset_regimes[symbol] for symbol in REGIME_ASSETS if symbol in asset_regimes}
     if not available:
@@ -113,9 +108,12 @@ def build_market_regime(asset_regimes, vix=None):
 
     technology_regime = available.get("XLK", {"bias": UNKNOWN})["bias"]
     vix = vix if vix is not None else build_vix(None)
+    sectors = sectors if sectors is not None else build_sector_rotation([])
     sources = "Alpaca IEX daily bars: SPY, QQQ, XLK"
     if vix["vix"] is not None:
         sources += f"; FRED {VIX['series']} (close of {vix['vix_observed_on']})"
+    if sectors["sectors"]:
+        sources += f"; {len(sectors['sectors'])} sector ETFs against SPY (close of {sectors['sectors_as_of']})"
     return {
         "assets": available,
         "market_score": round(score, 2),
@@ -124,6 +122,7 @@ def build_market_regime(asset_regimes, vix=None):
         "market_volatility_regime": spy_volatility,
         "technology_sector_bias": technology_regime,
         **vix,
+        **sectors,
         "data_sources": sources,
     }
 
@@ -138,6 +137,15 @@ def load_vix(at=None):
     return build_vix(series, at)
 
 
+def load_sectors(at=None, engine=None):
+    """The sector ranking; a failure is reported, not fatal to the regime."""
+    try:
+        return analyze_sectors(at, engine)
+    except Exception as error:
+        log.warning("No sector ranking available: %s", error)
+        return build_sector_rotation([])
+
+
 def analyze_market_regime(at=None):
     """Fetch daily ETF data and calculate the current market regime."""
     engine = MultiTimeframeDataEngine()
@@ -147,7 +155,7 @@ def analyze_market_regime(at=None):
         result = analyze_timeframe(data, "1D", daily=data)
         if result is not None:
             asset_regimes[symbol] = build_asset_regime(result)
-    return build_market_regime(asset_regimes, load_vix(at))
+    return build_market_regime(asset_regimes, load_vix(at), load_sectors(at, engine))
 
 
 def print_market_regime(regime):
@@ -171,6 +179,15 @@ def print_market_regime(regime):
                  f"({regime['vix_state']}, {ordinal(regime['vix_percentile'])} percentile of "
                  f"{VIX['percentile_sessions']} sessions, close of {regime['vix_observed_on']})")
     log.info(f"Technology Sector  : {regime['technology_sector_bias']}")
+    if regime.get("sectors"):
+        log.info(f"Sector Leaders     : {', '.join(regime['sector_leaders'])}")
+        log.info(f"Sector Laggards    : {', '.join(regime['sector_laggards'])}")
+        for item in regime["sectors"]:
+            momentum = " n/a" if item["momentum"] is None else f"{item['momentum']:+.2f}"
+            log.info(f"  {item['rank']:2}. {item['symbol']:4} {item['sector']:22} "
+                     f"ratio {item['ratio']:6.2f}  1M {momentum:>6}  {item['phase']}")
+    else:
+        log.info("Sectors            : unavailable")
     log.info(f"Data Sources       : {regime['data_sources']}")
 
 

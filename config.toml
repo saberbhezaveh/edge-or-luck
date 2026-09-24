@@ -320,6 +320,33 @@ max_age_days = 5                    # a cache older than this is refetched (a lo
 percentile_sessions = 252           # one trading year of closes behind the percentile
 thresholds = { low = 20, high = 80, extreme = 95 }   # percentile cut-offs, as in [volatility]
 
+[sectors]
+# The eleven SPDR sector ETFs, measured against the market they are part of.
+# Relative strength, not absolute: a sector that falls less than SPY in a
+# selloff is leading, and a sector that rises less than SPY in a rally is not.
+benchmark = "SPY"
+lookback_days = 400                 # daily history requested per ETF
+# RRG-style: where a sector's relative strength sits against its own recent
+# average (the ratio), and whether that is still improving (the momentum).
+ratio_sessions = 63                 # "its own recent average" = one quarter
+momentum_sessions = 21              # change in the ratio over one month
+relative_return_sessions = 21       # plain return minus the benchmark's, same month
+min_sessions = 90                   # fewer closed sessions than this and a sector is not ranked
+leaders = 3                         # how many names the regime report calls leaders / laggards
+
+[sectors.etfs]
+XLK  = "Technology"
+XLF  = "Financials"
+XLE  = "Energy"
+XLV  = "Health Care"
+XLY  = "Consumer Discretionary"
+XLP  = "Consumer Staples"
+XLI  = "Industrials"
+XLB  = "Materials"
+XLU  = "Utilities"
+XLRE = "Real Estate"
+XLC  = "Communication Services"
+
 [fundamental]
 price_lookback_days = 10
 revenue_growth_strong_pct = 10

@@ -77,6 +77,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/entry_risk.py` | Decision: LONG / SHORT / WAIT, with entry, stop and targets |
 | `python analysis/market_regime.py` | Market regime from SPY, QQQ, XLK: BULL / BEAR / SIDEWAYS / HIGH_VOLATILITY, plus the VIX and its percentile |
 | `python data/fred.py VIXCLS --refresh` | Download a FRED series into the local cache |
+| `python analysis/sectors.py` | The eleven sector ETFs ranked against SPY, with the phase of the rotation |
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan (demo $100k account) |
 | `python analysis/fundamental.py` | SEC-based fundamental score for AAPL |
@@ -204,12 +205,14 @@ trading-ai/
 │   ├── entry_risk.py          entry qualification and trade plan
 │   ├── risk_engine.py         portfolio risk gate
 │   ├── market_regime.py       market and sector regime
+│   ├── sectors.py             the eleven sector ETFs, ranked against SPY
 │   ├── fundamental.py         SEC XBRL fundamentals
 │   ├── backtester.py          no-look-ahead backtest
 │   ├── signal_logger.py       records a decision, then writes the CSV report
 │   └── universe_scan.py       many-symbol scan with batched downloads
 ├── core/
 │   ├── config.py              loads config.toml (read-only)
+│   ├── text.py                readable numbers for reports (1st, 2nd, 3rd)
 │   ├── signal.py              the BrainSignal contract every brain answers in
 │   ├── timestamps.py          one definition of a UTC timestamp, for every layer
 │   └── logging_setup.py       console + daily UTC log file for every run
@@ -357,6 +360,38 @@ report that can say the two disagree.
 ```
 VIX : 16.28 (NORMAL, 43rd percentile of 252 sessions, close of 2026-09-23)
 ```
+
+## Which parts of the market are being bought
+
+Eleven SPDR sector ETFs, each measured **against the market it is part of**,
+never on its own. Absolute return says almost nothing: in a selloff the sector
+that falls least is the one being bought, and in a rally the sector that rises
+least is the one being sold. So every number in `analysis/sectors.py` is a
+ratio to SPY.
+
+Two of them per sector, the pair a Relative Rotation Graph is built from:
+
+- **ratio** — where the sector's strength against SPY sits compared with its
+  own recent average, as a percentage. 100 means "exactly as strong against SPY
+  as it has been this quarter".
+- **momentum** — how many points of that ratio it gained or lost over the last
+  month. A sector can be strong and fading, or weak and turning.
+
+Together they name the phase: `LEADING`, `WEAKENING`, `LAGGING`, `IMPROVING`.
+That is what sector rotation actually refers to — money moving around the
+market, rather than one sector going up.
+
+```
+  # | ETF  | Sector                 | Ratio | 1M chg | vs SPY | Phase
+  1 | XLE  | Energy                 | 108.16 |  +2.17 |  +4.73% | LEADING
+  2 | XLC  | Communication Services | 102.44 |  +5.74 |  +4.38% | LEADING
+ ...
+ 11 | XLU  | Utilities              |  93.50 |  -2.31 |  -4.06% | LAGGING
+```
+
+Like the VIX, this is reported with the regime and does not move the regime
+label. A sector that cannot be measured — too little shared history — is left
+out of the ranking rather than ranked with a blank.
 
 ## What kind of trade this is
 
