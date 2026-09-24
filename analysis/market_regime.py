@@ -45,6 +45,13 @@ def build_asset_regime(result):
     }
 
 
+def ordinal(number):
+    """1st, 2nd, 3rd, 4th ... 11th, 12th, 13th."""
+    number = int(round(number))
+    suffix = "th" if 10 <= number % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th")
+    return f"{number}{suffix}"
+
+
 def vix_state(percentile):
     """Where this reading sits in its own year, named the way [volatility] names one."""
     if percentile is None:
@@ -161,7 +168,7 @@ def print_market_regime(regime):
         log.info("VIX                : unavailable")
     else:
         log.info(f"VIX                : {regime['vix']:.2f} "
-                 f"({regime['vix_state']}, {regime['vix_percentile']:.0f}th percentile of "
+                 f"({regime['vix_state']}, {ordinal(regime['vix_percentile'])} percentile of "
                  f"{VIX['percentile_sessions']} sessions, close of {regime['vix_observed_on']})")
     log.info(f"Technology Sector  : {regime['technology_sector_bias']}")
     log.info(f"Data Sources       : {regime['data_sources']}")

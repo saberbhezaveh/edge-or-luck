@@ -229,6 +229,14 @@ def test_a_regime_built_without_a_reading_still_works():
     assert "FRED" not in regime["data_sources"]
 
 
+@pytest.mark.parametrize("number, text", [
+    (1, "1st"), (2, "2nd"), (3, "3rd"), (4, "4th"), (11, "11th"), (12, "12th"), (13, "13th"),
+    (21, "21st"), (22, "22nd"), (43.4, "43rd"), (100, "100th"),
+])
+def test_a_percentile_reads_like_english(number, text):
+    assert market_regime.ordinal(number) == text
+
+
 def test_the_reading_is_plain_json_so_it_can_be_recorded():
     regime = market_regime.build_market_regime(assets(), market_regime.build_vix(rising(), AFTER_CLOSE))
     plain = {key: value for key, value in regime.items() if key.startswith("vix")}
