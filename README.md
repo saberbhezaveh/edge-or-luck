@@ -75,7 +75,8 @@ Always run from the project root with the virtual environment active.
 | `python analysis/mtf_technical.py` | Full technical report for AAPL on every timeframe |
 | `python analysis/mtf_alignment.py` | Combines timeframes into one bias, confidence and conflict level |
 | `python analysis/entry_risk.py` | Decision: LONG / SHORT / WAIT, with entry, stop and targets |
-| `python analysis/market_regime.py` | Market regime from SPY, QQQ, XLK: BULL / BEAR / SIDEWAYS / HIGH_VOLATILITY |
+| `python analysis/market_regime.py` | Market regime from SPY, QQQ, XLK: BULL / BEAR / SIDEWAYS / HIGH_VOLATILITY, plus the VIX and its percentile |
+| `python data/fred.py VIXCLS --refresh` | Download a FRED series into the local cache |
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan (demo $100k account) |
 | `python analysis/fundamental.py` | SEC-based fundamental score for AAPL |
@@ -171,6 +172,7 @@ trading-ai/
 │   ├── history.py             long-history download + coverage report
 │   ├── market_calendar.py     trading days, holidays, early closes
 │   ├── validate.py            data quality checks (blocks bad data)
+│   ├── fred.py                daily FRED series (VIX), cached and point-in-time
 │   ├── stream.py              live WebSocket bars, quotes, trades
 │   └── multi_timeframe.py     Alpaca bar download, session filter, 4H build
 ├── db/
@@ -331,6 +333,30 @@ between 0.02 and 0.28, the other twenty-four between 0.48 and 0.94, and nothing
 in between. Any threshold in that gap produces the same split; 0.35 sits inside
 it. Whether those abstentions were *right* is a different question, and it
 needs outcomes: phase 7.
+
+## The fear gauge
+
+The regime report carries the market's own volatility reading, not only one
+inferred from price. VIX is not on Alpaca, so it comes from FRED (`VIXCLS`, the
+daily close). The tradable VIX ETFs were rejected for this: VIXY and VXX roll
+futures and drift away from the index, which would make a historical percentile
+meaningless. If an intraday fear reading is ever needed it belongs *beside* VIX
+under its own name, not in place of it.
+
+One rule governs the whole thing: **a value dated D is that day's close, and it
+does not exist until that session has closed.** `fred.as_of(series, moment)`
+returns the last value whose session close is at or before `moment`, so a
+regime built at 11:00 reads yesterday's VIX. Without that, every backtest
+touching a daily series reads the future.
+
+The reading is **reported, not acted on**: the regime label still comes from
+what SPY, QQQ and XLK are doing. Letting VIX move that label changes live
+decisions and has no evidence behind it yet. What it does give us now is a
+report that can say the two disagree.
+
+```
+VIX : 16.28 (NORMAL, 43rd percentile of 252 sessions, close of 2026-09-23)
+```
 
 ## What kind of trade this is
 

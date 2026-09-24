@@ -307,6 +307,19 @@ asset_bias_threshold = 25
 bull_bear_threshold = 30
 high_volatility_states = ["HIGH", "EXTREME"]
 
+[regime.vix]
+# The market's own fear gauge, as a number rather than an inference from price.
+# VIX is not on Alpaca. FRED carries the index itself (daily close, free, long
+# history); the tradable VIX ETFs (VIXY, VXX) roll futures and drift away from
+# the index, so they would make a historical percentile meaningless -- if an
+# intraday fear reading is ever needed, it belongs beside VIX under its own
+# name, not in place of it.
+series = "VIXCLS"                   # CBOE Volatility Index, daily close
+cache_file = "data/store/fred/VIXCLS.csv"
+max_age_days = 5                    # a cache older than this is refetched (a long weekend is fine)
+percentile_sessions = 252           # one trading year of closes behind the percentile
+thresholds = { low = 20, high = 80, extreme = 95 }   # percentile cut-offs, as in [volatility]
+
 [fundamental]
 price_lookback_days = 10
 revenue_growth_strong_pct = 10

@@ -11,14 +11,18 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from analysis.mtf_alignment import _clamp
 from analysis.mtf_technical import analyze_timeframe, safe_float
-from data.multi_timeframe import MultiTimeframeDataEngine
 from core.config import CONFIG
+from core.timestamps import now
+from data import fred
+from data.multi_timeframe import MultiTimeframeDataEngine
 
 log = logging.getLogger("analysis.market_regime")
 
 
 REGIME = CONFIG["regime"]
 REGIME_ASSETS = dict(REGIME["assets"])
+VIX = REGIME["vix"]
+UNKNOWN = "UNKNOWN"
 
 
 def build_asset_regime(result):
@@ -41,7 +45,44 @@ def build_asset_regime(result):
     }
 
 
-def build_market_regime(asset_regimes):
+def vix_state(percentile):
+    """Where this reading sits in its own year, named the way [volatility] names one."""
+    if percentile is None:
+        return UNKNOWN
+    thresholds = VIX["thresholds"]
+    if percentile >= thresholds["extreme"]:
+        return "EXTREME"
+    if percentile >= thresholds["high"]:
+        return "HIGH"
+    if percentile <= thresholds["low"]:
+        return "LOW"
+    return "NORMAL"
+
+
+def build_vix(series, at=None):
+    """The market's own fear reading as it stood at `at`, and where it sits in its year.
+
+    Reported, not acted on. The regime label still comes from what SPY, QQQ and
+    XLK are doing; letting VIX move that label is a change to live decisions
+    and has no evidence behind it yet (phases 5 and 7). What it does do is let
+    a report say the two disagree.
+    """
+    at = now() if at is None else at
+    if series is None or len(series) == 0:
+        return {"vix": None, "vix_observed_on": None, "vix_percentile": None, "vix_state": UNKNOWN}
+    latest = fred.as_of(series, at)
+    if latest is None:
+        return {"vix": None, "vix_observed_on": None, "vix_percentile": None, "vix_state": UNKNOWN}
+    percentile = fred.percentile(series, at, VIX["percentile_sessions"])
+    return {
+        "vix": round(latest["value"], 2),
+        "vix_observed_on": latest["observed_on"],
+        "vix_percentile": percentile,
+        "vix_state": vix_state(percentile),
+    }
+
+
+def build_market_regime(asset_regimes, vix=None):
     """Combine SPY, QQQ and XLK into a market posture for downstream engines."""
     available = {symbol: asset_regimes[symbol] for symbol in REGIME_ASSETS if symbol in asset_regimes}
     if not available:
@@ -63,7 +104,11 @@ def build_market_regime(asset_regimes):
         market_regime = "SIDEWAYS"
         trading_posture = "SELECTIVE"
 
-    technology_regime = available.get("XLK", {"bias": "UNKNOWN"})["bias"]
+    technology_regime = available.get("XLK", {"bias": UNKNOWN})["bias"]
+    vix = vix if vix is not None else build_vix(None)
+    sources = "Alpaca IEX daily bars: SPY, QQQ, XLK"
+    if vix["vix"] is not None:
+        sources += f"; FRED {VIX['series']} (close of {vix['vix_observed_on']})"
     return {
         "assets": available,
         "market_score": round(score, 2),
@@ -71,11 +116,22 @@ def build_market_regime(asset_regimes):
         "trading_posture": trading_posture,
         "market_volatility_regime": spy_volatility,
         "technology_sector_bias": technology_regime,
-        "data_sources": "Alpaca IEX daily bars: SPY, QQQ, XLK",
+        **vix,
+        "data_sources": sources,
     }
 
 
-def analyze_market_regime():
+def load_vix(at=None):
+    """The VIX series from the cache or FRED; a missing one is reported, not fatal."""
+    try:
+        series = fred.series(VIX["series"], VIX["cache_file"], max_age_days=VIX["max_age_days"])
+    except Exception as error:
+        log.warning("No %s reading available: %s", VIX["series"], error)
+        return build_vix(None, at)
+    return build_vix(series, at)
+
+
+def analyze_market_regime(at=None):
     """Fetch daily ETF data and calculate the current market regime."""
     engine = MultiTimeframeDataEngine()
     asset_regimes = {}
@@ -84,7 +140,7 @@ def analyze_market_regime():
         result = analyze_timeframe(data, "1D", daily=data)
         if result is not None:
             asset_regimes[symbol] = build_asset_regime(result)
-    return build_market_regime(asset_regimes)
+    return build_market_regime(asset_regimes, load_vix(at))
 
 
 def print_market_regime(regime):
@@ -101,6 +157,12 @@ def print_market_regime(regime):
     log.info(f"Market Score       : {regime['market_score']:+.2f}/100")
     log.info(f"Trading Posture    : {regime['trading_posture']}")
     log.info(f"SPY Volatility     : {regime['market_volatility_regime']}")
+    if regime.get("vix") is None:
+        log.info("VIX                : unavailable")
+    else:
+        log.info(f"VIX                : {regime['vix']:.2f} "
+                 f"({regime['vix_state']}, {regime['vix_percentile']:.0f}th percentile of "
+                 f"{VIX['percentile_sessions']} sessions, close of {regime['vix_observed_on']})")
     log.info(f"Technology Sector  : {regime['technology_sector_bias']}")
     log.info(f"Data Sources       : {regime['data_sources']}")
 
