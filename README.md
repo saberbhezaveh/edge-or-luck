@@ -80,6 +80,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/sectors.py` | The eleven sector ETFs ranked against SPY, with the phase of the rotation |
 | `python analysis/breadth.py` | How many members are above their MA50 / MA200, and advance / decline |
 | `python analysis/intermarket.py` | Treasury yields and the curve, the dollar, gold and oil |
+| `python analysis/correlation.py` | Which names move together, and which groups are one position |
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan (demo $100k account) |
 | `python analysis/fundamental.py` | SEC-based fundamental score for AAPL |
@@ -210,6 +211,7 @@ trading-ai/
 │   ├── sectors.py             the eleven sector ETFs, ranked against SPY
 │   ├── breadth.py             how many members are above their averages
 │   ├── intermarket.py         rates, the dollar and commodities
+│   ├── correlation.py         which names are really the same trade
 │   ├── fundamental.py         SEC XBRL fundamentals
 │   ├── backtester.py          no-look-ahead backtest
 │   ├── signal_logger.py       records a decision, then writes the CSV report
@@ -456,6 +458,35 @@ same point-in-time rule as the VIX.
 10-year Treasury      :      4.25 %       -10.9 bps over 21 sessions (FALLING, 47th pct)
 10y - 2y curve        :     105.3 bps     (STEEP, -10.6 bps)
 ```
+
+## Which names are really the same trade
+
+Two positions in names that move together are not two positions. The risk
+engine needs this: the scan of 2026-09-16 wanted twenty-two short positions at
+once, and nearly all of them were the same short.
+
+Measured on daily **log returns**, not prices — correlating price levels would
+mostly measure that both went up over the year, which is not the question.
+
+- the **matrix** of every pair over the last `window_sessions` returns
+- **clusters**: groups joined by any link at or above `pair_high`. A chain
+  counts — if A moves with B and B with C, all three are one group even when A
+  and C are not directly linked. For sizing that is the conservative reading,
+  and conservative is the point.
+- the **average pairwise correlation** for the whole universe. When it rises,
+  diversification is failing everywhere at once, which is itself a market state.
+
+A pair without enough overlapping history is left **unmeasured rather than
+assumed uncorrelated** — that assumption is the one that understates risk.
+
+On the cached universe the closest pairs are exactly the ones you would expect
+— QQQ/XLK 0.95, SPY/QQQ 0.89, XLE/XOM 0.87 — and the average pair sits at 0.14,
+which is `LOW`: a dispersed market where names are moving on their own, not a
+risk-off market where everything moves together.
+
+The matrix is stored with the regime each run, and each name also gets its own
+`regimes` row saying whether it is `GROUPED` or `ALONE` and how correlated it is
+with everything else — so phase 6 can ask the question without parsing JSON.
 
 ## What kind of trade this is
 

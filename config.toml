@@ -320,6 +320,20 @@ max_age_days = 5                    # a cache older than this is refetched (a lo
 percentile_sessions = 252           # one trading year of closes behind the percentile
 thresholds = { low = 20, high = 80, extreme = 95 }   # percentile cut-offs, as in [volatility]
 
+[correlation]
+# How much the things we might trade are really the same trade.
+# Measured on daily LOG returns -- correlating price levels would mostly
+# measure that both went up over the year, which is not the question.
+window_sessions = 63                # one quarter of returns behind each pair
+min_sessions = 40                   # fewer overlapping returns than this and a pair is not measured
+lookback_days = 400
+pair_high = 0.75                    # at or above this, two names are one position for risk purposes
+# The average pairwise correlation across the whole universe: when everything
+# moves together, diversification has stopped working, whatever the positions
+# look like on paper.
+market_thresholds = { low = 0.30, high = 0.60 }
+top_pairs = 8                       # how many of the closest pairs the report prints
+
 [intermarket]
 # What the rest of the world is doing while stocks do what they do: the price
 # of money, the currency it is priced in, and the two commodities that move

@@ -208,6 +208,18 @@ def record_regime(connection, run_id, regime, as_of=None):
              regime.get("market_volatility_regime"), to_json(market)),
         )
         written = 1
+        clustered = {symbol for members in regime.get("correlation_clusters") or [] for symbol in members}
+        for symbol, average in (regime.get("correlation_by_symbol") or {}).items():
+            connection.execute(
+                "INSERT INTO regimes (run_id, as_of, scope, key, label, score, inputs)"
+                " VALUES (?, ?, 'symbol', ?, ?, ?, ?)",
+                (run_id, as_of, symbol, "GROUPED" if symbol in clustered else "ALONE",
+                 max(-100.0, min(100.0, average * 100.0)),
+                 to_json({"average_correlation": average,
+                          "group": next((members for members in regime.get("correlation_clusters") or []
+                                         if symbol in members), [])})),
+            )
+            written += 1
         for sector in regime.get("sectors") or []:
             connection.execute(
                 "INSERT INTO regimes (run_id, as_of, scope, key, label, score, inputs)"

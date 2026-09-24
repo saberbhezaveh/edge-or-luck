@@ -12,6 +12,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from analysis.mtf_alignment import _clamp
 from analysis.mtf_technical import analyze_timeframe, safe_float
 from analysis.breadth import analyze_breadth, build_breadth
+from analysis.correlation import analyze_correlation, build_correlation, print_correlation
 from analysis.intermarket import analyze_intermarket, build_intermarket, print_intermarket
 from analysis.sectors import analyze_sectors, build_sector_rotation
 from core.config import CONFIG
@@ -86,7 +87,8 @@ def build_vix(series, at=None):
     }
 
 
-def build_market_regime(asset_regimes, vix=None, sectors=None, breadth=None, intermarket=None):
+def build_market_regime(asset_regimes, vix=None, sectors=None, breadth=None, intermarket=None,
+                        correlation=None):
     """Combine SPY, QQQ and XLK into a market posture for downstream engines."""
     available = {symbol: asset_regimes[symbol] for symbol in REGIME_ASSETS if symbol in asset_regimes}
     if not available:
@@ -116,6 +118,10 @@ def build_market_regime(asset_regimes, vix=None, sectors=None, breadth=None, int
         sources += f"; FRED {VIX['series']} (close of {vix['vix_observed_on']})"
     if sectors["sectors"]:
         sources += f"; {len(sectors['sectors'])} sector ETFs against SPY (close of {sectors['sectors_as_of']})"
+    correlation = correlation if correlation is not None else build_correlation({})
+    if correlation["average_correlation"] is not None:
+        sources += (f"; correlation of {len(correlation['correlation_symbols'])} names over "
+                    f"{correlation['correlation_window_sessions']} sessions")
     intermarket = intermarket if intermarket is not None else build_intermarket({})
     named = [name for name, item in intermarket["intermarket"].items() if item["value"] is not None]
     if named:
@@ -135,6 +141,7 @@ def build_market_regime(asset_regimes, vix=None, sectors=None, breadth=None, int
         **sectors,
         **breadth,
         **intermarket,
+        **correlation,
         "data_sources": sources,
     }
 
@@ -176,6 +183,15 @@ def load_intermarket(at=None, engine=None):
         return build_intermarket({})
 
 
+def load_correlation(at=None, engine=None):
+    """How much the universe is really one trade; a failure is reported, not fatal."""
+    try:
+        return analyze_correlation(at, engine)
+    except Exception as error:
+        log.warning("No correlation reading available: %s", error)
+        return build_correlation({})
+
+
 def analyze_market_regime(at=None):
     """Fetch daily ETF data and calculate the current market regime."""
     engine = MultiTimeframeDataEngine()
@@ -186,7 +202,8 @@ def analyze_market_regime(at=None):
         if result is not None:
             asset_regimes[symbol] = build_asset_regime(result)
     return build_market_regime(asset_regimes, load_vix(at), load_sectors(at, engine),
-                               load_breadth(at, engine), load_intermarket(at, engine))
+                               load_breadth(at, engine), load_intermarket(at, engine),
+                               load_correlation(at, engine))
 
 
 def print_market_regime(regime):
@@ -210,6 +227,8 @@ def print_market_regime(regime):
                  f"({regime['vix_state']}, {ordinal(regime['vix_percentile'])} percentile of "
                  f"{VIX['percentile_sessions']} sessions, close of {regime['vix_observed_on']})")
     log.info(f"Technology Sector  : {regime['technology_sector_bias']}")
+    if regime.get("average_correlation") is not None:
+        print_correlation(regime)
     if any(item["value"] is not None for item in regime.get("intermarket", {}).values()):
         print_intermarket(regime)
     if regime.get("breadth_members"):
