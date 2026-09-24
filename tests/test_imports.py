@@ -40,7 +40,7 @@ def test_no_module_is_named_after_a_package():
         )
 
 
-@pytest.mark.parametrize("module", ["brains.technical"])
+@pytest.mark.parametrize("module", ["brains.technical", "brains.regime"])
 def test_an_entry_point_imports_the_way_a_script_launch_loads_it(module):
     """Run with its own folder first on the path, exactly as `python <file>` does."""
     folder = module.split(".")[0]
