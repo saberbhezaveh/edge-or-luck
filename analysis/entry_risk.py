@@ -15,6 +15,7 @@ from analysis.mtf_alignment import TIMEFRAMES, build_mtf_alignment
 from analysis.mtf_technical import analyze_timeframes, safe_float
 from data.multi_timeframe import MultiTimeframeDataEngine, bar_completed_at
 from core.config import CONFIG
+from strategies.setups import classify, levels as setup_levels
 
 log = logging.getLogger("analysis.entry_risk")
 
@@ -51,44 +52,6 @@ def _execution_confirmation(result, direction):
             "trend": trend["trend"] == "BEARISH",
         }
     return checks, sum(checks.values())
-
-
-def _levels(result, direction):
-    """Derive an entry, stop and 1R/2R targets from real level and ATR keys."""
-    trend = result["trend"]
-    vwap = result["vwap_support"]
-    volatility = result["volatility"]
-    close = safe_float(trend["close"])
-    atr = _positive(volatility["ATR14"])
-    if close <= 0 or atr is None:
-        return None
-
-    stop_distance = ENTRY["stop_atr_multiple"] * atr
-    target_1_r, target_2_r = ENTRY["target_1_r"], ENTRY["target_2_r"]
-    support = _positive(vwap["Support_20"])
-    resistance = _positive(vwap["Resistance_20"])
-    if direction == "LONG":
-        entry = max(close, resistance or close)
-        stop = min(value for value in (support, entry - stop_distance) if value is not None)
-        if stop >= entry:
-            stop = entry - stop_distance
-        risk = entry - stop
-        return {
-            "entry": round(entry, 2), "stop_loss": round(stop, 2),
-            "target_1": round(entry + target_1_r * risk, 2), "target_2": round(entry + target_2_r * risk, 2),
-            "risk_per_share": round(risk, 2), "reward_risk_target_2": float(target_2_r),
-        }
-
-    entry = min(close, support or close)
-    stop = max(value for value in (resistance, entry + stop_distance) if value is not None)
-    if stop <= entry:
-        stop = entry + stop_distance
-    risk = stop - entry
-    return {
-        "entry": round(entry, 2), "stop_loss": round(stop, 2),
-        "target_1": round(entry - target_1_r * risk, 2), "target_2": round(entry - target_2_r * risk, 2),
-        "risk_per_share": round(risk, 2), "reward_risk_target_2": float(target_2_r),
-    }
 
 
 def data_as_of(results):
@@ -153,9 +116,14 @@ def build_entry_risk_plan(results, alignment=None):
     level_timeframe = ENTRY["level_timeframe"]
     signal = results.get(level_timeframe)
 
+    # What kind of trade this would be. The name decides the geometry, so it is
+    # settled before any level is built -- and it is recorded either way, so a
+    # report can later ask which kinds of setup actually worked.
+    setup, setup_reason = classify(signal, alignment, direction)
+
     # Levels for the candidate direction, whether or not it is taken: a trade
     # needs them to be sized, a WAIT needs them to be judged later.
-    levels = _levels(signal, direction) if direction and signal is not None else None
+    levels = setup_levels(signal, direction, setup) if direction and signal is not None else None
     if levels is not None and levels["risk_per_share"] <= 0:
         levels = None
 
@@ -169,7 +137,9 @@ def build_entry_risk_plan(results, alignment=None):
     return {
         "action": action,
         "candidate_direction": direction or "NONE",
-        "reasons": reasons or ["All entry, alignment, and risk checks passed."],
+        "setup": setup,
+        "reasons": (reasons or ["All entry, alignment, and risk checks passed."])
+                   + ([setup_reason] if direction else []),
         "execution_confirmations": confirmations,
         "confirmation_count": count,
         "blockers": blockers,

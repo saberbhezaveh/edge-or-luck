@@ -111,7 +111,7 @@ def full_chain(db):
 def test_a_fresh_database_gets_every_table(db):
     assert set(tables(db)) == REQUIRED_TABLES
     views = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'view'")}
-    assert views == {"order_status", "decision_journal", "decision_provenance"}
+    assert views == {"order_status", "decision_journal", "decision_provenance", "setup_performance"}
     assert current_version(db) == latest_version()
 
 

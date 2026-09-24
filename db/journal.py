@@ -237,7 +237,7 @@ def record_plan(connection, run_id, symbol, plan, decided_at=None, calendar=None
     with transaction(connection):
         decision_id = connection.execute(
             "INSERT INTO decisions (run_id, symbol, decided_at, bar_timestamp, data_as_of, action, candidate,"
-            " score, confidence, reasons, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " score, confidence, setup, reasons, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 run_id,
                 symbol.upper(),
@@ -248,6 +248,7 @@ def record_plan(connection, run_id, symbol, plan, decided_at=None, calendar=None
                 None if candidate in (None, "NONE") else candidate,
                 alignment.get("MTF_Alignment_Score"),
                 _confidence(alignment),
+                plan.get("setup"),
                 to_json(list(plan.get("reasons", []))),
                 to_json(details),
             ),

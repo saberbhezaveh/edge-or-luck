@@ -150,7 +150,8 @@ Alpaca (IEX bars, RTH only)
   → analysis/mtf_technical.py      runs all engines, reads last COMPLETE bar
   → analysis/mtf_alignment.py      one bias per timeframe → weighted MTF score
   → brains/technical.py            that score as a BrainSignal: why, from where, as of when
-  → analysis/entry_risk.py         LONG / SHORT / WAIT + entry, stop, 1R, 2R
+  → strategies/setups.py           names the trade: breakout / pullback / reversal / range
+  → analysis/entry_risk.py         LONG / SHORT / WAIT + entry, stop and targets for that setup
   → analysis/risk_engine.py        sizing and hard limits (can veto)
        ↑ analysis/market_regime.py market context shrinks position size
   → analysis/signal_logger.py      records the decision in the trading record
@@ -193,6 +194,8 @@ trading-ai/
 │   └── sessions.py            shared session helpers (trading date, session start)
 ├── brains/
 │   └── technical.py           the MTF read as one BrainSignal
+├── strategies/
+│   └── setups.py              what kind of trade this is, and its entry and stop
 ├── analysis/
 │   ├── mtf_technical.py       per-timeframe technical analysis
 │   ├── mtf_alignment.py       multi-timeframe alignment and confidence
@@ -328,6 +331,41 @@ between 0.02 and 0.28, the other twenty-four between 0.48 and 0.94, and nothing
 in between. Any threshold in that gap produces the same split; 0.35 sits inside
 it. Whether those abstentions were *right* is a different question, and it
 needs outcomes: phase 7.
+
+## What kind of trade this is
+
+Every candidate trade used to be planned the same way: enter at the break of
+the 20-bar resistance, stop under the 20-bar support or 1.5 ATR, targets at 1R
+and 2R. That is a *breakout* plan, and it was being applied to trades that were
+not breakouts — most visibly to a pullback inside a higher-timeframe trend,
+where chasing the break is exactly the wrong entry.
+
+So a trade now has a name, and the name decides the geometry
+(`strategies/setups.py`):
+
+| setup | what it is | entry | stop | target |
+|---|---|---|---|---|
+| `breakout` | price leaves its range in the candidate direction | on the break | under the base it broke from | 1R / 2R |
+| `pullback` | the higher timeframes lean one way, the faster ones lean back | where the move is pausing — no chasing | under the swing that would deny the trend | 1R / 2R |
+| `reversal` | market structure changed character | same as a pullback | **wider** — counter-trend is noisier | 1R / 2R |
+| `range` | nobody is in control | at the edge | just *outside* the edge | the **other edge**, since the reward in a range is its width |
+
+The more specific claim wins, so a change of character is a reversal even if it
+also broke a level, and a break the fast timeframes are fighting is a pullback
+rather than a breakout. When none of the four fits, the setup is `NULL` and the
+old geometry is used unchanged — an unnamed trade is planned exactly as before.
+
+The name is written with the decision (`decisions.setup`), the schema refuses a
+name nobody defined, and `setup_performance` groups labelled outcomes by setup
+and by whether the trade was actually taken. That view is the point of naming
+trades at all: later, the record can say which kinds worked.
+
+Whether these rules are *better* is a question only outcomes can answer. On the
+cached universe they changed 12 of 20 plans, all pullbacks, cutting risk per
+share by 21–81% — the entries became fillable (the old rule put a short's limit
+below the market, which is part of why half the labelled sample never filled),
+but the stops became tight enough that noise may take them. Bounding the stop
+distance on both sides is the next task.
 
 ## The trading record (database)
 

@@ -249,9 +249,22 @@ execution_timeframes = ["5Min", "1Min"]
 momentum_confirmation = 30
 min_confirmations = 3
 level_timeframe = "5Min"            # timeframe used for entry, stop and targets
-stop_atr_multiple = 1.5
 target_1_r = 1.0
 target_2_r = 2.0
+
+[strategies]
+# A trade has a name, and the name decides where the entry and the stop belong
+# (strategies/setups.py). The old single rule -- enter on the break of the
+# 20-bar resistance, stop under the 20-bar support or 1.5 ATR -- was a BREAKOUT
+# plan applied to every trade, including pullbacks, where chasing the break is
+# the wrong entry. "none" keeps that old geometry for a trade no setup fits, so
+# an unnamed trade is planned exactly as it was before.
+# A reversal gets a wider stop because a trade against what came before is
+# noisier; a range gets a tight one because the edge is either holding or not.
+# NOT validated against outcomes -- that is phase 7.
+stop_atr_multiple = { breakout = 1.5, pullback = 1.5, reversal = 2.0, range = 1.0, none = 1.5 }
+range_stop_buffer_atr = 0.25        # how far outside the range edge a range stop sits
+range_target_1_share = 0.5          # first target, as a share of the way to the far edge
 
 [risk]
 risk_per_trade_pct = 0.005

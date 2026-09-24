@@ -226,7 +226,7 @@ def test_a_trade_that_cannot_be_given_a_stop_becomes_a_wait(monkeypatch, levels)
     results = analyze_timeframes(data, ["1D", "1H", "5Min"])
     if build_entry_risk_plan(results)["action"] == "WAIT":
         pytest.skip("fixture does not produce a trade")
-    monkeypatch.setattr(entry_risk, "_levels", lambda result, direction: levels)
+    monkeypatch.setattr(entry_risk, "setup_levels", lambda result, direction, setup=None: levels)
     plan = build_entry_risk_plan(results)
     assert plan["action"] == "WAIT" and plan["risk_plan"] is None
     assert any("cannot size a trade" in reason for reason in plan["reasons"])
