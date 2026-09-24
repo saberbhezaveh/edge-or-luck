@@ -1,8 +1,9 @@
 """Every tunable number lives in config.toml, and stays there.
 
 Scans the source of technical/ (indicator periods, thresholds, score points),
-analysis/ (risk limits, weights, entry rules) and brains/ (whatever a brain
-weighs its own answer with) with the Python parser, not
+analysis/ (risk limits, weights, entry rules), brains/ (whatever a brain
+weighs its own answer with) and strategies/ (each setup's geometry) with the
+Python parser, not
 with regular expressions, and fails on any numeric literal that is neither
 trivial, benign by its position, nor listed in DEFINITIONAL with a reason.
 
@@ -21,7 +22,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SCANNED = ["technical", "analysis", "brains"]
+SCANNED = ["technical", "analysis", "brains", "strategies"]
 
 TRIVIAL = {0, 1, 100}          # identity, and the percent / score scale (with its minus sign)
 

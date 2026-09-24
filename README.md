@@ -362,10 +362,32 @@ trades at all: later, the record can say which kinds worked.
 
 Whether these rules are *better* is a question only outcomes can answer. On the
 cached universe they changed 12 of 20 plans, all pullbacks, cutting risk per
-share by 21–81% — the entries became fillable (the old rule put a short's limit
-below the market, which is part of why half the labelled sample never filled),
-but the stops became tight enough that noise may take them. Bounding the stop
-distance on both sides is the next task.
+share by 21–81% — the entries became fillable, where the old rule put a short's
+limit *below* the market, which is part of why half the labelled sample never
+filled.
+
+### When the stop is too far away
+
+A stop at the structural level is sometimes a very long way from the entry, and
+then the trade is not worth taking at this price. Such a plan is **refused, not
+tightened**: a stop moved off the level that would actually prove the idea
+wrong no longer marks anything, and only guarantees the loss. Two bounds apply
+and the tighter one wins — `[entry].max_stop_pct` (as a share of the entry
+price) and `[entry].max_stop_atr_multiple` (in ATR14 of the level timeframe) —
+plus `min_reward_risk`, because a plan that risks more than it can win is not a
+plan. The blocked trade becomes a WAIT that still carries the levels it would
+have used, so the labeller can later say whether refusing was right, and
+`db/reports.py not-taken` counts how often each bound fired.
+
+There is no matching lower bound, because one already exists by construction:
+the stop is the *further* of the structural level and `stop_atr_multiple` ATR,
+so it can never be closer than that multiple. Measured over the cached universe,
+every stop came out between 1.5 and 10.4 ATR.
+
+The bounds themselves were measured, not chosen: over that universe the body of
+the distribution runs 0.24%–2.21% of price and 1.5–10.4 ATR, and the defaults
+cut the tail (three of seventeen trades) without touching the body. Whether
+those three deserved to be refused is, again, phase 7.
 
 ## The trading record (database)
 

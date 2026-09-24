@@ -20,6 +20,7 @@ from strategies.setups import classify, levels as setup_levels
 log = logging.getLogger("analysis.entry_risk")
 
 ENTRY = CONFIG["entry"]
+SCORE_SCALE = 100.0                 # percent, and the -100..+100 score scale
 
 
 def _positive(value):
@@ -52,6 +53,32 @@ def _execution_confirmation(result, direction):
             "trend": trend["trend"] == "BEARISH",
         }
     return checks, sum(checks.values())
+
+
+def stop_rule_violations(levels, atr):
+    """Why these levels are not a trade to take, if they are not.
+
+    The complaint this answers: a stop placed at the structural level can land
+    far enough away that the trade is not worth taking at this price. The
+    answer is to refuse it rather than to move the stop, because a stop that no
+    longer marks the point where the idea is wrong only guarantees a loss.
+    """
+    entry, risk = levels["entry"], levels["risk_per_share"]
+    stop_pct = SCORE_SCALE * risk / entry
+    if stop_pct > ENTRY["max_stop_pct"]:
+        yield ("stop_too_wide_pct",
+               f"The stop is {stop_pct:.2f}% from the entry, above the "
+               f"{ENTRY['max_stop_pct']:.2f}% this system will take.")
+    if atr:
+        stop_atr = risk / atr
+        if stop_atr > ENTRY["max_stop_atr_multiple"]:
+            yield ("stop_too_wide_atr",
+                   f"The stop is {stop_atr:.1f} ATR from the entry, above the "
+                   f"{ENTRY['max_stop_atr_multiple']:.1f} ATR this system will take.")
+    if levels["reward_risk_target_2"] < ENTRY["min_reward_risk"]:
+        yield ("poor_reward_risk",
+               f"These levels pay {levels['reward_risk_target_2']:.2f} : 1, below the "
+               f"{ENTRY['min_reward_risk']:.2f} : 1 a trade has to offer.")
 
 
 def data_as_of(results):
@@ -132,6 +159,18 @@ def build_entry_risk_plan(results, alignment=None):
     if action != "WAIT" and levels is None:
         block("no_levels", "No usable entry and stop levels on the level timeframe; cannot size a trade.")
         action = "WAIT"
+
+    # The levels exist, but are they a trade worth taking at this price? A stop
+    # too far away, or a reward smaller than the risk, makes this a WAIT -- and
+    # the levels are still kept as the trade not taken, so the record can later
+    # say whether refusing was right.
+    if action != "WAIT" and levels is not None:
+        atr = _positive(signal["volatility"]["ATR14"]) if signal is not None else None
+        violations = list(stop_rule_violations(levels, atr))
+        for code, text in violations:
+            block(code, text)
+        if violations:
+            action = "WAIT"
 
     trading = action != "WAIT"
     return {

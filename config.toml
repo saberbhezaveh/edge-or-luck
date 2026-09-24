@@ -251,6 +251,20 @@ min_confirmations = 3
 level_timeframe = "5Min"            # timeframe used for entry, stop and targets
 target_1_r = 1.0
 target_2_r = 2.0
+# A stop further than this from the entry is not a trade to take at this price.
+# Such a plan is REFUSED, not tightened: a stop moved off the level that would
+# actually prove the trade wrong is a stop that gets hit for nothing. The trade
+# is still recorded as a WAIT with the levels it would have used, so the
+# labeller can later say whether refusing was right.
+# Both bounds apply and the tighter one wins. Measured over the cached universe
+# (2026-09-16 close, 20 plans with levels): the body runs 0.24%-2.21% of price
+# and 1.5-10.4 ATR, with one plan far outside it. These cut that tail without
+# touching the body. NOT validated against outcomes -- that is phase 7.
+max_stop_pct = 3.0                  # stop distance as a percentage of the entry price
+max_stop_atr_multiple = 8.0         # ... and in ATR14 of the level timeframe
+# A plan that risks more than it can win is not a plan. The ratio is the real
+# one these levels produce, not the multiple that was asked for.
+min_reward_risk = 1.0
 
 [strategies]
 # A trade has a name, and the name decides where the entry and the stop belong
