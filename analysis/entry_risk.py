@@ -169,6 +169,7 @@ def print_plan(symbol, plan):
     log.info("=" * 70)
     log.info(f"Decision           : {plan['action']}")
     log.info(f"Candidate Direction: {plan['candidate_direction']}")
+    log.info(f"Setup              : {plan['setup'] or 'none recognised'}")
     log.info(f"MTF Score          : {mtf['MTF_Alignment_Score']:+.2f}/100")
     log.info(f"Alignment          : {mtf['alignment']}")
     log.info(f"Confidence         : {mtf['confidence']} ({mtf['confidence_score']:.2f}/100)")
@@ -181,9 +182,10 @@ def print_plan(symbol, plan):
         log.info("-" * 70)
         log.info(f"Entry              : ${risk['entry']:.2f}")
         log.info(f"Stop Loss          : ${risk['stop_loss']:.2f}")
-        log.info(f"Target 1 (1R)      : ${risk['target_1']:.2f}")
-        log.info(f"Target 2 (2R)      : ${risk['target_2']:.2f}")
+        log.info(f"Target 1           : ${risk['target_1']:.2f}")
+        log.info(f"Target 2           : ${risk['target_2']:.2f}")
         log.info(f"Risk / Share       : ${risk['risk_per_share']:.2f}")
+        log.info(f"Reward / Risk      : {risk['reward_risk_target_2']:.2f} : 1")
 
 
 def main():
