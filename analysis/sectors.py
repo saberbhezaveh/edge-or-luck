@@ -36,7 +36,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from core.config import CONFIG  # noqa: E402
 from core.timestamps import now  # noqa: E402
-from data.multi_timeframe import MultiTimeframeDataEngine, bar_completed_at  # noqa: E402
+from data.multi_timeframe import MultiTimeframeDataEngine, completed_bars  # noqa: E402
 
 log = logging.getLogger("analysis.sectors")
 
@@ -49,13 +49,9 @@ LEADING, WEAKENING, LAGGING, IMPROVING = "LEADING", "WEAKENING", "LAGGING", "IMP
 
 
 def closed(frame, at):
-    """Only the daily bars that were complete at `at`."""
-    if frame is None or frame.empty:
-        return None
-    at = pd.Timestamp(at)
-    ends = bar_completed_at(frame.index, "1D")
-    usable = frame[pd.DatetimeIndex(ends).notna() & (pd.DatetimeIndex(ends) <= at)]
-    return None if usable.empty else usable["close"]
+    """The daily closes that were already known at `at`."""
+    usable = completed_bars(frame, at)
+    return None if usable is None else usable["close"]
 
 
 def phase(ratio, momentum):

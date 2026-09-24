@@ -11,6 +11,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from analysis.mtf_alignment import _clamp
 from analysis.mtf_technical import analyze_timeframe, safe_float
+from analysis.breadth import analyze_breadth, build_breadth
 from analysis.sectors import analyze_sectors, build_sector_rotation
 from core.config import CONFIG
 from core.text import ordinal
@@ -84,7 +85,7 @@ def build_vix(series, at=None):
     }
 
 
-def build_market_regime(asset_regimes, vix=None, sectors=None):
+def build_market_regime(asset_regimes, vix=None, sectors=None, breadth=None):
     """Combine SPY, QQQ and XLK into a market posture for downstream engines."""
     available = {symbol: asset_regimes[symbol] for symbol in REGIME_ASSETS if symbol in asset_regimes}
     if not available:
@@ -114,6 +115,10 @@ def build_market_regime(asset_regimes, vix=None, sectors=None):
         sources += f"; FRED {VIX['series']} (close of {vix['vix_observed_on']})"
     if sectors["sectors"]:
         sources += f"; {len(sectors['sectors'])} sector ETFs against SPY (close of {sectors['sectors_as_of']})"
+    breadth = breadth if breadth is not None else build_breadth({})
+    if breadth["breadth_members"]:
+        sources += (f"; breadth over {breadth['breadth_members']} members of "
+                    f"{breadth['breadth_universe']} (close of {breadth['breadth_as_of']})")
     return {
         "assets": available,
         "market_score": round(score, 2),
@@ -123,6 +128,7 @@ def build_market_regime(asset_regimes, vix=None, sectors=None):
         "technology_sector_bias": technology_regime,
         **vix,
         **sectors,
+        **breadth,
         "data_sources": sources,
     }
 
@@ -146,6 +152,15 @@ def load_sectors(at=None, engine=None):
         return build_sector_rotation([])
 
 
+def load_breadth(at=None, engine=None):
+    """How many names are doing well; a failure is reported, not fatal."""
+    try:
+        return analyze_breadth(at, engine)
+    except Exception as error:
+        log.warning("No breadth reading available: %s", error)
+        return build_breadth({})
+
+
 def analyze_market_regime(at=None):
     """Fetch daily ETF data and calculate the current market regime."""
     engine = MultiTimeframeDataEngine()
@@ -155,7 +170,8 @@ def analyze_market_regime(at=None):
         result = analyze_timeframe(data, "1D", daily=data)
         if result is not None:
             asset_regimes[symbol] = build_asset_regime(result)
-    return build_market_regime(asset_regimes, load_vix(at), load_sectors(at, engine))
+    return build_market_regime(asset_regimes, load_vix(at), load_sectors(at, engine),
+                               load_breadth(at, engine))
 
 
 def print_market_regime(regime):
@@ -179,6 +195,16 @@ def print_market_regime(regime):
                  f"({regime['vix_state']}, {ordinal(regime['vix_percentile'])} percentile of "
                  f"{VIX['percentile_sessions']} sessions, close of {regime['vix_observed_on']})")
     log.info(f"Technology Sector  : {regime['technology_sector_bias']}")
+    if regime.get("breadth_members"):
+        shortest = min(CONFIG["breadth"]["ma_periods"])
+        longest = max(CONFIG["breadth"]["ma_periods"])
+        log.info(f"Breadth            : {regime[f'above_ma{shortest}_pct']:.1f}% above MA{shortest}, "
+                 f"{regime[f'above_ma{longest}_pct']:.1f}% above MA{longest} "
+                 f"({regime['breadth_members']} members of {regime['breadth_universe']})")
+        log.info(f"Advance / Decline  : {regime['advancers']} up, {regime['decliners']} down; "
+                 f"breadth is {regime['breadth_trend']}")
+    else:
+        log.info("Breadth            : unavailable")
     if regime.get("sectors"):
         log.info(f"Sector Leaders     : {', '.join(regime['sector_leaders'])}")
         log.info(f"Sector Laggards    : {', '.join(regime['sector_laggards'])}")
@@ -192,7 +218,15 @@ def print_market_regime(regime):
 
 
 def main():
-    print_market_regime(analyze_market_regime())
+    from db.database import open_database
+    from db.journal import record_regime, recording
+
+    regime = analyze_market_regime()
+    print_market_regime(regime)
+    connection = open_database()
+    with recording(connection, "scan", notes="market_regime") as run_id:
+        rows = record_regime(connection, run_id, regime)
+    log.info("Recorded %d regime rows (market + sectors) in the trading record.", rows)
 
 
 if __name__ == "__main__":

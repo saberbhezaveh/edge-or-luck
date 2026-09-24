@@ -78,6 +78,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/market_regime.py` | Market regime from SPY, QQQ, XLK: BULL / BEAR / SIDEWAYS / HIGH_VOLATILITY, plus the VIX and its percentile |
 | `python data/fred.py VIXCLS --refresh` | Download a FRED series into the local cache |
 | `python analysis/sectors.py` | The eleven sector ETFs ranked against SPY, with the phase of the rotation |
+| `python analysis/breadth.py` | How many members are above their MA50 / MA200, and advance / decline |
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan (demo $100k account) |
 | `python analysis/fundamental.py` | SEC-based fundamental score for AAPL |
@@ -206,6 +207,7 @@ trading-ai/
 │   ├── risk_engine.py         portfolio risk gate
 │   ├── market_regime.py       market and sector regime
 │   ├── sectors.py             the eleven sector ETFs, ranked against SPY
+│   ├── breadth.py             how many members are above their averages
 │   ├── fundamental.py         SEC XBRL fundamentals
 │   ├── backtester.py          no-look-ahead backtest
 │   ├── signal_logger.py       records a decision, then writes the CSV report
@@ -392,6 +394,38 @@ market, rather than one sector going up.
 Like the VIX, this is reported with the regime and does not move the regime
 label. A sector that cannot be measured — too little shared history — is left
 out of the ranking rather than ranked with a blank.
+
+## How many names are doing well
+
+An index can rise while most of its members fall. Neither the index nor the
+sector table can see that, and for the same reason: SPY is cap-weighted and
+Technology is roughly a third of it, so when Technology leads hard the weighted
+excess returns must sum to about zero and almost every other sector is
+"lagging" *by arithmetic*. Ten sectors lagging is one signal seen ten times.
+Breadth is a different signal, because it **counts members instead of weighting
+them**.
+
+- the share of members above their own 50- and 200-session averages
+- how many rose and how many fell on the last closed session, and the running
+  total of that difference
+- whether the index rose while that share fell — `NARROWING`, the reading that
+  actually matters
+
+A member without enough history is left out of the count rather than counted as
+a "no": absent from the question, not evidence for one side of it.
+
+**The honest limit**: this project has no S&P 500 member list yet (phase 16
+builds one). Breadth is measured over the individual stocks of the research
+universe — the ETFs are excluded, since an index fund is not a member of the
+market but a slice of it — and every reading carries `breadth_universe` and
+`breadth_members`, so a sixteen-name figure can never be read as the
+five-hundred-name one.
+
+The whole market picture — regime, VIX, sector ranking and breadth — is written
+to the `regimes` table each time `market_regime.py` runs: one append-only row
+for the market with everything in its `inputs`, and one row per sector. So
+"what did the world look like when this decision was made" is answerable from
+the record alone.
 
 ## What kind of trade this is
 

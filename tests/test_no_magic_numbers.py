@@ -42,6 +42,7 @@ DEFINITIONAL = {
     ("analysis/backtester.py", 10_000): "basis points per unit",
     ("analysis/backtester.py", 2): "a round trip pays commission on two legs",
     ("analysis/fundamental.py", 30): "HTTP timeout for SEC requests, in seconds",
+    ("analysis/breadth.py", 2): "two closes are the fewest from which a change can exist",
 }
 
 

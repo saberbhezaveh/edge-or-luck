@@ -320,6 +320,25 @@ max_age_days = 5                    # a cache older than this is refetched (a lo
 percentile_sessions = 252           # one trading year of closes behind the percentile
 thresholds = { low = 20, high = 80, extreme = 95 }   # percentile cut-offs, as in [volatility]
 
+[breadth]
+# Breadth asks how MANY names are doing well, not how much the index moved.
+# The honest limit today: there is no S&P 500 member list in this project yet
+# (phase 16 builds data/universe/), so breadth is measured over the individual
+# stocks of the research universe named below. Every reading carries `universe`
+# and `members`, so a 16-name figure can never be read as the 500-name one.
+universe = "research-universe-stocks"
+# The stocks of [history].symbols, with every ETF left out: an index fund is not
+# a member of the market, it IS a slice of it, and counting both double-counts.
+symbols = [
+  "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "JPM", "XOM", "UNH",
+  "JNJ", "PG", "HD", "COST", "CAT", "BA",
+]
+benchmark = "SPY"                   # only to ask whether the index rose while breadth fell
+ma_periods = [50, 200]
+lookback_days = 400
+trend_sessions = 21                 # over how long "breadth is narrowing" is measured
+min_members = 10                    # below this many measurable names there is no reading
+
 [sectors]
 # The eleven SPDR sector ETFs, measured against the market they are part of.
 # Relative strength, not absolute: a sector that falls less than SPY in a

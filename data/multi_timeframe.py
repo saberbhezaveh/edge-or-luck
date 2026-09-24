@@ -94,6 +94,22 @@ def bar_completed_at(index, timeframe):
     return ends.where(closes.isna() | (ends <= closes), closes)
 
 
+def completed_bars(frame, at, timeframe="1D"):
+    """Only the bars that were fully known at `at`; None when that is nothing.
+
+    The point-in-time filter every market-context engine needs: a reading built
+    at 11:00 must not contain today's daily close, which does not exist yet.
+    """
+    if frame is None or len(frame) == 0:
+        return None
+    at = pd.Timestamp(at)
+    if at.tzinfo is None:
+        raise ValueError(f"refusing a naive timestamp: {at!r}")
+    ends = pd.DatetimeIndex(bar_completed_at(frame.index, timeframe))
+    usable = frame[ends.notna() & (ends <= at)]
+    return None if usable.empty else usable
+
+
 def resolve_feed(mode, now=None):
     """Pick the Alpaca feed and latest allowed end time for a request.
 

@@ -190,6 +190,35 @@ def _prediction_for(plan):
     return None
 
 
+def record_regime(connection, run_id, regime, as_of=None):
+    """Store one market-context snapshot: the market row, and one row per sector.
+
+    The daily breadth number, the VIX reading and the sector ranking all live
+    in the market row's `inputs`, so "what did the world look like when this
+    decision was made" is answerable from the record alone. Returns how many
+    rows were written.
+    """
+    as_of = utc(as_of if as_of is not None else now())
+    market = {key: value for key, value in regime.items() if key != "assets"}
+    with transaction(connection):
+        connection.execute(
+            "INSERT INTO regimes (run_id, as_of, scope, key, label, score, volatility_regime, inputs)"
+            " VALUES (?, ?, 'market', 'US', ?, ?, ?, ?)",
+            (run_id, as_of, regime["market_regime"], regime.get("market_score"),
+             regime.get("market_volatility_regime"), to_json(market)),
+        )
+        written = 1
+        for sector in regime.get("sectors") or []:
+            connection.execute(
+                "INSERT INTO regimes (run_id, as_of, scope, key, label, score, inputs)"
+                " VALUES (?, ?, 'sector', ?, ?, ?, ?)",
+                (run_id, as_of, sector["symbol"], sector["phase"],
+                 max(-100.0, min(100.0, sector["ratio"] - 100.0)), to_json(sector)),
+            )
+            written += 1
+    return written
+
+
 def record_signal(connection, run_id, signal, decision_id=None):
     """Store one brain's answer, exactly as the contract shaped it.
 
