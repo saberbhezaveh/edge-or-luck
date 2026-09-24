@@ -262,7 +262,7 @@ def main():
     connection = open_database()
     with recording(connection, "scan", notes="market_regime") as run_id:
         rows = record_regime(connection, run_id, regime)
-    log.info("Recorded %d regime rows (market + sectors) in the trading record.", rows)
+    log.info("Recorded %d regime rows (market, names, sectors) in the trading record.", rows)
 
 
 if __name__ == "__main__":
