@@ -44,6 +44,8 @@ DEFINITIONAL = {
     ("analysis/fundamental.py", 30): "HTTP timeout for SEC requests, in seconds",
     ("analysis/breadth.py", 2): "two closes are the fewest from which a change can exist",
     ("analysis/correlation.py", 2): "two of anything are the fewest that can be correlated",
+    ("brains/regime.py", 0.5): "half of the members is the point where a count says nothing",
+    ("brains/regime.py", 2.0): "maps a 0..1 share onto -1..+1 evidence: 2s - 1",
 }
 
 

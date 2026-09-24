@@ -293,6 +293,9 @@ bear_long = 0.50
 bear_long_bearish_tech = 0.25
 bull_short = 0.50
 sideways = 0.75
+# The regime brain said "I don't know". Sizing down on an unknown market state
+# can only ever reduce risk, never add it, which is why it needs no backtest.
+unknown_regime = 0.50
 
 [risk.demo]                         # used only by risk_engine.py main() until wired to Alpaca
 equity = 100000
@@ -306,6 +309,30 @@ momentum_weight = 0.40
 asset_bias_threshold = 25
 bull_bear_threshold = 30
 high_volatility_states = ["HIGH", "EXTREME"]
+
+[regime.brain]
+# The regime, said in the one shape every brain speaks (core/signal.py).
+symbol = "SPY"                      # a regime is about the market; SPY is its stand-in
+horizon = "5d"                      # a market posture is a matter of days, not of one session
+# Confidence here is NOT the agreement of SPY, QQQ and XLK: all three are
+# tech-heavy, so their agreement is the same evidence counted three times. It is
+# instead how much the INDEPENDENT instruments corroborate the score -- how many
+# members are on that side, how many sectors are, and whether the fear gauge
+# contradicts it.
+missing_evidence = 0.60             # a corroboration that is absent is not a corroboration
+vix_contradiction = 0.60            # a bull score with a frightened market, or the reverse
+# This brain needs its own threshold: [brains].min_confidence was measured from
+# the technical brain's distribution, which is a different scale entirely.
+# Measured here over 48 readings from 2026-03 to 2026-09: confidence ran 0.27 to
+# 0.67, unimodal, with no gap to cut at. The principled cut would be 0.50 -- the
+# point where the independent evidence, on net, DISAGREES with the score -- but
+# that fires on two days in three, because a cap-weighted score and a count of
+# members structurally disagree in a mega-cap-led market. Penalising that every
+# day would be a strategy change dressed as a signal. So the threshold sits at
+# the bottom of the distribution instead: it abstains on the clearest
+# contradictions (2 of those 48 days) and stays quiet the rest of the time.
+# PROVISIONAL. Whether these abstentions were right is phase 7.
+min_confidence = 0.30
 
 [regime.intraday]
 # What KIND of day this is, which is a different question from which way the

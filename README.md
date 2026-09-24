@@ -85,6 +85,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan (demo $100k account) |
 | `python analysis/fundamental.py` | SEC-based fundamental score for AAPL |
+| `python brains/regime.py` | The market's state as a BrainSignal, with what corroborates it |
 | `python brains/technical.py [SYMBOL]` | The technical brain's signal: score, direction, confidence, every reason and source |
 | `python analysis/signal_logger.py` | Records the current AAPL decision in the trading database, and appends a line to `logs/signals.csv` |
 | `python analysis/backtester.py` | Backtests the entry rules on recent 5Min data; records every trade in the backtest database, CSV in `logs/backtests/` |
@@ -200,7 +201,8 @@ trading-ai/
 │   ├── true_range.py          true range and Wilder averages, computed once per frame
 │   └── sessions.py            shared session helpers (trading date, session start)
 ├── brains/
-│   └── technical.py           the MTF read as one BrainSignal
+│   ├── technical.py           the MTF read as one BrainSignal
+│   └── regime.py              the market's state as one BrainSignal
 ├── strategies/
 │   └── setups.py              what kind of trade this is, and its entry and stop
 ├── analysis/
@@ -489,6 +491,45 @@ risk-off market where everything moves together.
 The matrix is stored with the regime each run, and each name also gets its own
 `regimes` row saying whether it is `GROUPED` or `ALONE` and how correlated it is
 with everything else — so phase 6 can ask the question without parsing JSON.
+
+## The market's state, as one output
+
+Phase 5 built five instruments that look at the market from different angles.
+`brains/regime.py` turns all of it into one `BrainSignal`, so the Meta Brain and
+the Risk Engine read the market from **one output** instead of each forming its
+own opinion. The score is the regime's own `market_score` — no second formula.
+
+Confidence is where the honest part is. It is **not** the agreement of SPY, QQQ
+and XLK: all three are tech-heavy, roughly half the weighted exposure being
+Technology, so their agreement is the same evidence counted three times. What
+raises confidence is corroboration from instruments that are *not* the score:
+
+```
+confidence = coverage x corroborators x calm x (0.5 + 0.5 x corroboration)
+```
+
+`corroboration` averages the evidence from breadth and the sector ranking, each
+mapped to −1…+1. **The scale matters**: a share of one half is not
+half-confidence, it is *no information* — half the members on each side says
+nothing about which way the market is going. So shares become evidence, `2s−1`,
+where +1 agrees, −1 disagrees and 0 is silence. An instrument that is missing
+says nothing *and* costs, through `corroborators`: having less to go on is a
+reason to be less sure.
+
+Below `[regime.brain].min_confidence` the brain abstains, and the Risk Engine
+cuts the size on that. **That rule needs no backtest**: sizing down on "I don't
+know" can only lower risk, never raise it.
+
+The threshold is this brain's own, because the technical brain's was measured
+from a different distribution. Measured here over 48 readings from March to
+September 2026, confidence ran 0.27 to 0.67 and was unimodal — no gap to cut at.
+The *principled* cut would be 0.50, the point where the independent evidence on
+net **disagrees** with the score — but that fires on two days in three, because
+a cap-weighted score and a count of members structurally disagree in a
+mega-cap-led market, and penalising that every day would be a strategy change
+dressed up as a signal. So the threshold sits at the bottom of the distribution
+instead: it abstains on the clearest contradictions and stays quiet otherwise.
+Provisional, and revisited in phase 7.
 
 ## What kind of day this is
 

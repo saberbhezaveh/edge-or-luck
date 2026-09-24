@@ -11,7 +11,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from analysis.entry_risk import analyze_symbol
-from analysis.market_regime import analyze_market_regime
+from brains.regime import analyze_regime
 from core.config import CONFIG
 
 log = logging.getLogger("analysis.risk_engine")
@@ -34,8 +34,17 @@ def _position_value(position):
     return abs(float(position.get("market_value", 0.0)))
 
 
-def _market_multiplier(action, market_context, sector):
-    """Return a conservative position-size multiplier from market context."""
+def _market_multiplier(action, market_context, sector, regime_signal=None):
+    """Return a conservative position-size multiplier from market context.
+
+    When the regime brain abstains, the market state is unknown and the size is
+    cut. That rule needs no backtest to justify: sizing down on "I don't know"
+    can only lower risk, never raise it.
+    """
+    if regime_signal is not None and regime_signal.abstain:
+        return SIZE["unknown_regime"], (
+            f"The regime brain does not know what this market is "
+            f"(confidence {regime_signal.confidence:.2f}): size reduced to {SIZE['unknown_regime']:.0%}.")
     if not market_context:
         return 1.0, "No market context supplied; no regime adjustment."
     regime = market_context["market_regime"]
@@ -53,7 +62,8 @@ def _market_multiplier(action, market_context, sector):
     return 1.0, "Market regime supports normal position sizing."
 
 
-def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits=None, market_context=None):
+def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits=None,
+                   market_context=None, regime_signal=None):
     """Approve/reject a plan and return an allowed share quantity.
 
     ``account`` requires ``equity`` and ``daily_realized_pnl``. Positions use
@@ -92,7 +102,7 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
     shares_by_sector = math.floor(max(0.0, equity * risk_limits["max_sector_exposure_pct"] - sector_exposure) / entry)
     base_shares = min(shares_by_risk, shares_by_position, shares_by_exposure, shares_by_sector)
     market_multiplier, market_reason = _market_multiplier(
-        plan["action"], market_context, sector
+        plan["action"], market_context, sector, regime_signal
     )
     shares = math.floor(base_shares * market_multiplier)
 
@@ -117,10 +127,10 @@ def main():
     demo = CONFIG["risk"]["demo"]
     account = {"equity": demo["equity"], "daily_realized_pnl": 0}
     symbol = CONFIG["general"]["default_symbol"]
-    market_context = analyze_market_regime()
+    regime_signal, market_context = analyze_regime()
     decision = evaluate_trade(
         analyze_symbol(symbol), symbol, account, sector=demo["sector"],
-        market_context=market_context,
+        market_context=market_context, regime_signal=regime_signal,
     )
     log.info("=" * 70)
     log.info(f"RISK ENGINE | {symbol} | DEMO ${demo['equity']:,.0f} PAPER ACCOUNT")
@@ -128,6 +138,7 @@ def main():
     log.info(f"Approved          : {decision['approved']}")
     log.info(f"Allowed Shares    : {decision['shares']}")
     log.info(f"Market Adjustment : {decision.get('market_size_multiplier', 1.0):.0%}")
+    log.info(f"Regime Brain      : {regime_signal.summary()}")
     for reason in decision["reasons"]:
         log.info(f"Reason            : {reason}")
 
