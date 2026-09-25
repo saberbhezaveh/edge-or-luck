@@ -43,6 +43,20 @@ def _fetch(url):
     return response.text
 
 
+def plain_text(html):
+    """Tags out, whitespace collapsed.
+
+    The Fed lays a meeting out as separate cells -- <td>January</td><td>27-28
+    </td> -- so a pattern matching "January 27-28" never sees it while the tags
+    are still there. Stripping first is not cosmetic; it is the difference
+    between reading the page and reading the markup.
+    """
+    text = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", html)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = text.replace("&nbsp;", " ").replace("&#8211;", "-").replace("&ndash;", "-")
+    return re.sub(r"\s+", " ", text)
+
+
 def parse_fomc(html, today=None):
     """Meeting dates from the Fed's calendar page: the DECISION day.
 
@@ -52,8 +66,9 @@ def parse_fomc(html, today=None):
     """
     today = today or date.today()
     found = set()
+    text = plain_text(html)
     for year_block in re.finditer(r"(20\d\d)\s*FOMC\s*Meetings(.*?)(?=(20\d\d)\s*FOMC\s*Meetings|$)",
-                                  html, re.IGNORECASE | re.DOTALL):
+                                  text, re.IGNORECASE | re.DOTALL):
         year = int(year_block.group(1))
         for match in re.finditer(
                 r"([A-Z][a-z]+)(?:\s*[-/]\s*[A-Z][a-z]+)?\s*(\d{1,2})\s*[-–]\s*(\d{1,2})|"
@@ -74,7 +89,7 @@ def parse_cpi(html, today=None):
     """CPI release dates from the BLS schedule page."""
     today = today or date.today()
     found = set()
-    for match in re.finditer(r"([A-Z][a-z]{2,8})\.?\s+(\d{1,2}),\s*(20\d\d)", html):
+    for match in re.finditer(r"([A-Z][a-z]{2,8})\.?\s+(\d{1,2}),\s*(20\d\d)", plain_text(html)):
         month = MONTHS.get(match.group(1).lower())
         if month:
             try:
@@ -131,3 +146,18 @@ def refill(path, today=None, fetch=_fetch, valid_for_days=None):
                              "MARKET", url, horizon])
     log.info(f"calendar rewritten: {len(collected)} events, valid until {horizon}")
     return collected
+
+
+def diagnose(url, fetch=_fetch, around="FOMC Meetings", width=900):
+    """Print what the parser actually sees, so a failure can be fixed once.
+
+    A parser that cannot be run where it was written is fixed by looking at the
+    page, not by guessing at it twice.
+    """
+    text = plain_text(fetch(url))
+    spot = text.find(around)
+    if spot < 0:
+        log.warning(f"{around!r} does not appear on {url}; showing the first {width} characters")
+        spot = 0
+    log.info(text[max(0, spot - 100): spot + width])
+    return text

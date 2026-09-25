@@ -205,6 +205,8 @@ def main():
 
     parser = argparse.ArgumentParser(description="The event calendar and what it blacks out.")
     parser.add_argument("--fetch", action="store_true", help="refill from the Fed and BLS")
+    parser.add_argument("--diagnose", choices=("fomc", "cpi"), default=None,
+                        help="print what the parser sees on that page, to fix a failed --fetch")
     parser.add_argument("--add", nargs=2, metavar=("KIND", "DATE"), default=None)
     parser.add_argument("--valid-until", default=None)
     parser.add_argument("--symbol", default=None, help="also estimate this symbol's next report")
@@ -218,6 +220,13 @@ def main():
                              "and a calendar that cannot expire is the failure this guards against")
         append_event(kind, when, _as_date(arguments.valid_until), source="hand")
         log.info(f"Added {kind} on {when}, calendar valid until {arguments.valid_until}")
+        return
+    if arguments.diagnose:
+        from risk.event_sources import CPI_URL, FOMC_URL, diagnose
+
+        fomc = arguments.diagnose == "fomc"
+        diagnose(FOMC_URL if fomc else CPI_URL,
+                 around="FOMC Meetings" if fomc else "Release Date")
         return
     if arguments.fetch:
         from risk.event_sources import refill

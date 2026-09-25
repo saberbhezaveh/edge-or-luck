@@ -239,3 +239,32 @@ def test_the_calendar_day_is_the_new_york_day(tmp_path):
     path = calendar_file(tmp_path, [("FOMC", date(2026, 9, 25))],
                          valid_until=date(2026, 12, 31))
     assert blackout("AAPL", at=late, path=path)
+
+
+FOMC_TABLE = (
+    '<h4 class="panel-heading">2027 FOMC Meetings</h4><table>'
+    '<tr><td>January</td><td>26-27</td></tr>'
+    '<tr><td>March</td><td>16-17</td></tr>'
+    '<tr><td>April</td><td>27-28</td></tr>'
+    '<tr><td>June</td><td>15-16</td></tr>'
+    '<tr><td>July</td><td>27-28</td></tr>'
+    '<tr><td>September</td><td>21-22</td></tr>'
+    '<tr><td>November</td><td>2-3</td></tr>'
+    '<tr><td>December</td><td>14-15</td></tr></table>')
+
+
+def test_the_parser_reads_the_page_not_the_markup():
+    """The Fed lays a meeting out as separate cells, so a pattern matching
+    "January 26-27" never sees it while the tags are still there."""
+    dates = parse_fomc(FOMC_TABLE, today=TODAY)
+    assert len(dates) == 8
+    assert dates[0] == date(2027, 1, 27), "the statement lands on the SECOND day"
+    assert dates[-1] == date(2027, 12, 15)
+
+
+def test_scripts_and_styles_do_not_become_dates():
+    from risk.event_sources import plain_text
+
+    noisy = '<script>var d = "March 17, 2027";</script>' + FOMC_TABLE
+    assert "var d" not in plain_text(noisy)
+    assert len(parse_fomc(noisy, today=TODAY)) == 8

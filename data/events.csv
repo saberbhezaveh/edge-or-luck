@@ -14,3 +14,4 @@
 #
 # kind: FOMC | CPI | OTHER   scope: MARKET
 kind,date,time_et,scope,source,valid_until
+FOMC,2026-10-28,,MARKET,hand,2027-03-31

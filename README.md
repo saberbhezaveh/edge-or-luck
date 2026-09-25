@@ -86,6 +86,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan against the **real paper account** (`--demo` for the pretend one); reads the trading record for the overtrading limits |
 | `python data/account.py` | Equity, cash, buying power, open positions and open orders |
 | `python risk/event_blackout.py [--symbol S]` | The event calendar, whether it has expired, and the next estimated report |
+| `python risk/event_blackout.py --diagnose fomc` | Prints what the parser actually sees on the page, to fix a failed `--fetch` |
 | `python risk/event_blackout.py --fetch` | Refills the calendar from the Fed's and BLS's own schedules |
 | `python data/sector_map.py [SYMBOLS]` | Which sector each symbol is filed under, and which universe symbols are missing |
 | `python data/quotes.py [SYMBOLS]` | Live bid/ask, the spread in bps, and how much the name turns over on a normal day |
@@ -460,6 +461,13 @@ because they could not be verified from where the code was written, and
 plausible-looking wrong dates in a safety file are worse than an empty one
 that says so. The first `--fetch` fills it; until then the system refuses and
 says exactly which command fixes it.
+
+Both pages are parsed **after the tags are stripped**, not through them: the
+Fed lays a meeting out as separate cells — `<td>January</td><td>27-28</td>` —
+so a pattern matching "January 27-28" never sees it while the markup is still
+there. The first live run failed for exactly that reason, and `--diagnose`
+exists so the next such failure is fixed by looking at the page rather than
+guessing at it twice.
 
 The fetchers **refuse rather than cope**. Both pages are HTML with no API, so
 a parse that yields three meetings a year, or dates in the past, or something

@@ -517,12 +517,12 @@ def main():
         log.warning(kill_switch.describe(engaged))
         return
     regime_signal, market_context = analyze_regime()
-    day = analyze_intraday_regime()
+    intraday = analyze_intraday_regime()
     engine = MultiTimeframeDataEngine()
     liquidity = liquidity_reading(symbol, engine.fetch_bars(symbol, "1D",
                                                             days=LIQUIDITY["lookback_days"],
                                                             mode="historical"))
-    state = session_window(day_type=day.get("day_type"))
+    state = session_window(day_type=intraday.get("day_type"))
     # The `kill` tier throws the switch here, before a plan is even built; the
     # rest come back as trips and refuse the trade below.
     trips = breakers.evaluate(breakers.gather(
@@ -534,7 +534,7 @@ def main():
         sector=sector, market_context=market_context, regime_signal=regime_signal,
         open_orders=account.get("open_orders", ()), breaker_trips=trips,
         correlations=market_context.get("correlation_matrix") or None,
-        trade_history=history, session_state=state, day_type=day.get("day_type"),
+        trade_history=history, session_state=state, day_type=intraday.get("day_type"),
         liquidity=liquidity, event_calendar=events, earnings=earnings,
     )
     log.info("=" * 70)
@@ -585,7 +585,7 @@ def main():
     log.info(f"Session           : {state['phase']}"
              + (f", {state['minutes_to_close']:.0f} min to the close" if state["is_open"] else "")
              + ("  (early close today)" if state["early_close"] else ""))
-    log.info(f"Day type          : {day.get('day_type')}")
+    log.info(f"Day type          : {intraday.get('day_type')}")
     log.info(f"Traded today      : {history['entries_today']} of "
              f"{OVERTRADING['max_trades_per_day']}"
              + (f"; last loss {history['last_loss_at']}" if history["last_loss_at"]

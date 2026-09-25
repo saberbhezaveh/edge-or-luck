@@ -150,3 +150,31 @@ def test_with_the_market_open_the_plan_is_blamed_again():
     decision = evaluate_trade({"action": "WAIT", "risk_plan": None}, "TEST", ACCOUNT,
                               session_state=at("2026-09-24T15:00:00+00:00"), day_type="TREND_UP")
     assert "No qualified" in decision["reasons"][0]
+
+
+def test_the_report_prints_the_day_type_that_was_actually_used(monkeypatch, caplog):
+    """`day` named both the intraday reading and the day's P&L, so the report
+    read the wrong dictionary and printed "None" for a day type that was known
+    -- while the sizing, correctly, used the real one."""
+    import core.logging_setup
+    import analysis.risk_engine as engine
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(core.logging_setup, "setup_logging", lambda *a, **k: None)
+    monkeypatch.setattr(engine, "analyze_symbol", lambda symbol: PLAN)
+    monkeypatch.setattr(engine, "analyze_intraday_regime", lambda *a, **k: {"day_type": "RANGE"})
+    monkeypatch.setattr(engine, "session_window", lambda *a, **k: at("2026-09-24T15:00:00+00:00"))
+    monkeypatch.setattr(engine, "analyze_regime", lambda: (
+        SimpleNamespace(abstain=False, confidence=0.4, summary=lambda: "regime"),
+        {"market_regime": "BULL", "correlation_matrix": {}}))
+    monkeypatch.setattr(engine, "snapshot", lambda: {**ACCOUNT, "positions": [], "open_orders": []})
+    monkeypatch.setattr(engine, "equity_history", lambda *a, **k: {})
+    monkeypatch.setattr(engine, "estimate_next_earnings", lambda *a, **k: None)
+    monkeypatch.setattr(engine, "MultiTimeframeDataEngine",
+                        lambda *a, **k: SimpleNamespace(fetch_bars=lambda *b, **c: None))
+    monkeypatch.setattr(engine, "liquidity_reading", lambda *a, **k: {})
+    monkeypatch.setattr("sys.argv", ["risk_engine.py"])
+    with caplog.at_level("INFO"):
+        engine.main()
+    assert "Day type          : RANGE" in caplog.text
+    assert "Day type          : None" not in caplog.text
