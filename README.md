@@ -83,7 +83,8 @@ Always run from the project root with the virtual environment active.
 | `python analysis/correlation.py` | Which names move together, and which groups are one position |
 | `python analysis/intraday_regime.py` | Trend day, range day or reversal, from the opening range |
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
-| `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan (demo $100k account) |
+| `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan against the **real paper account** (`--demo` for the pretend one) |
+| `python data/account.py` | Equity, cash, buying power, open positions and open orders |
 | `python analysis/fundamental.py` | SEC-based fundamental score for AAPL |
 | `python brains/regime.py` | The market's state as a BrainSignal, with what corroborates it |
 | `python brains/technical.py [SYMBOL]` | The technical brain's signal: score, direction, confidence, every reason and source |
@@ -179,6 +180,7 @@ trading-ai/
 │   ├── market_calendar.py     trading days, holidays, early closes
 │   ├── validate.py            data quality checks (blocks bad data)
 │   ├── fred.py                daily FRED series (VIX), cached and point-in-time
+│   ├── account.py             the real Alpaca account: equity, positions, open orders
 │   ├── stream.py              live WebSocket bars, quotes, trades
 │   └── multi_timeframe.py     Alpaca bar download, session filter, 4H build
 ├── db/
@@ -346,6 +348,32 @@ between 0.02 and 0.28, the other twenty-four between 0.48 and 0.94, and nothing
 in between. Any threshold in that gap produces the same split; 0.35 sits inside
 it. Whether those abstentions were *right* is a different question, and it
 needs outcomes: phase 7.
+
+## The real account
+
+The risk engine used to size every trade against a made-up $100,000 with no
+open positions. That made three of its rules decorative: portfolio exposure,
+sector exposure and "you already hold this" can only bite when there is a real
+book to bite on. `data/account.py` reads the real one — equity, cash, buying
+power, `last_equity`, the account's blocks and flags, open positions and open
+orders.
+
+A fourth rule is new: **an open order in the symbol blocks a second trade**,
+because an unfilled order is a position waiting to happen. A blocked account is
+refused outright.
+
+**There is no fallback to a pretend account.** If Alpaca cannot be reached,
+`snapshot()` raises — a risk engine that silently sizes against an imaginary
+balance is worse than one that stops. The pretend account survives only behind
+`--demo`, for offline demonstration.
+
+A short position's market value is negative at the broker; its **exposure is
+not**, so it is read as an absolute value. Positions come back with
+`sector: UNKNOWN` until there is a real sector map (later in phase 6).
+
+`equity_change` (equity against the previous close) is fetched but not yet used:
+it includes open profit and loss, and arming the daily-loss rule with it is the
+next task.
 
 ## The fear gauge
 

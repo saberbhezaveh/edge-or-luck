@@ -1,4 +1,13 @@
-"""Hard portfolio-risk gate for trade plans. It never submits an order."""
+"""Hard portfolio-risk gate for trade plans. It never submits an order.
+
+    python analysis/risk_engine.py            against the real Alpaca paper account
+    python analysis/risk_engine.py --demo     against the pretend account in [risk.demo]
+
+Sized against a real book, three of these rules stop being decorative: portfolio
+exposure, sector exposure and "you already hold this" can only bite when there
+are real positions. A fourth is new here -- an open order in the symbol blocks a
+second one, because an unfilled order is a position waiting to happen.
+"""
 
 import math
 import logging
@@ -13,6 +22,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from analysis.entry_risk import analyze_symbol
 from brains.regime import analyze_regime
 from core.config import CONFIG
+from data.account import snapshot
 
 log = logging.getLogger("analysis.risk_engine")
 
@@ -63,7 +73,7 @@ def _market_multiplier(action, market_context, sector, regime_signal=None):
 
 
 def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits=None,
-                   market_context=None, regime_signal=None):
+                   market_context=None, regime_signal=None, open_orders=()):
     """Approve/reject a plan and return an allowed share quantity.
 
     ``account`` requires ``equity`` and ``daily_realized_pnl``. Positions use
@@ -81,8 +91,13 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
         return {"approved": False, "shares": 0, "reasons": ["No qualified LONG or SHORT trade plan."], "limits": risk_limits}
     if daily_pnl <= -(equity * risk_limits["max_daily_loss_pct"]):
         return {"approved": False, "shares": 0, "reasons": ["Maximum daily loss has been reached."], "limits": risk_limits}
+    if account.get("trading_blocked") or account.get("account_blocked"):
+        return {"approved": False, "shares": 0, "reasons": ["Trading is blocked on this account."], "limits": risk_limits}
     if any(position.get("symbol", "").upper() == symbol.upper() for position in positions):
         return {"approved": False, "shares": 0, "reasons": [f"An open position already exists in {symbol.upper()}."], "limits": risk_limits}
+    # An unfilled order is a position waiting to happen; two of them is a double position.
+    if any(order.get("symbol", "").upper() == symbol.upper() for order in open_orders):
+        return {"approved": False, "shares": 0, "reasons": [f"An order is already open in {symbol.upper()}."], "limits": risk_limits}
 
     risk_plan = plan["risk_plan"]
     entry = float(risk_plan["entry"])
@@ -122,19 +137,46 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
     }
 
 
-def main():
-    # Demonstration only; replace this with live paper-account values later.
+def demo_account():
+    """The pretend account, kept only for `--demo` and for offline demonstration."""
     demo = CONFIG["risk"]["demo"]
-    account = {"equity": demo["equity"], "daily_realized_pnl": 0}
+    return ({"equity": demo["equity"], "daily_realized_pnl": 0, "positions": [], "open_orders": []},
+            demo["sector"], f"DEMO ${demo['equity']:,.0f}")
+
+
+def main():
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Run the risk gate on today's plan.")
+    parser.add_argument("--demo", action="store_true",
+                        help="use the pretend account in [risk.demo] instead of the real one")
+    arguments = parser.parse_args()
+
+    if arguments.demo:
+        account, sector, label = demo_account()
+    else:
+        # No fallback on purpose: sizing against an imaginary balance is worse
+        # than stopping, so a broker that cannot be reached raises here.
+        account = snapshot()
+        sector = CONFIG["risk"]["demo"]["sector"]
+        label = f"PAPER ${account['equity']:,.2f}"
+
     symbol = CONFIG["general"]["default_symbol"]
     regime_signal, market_context = analyze_regime()
     decision = evaluate_trade(
-        analyze_symbol(symbol), symbol, account, sector=demo["sector"],
-        market_context=market_context, regime_signal=regime_signal,
+        analyze_symbol(symbol), symbol, account, positions=account.get("positions", ()),
+        sector=sector, market_context=market_context, regime_signal=regime_signal,
+        open_orders=account.get("open_orders", ()),
     )
     log.info("=" * 70)
-    log.info(f"RISK ENGINE | {symbol} | DEMO ${demo['equity']:,.0f} PAPER ACCOUNT")
+    log.info(f"RISK ENGINE | {symbol} | {label}")
     log.info("=" * 70)
+    if not arguments.demo:
+        log.info(f"Open positions    : {len(account['positions'])}"
+                 + (f" ({', '.join(p['symbol'] for p in account['positions'])})"
+                    if account["positions"] else ""))
+        log.info(f"Open orders       : {len(account['open_orders'])}")
+        log.info(f"Equity change     : ${account['equity_change']:+,.2f} since the previous close")
     log.info(f"Approved          : {decision['approved']}")
     log.info(f"Allowed Shares    : {decision['shares']}")
     log.info(f"Market Adjustment : {decision.get('market_size_multiplier', 1.0):.0%}")
