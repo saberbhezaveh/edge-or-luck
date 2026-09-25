@@ -245,6 +245,18 @@ def diagnose(url, fetch=_fetch, around="FOMC Meetings", width=1200, parser=None)
         spot = max(0, text.find(around))
         log.info("--- what the parser reads " + "-" * 44)
         log.info(text[spot: spot + width])
+        # Show how the page actually writes a date. Guessing the format from a
+        # blank result is what cost three round trips on the other page.
+        log.info("--- every shape a date takes here " + "-" * 36)
+        seen = set()
+        for match in re.finditer(r"\S*\b20\d\d\b\S*", text):
+            window = text[max(0, match.start() - 40): match.end() + 10].strip()
+            shape = re.sub(r"\d", "#", window)
+            if shape not in seen:
+                seen.add(shape)
+                log.info(f"    {window}")
+            if len(seen) >= 12:
+                break
     if parser is not None:
         log.info("--- what it picked out (validation skipped) " + "-" * 26)
         for day in parser(text, today=date.today(), validate=False):
