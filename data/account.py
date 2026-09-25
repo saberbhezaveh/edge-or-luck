@@ -203,8 +203,25 @@ def main():
 
     parser = argparse.ArgumentParser(description="Read the Alpaca account.")
     parser.add_argument("--live", action="store_true", help="read the live account instead of paper")
+    parser.add_argument("--history", type=int, metavar="DAYS", default=None,
+                        help="print the daily equity history the drawdown breaker reads")
     arguments = parser.parse_args()
     setup_logging()
+    if arguments.history:
+        history = equity_history(paper=not arguments.live, days=arguments.history)
+        log.info("=" * 70)
+        log.info(f"EQUITY HISTORY | last {arguments.history} days | {len(history)} points")
+        log.info("=" * 70)
+        if not history:
+            log.warning("Empty: the drawdown breaker has no opinion and will not trip.")
+            return
+        days = sorted(history)
+        log.info(f"From              : {days[0].date()}  to  {days[-1].date()}")
+        log.info(f"Peak              : ${max(history.values()):,.2f}")
+        log.info(f"Now               : ${history[days[-1]]:,.2f}")
+        peak = max(history.values())
+        log.info(f"Below the peak    : {0.0 if peak <= 0 else (peak - history[days[-1]]) / peak:.2%}")
+        return
     print_snapshot(snapshot(paper=not arguments.live))
 
 

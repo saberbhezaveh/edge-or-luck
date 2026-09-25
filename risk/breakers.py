@@ -298,6 +298,12 @@ def main():
     vix = load_vix()
     evidence = gather(regime=vix)
     trips = evaluate(evidence)
+    log.info(f"VIX               : {vix.get('vix')} at its {vix.get('vix_percentile')}th percentile")
+    log.info(f"Tripped           : {len(trips)}")
+    for trip in trips:
+        log.warning(f"  [{trip.tier}] {trip.breaker}: {trip.reason}")
+    if not trips:
+        log.info("Nothing is tripped. (Only the inputs given here were checked.)")
     if arguments.record:
         from db.database import open_database
         from db.journal import recording
@@ -306,12 +312,6 @@ def main():
         with recording(connection, "scan", notes="breaker check") as run_id:
             enforce(trips, connection=connection, run_id=run_id)
         log.info(f"Recorded          : {len(trips)} event(s) in the trading database")
-    log.info(f"VIX               : {vix.get('vix')} at its {vix.get('vix_percentile')}th percentile")
-    log.info(f"Tripped           : {len(trips)}")
-    for trip in trips:
-        log.warning(f"  [{trip.tier}] {trip.breaker}: {trip.reason}")
-    if not trips:
-        log.info("Nothing is tripped. (Only the inputs given here were checked.)")
 
 
 if __name__ == "__main__":

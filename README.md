@@ -85,6 +85,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan against the **real paper account** (`--demo` for the pretend one) |
 | `python data/account.py` | Equity, cash, buying power, open positions and open orders |
+| `python data/account.py --history 30` | The daily equity history the drawdown breaker reads |
 | `python risk/breakers.py --explain` | Every circuit breaker and the promise its tier makes |
 | `python risk/breakers.py [--record]` | Checks the breakers now; `--record` writes each trip to the trading database |
 | `python risk/kill_switch.py status` | Says whether the system is stopped, and why |
