@@ -42,33 +42,42 @@ def test_entry_plan_is_long_or_wait_never_short_in_uptrend(daily_bars):
 
 
 LONG_PLAN = {"action": "LONG", "risk_plan": {"entry": 100.0, "risk_per_share": 2.0}}
+# These tests are about risk limits, not about what kind of day it is. An
+# unknown day type halves the size on purpose, so it is named here to hold
+# that axis still; tests/test_session_rules.py is where it varies.
+KNOWN_DAY = "TREND_UP"
+
+
+def evaluate_trade_day(*args, **kwargs):
+    kwargs.setdefault("day_type", KNOWN_DAY)
+    return evaluate_trade(*args, **kwargs)
 ACCOUNT = {"equity": 100_000, "daily_realized_pnl": 0}
 
 
 def test_risk_sizes_by_risk_per_trade():
-    decision = evaluate_trade(LONG_PLAN, "TEST", ACCOUNT)
+    decision = evaluate_trade_day(LONG_PLAN, "TEST", ACCOUNT)
     assert decision["approved"]
     assert decision["shares"] == 100          # min(0.5% risk → 250 sh, 10% position → 100 sh)
     assert decision["risk_dollars"] <= 100_000 * 0.005
 
 
 def test_risk_vetoes_after_daily_loss_limit():
-    decision = evaluate_trade(LONG_PLAN, "TEST", {"equity": 100_000, "daily_realized_pnl": -2_000})
+    decision = evaluate_trade_day(LONG_PLAN, "TEST", {"equity": 100_000, "daily_realized_pnl": -2_000})
     assert not decision["approved"] and decision["shares"] == 0
 
 
 def test_risk_vetoes_duplicate_position():
-    decision = evaluate_trade(LONG_PLAN, "TEST", ACCOUNT, positions=[{"symbol": "test", "market_value": 5_000}])
+    decision = evaluate_trade_day(LONG_PLAN, "TEST", ACCOUNT, positions=[{"symbol": "test", "market_value": 5_000}])
     assert not decision["approved"]
 
 
 def test_risk_vetoes_wait_plan():
-    assert not evaluate_trade({"action": "WAIT", "risk_plan": None}, "TEST", ACCOUNT)["approved"]
+    assert not evaluate_trade_day({"action": "WAIT", "risk_plan": None}, "TEST", ACCOUNT)["approved"]
 
 
 def test_risk_shrinks_size_in_high_volatility():
     context = {"market_regime": "HIGH_VOLATILITY"}
-    decision = evaluate_trade(LONG_PLAN, "TEST", ACCOUNT, market_context=context)
+    decision = evaluate_trade_day(LONG_PLAN, "TEST", ACCOUNT, market_context=context)
     assert decision["shares"] == 25
 
 

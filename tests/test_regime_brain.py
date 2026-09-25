@@ -5,6 +5,13 @@ import pandas as pd
 import pytest
 
 import analysis.risk_engine as risk_engine
+
+
+def _evaluate(*args, **kwargs):
+    """These tests vary the regime, not the day. An unknown day type halves the
+    size by design, so it is named here to keep that axis still."""
+    kwargs.setdefault("day_type", "TREND_UP")
+    return risk_engine.evaluate_trade(*args, **kwargs)
 import brains.regime as regime
 from brains.regime import (_agreement, breadth_factor, calm_factor, coverage_factor,
                            regime_confidence, regime_signal, sector_factor)
@@ -235,7 +242,7 @@ def test_an_abstaining_regime_cuts_the_size():
     """Sizing down on "I don't know" can only lower risk, so it needs no backtest."""
     signal = regime_signal(contradicted(), AT)
     assert signal.abstain
-    decision = risk_engine.evaluate_trade(plan(), "AAPL", account(), market_context=reading(),
+    decision = _evaluate(plan(), "AAPL", account(), market_context=reading(),
                                           regime_signal=signal)
     assert decision["market_size_multiplier"] == SIZE["unknown_regime"]
     assert any("does not know what this market is" in reason for reason in decision["reasons"])
@@ -244,12 +251,12 @@ def test_an_abstaining_regime_cuts_the_size():
 def test_a_regime_the_brain_stands_behind_does_not_cut_it():
     signal = regime_signal(reading(above=100.0, sectors_up=11, vix_state="LOW"), AT)
     assert not signal.abstain
-    decision = risk_engine.evaluate_trade(plan(), "AAPL", account(), market_context=reading(),
+    decision = _evaluate(plan(), "AAPL", account(), market_context=reading(),
                                           regime_signal=signal)
     assert decision["market_size_multiplier"] == 1.0
 
 
 def test_without_a_signal_the_risk_engine_behaves_exactly_as_before():
-    with_none = risk_engine.evaluate_trade(plan(), "AAPL", account(), market_context=reading())
+    with_none = _evaluate(plan(), "AAPL", account(), market_context=reading())
     assert with_none["market_size_multiplier"] == 1.0
     assert with_none["shares"] > 0

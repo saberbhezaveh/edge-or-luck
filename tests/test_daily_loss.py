@@ -111,6 +111,10 @@ def test_the_printed_report_formats_on_every_path(monkeypatch, caplog):
         SimpleNamespace(abstain=False, confidence=0.4, summary=lambda: "regime SPY LONG +76.0"),
         {"market_regime": "BULL"}))
 
+    monkeypatch.setattr(engine, "analyze_intraday_regime",
+                        lambda *a, **k: {"day_type": "TREND_UP"})
+    monkeypatch.setattr(engine, "session_window", lambda *a, **k: {"phase": "CORE", "is_trading_day": True, "is_open": True, "minutes_since_open": 120.0, "minutes_to_close": 240.0, "early_close": False, "day_type": "TREND_UP"})
+
     for name, state in [("flat", account()),
                         ("open loss over the limit", account(closed=-300, still_open=-2_200)),
                         ("open profit masking a loss", account(closed=-2_600, still_open=1_600))]:

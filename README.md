@@ -86,6 +86,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan against the **real paper account** (`--demo` for the pretend one); reads the trading record for the overtrading limits |
 | `python data/account.py` | Equity, cash, buying power, open positions and open orders |
 | `python data/account.py --history 30` | The daily equity history the drawdown breaker reads |
+| `python risk/session_rules.py [--at ISO]` | Where the session stands: phase, minutes to the close, whether entries are allowed |
 | `python risk/breakers.py --explain` | Every circuit breaker and the promise its tier makes |
 | `python risk/breakers.py [--record]` | Checks the breakers now; `--record` writes each trip to the trading database |
 | `python risk/kill_switch.py status` | Says whether the system is stopped, and why |
@@ -231,6 +232,7 @@ trading-ai/
 │   └── universe_scan.py       many-symbol scan with batched downloads
 ├── risk/
 │   ├── breakers.py            automatic stops, each with a declared tier
+│   ├── session_rules.py       what the clock allows
 │   └── kill_switch.py         the one switch that stops everything
 ├── core/
 │   ├── config.py              loads config.toml (read-only)
@@ -408,6 +410,47 @@ different numbers, and only the first one belongs in today's loss.
 The limit is a share of equity at the **open** (`last_equity`), not equity now.
 A limit measured against equity that is itself falling is one nobody can state
 in advance: at 2% it would actually trigger at 1.96% of the opening balance.
+
+## What the clock allows
+
+Two rules are structural and one deliberately is not.
+
+**Outside regular hours, nothing.** Every number here is built from RTH bars —
+VWAP resets at 09:30, the opening range is the first hour, the volume baseline
+is a time-of-day profile. A decision taken at 04:00 would be made from
+instruments that do not describe 04:00.
+
+**Near the bell, no new entry.** A position opened in the last minutes cannot
+be managed: it is either flattened at the close or carried overnight, and
+there is no overnight policy. `no_entry_minutes_before_close = 30` is the
+10-minute flatten window plus 20 minutes of working room, and a test pins that
+it can never be shorter than the flatten window — an entry must never be
+opened into its own forced exit. Both are measured backwards from **the day's
+real close**, read from the calendar, never from the number 16:00: about three
+days a year the bell is at 13:00, and a rule measured from the wrong one would
+let trades through exactly on the thin days.
+
+**At the open, no ban — half size.** This was measured rather than assumed.
+Over two sessions *every* entry signal the engine produced was already on
+within two minutes of the open, because the score comes from daily and 4H
+structure that does not change when the bell rings. A time ban would not
+filter a bad signal; it would postpone a decision already made, and the real
+opening risk — the spread — is filtered directly by the liquidity rules.
+
+What *is* missing at the open is the day type: `analysis/intraday_regime`
+cannot say what kind of day it is for the first `min_minutes`, and a trend day
+and a range day punish opposite behaviour. So the rule is tied to **"the day
+type is unknown"**, not to the clock — which is true for the first hour, and
+stays right on a day when the reading is missing for some other reason.
+Unknown day ⇒ `unknown_day = 0.50`, the same justification as `unknown_regime`:
+sizing down on "I don't know" can only reduce risk.
+
+Two doubts take the **smaller cut, not their product**. Every multiplier here
+already means "half size because of X"; multiplying them would quietly
+redefine each number as a factor rather than a size.
+
+A caller that passes no `day_type` is a caller that does not know it, so it
+gets the reduced size and a reason saying so.
 
 ## Overtrading, and why the reason is the opposite of the obvious one
 

@@ -23,9 +23,14 @@ def held(symbol="AMD", value=9_000, side="long"):
     return [{"symbol": symbol, "side": side, "market_value": value, "sector": "UNKNOWN"}]
 
 
+# Not about the day type: an unknown one halves the size by design, so it is
+# named here to keep the correlation axis the only thing moving.
+KNOWN_DAY = "TREND_UP"
+
+
 def decide(correlations, positions=None, plan=PLAN):
     return evaluate_trade(plan, "TEST", ACCOUNT, positions=positions or held(),
-                          correlations=correlations)
+                          correlations=correlations, day_type=KNOWN_DAY)
 
 
 # --- what counts as "moves with" --------------------------------------------
@@ -130,14 +135,16 @@ def test_several_correlated_holdings_all_count():
 
 
 def test_nothing_held_leaves_the_other_limits_in_charge():
-    decision = evaluate_trade(PLAN, "TEST", ACCOUNT, positions=[], correlations={})
+    decision = evaluate_trade(PLAN, "TEST", ACCOUNT, positions=[], correlations={},
+                              day_type=KNOWN_DAY)
     assert decision["shares"] == 100          # the 10% position cap, not the 11% group cap
 
 
 # --- the rule must never be silently off ------------------------------------
 
 def test_without_measurements_the_rule_says_so_out_loud():
-    decision = evaluate_trade(PLAN, "TEST", ACCOUNT, positions=held(), correlations=None)
+    decision = evaluate_trade(PLAN, "TEST", ACCOUNT, positions=held(), correlations=None,
+                              day_type=KNOWN_DAY)
     assert decision["approved"] and decision["shares"] == 100
     assert any("NOT applied" in reason for reason in decision["reasons"])
 
@@ -161,6 +168,9 @@ def test_the_live_command_supplies_the_matrix(monkeypatch):
     monkeypatch.setattr(engine, "analyze_regime", lambda: (
         SimpleNamespace(abstain=False, confidence=0.4, summary=lambda: "regime"),
         {"market_regime": "BULL", "correlation_matrix": {"AAPL": {"AMD": 0.42}}}))
+    monkeypatch.setattr(engine, "analyze_intraday_regime",
+                        lambda *a, **k: {"day_type": "TREND_UP"})
+    monkeypatch.setattr(engine, "session_window", lambda *a, **k: {"phase": "CORE", "is_trading_day": True, "is_open": True, "minutes_since_open": 120.0, "minutes_to_close": 240.0, "early_close": False, "day_type": "TREND_UP"})
     monkeypatch.setattr(engine, "snapshot", lambda: {**ACCOUNT, "positions": [], "open_orders": []})
     monkeypatch.setattr(engine, "equity_history", lambda *a, **k: {})
     monkeypatch.setattr(engine, "evaluate_trade", spy)
@@ -172,6 +182,7 @@ def test_the_live_command_supplies_the_matrix(monkeypatch):
 def test_the_warning_is_added_to_the_reasons_never_instead_of_them():
     """An advisory that displaced the real reason would hide the answer."""
     decision = evaluate_trade(PLAN, "TEST", ACCOUNT, positions=[], correlations=None,
+                              day_type=KNOWN_DAY,
                               market_context={"market_regime": "HIGH_VOLATILITY"})
     assert any("High market volatility" in reason for reason in decision["reasons"])
     assert any("NOT applied" in reason for reason in decision["reasons"])
@@ -189,6 +200,9 @@ def test_the_report_does_not_confuse_no_data_with_no_trade(monkeypatch, caplog):
     monkeypatch.setattr(engine, "analyze_regime", lambda: (
         SimpleNamespace(abstain=False, confidence=0.4, summary=lambda: "regime"),
         {"market_regime": "BULL", "correlation_matrix": {"AAPL": {"AMD": 0.42}, "AMD": {}}}))
+    monkeypatch.setattr(engine, "analyze_intraday_regime",
+                        lambda *a, **k: {"day_type": "TREND_UP"})
+    monkeypatch.setattr(engine, "session_window", lambda *a, **k: {"phase": "CORE", "is_trading_day": True, "is_open": True, "minutes_since_open": 120.0, "minutes_to_close": 240.0, "early_close": False, "day_type": "TREND_UP"})
     monkeypatch.setattr(engine, "snapshot", lambda: {**ACCOUNT, "positions": [], "open_orders": []})
     monkeypatch.setattr(engine, "equity_history", lambda *a, **k: {})
     monkeypatch.setattr("sys.argv", ["risk_engine.py"])
@@ -202,7 +216,8 @@ def test_the_report_does_not_confuse_no_data_with_no_trade(monkeypatch, caplog):
 def test_the_three_states_of_the_report_are_distinct():
     """No trade to size, no measurements, and a real answer are three things."""
     no_trade = evaluate_trade({"action": "WAIT", "risk_plan": None}, "TEST", ACCOUNT)
-    no_data = evaluate_trade(PLAN, "TEST", ACCOUNT, positions=held(), correlations=None)
+    no_data = evaluate_trade(PLAN, "TEST", ACCOUNT, positions=held(), correlations=None,
+                             day_type=KNOWN_DAY)
     answered = decide({("TEST", "AMD"): 0.90})
     assert no_trade.get("concentration") is None
     assert no_data["concentration"] == {}

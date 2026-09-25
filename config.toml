@@ -13,6 +13,16 @@ rth_start = "09:30"
 rth_end = "16:00"
 four_hour_split = "13:30"          # custom 4H blocks: 09:30-13:30 and 13:30-16:00
 
+[session.rules]
+# Measured backwards from the DAY'S real close, never from 16:00: about three
+# days a year the market shuts at 13:00.
+# 30 = the 10-minute flatten window plus 20 minutes of working room (four 5Min
+# bars, the fewest in which the machinery that sets entry and stop can resolve
+# into anything but noise). An entry must never be opened into its own forced
+# exit, so this can never be smaller than flatten_minutes_before_close.
+no_entry_minutes_before_close = 30
+flatten_minutes_before_close = 10   # PROVISIONAL: policy, not measurement
+
 [data]
 # Feed decision (docs/data-feed-decision.md):
 #   historical / backtest -> SIP: 100% of US volume; free plan allows it for data >15 min old
@@ -331,6 +341,12 @@ sideways = 0.75
 # The regime brain said "I don't know". Sizing down on an unknown market state
 # can only ever reduce risk, never add it, which is why it needs no backtest.
 unknown_regime = 0.50
+# The day type is UNKNOWN -- which `[regime.intraday].min_minutes` makes true
+# for the first hour, where every entry signal measured over two sessions was
+# already on. A trend day and a range day punish opposite behaviour, so acting
+# before the day has shown itself is acting on less. Same justification as
+# unknown_regime: sizing down on "I don't know" can only reduce risk.
+unknown_day = 0.50
 
 [breakers]
 # Automatic stops. `tier` is the promise each one makes:

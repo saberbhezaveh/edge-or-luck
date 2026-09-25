@@ -20,6 +20,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from analysis.entry_risk import analyze_symbol
+from analysis.intraday_regime import analyze_intraday_regime
 from brains.regime import analyze_regime
 from core.config import CONFIG
 from core.timestamps import minutes_between, moment, now
@@ -27,6 +28,7 @@ from data.account import equity_history, snapshot
 from db.database import open_database
 from db.reports import trading_history
 from risk import breakers, kill_switch
+from risk.session_rules import entry_refusal, session_window
 
 log = logging.getLogger("analysis.risk_engine")
 
@@ -222,37 +224,53 @@ def correlated_room(symbol, action, positions, correlations, equity, limits,
                            "room_pct": round(room, 4)}
 
 
-def _market_multiplier(action, market_context, sector, regime_signal=None):
+def _market_multiplier(action, market_context, sector, regime_signal=None, day_type=None):
     """Return a conservative position-size multiplier from market context.
 
     When the regime brain abstains, the market state is unknown and the size is
     cut. That rule needs no backtest to justify: sizing down on "I don't know"
     can only lower risk, never raise it.
     """
+    # Two independent doubts take the SMALLER cut, not the product. Every
+    # multiplier here already means "half size because of X"; multiplying them
+    # would quietly redefine each number as a factor rather than a size.
+    unknown_day = (SIZE["unknown_day"], f"The day has not shown itself yet (day type "
+                   f"{day_type or 'UNKNOWN'}): size reduced to {SIZE['unknown_day']:.0%}.") \
+        if day_type in (None, "UNKNOWN") else None
     if regime_signal is not None and regime_signal.abstain:
-        return SIZE["unknown_regime"], (
+        return _tighter((SIZE["unknown_regime"], (
             f"The regime brain does not know what this market is "
-            f"(confidence {regime_signal.confidence:.2f}): size reduced to {SIZE['unknown_regime']:.0%}.")
+            f"(confidence {regime_signal.confidence:.2f}): size reduced to "
+            f"{SIZE['unknown_regime']:.0%}.")), unknown_day)
     if not market_context:
-        return 1.0, "No market context supplied; no regime adjustment."
+        return _tighter((1.0, "No market context supplied; no regime adjustment."), unknown_day)
     regime = market_context["market_regime"]
     technology_bias = market_context.get("technology_sector_bias", "UNKNOWN")
     if regime == "HIGH_VOLATILITY":
-        return SIZE["high_volatility"], f"High market volatility: position size reduced to {SIZE['high_volatility']:.0%}."
-    if action == "LONG" and regime == "BEAR":
+        chosen = SIZE["high_volatility"], f"High market volatility: position size reduced to {SIZE['high_volatility']:.0%}."
+    elif action == "LONG" and regime == "BEAR":
         if sector == "Technology" and technology_bias == "BEARISH":
-            return SIZE["bear_long_bearish_tech"], f"Bear market and bearish technology sector: LONG size reduced to {SIZE['bear_long_bearish_tech']:.0%}."
-        return SIZE["bear_long"], f"Bear market: LONG size reduced to {SIZE['bear_long']:.0%}."
-    if action == "SHORT" and regime == "BULL":
-        return SIZE["bull_short"], f"Bull market: SHORT size reduced to {SIZE['bull_short']:.0%}."
-    if regime == "SIDEWAYS":
-        return SIZE["sideways"], f"Sideways market: position size reduced to {SIZE['sideways']:.0%}."
-    return 1.0, "Market regime supports normal position sizing."
+            chosen = SIZE["bear_long_bearish_tech"], f"Bear market and bearish technology sector: LONG size reduced to {SIZE['bear_long_bearish_tech']:.0%}."
+        else:
+            chosen = SIZE["bear_long"], f"Bear market: LONG size reduced to {SIZE['bear_long']:.0%}."
+    elif action == "SHORT" and regime == "BULL":
+        chosen = SIZE["bull_short"], f"Bull market: SHORT size reduced to {SIZE['bull_short']:.0%}."
+    elif regime == "SIDEWAYS":
+        chosen = SIZE["sideways"], f"Sideways market: position size reduced to {SIZE['sideways']:.0%}."
+    else:
+        chosen = 1.0, "Market regime supports normal position sizing."
+    return _tighter(chosen, unknown_day)
+
+
+def _tighter(chosen, other):
+    """The more cautious of two size cuts, never their product."""
+    return chosen if other is None or chosen[0] <= other[0] else other
 
 
 def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits=None,
                    market_context=None, regime_signal=None, open_orders=(), breaker_trips=(),
-                   correlations=None, trade_history=None, at=None):
+                   correlations=None, trade_history=None, at=None,
+                   session_state=None, day_type=None):
     """Approve/reject a plan and return an allowed share quantity.
 
     ``account`` requires ``equity``; the day's loss is read from ``equity_change``
@@ -298,6 +316,12 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
     # An unfilled order is a position waiting to happen; two of them is a double position.
     if any(order.get("symbol", "").upper() == symbol.upper() for order in open_orders):
         return {"approved": False, "shares": 0, "reasons": [f"An order is already open in {symbol.upper()}."], "limits": risk_limits, "day": day}
+    shut = entry_refusal(session_state)
+    if shut:
+        return {"approved": False, "shares": 0, "reasons": [f"The session refuses this: {shut}"],
+                "limits": risk_limits, "day": day}
+    if session_state is None:
+        notes.append("Session rules were NOT applied: no session state was supplied.")
     too_much = overtrading_refusal(symbol, trade_history, at=at)
     if too_much:
         return {"approved": False, "shares": 0, "reasons": [f"Overtrading: {too_much}"],
@@ -329,7 +353,7 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
     base_shares = min(shares_by_risk, shares_by_position, shares_by_exposure, shares_by_sector,
                       shares_by_correlation)
     market_multiplier, market_reason = _market_multiplier(
-        plan["action"], market_context, sector, regime_signal
+        plan["action"], market_context, sector, regime_signal, day_type
     )
     shares = math.floor(base_shares * market_multiplier)
 
@@ -401,6 +425,8 @@ def main():
         log.warning(kill_switch.describe(engaged))
         return
     regime_signal, market_context = analyze_regime()
+    day = analyze_intraday_regime()
+    state = session_window(day_type=day.get("day_type"))
     # The `kill` tier throws the switch here, before a plan is even built; the
     # rest come back as trips and refuse the trade below.
     trips = breakers.evaluate(breakers.gather(
@@ -412,7 +438,7 @@ def main():
         sector=sector, market_context=market_context, regime_signal=regime_signal,
         open_orders=account.get("open_orders", ()), breaker_trips=trips,
         correlations=market_context.get("correlation_matrix") or None,
-        trade_history=history,
+        trade_history=history, session_state=state, day_type=day.get("day_type"),
     )
     log.info("=" * 70)
     log.info(f"RISK ENGINE | {symbol} | {label}")
@@ -447,6 +473,10 @@ def main():
     else:
         log.info(f"Moves with        : {', '.join(concentration.get('group') or []) or 'nothing held'}"
                  + f"  (cap {concentration['cap_pct']:.0%} of equity in correlated risk)")
+    log.info(f"Session           : {state['phase']}"
+             + (f", {state['minutes_to_close']:.0f} min to the close" if state["is_open"] else "")
+             + ("  (early close today)" if state["early_close"] else ""))
+    log.info(f"Day type          : {day.get('day_type')}")
     log.info(f"Traded today      : {history['entries_today']} of "
              f"{OVERTRADING['max_trades_per_day']}"
              + (f"; last loss {history['last_loss_at']}" if history["last_loss_at"]
