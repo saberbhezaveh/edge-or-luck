@@ -54,7 +54,9 @@ log = logging.getLogger("risk.event_blackout")
 EVENTS = CONFIG["events"]
 EVENT_FILE = PROJECT_ROOT / "data" / "events.csv"
 KINDS = ("FOMC", "CPI", "OTHER")
-KNOWN, ESTIMATED, UNKNOWN, STALE = "KNOWN", "ESTIMATED", "UNKNOWN", "STALE"
+KNOWN, ESTIMATED, UNKNOWN = "KNOWN", "ESTIMATED", "UNKNOWN"
+STALE, INCOMPLETE = "STALE", "INCOMPLETE"
+UNUSABLE = (STALE, INCOMPLETE)
 
 
 class CalendarStale(RuntimeError):
@@ -114,7 +116,18 @@ def calendar_state(at=None, path=None):
     if horizon < today:
         return {"state": STALE, "valid_until": horizon, "events": rows,
                 "reason": f"the market-event calendar ran out on {horizon}"}
-    return {"state": KNOWN, "valid_until": horizon, "events": rows, "reason": None}
+    # Expired and incomplete are different failures with the same consequence.
+    # A calendar holding one date but claiming to cover six months reads its own
+    # silence as "nothing ahead" for every week it has no row for -- which is
+    # the exact thing this module exists to prevent, arrived at from the other
+    # side. A calendar may only vouch as far as its last event.
+    last = max(row["date"] for row in rows)
+    if horizon > last:
+        return {"state": INCOMPLETE, "valid_until": horizon, "events": rows, "last_event": last,
+                "reason": f"the calendar claims to cover until {horizon} but its last event is "
+                          f"{last}; it cannot speak for the weeks in between"}
+    return {"state": KNOWN, "valid_until": horizon, "events": rows, "last_event": last,
+            "reason": None}
 
 
 def market_events_near(at=None, path=None, days=None):
@@ -178,8 +191,8 @@ def blackout(symbol, at=None, path=None, earnings=None, calendar=None):
         return None
     today = _as_date(at or now())
     calendar = calendar or calendar_state(today, path)
-    if calendar["state"] == STALE:
-        return (f"{calendar['reason']}. An out-of-date calendar cannot tell an empty week "
+    if calendar["state"] in UNUSABLE:
+        return (f"{calendar['reason']}. A calendar like this cannot tell an empty week "
                 f"from an unread one, so it refuses rather than guesses. "
                 f"Refill it: python risk/event_blackout.py --fetch")
 
@@ -218,6 +231,11 @@ def main():
         if not arguments.valid_until:
             raise SystemExit("--add needs --valid-until: a row without a horizon cannot expire, "
                              "and a calendar that cannot expire is the failure this guards against")
+        if _as_date(arguments.valid_until) > when:
+            raise SystemExit(
+                f"--valid-until {arguments.valid_until} is past the event being added ({when}). "
+                f"A calendar may not vouch for weeks it has no rows for. Add every event in the "
+                f"period, or set --valid-until to {when}.")
         append_event(kind, when, _as_date(arguments.valid_until), source="hand")
         log.info(f"Added {kind} on {when}, calendar valid until {arguments.valid_until}")
         return

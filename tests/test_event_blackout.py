@@ -22,6 +22,9 @@ HEADER = "kind,date,time_et,scope,source,valid_until\n"
 
 
 def calendar_file(tmp_path, rows, valid_until):
+    # Clamped to the last event on file, because a calendar may not vouch for
+    # weeks it has no rows for. An expired horizon stays expired.
+    valid_until = min(valid_until, max(when for _, when in rows))
     path = tmp_path / "events.csv"
     path.write_text(HEADER + "".join(
         f"{kind},{when},14:00,MARKET,test,{valid_until}\n" for kind, when in rows))
@@ -268,3 +271,52 @@ def test_scripts_and_styles_do_not_become_dates():
     noisy = '<script>var d = "March 17, 2027";</script>' + FOMC_TABLE
     assert "var d" not in plain_text(noisy)
     assert len(parse_fomc(noisy, today=TODAY)) == 8
+
+
+def overreaching_calendar(tmp_path):
+    """One event, claiming to cover the months after it -- written directly,
+    since calendar_file() deliberately refuses to build such a thing."""
+    path = tmp_path / "events.csv"
+    path.write_text(HEADER + f"FOMC,{TODAY + timedelta(days=30)},14:00,MARKET,hand,"
+                             f"{TODAY + timedelta(days=200)}\n")
+    return path
+
+
+# --- incomplete is a different failure from expired, with the same consequence
+
+def test_a_calendar_that_vouches_past_its_last_event_is_incomplete(tmp_path):
+    """One row claiming to cover six months reads its own silence as "nothing
+    ahead" for every week it has no row for -- the very failure this module
+    exists to prevent, arrived at from the other side."""
+    from risk.event_blackout import INCOMPLETE
+
+    path = overreaching_calendar(tmp_path)
+    state = calendar_state(TODAY, path)
+    assert state["state"] == INCOMPLETE
+    assert "cannot speak for the weeks in between" in state["reason"]
+
+
+def test_an_incomplete_calendar_refuses_like_a_stale_one(tmp_path):
+    assert "refuses rather than guesses" in blackout(
+        "AAPL", at=TODAY, path=overreaching_calendar(tmp_path))
+
+
+def test_a_calendar_that_stops_at_its_last_event_is_usable(tmp_path):
+    path = calendar_file(tmp_path, [("CPI", TODAY + timedelta(days=10)),
+                                    ("FOMC", TODAY + timedelta(days=30))],
+                         valid_until=TODAY + timedelta(days=30))
+    assert calendar_state(TODAY, path)["state"] == KNOWN
+
+
+def test_a_refilled_calendar_is_never_incomplete(tmp_path):
+    """refill() already bounds the horizon by the last date; this pins that the
+    two rules agree, so --fetch can never produce a file --add would refuse."""
+    path = tmp_path / "events.csv"
+    path.write_text(HEADER)
+    fomc = ("2026 FOMC Meetings October 27-28 November 17-18 December 15-16 "
+            "2027 FOMC Meetings January 26-27 March 16-17 April 27-28 June 15-16")
+    cpi = ("October 13, 2026 November 10, 2026 December 10, 2026 January 13, 2027 "
+           "February 10, 2027 March 10, 2027 April 13, 2027 May 12, 2027 June 10, 2027 "
+           "July 13, 2027 August 11, 2027 September 14, 2027")
+    refill(path, today=TODAY, fetch=lambda url: fomc if "federalreserve" in url else cpi)
+    assert calendar_state(TODAY, path)["state"] == KNOWN

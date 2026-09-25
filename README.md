@@ -446,6 +446,14 @@ filings are required, because two are a coincidence. The estimate's own
 scatter widens the blackout window, so not knowing is paid for in caution
 rather than hidden.
 
+**Two ways a calendar fails, and both refuse.** It can be *expired* — past
+`valid_until`. It can also be *incomplete*: holding one date while claiming to
+cover six months, so its silence reads as "nothing ahead" for every week it has
+no row for. That is the same failure arrived at from the other side, and it is
+how a hand-added row can quietly disarm the guard. **A calendar may only vouch
+as far as its last event**, checked when it is read, so `--add` and `--fetch`
+are held to the same rule.
+
 **And the rule that makes this a safeguard rather than decoration: a calendar
 expires.** The sector map can be six months old and still be roughly true; a
 calendar six months old is dangerous, because its silence reads as "nothing
