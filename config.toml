@@ -286,6 +286,20 @@ max_daily_loss_pct = 0.02
 max_position_pct = 0.10
 max_portfolio_exposure_pct = 0.50
 max_sector_exposure_pct = 0.25
+# Names that move together are one trade wearing several tickers, and neither
+# the per-name nor the per-sector cap catches NVDA + AMD + SMH. This caps the
+# COMBINED RISK of a candidate and everything it piles onto.
+#
+# Derived, not chosen: for n equal positions at correlation rho, the size whose
+# risk equals one full position is C * sqrt(n / (1 + (n-1)*rho)). Over the
+# cached universe the pairs that clear `pair_high` run 0.75..0.95, and across
+# n = 2..infinity that formula gives 10.26% .. 11.55% of equity. 0.11 sits
+# inside the band for every n and rho in that range.
+max_correlated_risk_pct = 0.11
+# A pair we could not measure is treated as the SAME TRADE, not as an
+# unrelated one. Assuming zero would take the most risk exactly where we can
+# see the least, which is the wrong direction to be wrong in.
+unmeasured_correlation = 1.0
 
 [risk.regime_size_multiplier]
 high_volatility = 0.25

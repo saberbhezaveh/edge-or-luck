@@ -36,8 +36,11 @@ DEFAULT_RISK_LIMITS = {
         "max_position_pct",
         "max_portfolio_exposure_pct",
         "max_sector_exposure_pct",
+        "max_correlated_risk_pct",
     )
 }
+UNMEASURED = CONFIG["risk"]["unmeasured_correlation"]
+PAIR_HIGH = CONFIG["correlation"]["pair_high"]
 SIZE = CONFIG["risk"]["regime_size_multiplier"]
 
 
@@ -76,6 +79,102 @@ def daily_pnl_view(account):
             "open": round(total - realized, 2), "worst": min(total, realized)}
 
 
+def _direction(side, default=1.0):
+    """+1 long, -1 short. An unknown side is assumed to ADD, never to hedge."""
+    text = str(side or "").strip().lower()
+    if text in ("long", "buy", "b"):
+        return 1.0
+    if text in ("short", "sell", "s"):
+        return -1.0
+    return default
+
+
+def pair_correlation(correlations, left, right, unmeasured=UNMEASURED):
+    """One pair's correlation from a matrix or a dict of pairs.
+
+    A pair that was measured and came back empty is UNMEASURED, not zero: a
+    correlation nobody could compute is not evidence of independence.
+    """
+    if left == right:
+        return 1.0
+    getter = getattr(correlations, "at", None)
+    if getter is not None:                      # a pandas DataFrame
+        try:
+            value = correlations.at[left, right]
+        except (KeyError, TypeError):
+            return unmeasured
+    elif isinstance(correlations.get(left), dict):      # {symbol: {other: value}}
+        value = correlations[left].get(right)
+        if value is None:
+            value = (correlations.get(right) or {}).get(left)
+        if value is None:
+            return unmeasured
+    else:
+        value = None
+        for key in ((left, right), (right, left)):
+            if key in correlations:
+                value = correlations[key]
+                break
+        else:
+            return unmeasured
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return unmeasured
+    return unmeasured if value != value else value        # NaN
+
+
+def correlated_room(symbol, action, positions, correlations, equity, limits,
+                    unmeasured=UNMEASURED, threshold=None):
+    """How much notional this trade may add, given what it already moves with.
+
+    The group is not a transitive cluster. Chaining A-B-C put CAT and XLK in
+    one seven-name group over the cached universe, and their own correlation is
+    -0.07 -- linked by a chain but demonstrably not the same trade. So a held
+    position joins only when it is DIRECTLY correlated with the candidate.
+
+    Within the group the real matrix is used, with two deliberate clampings.
+    A negative effective correlation is read as zero: an estimated hedge must
+    never buy extra size, the same reason open profit does not unlock trading.
+    And a pair nobody could measure counts as 1.0.
+
+    Returns (notional_allowed, detail) -- None when no correlations were given.
+    """
+    if correlations is None:
+        return None, {}
+    threshold = PAIR_HIGH if threshold is None else threshold
+    own = _direction(action)
+    group = []
+    for position in positions:
+        held = position.get("symbol", "").upper()
+        if not held or held == symbol.upper():
+            continue
+        side = _direction(position.get("side"), default=own)
+        effective = pair_correlation(correlations, symbol.upper(), held, unmeasured) * own * side
+        if effective >= threshold:
+            group.append({"symbol": held, "direction": side,
+                          "weight": _position_value(position) / equity,
+                          "with_candidate": effective})
+    cap = float(limits["max_correlated_risk_pct"])
+    if not group:
+        return cap * equity, {"group": [], "cap_pct": cap}
+
+    # risk^2 = w^2 + 2w*B + C, with every correlation clamped at zero.
+    linear = sum(member["with_candidate"] * member["weight"] for member in group)
+    held_variance = 0.0
+    for first in group:
+        for second in group:
+            rho = 1.0 if first["symbol"] == second["symbol"] else pair_correlation(
+                correlations, first["symbol"], second["symbol"], unmeasured)
+            effective = max(rho * first["direction"] * second["direction"], 0.0)
+            held_variance += effective * first["weight"] * second["weight"]
+    inside = linear * linear - held_variance + cap * cap
+    room = 0.0 if inside <= 0 else max(0.0, math.sqrt(inside) - linear)
+    return room * equity, {"group": [member["symbol"] for member in group],
+                           "cap_pct": cap, "held_risk_pct": round(math.sqrt(held_variance), 4),
+                           "room_pct": round(room, 4)}
+
+
 def _market_multiplier(action, market_context, sector, regime_signal=None):
     """Return a conservative position-size multiplier from market context.
 
@@ -105,7 +204,8 @@ def _market_multiplier(action, market_context, sector, regime_signal=None):
 
 
 def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits=None,
-                   market_context=None, regime_signal=None, open_orders=(), breaker_trips=()):
+                   market_context=None, regime_signal=None, open_orders=(), breaker_trips=(),
+                   correlations=None):
     """Approve/reject a plan and return an allowed share quantity.
 
     ``account`` requires ``equity``; the day's loss is read from ``equity_change``
@@ -117,7 +217,8 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
     risk_limits = {**DEFAULT_RISK_LIMITS, **(limits or {})}
     equity = float(account["equity"])
     day = daily_pnl_view(account)
-    reasons = []
+    reasons = []                # why a trade was refused, or that it was allowed
+    notes = []                  # advisories that must never displace a reason
 
     # First, before anything else can qualify or excuse it. Read from disk on
     # every call so a switch thrown in another terminal stops this one too.
@@ -167,14 +268,28 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
     shares_by_position = math.floor(equity * risk_limits["max_position_pct"] / entry)
     shares_by_exposure = math.floor(max(0.0, equity * risk_limits["max_portfolio_exposure_pct"] - total_exposure) / entry)
     shares_by_sector = math.floor(max(0.0, equity * risk_limits["max_sector_exposure_pct"] - sector_exposure) / entry)
-    base_shares = min(shares_by_risk, shares_by_position, shares_by_exposure, shares_by_sector)
+    room, concentration = correlated_room(symbol, plan["action"], positions, correlations,
+                                          equity, risk_limits)
+    if room is None:
+        notes.append("Correlation control was NOT applied: no correlation measurements were supplied.")
+        shares_by_correlation = math.inf
+    else:
+        shares_by_correlation = math.floor(room / entry)
+    base_shares = min(shares_by_risk, shares_by_position, shares_by_exposure, shares_by_sector,
+                      shares_by_correlation)
     market_multiplier, market_reason = _market_multiplier(
         plan["action"], market_context, sector, regime_signal
     )
     shares = math.floor(base_shares * market_multiplier)
 
     if shares <= 0:
-        reasons.append("Risk, position, portfolio, or sector exposure limits allow no shares.")
+        if room is not None and shares_by_correlation <= 0:
+            reasons.append(
+                f"{symbol.upper()} moves with {', '.join(concentration['group'])}, which already "
+                f"carry {concentration['held_risk_pct']:.1%} of correlated risk against a "
+                f"{concentration['cap_pct']:.0%} cap: this would be the same trade again.")
+        else:
+            reasons.append("Risk, position, portfolio, sector or correlation limits allow no shares.")
     return {
         "approved": shares > 0,
         "shares": max(0, shares),
@@ -183,9 +298,12 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
         "risk_dollars": round(max(0, shares) * risk_per_share, 2),
         "portfolio_exposure_before": round(total_exposure, 2),
         "sector_exposure_before": round(sector_exposure, 2),
+        "concentration": concentration,
         "market_size_multiplier": market_multiplier,
         "day": day,
-        "reasons": reasons or ["Approved within all configured risk limits.", market_reason],
+        # A note is added to the reasons, never instead of them: an advisory that
+        # silently replaced "why" would hide the answer to the actual question.
+        "reasons": (reasons or ["Approved within all configured risk limits.", market_reason]) + notes,
         "limits": risk_limits,
     }
 
@@ -236,6 +354,7 @@ def main():
         analyze_symbol(symbol), symbol, account, positions=account.get("positions", ()),
         sector=sector, market_context=market_context, regime_signal=regime_signal,
         open_orders=account.get("open_orders", ()), breaker_trips=trips,
+        correlations=market_context.get("correlation_matrix") or None,
     )
     log.info("=" * 70)
     log.info(f"RISK ENGINE | {symbol} | {label}")
@@ -255,6 +374,10 @@ def main():
     log.info(f"Allowed Shares    : {decision['shares']}")
     log.info(f"Market Adjustment : {decision.get('market_size_multiplier', 1.0):.0%}")
     log.info(f"Regime Brain      : {regime_signal.summary()}")
+    concentration = decision.get("concentration") or {}
+    log.info(f"Moves with        : {', '.join(concentration.get('group') or []) or 'nothing held'}"
+             + (f"  (cap {concentration['cap_pct']:.0%} of equity in correlated risk)"
+                if concentration else "  -- no correlation measurements"))
     log.info(f"Breakers tripped  : {len(trips)}"
              + ("" if trips else "  (only the inputs available here were checked)"))
     for reason in decision["reasons"]:

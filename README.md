@@ -409,6 +409,42 @@ The limit is a share of equity at the **open** (`last_equity`), not equity now.
 A limit measured against equity that is itself falling is one nobody can state
 in advance: at 2% it would actually trigger at 1.96% of the opening balance.
 
+## Names that are really one trade
+
+NVDA + AMD + SMH is one position wearing three tickers, and neither the
+per-name cap (10%) nor the per-sector cap (25%) catches it — SMH is an ETF and
+may not even carry the same sector. So the engine caps the **combined risk** of
+a candidate and everything it piles onto.
+
+The cap is derived, not chosen. For n equal positions at correlation ρ, the
+size whose risk equals one full position is `C·√(n/(1+(n−1)ρ))`. Over the
+cached universe the pairs that clear `pair_high` run 0.75–0.95, and across
+n = 2…∞ that formula gives 10.26%–11.55% of equity. `max_correlated_risk_pct
+= 0.11` sits inside the band for every n and ρ in that range.
+
+Three judgements make this useful rather than dangerous:
+
+**The group is direct, not transitive.** `correlation.clusters()` chains A–B–C
+into one group, which is right for a report and wrong for a cap: over the
+cached universe it put CAT and XLK in one seven-name cluster, and their own
+correlation is −0.07. A holding joins the group only when it is *directly*
+correlated with the candidate.
+
+**An unmeasured pair counts as the same trade** (`unmeasured_correlation =
+1.0`), never as an unrelated one. Assuming zero would take the most risk
+exactly where we can see the least.
+
+**Direction decides whether it concentrates.** The effective correlation is
+ρ × direction × direction, so a short in a name that moves with your long is a
+hedge, not a pile-on. A negative effective correlation is then clamped to zero
+inside the sum: an estimated hedge removes a restriction but never buys extra
+size — the same reason open profit does not unlock trading.
+
+If no correlation measurements are supplied the rule does not silently
+restrict everything; it stays out of the way and says so in the decision's
+reasons, because a risk control that is quietly off and one that is quietly
+absolute are equally bad.
+
 ## Circuit breakers
 
 A breaker is not one thing, and collapsing them into one boolean gives you
