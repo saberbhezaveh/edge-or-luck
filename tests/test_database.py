@@ -23,13 +23,13 @@ LATER = "2026-09-22T20:00:00.000Z"
 
 REQUIRED_TABLES = {
     "runs", "brain_signals", "decisions", "predictions", "orders", "fills", "positions",
-    "daily_pnl", "risk_vetoes", "llm_calls", "regimes",            # from the plan
+    "daily_pnl", "breaker_events", "risk_vetoes", "llm_calls", "regimes",            # from the plan
     "configs", "outcomes", "order_events",                           # needed by the plan's later tasks
     "code_patches",                                                  # 0002: what a dirty run changed
 }
 APPEND_ONLY = [
     "configs", "regimes", "decisions", "brain_signals", "predictions", "outcomes",
-    "risk_vetoes", "orders", "order_events", "fills", "positions", "llm_calls", "code_patches",
+    "breaker_events", "risk_vetoes", "orders", "order_events", "fills", "positions", "llm_calls", "code_patches",
 ]
 
 
@@ -98,6 +98,8 @@ def full_chain(db):
     db.execute("INSERT INTO outcomes (prediction_id, labeled_at, resolved_at, exit_reason, return_pct)"
                " VALUES (?, ?, ?, 'target', 10.0)", (prediction, LATER, LATER))
     db.execute("INSERT INTO risk_vetoes (decision_id, created_at, rule) VALUES (?, ?, 'test_rule')", (decision, T0))
+    db.execute("INSERT INTO breaker_events (run_id, at, breaker, tier, reason)"
+               " VALUES (?, ?, 'stale_data', 'condition', 'the data stopped arriving')", (run, T0))
     db.execute("INSERT INTO positions (run_id, as_of, source, symbol, qty) VALUES (?, ?, 'broker', 'AAPL', 10)", (run, T2))
     db.execute("INSERT INTO llm_calls (run_id, started_at, provider, model, prompt_name, prompt_version, input)"
                " VALUES (?, ?, 'ollama', 'gemma', 'review', '1', 'x')", (run, T0))

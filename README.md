@@ -85,6 +85,8 @@ Always run from the project root with the virtual environment active.
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan against the **real paper account** (`--demo` for the pretend one) |
 | `python data/account.py` | Equity, cash, buying power, open positions and open orders |
+| `python risk/breakers.py --explain` | Every circuit breaker and the promise its tier makes |
+| `python risk/breakers.py [--record]` | Checks the breakers now; `--record` writes each trip to the trading database |
 | `python risk/kill_switch.py status` | Says whether the system is stopped, and why |
 | `python risk/kill_switch.py engage --reason "..."` | Stops everything: blocks new entries, cancels open orders |
 | `python risk/kill_switch.py release --confirm` | The only way it ever clears |
@@ -227,6 +229,7 @@ trading-ai/
 │   ├── signal_logger.py       records a decision, then writes the CSV report
 │   └── universe_scan.py       many-symbol scan with batched downloads
 ├── risk/
+│   ├── breakers.py            automatic stops, each with a declared tier
 │   └── kill_switch.py         the one switch that stops everything
 ├── core/
 │   ├── config.py              loads config.toml (read-only)
@@ -404,6 +407,55 @@ different numbers, and only the first one belongs in today's loss.
 The limit is a share of equity at the **open** (`last_equity`), not equity now.
 A limit measured against equity that is itself falling is one nobody can state
 in advance: at 2% it would actually trigger at 1.96% of the opening balance.
+
+## Circuit breakers
+
+A breaker is not one thing, and collapsing them into one boolean gives you
+either a system that shrugs off a month of losses or one that sulks after a
+dropped packet. Each declares a **tier**:
+
+| tier | lasts | breakers |
+|---|---|---|
+| `condition` | while it is true; clears itself | stale data, API error burst, extreme volatility |
+| `session` | the rest of today; tomorrow is clean | N consecutive losses |
+| `kill` | until a person clears it | weekly / monthly drawdown |
+
+The mapping follows one rule: **the longer the evidence window, the harder the
+lock.** A burst of API errors is seconds of evidence and means the network
+hiccuped. A monthly drawdown is a month of evidence and probably means the
+strategy is wrong — which code running that strategy must not forgive by
+itself.
+
+Nothing latches in memory. A `session` breaker reads the record, so it clears
+at the next session with nobody resetting anything and a restart cannot lose
+it. The only state that outlives a process is the kill switch file.
+
+Three details worth the words:
+
+**Consecutive losses asks "did it happen today", not "is it true now".** A win
+after the third loss does not un-happen the third loss; a breaker that can be
+talked out of itself by one lucky exit is not a breaker. Only trades that were
+actually taken count — a hypothetical prediction never lost money.
+`[breakers.consecutive_losses].count = 3` is **guessed, not measured**: two
+labelled outcomes exist in the whole record. Phase 7 revisits it.
+
+**Extreme volatility needs a high percentile *and* a high level.** Over 9,028
+sessions of VIX (1990–2026) the 95th percentile alone fired on 7.40% of days —
+but VIX at those moments ranged 14.6 to 82.7, because half of them were calm
+markets that had merely stopped being *very* calm, and refusing to trade in a
+calm market is not risk control. 28 is the median VIX among 95th-percentile
+days, so requiring both removes exactly those 336 impostors and leaves 3.68% of
+sessions: 1998, 2001–02, 2008, 2011, 2020, 2022. `HIGH_VOLATILITY` already cuts
+size to 25%; this is the level that stops entry altogether.
+
+**The drawdown breaker has no opinion without history.** Fewer than
+`min_sessions` equity points and it does not trip. Throwing a permanent switch
+on an absence of evidence is the wrong kind of caution.
+
+Every trip is recorded in `breaker_events` (append-only, migration 0004),
+including the ones that clear by themselves — a condition that blocked trading
+for ten minutes and then vanished is exactly what nobody remembers and
+everybody needs later.
 
 ## The kill switch
 

@@ -144,6 +144,33 @@ def snapshot(client=None, paper=True):
     }
 
 
+def equity_history(client=None, paper=True, days=30):
+    """Daily closing equity for the last `days`, as {timestamp: equity}.
+
+    The drawdown breaker needs a peak to compare against, and `daily_pnl` in
+    the database will not have one until the daily recorder exists. The broker
+    already keeps this. A failure here returns nothing rather than raising: a
+    breaker that cannot see must stay silent, and an unreadable history is not
+    a reason to stop a system that is otherwise fine.
+    """
+    from alpaca.trading.requests import GetPortfolioHistoryRequest
+
+    client = client or trading_client(paper)
+    try:
+        history = client.get_portfolio_history(
+            GetPortfolioHistoryRequest(period=f"{max(1, int(days))}D", timeframe="1D"))
+        stamps = list(getattr(history, "timestamp", None) or ())
+        equities = list(getattr(history, "equity", None) or ())
+    except Exception as error:                      # noqa: BLE001
+        log.warning(f"could not read the equity history ({error}); "
+                    "the drawdown breaker will have no opinion")
+        return {}
+    import pandas as pd
+
+    return {pd.Timestamp(int(stamp), unit="s", tz="UTC"): float(value)
+            for stamp, value in zip(stamps, equities) if value is not None}
+
+
 def print_snapshot(account):
     log.info("=" * 70)
     log.info(f"ALPACA {'PAPER' if account['paper'] else 'LIVE'} ACCOUNT | {account['status']}")

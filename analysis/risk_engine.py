@@ -22,8 +22,8 @@ if str(PROJECT_ROOT) not in sys.path:
 from analysis.entry_risk import analyze_symbol
 from brains.regime import analyze_regime
 from core.config import CONFIG
-from data.account import snapshot
-from risk import kill_switch
+from data.account import equity_history, snapshot
+from risk import breakers, kill_switch
 
 log = logging.getLogger("analysis.risk_engine")
 
@@ -105,7 +105,7 @@ def _market_multiplier(action, market_context, sector, regime_signal=None):
 
 
 def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits=None,
-                   market_context=None, regime_signal=None, open_orders=()):
+                   market_context=None, regime_signal=None, open_orders=(), breaker_trips=()):
     """Approve/reject a plan and return an allowed share quantity.
 
     ``account`` requires ``equity``; the day's loss is read from ``equity_change``
@@ -125,6 +125,13 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
     if engaged:
         return {"approved": False, "shares": 0, "reasons": [kill_switch.describe(engaged)],
                 "limits": risk_limits, "day": day}
+    # A tripped breaker is a refusal whatever the plan says. The `kill` tier has
+    # already thrown the switch above; these are the ones that clear by
+    # themselves, and they still stop this trade.
+    if breaker_trips:
+        return {"approved": False, "shares": 0, "limits": risk_limits, "day": day,
+                "reasons": [f"Circuit breaker [{trip.tier}] {trip.breaker}: {trip.reason}"
+                            for trip in breaker_trips]}
     if equity <= 0:
         return {"approved": False, "shares": 0, "reasons": ["Account equity must be positive."], "limits": risk_limits, "day": day}
     if plan["action"] not in {"LONG", "SHORT"} or plan["risk_plan"] is None:
@@ -219,10 +226,16 @@ def main():
         log.warning(kill_switch.describe(engaged))
         return
     regime_signal, market_context = analyze_regime()
+    # The `kill` tier throws the switch here, before a plan is even built; the
+    # rest come back as trips and refuse the trade below.
+    trips = breakers.evaluate(breakers.gather(
+        regime=market_context,
+        equity_history=None if arguments.demo else equity_history()))
+    breakers.enforce(trips)
     decision = evaluate_trade(
         analyze_symbol(symbol), symbol, account, positions=account.get("positions", ()),
         sector=sector, market_context=market_context, regime_signal=regime_signal,
-        open_orders=account.get("open_orders", ()),
+        open_orders=account.get("open_orders", ()), breaker_trips=trips,
     )
     log.info("=" * 70)
     log.info(f"RISK ENGINE | {symbol} | {label}")
@@ -242,6 +255,8 @@ def main():
     log.info(f"Allowed Shares    : {decision['shares']}")
     log.info(f"Market Adjustment : {decision.get('market_size_multiplier', 1.0):.0%}")
     log.info(f"Regime Brain      : {regime_signal.summary()}")
+    log.info(f"Breakers tripped  : {len(trips)}"
+             + ("" if trips else "  (only the inputs available here were checked)"))
     for reason in decision["reasons"]:
         log.info(f"Reason            : {reason}")
 

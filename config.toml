@@ -297,6 +297,49 @@ sideways = 0.75
 # can only ever reduce risk, never add it, which is why it needs no backtest.
 unknown_regime = 0.50
 
+[breakers]
+# Automatic stops. `tier` is the promise each one makes:
+#   condition — blocks entries while it is true, and clears itself when it is not
+#   session   — locks the rest of today; tomorrow is clean
+#   kill      — throws the kill switch, and only Saber's hand clears it
+# The rule behind the mapping: the longer the evidence window, the harder the
+# lock. A burst of API errors is seconds of evidence; a monthly drawdown is a
+# month of it, and probably means the strategy is wrong -- which the code
+# running that strategy must not be allowed to forgive by itself.
+
+[breakers.consecutive_losses]       # tier: session
+enabled = true
+count = 3                           # PROVISIONAL: guessed, not measured. Two labelled
+                                    # outcomes exist in the whole record, so no
+                                    # distribution could be read. Revisit in phase 7.
+
+[breakers.drawdown]                 # tier: kill
+enabled = true
+weekly_pct = 0.05                   # peak-to-now over the trailing 7 calendar days
+monthly_pct = 0.10                  # ... and 30 days
+min_sessions = 5                    # fewer equity points than this: no opinion, no trip
+
+[breakers.stale_data]               # tier: condition
+enabled = true
+max_age_minutes = 20                # during a session only; the market being shut is not staleness
+
+[breakers.api_errors]               # tier: condition
+enabled = true
+count = 5                           # this many failures ...
+window_minutes = 10                 # ... inside this window
+
+[breakers.extreme_volatility]       # tier: condition
+enabled = true
+# BOTH conditions, and the second one matters: over 9,028 sessions of VIX
+# (1990-2026) the 95th percentile alone fired on 7.40% of days, but VIX at
+# those moments ranged 14.6 to 82.7 -- half of them were calm markets that had
+# merely stopped being *very* calm. 28 is the median VIX among 95th-percentile
+# days, so it removes exactly those 336 impostors. Together: 3.68% of sessions,
+# in 1998, 2001-02, 2008, 2011, 2020, 2022 -- the years one would name by hand.
+# HIGH_VOLATILITY already cuts size to 25%; this is the level that stops entry.
+vix_percentile = 95
+vix_level = 28
+
 [kill_switch]
 # A FILE, not a flag in memory: it survives a restart, and `touch` on this path
 # from any terminal stops a system that is already running.
