@@ -60,28 +60,46 @@ def plain_text(html):
 def parse_fomc(html, today=None, validate=True):
     """Meeting dates from the Fed's calendar page: the DECISION day.
 
-    A meeting runs two days and the statement lands on the second, so
-    "January 27-28" is a 28 January event. Taking the first day would black out
-    the wrong session and leave the loud one open.
+    Three things about that page, all learned from its actual text rather than
+    guessed at:
+
+    * A meeting runs two days and the statement lands on the second, so
+      "January 27-28" is a 28 January event. Taking the first day would black
+      out the wrong session and leave the loud one open.
+    * Beside every past meeting sits "Minutes: PDF | HTML (Released February
+      18, 2026)". Those parentheses are stripped first -- read as meetings they
+      nearly doubled the count, and a minutes release is not a Fed day.
+    * A meeting can straddle a month ("April 30-May 1"), so the range may carry
+      its own second month.
+
+    Only two-day ranges are read. An unscheduled one-day meeting is missed, and
+    that is the right way round: those are announced days ahead, not scheduled
+    a year out, and inventing a pattern loose enough to catch them is what let
+    the minutes dates in.
     """
     today = today or date.today()
-    found = set()
     text = plain_text(html)
-    for year_block in re.finditer(r"(20\d\d)\s*FOMC\s*Meetings(.*?)(?=(20\d\d)\s*FOMC\s*Meetings|$)",
-                                  text, re.IGNORECASE | re.DOTALL):
+    # "(Released February 18, 2026)" and anything else parenthesised.
+    text = re.sub(r"\([^)]*\)", " ", text)
+    found = set()
+    for year_block in re.finditer(
+            r"(20\d\d)\s*FOMC\s*Meetings(.*?)(?=20\d\d\s*FOMC\s*Meetings|$)",
+            text, re.IGNORECASE | re.DOTALL):
         year = int(year_block.group(1))
         for match in re.finditer(
-                r"([A-Z][a-z]+)(?:\s*[-/]\s*[A-Z][a-z]+)?\s*(\d{1,2})\s*[-–]\s*(\d{1,2})|"
-                r"([A-Z][a-z]+)\s+(\d{1,2})\b", year_block.group(2)):
-            if match.group(1):
-                month, last = MONTHS.get(match.group(1).lower()), int(match.group(3))
-            else:
-                month, last = MONTHS.get(match.group(4).lower()), int(match.group(5))
-            if month and 1 <= last <= 31:
-                try:
-                    found.add(date(year, month, last))
-                except ValueError:
-                    continue
+                r"\b([A-Z][a-z]{2,8})\s+(\d{1,2})\s*[-\u2013]\s*(?:([A-Z][a-z]{2,8})\s+)?(\d{1,2})\b",
+                year_block.group(2)):
+            first_month = MONTHS.get(match.group(1).lower())
+            last_month = MONTHS.get((match.group(3) or match.group(1)).lower())
+            if not first_month or not last_month:
+                continue
+            day = int(match.group(4))
+            # A meeting that straddles December lands in the next year.
+            meeting_year = year + 1 if last_month < first_month else year
+            try:
+                found.add(date(meeting_year, last_month, day))
+            except ValueError:
+                continue
     return _validated(sorted(found), FOMC_PER_YEAR, "FOMC", today, validate)
 
 

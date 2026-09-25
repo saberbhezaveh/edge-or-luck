@@ -6,6 +6,7 @@ that switches itself off quietly as time passes is the worst kind, because you
 find out on the day you needed it.
 """
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -320,3 +321,40 @@ def test_a_refilled_calendar_is_never_incomplete(tmp_path):
            "July 13, 2027 August 11, 2027 September 14, 2027")
     refill(path, today=TODAY, fetch=lambda url: fomc if "federalreserve" in url else cpi)
     assert calendar_state(TODAY, path)["state"] == KNOWN
+
+
+# --- the real page, saved from a live --diagnose -----------------------------
+
+REAL_PAGE = (Path(__file__).resolve().parent / "fixtures" / "fomc_page.txt").read_text()
+
+
+def test_the_real_fed_page_yields_exactly_its_meetings():
+    """Text captured from a live --diagnose run, which is why this test can
+    exist at all: the parser could not be run where it was written."""
+    dates = parse_fomc(REAL_PAGE, today=date(2026, 1, 1), validate=False)
+    assert dates == [date(2026, 1, 28), date(2026, 3, 18), date(2026, 4, 29),
+                     date(2026, 6, 17), date(2026, 7, 29), date(2026, 9, 16),
+                     date(2026, 10, 28), date(2026, 12, 9)]
+    assert all(day.weekday() == 2 for day in dates), "an FOMC decision lands on a Wednesday"
+
+
+def test_minutes_release_dates_are_not_meetings():
+    """"Minutes: PDF | HTML (Released February 18, 2026)" sits beside every
+    past meeting and nearly doubled the count when it was read as one."""
+    dates = parse_fomc(REAL_PAGE, today=date(1970, 1, 1), validate=False)
+    for released in (date(2026, 2, 18), date(2026, 4, 8), date(2026, 5, 20),
+                     date(2026, 7, 8), date(2026, 8, 19)):
+        assert released not in dates
+
+
+def test_a_meeting_that_straddles_a_month_keeps_the_second_month():
+    dates = parse_fomc("2024 FOMC Meetings April 30-May 1 June 11-12 July 30-31 "
+                       "September 17-18 November 6-7 December 17-18 January 30-31 "
+                       "March 19-20", today=date(1970, 1, 1), validate=False)
+    assert date(2024, 5, 1) in dates and date(2024, 4, 30) not in dates
+
+
+def test_a_meeting_that_straddles_december_lands_in_the_next_year():
+    dates = parse_fomc("2025 FOMC Meetings December 30-January 2",
+                       today=date(1970, 1, 1), validate=False)
+    assert dates == [date(2026, 1, 2)]
