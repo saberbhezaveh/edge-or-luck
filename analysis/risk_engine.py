@@ -44,6 +44,37 @@ def _position_value(position):
     return abs(float(position.get("market_value", 0.0)))
 
 
+def daily_pnl_view(account):
+    """How much the day has cost so far, and what a daily limit is a share of.
+
+    Two readings of the same day, and the rule uses the WORSE of them:
+
+    * ``realized``  -- only what has been closed. This is what the rule used to
+      see, and on a real account it is blind: three losing positions still open
+      read as a flat day, so the fourth trade is waved through.
+    * ``total``     -- equity now against equity at the previous close, so open
+      losses count. But open *profit* counts too, and profit that has not been
+      taken must never unlock more trading: it can evaporate in a minute.
+
+    Taking the worse of the two makes open losses bite without letting open
+    gains buy anything. The rule can therefore only reject more often than
+    before, never less -- which is why it needs no backtest to be safe.
+
+    The base is equity at the START of the day. A limit measured against equity
+    that is itself falling is a limit nobody can state in advance.
+    """
+    equity = float(account["equity"])
+    start_equity = float(account.get("last_equity") or 0.0) or equity
+    if "equity_change" in account or "realized_pnl" in account:
+        total = float(account.get("equity_change", equity - start_equity))
+        realized = float(account.get("realized_pnl", total))
+    else:                       # an account that only knows what it closed
+        realized = float(account.get("daily_realized_pnl", 0.0))
+        total = realized
+    return {"start_equity": start_equity, "total": total, "realized": realized,
+            "open": round(total - realized, 2), "worst": min(total, realized)}
+
+
 def _market_multiplier(action, market_context, sector, regime_signal=None):
     """Return a conservative position-size multiplier from market context.
 
@@ -76,34 +107,41 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
                    market_context=None, regime_signal=None, open_orders=()):
     """Approve/reject a plan and return an allowed share quantity.
 
-    ``account`` requires ``equity`` and ``daily_realized_pnl``. Positions use
+    ``account`` requires ``equity``; the day's loss is read from ``equity_change``
+    and ``realized_pnl`` when present, and from ``daily_realized_pnl`` when an
+    account only knows what it closed. Positions use
     ``symbol``, ``market_value`` and optionally ``sector``. All limits can be
     overridden by passing a partial ``limits`` dictionary.
     """
     risk_limits = {**DEFAULT_RISK_LIMITS, **(limits or {})}
     equity = float(account["equity"])
-    daily_pnl = float(account.get("daily_realized_pnl", 0.0))
+    day = daily_pnl_view(account)
     reasons = []
 
     if equity <= 0:
-        return {"approved": False, "shares": 0, "reasons": ["Account equity must be positive."], "limits": risk_limits}
+        return {"approved": False, "shares": 0, "reasons": ["Account equity must be positive."], "limits": risk_limits, "day": day}
     if plan["action"] not in {"LONG", "SHORT"} or plan["risk_plan"] is None:
-        return {"approved": False, "shares": 0, "reasons": ["No qualified LONG or SHORT trade plan."], "limits": risk_limits}
-    if daily_pnl <= -(equity * risk_limits["max_daily_loss_pct"]):
-        return {"approved": False, "shares": 0, "reasons": ["Maximum daily loss has been reached."], "limits": risk_limits}
+        return {"approved": False, "shares": 0, "reasons": ["No qualified LONG or SHORT trade plan."], "limits": risk_limits, "day": day}
+    loss_limit = day["start_equity"] * risk_limits["max_daily_loss_pct"]
+    if day["worst"] <= -loss_limit:
+        closed_or_open = ("closed" if day["realized"] <= day["total"] else "open and closed together")
+        return {"approved": False, "shares": 0,
+                "reasons": [f"Maximum daily loss has been reached: ${-day['worst']:,.2f} lost "
+                            f"({closed_or_open}) against a ${loss_limit:,.2f} limit."],
+                "limits": risk_limits, "day": day}
     if account.get("trading_blocked") or account.get("account_blocked"):
-        return {"approved": False, "shares": 0, "reasons": ["Trading is blocked on this account."], "limits": risk_limits}
+        return {"approved": False, "shares": 0, "reasons": ["Trading is blocked on this account."], "limits": risk_limits, "day": day}
     if any(position.get("symbol", "").upper() == symbol.upper() for position in positions):
-        return {"approved": False, "shares": 0, "reasons": [f"An open position already exists in {symbol.upper()}."], "limits": risk_limits}
+        return {"approved": False, "shares": 0, "reasons": [f"An open position already exists in {symbol.upper()}."], "limits": risk_limits, "day": day}
     # An unfilled order is a position waiting to happen; two of them is a double position.
     if any(order.get("symbol", "").upper() == symbol.upper() for order in open_orders):
-        return {"approved": False, "shares": 0, "reasons": [f"An order is already open in {symbol.upper()}."], "limits": risk_limits}
+        return {"approved": False, "shares": 0, "reasons": [f"An order is already open in {symbol.upper()}."], "limits": risk_limits, "day": day}
 
     risk_plan = plan["risk_plan"]
     entry = float(risk_plan["entry"])
     risk_per_share = float(risk_plan["risk_per_share"])
     if entry <= 0 or risk_per_share <= 0:
-        return {"approved": False, "shares": 0, "reasons": ["Entry and risk per share must be positive."], "limits": risk_limits}
+        return {"approved": False, "shares": 0, "reasons": ["Entry and risk per share must be positive."], "limits": risk_limits, "day": day}
 
     total_exposure = sum(_position_value(position) for position in positions)
     sector_exposure = sum(
@@ -132,6 +170,7 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
         "portfolio_exposure_before": round(total_exposure, 2),
         "sector_exposure_before": round(sector_exposure, 2),
         "market_size_multiplier": market_multiplier,
+        "day": day,
         "reasons": reasons or ["Approved within all configured risk limits.", market_reason],
         "limits": risk_limits,
     }
@@ -140,7 +179,8 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
 def demo_account():
     """The pretend account, kept only for `--demo` and for offline demonstration."""
     demo = CONFIG["risk"]["demo"]
-    return ({"equity": demo["equity"], "daily_realized_pnl": 0, "positions": [], "open_orders": []},
+    return ({"equity": demo["equity"], "last_equity": demo["equity"],
+             "daily_realized_pnl": 0, "positions": [], "open_orders": []},
             demo["sector"], f"DEMO ${demo['equity']:,.0f}")
 
 
@@ -176,7 +216,12 @@ def main():
                  + (f" ({', '.join(p['symbol'] for p in account['positions'])})"
                     if account["positions"] else ""))
         log.info(f"Open orders       : {len(account['open_orders'])}")
-        log.info(f"Equity change     : ${account['equity_change']:+,.2f} since the previous close")
+    day = decision["day"]
+    limit_pct = decision["limits"]["max_daily_loss_pct"]
+    log.info(f"Day so far        : ${day['total']:+,.2f} since the previous close "
+             f"(closed ${day['realized']:+,.2f}, still open ${day['open']:+,.2f})")
+    log.info(f"Daily loss limit  : ${day['start_equity'] * limit_pct:,.2f} "
+             f"({limit_pct:.1%} of ${day['start_equity']:,.2f} at the open)")
     log.info(f"Approved          : {decision['approved']}")
     log.info(f"Allowed Shares    : {decision['shares']}")
     log.info(f"Market Adjustment : {decision.get('market_size_multiplier', 1.0):.0%}")

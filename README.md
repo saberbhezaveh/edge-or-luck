@@ -371,9 +371,33 @@ A short position's market value is negative at the broker; its **exposure is
 not**, so it is read as an absolute value. Positions come back with
 `sector: UNKNOWN` until there is a real sector map (later in phase 6).
 
-`equity_change` (equity against the previous close) is fetched but not yet used:
-it includes open profit and loss, and arming the daily-loss rule with it is the
-next task.
+## The day's loss counts what is still open
+
+The daily-loss limit used to see closed trades only. On the pretend account that
+was invisible; against a real book it is a hole you could drive a truck through
+— three positions open and bleeding read as a *flat day*, so the fourth trade
+was waved through. Worse, once the real account was wired in, nothing supplied
+`daily_realized_pnl` at all, so the rule could not fire even on closed losses.
+
+The day is now read in two ways, and the rule uses the **worse** of them:
+
+| reading | what it is | why it alone is wrong |
+|---|---|---|
+| `realized_pnl` | only what was closed today | blind to open losses |
+| `equity_change` | equity now vs. the previous close | open **profit** would unlock more trading |
+
+Taking the worse of the two makes open losses bite without letting unrealized
+gains buy anything — profit that has not been taken can evaporate in a minute.
+This can therefore only reject more often than before, never less, which is why
+it needed no backtest to be safe; `test_daily_loss.py` pins that property.
+
+The split comes from each position's `unrealized_intraday_pl` — P&L since the
+**previous close**, not since entry. For a position held overnight the two are
+different numbers, and only the first one belongs in today's loss.
+
+The limit is a share of equity at the **open** (`last_equity`), not equity now.
+A limit measured against equity that is itself falling is one nobody can state
+in advance: at 2% it would actually trigger at 1.96% of the opening balance.
 
 ## The fear gauge
 

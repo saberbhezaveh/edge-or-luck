@@ -78,6 +78,9 @@ def position_row(position):
         "market_value": abs(_number(getattr(position, "market_value", None))),
         "cost_basis": _number(getattr(position, "cost_basis", None)),
         "unrealized_pl": _number(getattr(position, "unrealized_pl", None)),
+        # P&L since the PREVIOUS CLOSE, not since entry. For a position held
+        # overnight the two differ, and only this one belongs in a daily loss.
+        "unrealized_intraday_pl": _number(getattr(position, "unrealized_intraday_pl", None)),
         "sector": "UNKNOWN",        # a real map is phase 6's "a real map of sectors"
     }
 
@@ -110,6 +113,11 @@ def snapshot(client=None, paper=True):
     last_equity = _number(getattr(account, "last_equity", None))
     open_orders = [order_row(order) for order in orders
                    if _text(getattr(order, "status", None)) in OPEN_ORDER_STATES]
+    rows = [position_row(position) for position in positions]
+    # The day splits in two: what the open book has moved since the previous
+    # close, and what everything else did -- which is what was closed today.
+    open_pnl = round(sum(row["unrealized_intraday_pl"] for row in rows), 2)
+    equity_change = round(equity - last_equity, 2)
     return {
         "as_of": utc(now()),
         "paper": bool(paper),
@@ -117,9 +125,12 @@ def snapshot(client=None, paper=True):
         "currency": getattr(account, "currency", None),
         "equity": equity,
         "last_equity": last_equity,
-        # Equity now against equity at the previous close. It includes open
-        # profit and loss, so the daily-loss rule that uses it is the NEXT task.
-        "equity_change": round(equity - last_equity, 2),
+        # Equity now against equity at the previous close: the whole day,
+        # realized and open together. Deposits or withdrawals would corrupt
+        # this decomposition; a paper account has neither.
+        "equity_change": equity_change,
+        "open_pnl": open_pnl,
+        "realized_pnl": round(equity_change - open_pnl, 2),
         "cash": _number(getattr(account, "cash", None)),
         "buying_power": _number(getattr(account, "buying_power", None)),
         "daytrading_buying_power": _number(getattr(account, "daytrading_buying_power", None)),
@@ -128,7 +139,7 @@ def snapshot(client=None, paper=True):
         "trading_blocked": bool(getattr(account, "trading_blocked", False)),
         "account_blocked": bool(getattr(account, "account_blocked", False)),
         "shorting_enabled": bool(getattr(account, "shorting_enabled", False)),
-        "positions": [position_row(position) for position in positions],
+        "positions": rows,
         "open_orders": open_orders,
     }
 
@@ -139,6 +150,8 @@ def print_snapshot(account):
     log.info("=" * 70)
     log.info(f"Equity             : ${account['equity']:,.2f} "
              f"({account['equity_change']:+,.2f} since the previous close)")
+    log.info(f"  of which realized: ${account['realized_pnl']:+,.2f}   "
+             f"still open: ${account['open_pnl']:+,.2f}")
     log.info(f"Cash               : ${account['cash']:,.2f}")
     log.info(f"Buying power       : ${account['buying_power']:,.2f}")
     log.info(f"Day trades used    : {account['daytrade_count']}"
@@ -150,7 +163,8 @@ def print_snapshot(account):
         log.info(f"  {position['symbol']:6} {position['side']:6} {position['quantity']:>10,.2f} "
                  f"@ ${position['average_entry_price']:,.2f}  "
                  f"value ${position['market_value']:,.2f}  "
-                 f"open P&L ${position['unrealized_pl']:+,.2f}")
+                 f"open P&L ${position['unrealized_pl']:+,.2f} "
+                 f"(today ${position['unrealized_intraday_pl']:+,.2f})")
     log.info(f"Open orders        : {len(account['open_orders'])}")
     for order in account["open_orders"]:
         log.info(f"  {order['symbol']:6} {order['side']:6} {order['quantity']:>10,.2f} "

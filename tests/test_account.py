@@ -26,10 +26,12 @@ def alpaca_account(**changes):
     return SimpleNamespace(**fields)
 
 
-def alpaca_position(symbol="AAPL", side="long", quantity="10", market_value="3400.0"):
+def alpaca_position(symbol="AAPL", side="long", quantity="10", market_value="3400.0",
+                    intraday_pl="20.0"):
     return SimpleNamespace(symbol=symbol, side=Enum(side), qty=quantity,
                            avg_entry_price="338.00", market_value=market_value,
-                           cost_basis="3380.0", unrealized_pl="20.0")
+                           cost_basis="3380.0", unrealized_pl="20.0",
+                           unrealized_intraday_pl=intraday_pl)
 
 
 def alpaca_order(symbol="AAPL", status="new", side="buy"):
@@ -162,3 +164,28 @@ def test_the_pretend_account_is_still_there_for_demonstrations():
     assert account["equity"] == CONFIG["risk"]["demo"]["equity"]
     assert account["positions"] == [] and account["open_orders"] == []
     assert sector == CONFIG["risk"]["demo"]["sector"] and "DEMO" in label
+
+
+def test_the_day_splits_into_closed_and_still_open():
+    """equity_change is the whole day; what the open book did is measurable."""
+    client = Client(account=alpaca_account(equity="99000.00", last_equity="100000.00"),
+                    positions=[alpaca_position(intraday_pl="-700.0"),
+                               alpaca_position(symbol="MSFT", intraday_pl="-100.0")])
+    state = snapshot(client=client)
+    assert state["equity_change"] == -1000.0
+    assert state["open_pnl"] == -800.0
+    assert state["realized_pnl"] == -200.0      # the rest was closed today
+
+
+def test_open_pnl_is_todays_move_not_pnl_since_entry():
+    """A position held overnight has two different P&Ls; only one is today's."""
+    client = Client(positions=[alpaca_position(intraday_pl="5.0")])
+    position = snapshot(client=client)["positions"][0]
+    assert position["unrealized_pl"] == 20.0        # since entry
+    assert position["unrealized_intraday_pl"] == 5.0  # since the previous close
+
+
+def test_a_flat_book_makes_the_whole_day_realized():
+    state = snapshot(client=Client(account=alpaca_account(equity="99500.00",
+                                                          last_equity="100000.00")))
+    assert state["open_pnl"] == 0.0 and state["realized_pnl"] == -500.0
