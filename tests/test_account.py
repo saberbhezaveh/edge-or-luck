@@ -81,8 +81,15 @@ def test_a_short_positions_exposure_is_still_capital_at_risk():
     assert row["market_value"] == 3400.0 and row["quantity"] == -10.0 and row["side"] == "short"
 
 
-def test_a_position_starts_without_a_sector_until_there_is_a_real_map():
-    assert position_row(alpaca_position())["sector"] == "UNKNOWN"
+def test_a_position_carries_its_real_sector():
+    assert position_row(alpaca_position())["sector"] == "Technology"      # AAPL
+    assert position_row(alpaca_position(symbol="XOM"))["sector"] == "Energy"
+
+
+def test_an_unmapped_holding_has_no_sector_rather_than_a_shared_one():
+    """None, not "UNKNOWN": an absent sector must not look like a sector that
+    several unrelated names happen to share."""
+    assert position_row(alpaca_position(symbol="ZZZZ"))["sector"] is None
 
 
 def test_only_orders_that_are_still_open_are_counted():

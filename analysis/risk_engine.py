@@ -28,6 +28,7 @@ from core.timestamps import minutes_between, moment, now
 from data.account import equity_history, snapshot
 from data.multi_timeframe import MultiTimeframeDataEngine
 from data.quotes import liquidity_reading
+from data.sector_map import sector_of
 from db.database import open_database
 from db.reports import trading_history
 from risk import breakers, kill_switch
@@ -47,6 +48,7 @@ DEFAULT_RISK_LIMITS = {
         "max_correlated_risk_pct",
     )
 }
+_FROM_THE_MAP = object()
 LIQUIDITY = CONFIG["risk"]["liquidity"]
 OVERTRADING = CONFIG["risk"]["overtrading"]
 UNMEASURED = CONFIG["risk"]["unmeasured_correlation"]
@@ -320,7 +322,7 @@ def _tighter(chosen, other):
     return chosen if other is None or chosen[0] <= other[0] else other
 
 
-def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits=None,
+def evaluate_trade(plan, symbol, account, positions=(), sector=_FROM_THE_MAP, limits=None,
                    market_context=None, regime_signal=None, open_orders=(), breaker_trips=(),
                    correlations=None, trade_history=None, at=None,
                    session_state=None, day_type=None, liquidity=None):
@@ -333,6 +335,7 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
     overridden by passing a partial ``limits`` dictionary.
     """
     risk_limits = {**DEFAULT_RISK_LIMITS, **(limits or {})}
+    sector = sector_of(symbol) if sector is _FROM_THE_MAP else sector
     equity = float(account["equity"])
     day = daily_pnl_view(account)
     reasons = []                # why a trade was refused, or that it was allowed
@@ -383,6 +386,11 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
     risk_plan = plan["risk_plan"]
     entry = float(risk_plan["entry"])
     risk_per_share = float(risk_plan["risk_per_share"])
+    if not sector:
+        return {"approved": False, "shares": 0, "limits": risk_limits, "day": day,
+                "reasons": [f"{symbol.upper()} is not in data/sectors.csv, so its sector cap "
+                            f"cannot be applied. An unmapped symbol means the file is out of "
+                            f"date, not that the trade is safe."]}
     thin = liquidity_refusal(symbol, liquidity, risk_per_share)
     if thin:
         return {"approved": False, "shares": 0, "reasons": [f"Liquidity: {thin}"],
@@ -393,9 +401,12 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
         return {"approved": False, "shares": 0, "reasons": ["Entry and risk per share must be positive."], "limits": risk_limits, "day": day}
 
     total_exposure = sum(_position_value(position) for position in positions)
+    # A held position whose sector is unknown counts against whichever sector
+    # is being tested. It cannot be refused -- it is already owned -- so the
+    # only safe reading is the one that constrains the most.
     sector_exposure = sum(
         _position_value(position) for position in positions
-        if position.get("sector", "UNKNOWN") == sector
+        if (position.get("sector") or sector_of(position.get("symbol", ""))) in (sector, None)
     )
     max_risk_dollars = equity * risk_limits["risk_per_trade_pct"]
     shares_by_risk = math.floor(max_risk_dollars / risk_per_share)
@@ -459,16 +470,17 @@ def main():
                         help="use the pretend account in [risk.demo] instead of the real one")
     arguments = parser.parse_args()
 
+    symbol = CONFIG["general"]["default_symbol"]
     if arguments.demo:
-        account, sector, label = demo_account()
+        account, _, label = demo_account()
     else:
         # No fallback on purpose: sizing against an imaginary balance is worse
         # than stopping, so a broker that cannot be reached raises here.
         account = snapshot()
-        sector = CONFIG["risk"]["demo"]["sector"]
         label = f"PAPER ${account['equity']:,.2f}"
-
-    symbol = CONFIG["general"]["default_symbol"]
+    # Both paths read the same file. [risk.demo].sector used to decide this,
+    # which is how every position ended up labelled "Technology".
+    sector = sector_of(symbol)
     # Read-only: what the record says about how much has already been traded.
     connection = open_database()
     try:
@@ -538,6 +550,7 @@ def main():
     else:
         log.info(f"Moves with        : {', '.join(concentration.get('group') or []) or 'nothing held'}"
                  + f"  (cap {concentration['cap_pct']:.0%} of equity in correlated risk)")
+    log.info(f"Sector            : {sector_of(symbol) or 'NOT IN THE MAP'}")
     log.info(f"Liquidity         : "
              + (f"{millions(liquidity['dollar_volume'], 0)}/day at ${liquidity['price']:,.2f}"
                 if liquidity.get("dollar_volume") else "volume unknown")

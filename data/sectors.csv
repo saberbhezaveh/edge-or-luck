@@ -1,0 +1,47 @@
+# The sector each symbol belongs to, as a checked-in fact rather than a guess.
+#
+# `sector` uses exactly the names in [sectors.etfs] so that this map and the
+# sector-rotation report speak one language; a second spelling of "Technology"
+# would split a risk bucket in half without anyone noticing.
+#
+# BROAD_MARKET is not a GICS sector. SPY is about a third technology, and
+# labelling it "Technology" would corrupt the sector cap in both directions --
+# it would count a diversified index against a single sector's limit, and it
+# would let two broad indices sit outside each other's. A broad index is its
+# own kind of exposure.
+#
+# GICS reclassifies from time to time (Communication Services was created in
+# 2018; payment processors moved to Financials in 2023), which is why every row
+# carries the date it was last checked rather than pretending to be timeless.
+symbol,sector,kind,source,as_of
+SPY,BROAD_MARKET,broad_etf,prospectus,2026-09-25
+QQQ,BROAD_MARKET,broad_etf,prospectus,2026-09-25
+IWM,BROAD_MARKET,broad_etf,prospectus,2026-09-25
+DIA,BROAD_MARKET,broad_etf,prospectus,2026-09-25
+XLK,Technology,sector_etf,prospectus,2026-09-25
+XLF,Financials,sector_etf,prospectus,2026-09-25
+XLE,Energy,sector_etf,prospectus,2026-09-25
+XLV,Health Care,sector_etf,prospectus,2026-09-25
+XLY,Consumer Discretionary,sector_etf,prospectus,2026-09-25
+XLP,Consumer Staples,sector_etf,prospectus,2026-09-25
+XLI,Industrials,sector_etf,prospectus,2026-09-25
+XLB,Materials,sector_etf,prospectus,2026-09-25
+XLU,Utilities,sector_etf,prospectus,2026-09-25
+XLRE,Real Estate,sector_etf,prospectus,2026-09-25
+XLC,Communication Services,sector_etf,prospectus,2026-09-25
+AAPL,Technology,stock,gics,2026-09-25
+MSFT,Technology,stock,gics,2026-09-25
+NVDA,Technology,stock,gics,2026-09-25
+AMZN,Consumer Discretionary,stock,gics,2026-09-25
+GOOGL,Communication Services,stock,gics,2026-09-25
+META,Communication Services,stock,gics,2026-09-25
+TSLA,Consumer Discretionary,stock,gics,2026-09-25
+JPM,Financials,stock,gics,2026-09-25
+XOM,Energy,stock,gics,2026-09-25
+UNH,Health Care,stock,gics,2026-09-25
+JNJ,Health Care,stock,gics,2026-09-25
+PG,Consumer Staples,stock,gics,2026-09-25
+HD,Consumer Discretionary,stock,gics,2026-09-25
+COST,Consumer Staples,stock,gics,2026-09-25
+CAT,Industrials,stock,gics,2026-09-25
+BA,Industrials,stock,gics,2026-09-25

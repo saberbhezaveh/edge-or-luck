@@ -33,6 +33,31 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip)
 
 
+# Placeholder tickers the tests trade. An unmapped symbol is refused outright
+# (data/sector_map.py), which is right for a live trade and merely noise here,
+# so the test universe declares its own names instead of forty call sites
+# passing a sector by hand. "ZZZZ" is deliberately left out: it is what
+# test_sector_map.py uses to prove the refusal still fires.
+TEST_SYMBOLS = {
+    "TEST": "Technology", "OTHER": "Energy", "SOMETHINGELSE": "Utilities",
+    "MIDDLE": "Technology", "FAR": "Technology", "AMD": "Technology",
+}
+
+
+@pytest.fixture(autouse=True)
+def test_universe_has_sectors():
+    from data import sector_map
+
+    rows = sector_map.load()
+    added = {symbol: {"symbol": symbol, "sector": sector, "kind": "stock",
+                      "source": "test fixture", "as_of": "2026-09-25"}
+             for symbol, sector in TEST_SYMBOLS.items() if symbol not in rows}
+    rows.update(added)
+    yield
+    for symbol in added:
+        rows.pop(symbol, None)
+
+
 @pytest.fixture(autouse=True)
 def isolated_kill_switch(tmp_path, monkeypatch):
     """Point the kill switch at a temp file.

@@ -85,6 +85,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan against the **real paper account** (`--demo` for the pretend one); reads the trading record for the overtrading limits |
 | `python data/account.py` | Equity, cash, buying power, open positions and open orders |
+| `python data/sector_map.py [SYMBOLS]` | Which sector each symbol is filed under, and which universe symbols are missing |
 | `python data/quotes.py [SYMBOLS]` | Live bid/ask, the spread in bps, and how much the name turns over on a normal day |
 | `python data/account.py --history 30` | The daily equity history the drawdown breaker reads |
 | `python risk/session_rules.py [--at ISO]` | Where the session stands: phase, minutes to the close, whether entries are allowed |
@@ -185,6 +186,8 @@ that combines them.
 trading-ai/
 ├── data/
 │   ├── quotes.py              what it would cost to trade now, and how thin the name is
+│   ├── sector_map.py          which sector a symbol belongs to
+│   ├── sectors.csv            the map itself, checked in
 │   ├── bar_cache.py           local Parquet cache of downloaded bars
 │   ├── history.py             long-history download + coverage report
 │   ├── market_calendar.py     trading days, holidays, early closes
@@ -412,6 +415,43 @@ different numbers, and only the first one belongs in today's loss.
 The limit is a share of equity at the **open** (`last_equity`), not equity now.
 A limit measured against equity that is itself falling is one nobody can state
 in advance: at 2% it would actually trigger at 1.96% of the opening balance.
+
+## The sector of a symbol
+
+Every position used to come back labelled `"Technology"`, because that was the
+demo account's one setting. So the 25% sector cap either never bound or put
+every holding in one bucket — and the second is worse, because it looks like
+it is working.
+
+`data/sectors.csv` is a checked-in fact, not a lookup. Alpaca publishes no
+sector. SEC publishes SIC codes, which are an older and different taxonomy
+from the GICS scheme our sector ETFs track, and silently mixing the two would
+file a stock in a bucket its own sector ETF is not in. A file we maintain is
+the honest version of a fact we cannot fetch — and it must be replaced by
+something automatic before phase 16 widens the universe to hundreds of names.
+
+Three decisions inside it:
+
+**The names are exactly `[sectors.etfs]`'s names.** A second spelling of
+"Technology" would split a risk bucket in half without anyone noticing, so the
+loader refuses any sector it does not recognise.
+
+**A broad index is not a sector.** SPY is about a third technology; filing it
+under Technology would count a diversified index against one sector's cap and
+let two broad indices sit outside each other's. `BROAD_MARKET` is its own kind
+of exposure.
+
+**An unmapped symbol has no sector, and no sector means no trade.** That is
+not caution about the market — it is caution about ourselves: an unmapped
+symbol means the file is out of date, which is an operational mistake and
+should be loud. A test asserts the whole configured universe is mapped, so the
+refusal can only fire on something genuinely new. A *held* position with no
+sector is different: it cannot be refused, it is already owned, so it counts
+against whichever sector is being tested — the reading that constrains most.
+
+Every row carries the date it was checked, because GICS reclassifies:
+Communication Services was created in 2018, and payment processors moved to
+Financials in 2023.
 
 ## Liquidity — correct, tested, and inert until phase 16
 

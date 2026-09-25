@@ -28,6 +28,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from core.timestamps import now, utc  # noqa: E402
+from data.sector_map import sector_of  # noqa: E402
 
 log = logging.getLogger("data.account")
 
@@ -87,7 +88,9 @@ def position_row(position):
         # P&L since the PREVIOUS CLOSE, not since entry. For a position held
         # overnight the two differ, and only this one belongs in a daily loss.
         "unrealized_intraday_pl": _number(getattr(position, "unrealized_intraday_pl", None)),
-        "sector": "UNKNOWN",        # a real map is phase 6's "a real map of sectors"
+        # From data/sectors.csv. None, not "UNKNOWN": an absent sector must not
+        # look like a sector that several unrelated names share.
+        "sector": sector_of(position.symbol),
     }
 
 
