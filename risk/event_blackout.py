@@ -240,11 +240,12 @@ def main():
         log.info(f"Added {kind} on {when}, calendar valid until {arguments.valid_until}")
         return
     if arguments.diagnose:
-        from risk.event_sources import CPI_URL, FOMC_URL, diagnose
+        from risk.event_sources import CPI_URL, FOMC_URL, diagnose, parse_cpi, parse_fomc
 
         fomc = arguments.diagnose == "fomc"
         diagnose(FOMC_URL if fomc else CPI_URL,
-                 around="FOMC Meetings" if fomc else "Release Date")
+                 around="FOMC Meetings" if fomc else "Release Date",
+                 parser=parse_fomc if fomc else parse_cpi)
         return
     if arguments.fetch:
         from risk.event_sources import refill

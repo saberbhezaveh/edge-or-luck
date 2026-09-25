@@ -57,7 +57,7 @@ def plain_text(html):
     return re.sub(r"\s+", " ", text)
 
 
-def parse_fomc(html, today=None):
+def parse_fomc(html, today=None, validate=True):
     """Meeting dates from the Fed's calendar page: the DECISION day.
 
     A meeting runs two days and the statement lands on the second, so
@@ -82,10 +82,10 @@ def parse_fomc(html, today=None):
                     found.add(date(year, month, last))
                 except ValueError:
                     continue
-    return _validated(sorted(found), FOMC_PER_YEAR, "FOMC", today)
+    return _validated(sorted(found), FOMC_PER_YEAR, "FOMC", today, validate)
 
 
-def parse_cpi(html, today=None):
+def parse_cpi(html, today=None, validate=True):
     """CPI release dates from the BLS schedule page."""
     today = today or date.today()
     found = set()
@@ -96,12 +96,19 @@ def parse_cpi(html, today=None):
                 found.add(date(int(match.group(3)), month, int(match.group(2))))
             except ValueError:
                 continue
-    return _validated(sorted(found), CPI_PER_YEAR, "CPI", today)
+    return _validated(sorted(found), CPI_PER_YEAR, "CPI", today, validate)
 
 
-def _validated(dates, per_year, kind, today):
-    """Refuse anything that does not look like the schedule it claims to be."""
+def _validated(dates, per_year, kind, today, validate=True):
+    """Refuse anything that does not look like the schedule it claims to be.
+
+    `validate=False` returns the raw candidates instead, which is what
+    --diagnose needs: the whole point there is to see what a *failing* parse
+    picked up, and a validator that swallows them hides the evidence.
+    """
     ahead = [day for day in dates if day >= today]
+    if not validate:
+        return ahead
     if not ahead:
         raise CalendarSourceError(
             f"{kind}: the page parsed to {len(dates)} dates and none of them are in the future. "
@@ -148,16 +155,24 @@ def refill(path, today=None, fetch=_fetch, valid_for_days=None):
     return collected
 
 
-def diagnose(url, fetch=_fetch, around="FOMC Meetings", width=900):
-    """Print what the parser actually sees, so a failure can be fixed once.
+def diagnose(url, fetch=_fetch, around="FOMC Meetings", width=1200, parser=None):
+    """Print what the parser sees AND what it picked out of it.
 
     A parser that cannot be run where it was written is fixed by looking at the
-    page, not by guessing at it twice.
+    page, not by guessing at it twice. Both halves matter: the text says what
+    the page is, and the candidates say where the pattern went wrong.
     """
     text = plain_text(fetch(url))
     spot = text.find(around)
     if spot < 0:
         log.warning(f"{around!r} does not appear on {url}; showing the first {width} characters")
         spot = 0
-    log.info(text[max(0, spot - 100): spot + width])
+    log.info("--- what the parser reads " + "-" * 44)
+    log.info(text[max(0, spot - 150): spot + width])
+    if parser is not None:
+        log.info("--- what it picked out (validation skipped) " + "-" * 26)
+        candidates = parser(text, today=date(1970, 1, 1), validate=False)
+        for day in candidates:
+            log.info(f"    {day}  {day:%A}")
+        log.info(f"    {len(candidates)} candidates in total")
     return text
