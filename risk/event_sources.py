@@ -179,18 +179,23 @@ def diagnose(url, fetch=_fetch, around="FOMC Meetings", width=1200, parser=None)
     A parser that cannot be run where it was written is fixed by looking at the
     page, not by guessing at it twice. Both halves matter: the text says what
     the page is, and the candidates say where the pattern went wrong.
+
+    Every year heading is shown, not just the first. The first version printed
+    one window and missed the section the surplus date was actually in, which
+    turned one round trip into two.
     """
     text = plain_text(fetch(url))
-    spot = text.find(around)
-    if spot < 0:
-        log.warning(f"{around!r} does not appear on {url}; showing the first {width} characters")
-        spot = 0
-    log.info("--- what the parser reads " + "-" * 44)
-    log.info(text[max(0, spot - 150): spot + width])
+    headings = list(re.finditer(r"20\d\d\s*FOMC\s*Meetings", text, re.IGNORECASE))
+    if headings:
+        for heading in headings[:4]:
+            log.info(f"--- {heading.group(0)} " + "-" * 46)
+            log.info(text[heading.start(): heading.start() + width])
+    else:
+        spot = max(0, text.find(around))
+        log.info("--- what the parser reads " + "-" * 44)
+        log.info(text[spot: spot + width])
     if parser is not None:
         log.info("--- what it picked out (validation skipped) " + "-" * 26)
-        candidates = parser(text, today=date(1970, 1, 1), validate=False)
-        for day in candidates:
+        for day in parser(text, today=date.today(), validate=False):
             log.info(f"    {day}  {day:%A}")
-        log.info(f"    {len(candidates)} candidates in total")
     return text
