@@ -297,6 +297,15 @@ sideways = 0.75
 # can only ever reduce risk, never add it, which is why it needs no backtest.
 unknown_regime = 0.50
 
+[kill_switch]
+# A FILE, not a flag in memory: it survives a restart, and `touch` on this path
+# from any terminal stops a system that is already running.
+file = "data/store/KILL_SWITCH"
+# What to do with positions that are already open. "keep" is the default
+# because liquidating is itself a trade, at market, at the worst moment -- and
+# this switch exists to stop the system from trading. "flatten" opts in.
+position_policy = "keep"
+
 [risk.demo]                         # used only by risk_engine.py main() until wired to Alpaca
 equity = 100000
 sector = "Technology"

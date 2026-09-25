@@ -14,7 +14,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ("analysis", "brains", "core", "data", "db", "technical")
+PACKAGES = ("analysis", "brains", "core", "data", "db", "risk", "scripts",
+            "strategies", "technical")
 
 
 def test_every_project_package_is_a_regular_package():

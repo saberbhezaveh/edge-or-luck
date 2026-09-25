@@ -85,6 +85,10 @@ Always run from the project root with the virtual environment active.
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan against the **real paper account** (`--demo` for the pretend one) |
 | `python data/account.py` | Equity, cash, buying power, open positions and open orders |
+| `python risk/kill_switch.py status` | Says whether the system is stopped, and why |
+| `python risk/kill_switch.py engage --reason "..."` | Stops everything: blocks new entries, cancels open orders |
+| `python risk/kill_switch.py release --confirm` | The only way it ever clears |
+| `python scripts/kill_switch_drill.py` | **Writes to the paper account.** Places one unfillable order, engages the switch for real, checks the order is gone |
 | `python analysis/fundamental.py` | SEC-based fundamental score for AAPL |
 | `python brains/regime.py` | The market's state as a BrainSignal, with what corroborates it |
 | `python brains/technical.py [SYMBOL]` | The technical brain's signal: score, direction, confidence, every reason and source |
@@ -222,6 +226,8 @@ trading-ai/
 │   ├── backtester.py          no-look-ahead backtest
 │   ├── signal_logger.py       records a decision, then writes the CSV report
 │   └── universe_scan.py       many-symbol scan with batched downloads
+├── risk/
+│   └── kill_switch.py         the one switch that stops everything
 ├── core/
 │   ├── config.py              loads config.toml (read-only)
 │   ├── text.py                readable numbers for reports (1st, 2nd, 3rd)
@@ -398,6 +404,48 @@ different numbers, and only the first one belongs in today's loss.
 The limit is a share of equity at the **open** (`last_equity`), not equity now.
 A limit measured against equity that is itself falling is one nobody can state
 in advance: at 2% it would actually trigger at 1.96% of the opening balance.
+
+## The kill switch
+
+    python risk/kill_switch.py status
+    python risk/kill_switch.py engage --reason "the regime data looks stale"
+    python risk/kill_switch.py release --confirm
+
+Three properties are the whole device:
+
+**It lives in a file, not in memory.** `[kill_switch].file` is read fresh on
+every check, so `touch data/store/KILL_SWITCH` from any terminal stops a system
+that is already running, and a restart does not forget. A cached boolean would
+miss a switch thrown in another shell, which is the only way it will ever
+actually be thrown.
+
+**The file is written before the broker is touched.** Cancelling orders can
+fail — the network is exactly what tends to be broken when somebody reaches for
+this switch. Blocking new entries cannot fail, so it happens first, and the
+report says plainly what did *not* get done. A switch that cancels orders and
+then dies without blocking entries is worse than none.
+
+**Nothing releases it but a person.** No expiry, no clearing at the next open,
+and `release()` refuses anything but an explicit confirmation. A test scans the
+codebase to make sure no module ever calls it. A switch that resets itself is
+not a kill switch, it is a pause.
+
+An unreadable or hand-made file counts as **engaged**: in doubt, a safety
+device stops.
+
+Open positions are **kept** by default (`[kill_switch].position_policy`).
+Liquidating is itself a trade, at market, at the worst possible moment, and
+this switch exists to stop the system from trading. `"flatten"` opts in.
+
+The risk engine checks the switch first — before the account, before the plan,
+before the market analysis — so "stopped" means now, not in thirty seconds when
+the data finally arrives.
+
+Unit tests cannot prove the *broker* goes quiet, so `scripts/kill_switch_drill.py`
+does it for real on the paper account: one limit buy of a single share at $1.00
+(no such print exists, so it cannot fill), then the switch, then a check that no
+open order remains and the risk engine refuses. It deliberately leaves the
+switch engaged and tells you to release it yourself.
 
 ## The fear gauge
 

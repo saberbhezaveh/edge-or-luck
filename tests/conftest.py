@@ -34,6 +34,19 @@ def pytest_collection_modifyitems(config, items):
 
 
 @pytest.fixture(autouse=True)
+def isolated_kill_switch(tmp_path, monkeypatch):
+    """Point the kill switch at a temp file.
+
+    Without this, engaging the real switch would turn the whole suite red, and
+    a test could delete Saber's engaged switch from under a running system.
+    """
+    import risk.kill_switch as kill_switch
+
+    monkeypatch.setattr(kill_switch, "SWITCH",
+                        {**kill_switch.SWITCH, "file": str(tmp_path / "KILL_SWITCH")})
+
+
+@pytest.fixture(autouse=True)
 def no_network(request, monkeypatch):
     """Fail fast if a non-network test tries to open a connection."""
     if "network" in request.keywords:

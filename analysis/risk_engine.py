@@ -23,6 +23,7 @@ from analysis.entry_risk import analyze_symbol
 from brains.regime import analyze_regime
 from core.config import CONFIG
 from data.account import snapshot
+from risk import kill_switch
 
 log = logging.getLogger("analysis.risk_engine")
 
@@ -118,6 +119,12 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
     day = daily_pnl_view(account)
     reasons = []
 
+    # First, before anything else can qualify or excuse it. Read from disk on
+    # every call so a switch thrown in another terminal stops this one too.
+    engaged = kill_switch.state()
+    if engaged:
+        return {"approved": False, "shares": 0, "reasons": [kill_switch.describe(engaged)],
+                "limits": risk_limits, "day": day}
     if equity <= 0:
         return {"approved": False, "shares": 0, "reasons": ["Account equity must be positive."], "limits": risk_limits, "day": day}
     if plan["action"] not in {"LONG", "SHORT"} or plan["risk_plan"] is None:
@@ -202,6 +209,15 @@ def main():
         label = f"PAPER ${account['equity']:,.2f}"
 
     symbol = CONFIG["general"]["default_symbol"]
+    engaged = kill_switch.state()
+    if engaged:
+        # Before the analysis, not after it. "Stopped" means stopped now, not
+        # in thirty seconds when the market data finally comes back.
+        log.info("=" * 70)
+        log.info(f"RISK ENGINE | {symbol} | {label}")
+        log.info("=" * 70)
+        log.warning(kill_switch.describe(engaged))
+        return
     regime_signal, market_context = analyze_regime()
     decision = evaluate_trade(
         analyze_symbol(symbol), symbol, account, positions=account.get("positions", ()),
