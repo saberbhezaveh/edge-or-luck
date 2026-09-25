@@ -134,3 +134,19 @@ def test_the_warning_does_not_displace_the_real_reason():
 @pytest.mark.parametrize("state", [None, {}])
 def test_no_state_refuses_nothing(state):
     assert entry_refusal(state) is None and flatten_due(state) is False
+
+
+def test_a_shut_market_is_reported_before_the_plan_is_blamed():
+    """The reason given must be the one that binds. A closed market refuses
+    every plan, so "no qualified plan" would name a reason that was never it."""
+    closed = at("2026-09-24T08:00:00+00:00")
+    decision = evaluate_trade({"action": "WAIT", "risk_plan": None}, "TEST", ACCOUNT,
+                              session_state=closed, day_type="TREND_UP")
+    assert "The session refuses this" in decision["reasons"][0]
+    assert not any("No qualified" in reason for reason in decision["reasons"])
+
+
+def test_with_the_market_open_the_plan_is_blamed_again():
+    decision = evaluate_trade({"action": "WAIT", "risk_plan": None}, "TEST", ACCOUNT,
+                              session_state=at("2026-09-24T15:00:00+00:00"), day_type="TREND_UP")
+    assert "No qualified" in decision["reasons"][0]

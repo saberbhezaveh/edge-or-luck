@@ -452,6 +452,11 @@ redefine each number as a factor rather than a size.
 A caller that passes no `day_type` is a caller that does not know it, so it
 gets the reduced size and a reason saying so.
 
+The checks run **world first, then account, then this plan**. A shut market
+refuses every plan, so answering "no qualified trade plan" would name a reason
+that was never the binding one — the same failure as a report that confuses
+missing data with a missing question.
+
 ## Overtrading, and why the reason is the opposite of the obvious one
 
 Before choosing any number, the engine was walked bar by bar over cached data

@@ -298,6 +298,12 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
         return {"approved": False, "shares": 0, "limits": risk_limits, "day": day,
                 "reasons": [f"Circuit breaker [{trip.tier}] {trip.breaker}: {trip.reason}"
                             for trip in breaker_trips]}
+    shut = entry_refusal(session_state)
+    if shut:
+        return {"approved": False, "shares": 0, "reasons": [f"The session refuses this: {shut}"],
+                "limits": risk_limits, "day": day}
+    if session_state is None:
+        notes.append("Session rules were NOT applied: no session state was supplied.")
     if equity <= 0:
         return {"approved": False, "shares": 0, "reasons": ["Account equity must be positive."], "limits": risk_limits, "day": day}
     if plan["action"] not in {"LONG", "SHORT"} or plan["risk_plan"] is None:
@@ -316,12 +322,6 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
     # An unfilled order is a position waiting to happen; two of them is a double position.
     if any(order.get("symbol", "").upper() == symbol.upper() for order in open_orders):
         return {"approved": False, "shares": 0, "reasons": [f"An order is already open in {symbol.upper()}."], "limits": risk_limits, "day": day}
-    shut = entry_refusal(session_state)
-    if shut:
-        return {"approved": False, "shares": 0, "reasons": [f"The session refuses this: {shut}"],
-                "limits": risk_limits, "day": day}
-    if session_state is None:
-        notes.append("Session rules were NOT applied: no session state was supplied.")
     too_much = overtrading_refusal(symbol, trade_history, at=at)
     if too_much:
         return {"approved": False, "shares": 0, "reasons": [f"Overtrading: {too_much}"],
