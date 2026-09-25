@@ -48,8 +48,16 @@ def latest_quote(symbol, client=None):
     except Exception as error:                                # noqa: BLE001
         log.warning(f"no quote for {symbol.upper()}: {error}")
         return None
-    if bid <= 0 or ask <= 0 or ask < bid:
-        log.warning(f"nonsensical quote for {symbol.upper()}: bid {bid}, ask {ask}")
+    if ask < bid and bid > 0 and ask > 0:
+        # Genuinely wrong: someone would be selling below the best bid.
+        log.warning(f"crossed quote for {symbol.upper()}: bid {bid}, ask {ask}")
+        return None
+    if bid <= 0 or ask <= 0:
+        # Not wrong at all. Outside regular hours IEX often carries only one
+        # side of the book, and for all but the most liquid names not even
+        # that. Calling it nonsense blames the data for the clock.
+        log.info(f"{symbol.upper()} has only one side of the book right now "
+                 f"(bid {bid:,.2f}, ask {ask:,.2f}) -- no spread to read.")
         return None
     return {"symbol": symbol.upper(), "bid": bid, "ask": ask, "spread": round(ask - bid, 4),
             "mid": round((ask + bid) / 2, 4),
@@ -71,14 +79,22 @@ def dollar_volume(daily_bars, sessions=None):
     return float((window["close"] * window["volume"]).median())
 
 
-def liquidity_reading(symbol, daily_bars=None, quote=None, client=None, sessions=None):
-    """What the liquidity rules read. Anything unavailable is simply absent."""
+_LOOK_IT_UP = object()
+
+
+def liquidity_reading(symbol, daily_bars=None, quote=_LOOK_IT_UP, client=None, sessions=None):
+    """What the liquidity rules read. Anything unavailable is simply absent.
+
+    `quote=None` means "there is no quote, I already looked"; omitting it means
+    "go and find one". Without that distinction a caller that had already tried
+    and failed would silently make the same network call again.
+    """
     reading = {"symbol": symbol.upper()}
     volume = dollar_volume(daily_bars, sessions)
     if volume is not None:
         reading["dollar_volume"] = volume
         reading["price"] = float(daily_bars["close"].iloc[-1])
-    quote = quote if quote is not None else latest_quote(symbol, client)
+    quote = latest_quote(symbol, client) if quote is _LOOK_IT_UP else quote
     if quote:
         reading["spread"] = quote["spread"]
         reading["quote_as_of"] = quote["as_of"]
@@ -102,9 +118,12 @@ def main():
     log.info(f"{'symbol':8}{'bid':>10}{'ask':>10}{'spread':>9}{'bps':>7}{'$ volume/day':>16}")
     log.info("=" * 70)
     for symbol in symbols:
-        bars = engine.fetch_bars(symbol, "1D", days=120, mode="historical")
-        reading = liquidity_reading(symbol, bars)
+        bars = engine.fetch_bars(symbol, "1D", days=CONFIG["risk"]["liquidity"]["lookback_days"],
+                                 mode="historical")
+        # One quote per symbol: fetched here and handed to the reading, rather
+        # than letting both ask the network the same question.
         quote = latest_quote(symbol)
+        reading = liquidity_reading(symbol, bars, quote=quote)
         spread = reading.get("spread")
         price = reading.get("price") or 0.0
         log.info(f"{symbol:8}"

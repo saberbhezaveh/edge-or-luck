@@ -156,3 +156,47 @@ def test_the_reading_keeps_volume_and_quote_apart():
     reading = liquidity_reading("TEST", frame, quote={"spread": 0.01, "mid": 100.0, "as_of": None})
     assert reading["dollar_volume"] == 100_000_000
     assert reading["price"] == 100.0 and reading["spread"] == 0.01
+
+
+def test_a_one_sided_book_is_not_a_broken_one(caplog):
+    """Outside regular hours IEX often carries only a bid. That is the clock,
+    not bad data, and the log must not blame the data for it."""
+    from types import SimpleNamespace
+
+    class OneSided:
+        def get_stock_latest_quote(self, request):
+            return {"TEST": SimpleNamespace(bid_price=333.21, ask_price=0.0, timestamp=None)}
+
+    with caplog.at_level("INFO"):
+        assert latest_quote("TEST", client=OneSided()) is None
+    assert "only one side of the book" in caplog.text
+    assert "nonsensical" not in caplog.text
+    assert not [record for record in caplog.records if record.levelname == "WARNING"]
+
+
+def test_a_crossed_quote_really_is_a_warning(caplog):
+    from types import SimpleNamespace
+
+    class Crossed:
+        def get_stock_latest_quote(self, request):
+            return {"TEST": SimpleNamespace(bid_price=10.0, ask_price=9.0, timestamp=None)}
+
+    with caplog.at_level("INFO"):
+        assert latest_quote("TEST", client=Crossed()) is None
+    assert "crossed quote" in caplog.text
+
+
+def test_a_quote_already_looked_up_is_not_looked_up_again():
+    """`quote=None` means "there is none, I checked", not "go and find one"."""
+    calls = []
+
+    class Counting:
+        def get_stock_latest_quote(self, request):
+            calls.append(1)
+            raise ConnectionError("should not be reached")
+
+    frame = bars([100.0] * 5, [1_000_000] * 5)
+    reading = liquidity_reading("TEST", frame, quote=None, client=Counting())
+    assert calls == [] and "spread" not in reading
+    liquidity_reading("TEST", frame, client=Counting())
+    assert calls == [1], "omitting the quote should still look one up"

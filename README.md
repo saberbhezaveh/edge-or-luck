@@ -442,6 +442,11 @@ on this account: with a $20M floor and a 10% position cap, the position cap is
 tighter until equity passes **$2M**. A test states that crossing point rather
 than letting the rule look busy.
 
+Outside regular hours IEX often carries only one side of the book — a bid and
+no ask — for everything but the most liquid names. That is the clock, not bad
+data, so it is reported as "no spread to read" rather than as a warning about
+the quote. A genuinely **crossed** quote (ask below bid) still warns.
+
 Volume comes from the **median** of recent daily dollar volume, never the
 mean: one earnings day can triple a mean and keep a thin name looking tradable
 for a month. And volume and the quote are kept apart, so a missing quote can
