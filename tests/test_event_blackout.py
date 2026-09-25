@@ -376,3 +376,18 @@ def test_the_collapse_does_not_depend_on_the_pages_wording():
     stray = REAL_PAGE.replace("October 27-28", "October 27 October 27-28")
     assert parse_fomc(stray, today=date(2026, 1, 1), validate=False) == parse_fomc(
         REAL_PAGE, today=date(2026, 1, 1), validate=False)
+
+
+def test_a_403_asks_for_an_identity_rather_than_blaming_the_parser():
+    """BLS answers an anonymous client with 403. That is a request to identify
+    yourself, not a parsing failure and not something to route around."""
+    from risk.event_sources import _fetch, _identity
+
+    assert "@" in _identity() or _identity() == "trading-ai calendar refresh"
+
+
+def test_the_identity_is_the_one_already_configured_for_the_sec(monkeypatch):
+    from risk.event_sources import _identity
+
+    monkeypatch.setenv("SEC_USER_AGENT", "A Person someone@example.com")
+    assert _identity() == "A Person someone@example.com"

@@ -16,8 +16,13 @@ written to refuse rather than to cope.
 import csv
 import logging
 import re
+import sys
 from datetime import date, timedelta
 from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 log = logging.getLogger("risk.event_sources")
 
@@ -34,11 +39,35 @@ class CalendarSourceError(RuntimeError):
     """The page was fetched but what came back could not be trusted."""
 
 
+def _identity():
+    """Who is asking. US statistics agencies want a contactable name, not a bot.
+
+    SEC_USER_AGENT already holds exactly that -- a name and an email the
+    operator set for this purpose -- so the same identity is used here rather
+    than inventing a second one or, worse, pretending to be a browser. BLS
+    answers an anonymous client with 403, which is a request to identify
+    yourself, not an obstacle to route around.
+    """
+    import os
+
+    from dotenv import load_dotenv
+
+    load_dotenv(PROJECT_ROOT / ".env")
+    return os.getenv("SEC_USER_AGENT", "").strip() or "trading-ai calendar refresh"
+
+
 def _fetch(url):
     import requests
 
     response = requests.get(url, timeout=30, headers={
-        "User-Agent": "trading-ai calendar refresh (contact via SEC_USER_AGENT)"})
+        "User-Agent": _identity(),
+        "Accept": "text/html,application/xhtml+xml",
+        "Accept-Language": "en-US,en;q=0.9"})
+    if response.status_code == 403:
+        raise CalendarSourceError(
+            f"{url} refused the request (403). These agencies want a contactable "
+            f"identity: set SEC_USER_AGENT in .env to a name and email, as the SEC "
+            f"fetcher already requires.")
     response.raise_for_status()
     return response.text
 
