@@ -175,3 +175,35 @@ def test_the_warning_is_added_to_the_reasons_never_instead_of_them():
                               market_context={"market_regime": "HIGH_VOLATILITY"})
     assert any("High market volatility" in reason for reason in decision["reasons"])
     assert any("NOT applied" in reason for reason in decision["reasons"])
+
+
+def test_the_report_does_not_confuse_no_data_with_no_trade(monkeypatch, caplog):
+    """A WAIT returns before correlation is looked at; the first report read
+    that as "no measurements" on a run that had a full matrix."""
+    import core.logging_setup
+    import analysis.risk_engine as engine
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(core.logging_setup, "setup_logging", lambda *a, **k: None)
+    monkeypatch.setattr(engine, "analyze_symbol", lambda symbol: {"action": "WAIT", "risk_plan": None})
+    monkeypatch.setattr(engine, "analyze_regime", lambda: (
+        SimpleNamespace(abstain=False, confidence=0.4, summary=lambda: "regime"),
+        {"market_regime": "BULL", "correlation_matrix": {"AAPL": {"AMD": 0.42}, "AMD": {}}}))
+    monkeypatch.setattr(engine, "snapshot", lambda: {**ACCOUNT, "positions": [], "open_orders": []})
+    monkeypatch.setattr(engine, "equity_history", lambda *a, **k: {})
+    monkeypatch.setattr("sys.argv", ["risk_engine.py"])
+    with caplog.at_level("INFO"):
+        engine.main()
+    assert "Correlations      : 2 symbols measured" in caplog.text
+    assert "not evaluated (there was no trade to size)" in caplog.text
+    assert "NONE supplied" not in caplog.text
+
+
+def test_the_three_states_of_the_report_are_distinct():
+    """No trade to size, no measurements, and a real answer are three things."""
+    no_trade = evaluate_trade({"action": "WAIT", "risk_plan": None}, "TEST", ACCOUNT)
+    no_data = evaluate_trade(PLAN, "TEST", ACCOUNT, positions=held(), correlations=None)
+    answered = decide({("TEST", "AMD"): 0.90})
+    assert no_trade.get("concentration") is None
+    assert no_data["concentration"] == {}
+    assert answered["concentration"]["group"] == ["AMD"]

@@ -374,10 +374,21 @@ def main():
     log.info(f"Allowed Shares    : {decision['shares']}")
     log.info(f"Market Adjustment : {decision.get('market_size_multiplier', 1.0):.0%}")
     log.info(f"Regime Brain      : {regime_signal.summary()}")
-    concentration = decision.get("concentration") or {}
-    log.info(f"Moves with        : {', '.join(concentration.get('group') or []) or 'nothing held'}"
-             + (f"  (cap {concentration['cap_pct']:.0%} of equity in correlated risk)"
-                if concentration else "  -- no correlation measurements"))
+    # Two different facts, and the first report ran them together: whether the
+    # matrix arrived at all, and what it said about this trade. A WAIT returns
+    # before the correlation is ever looked at, so "no measurements" was printed
+    # on a run that had them. Say each one separately, or say nothing.
+    supplied = market_context.get("correlation_matrix") or {}
+    log.info(f"Correlations      : {len(supplied)} symbols measured" if supplied
+             else "Correlations      : NONE supplied -- the correlated-risk cap cannot apply")
+    concentration = decision.get("concentration")
+    if concentration is None:
+        log.info("Moves with        : not evaluated (there was no trade to size)")
+    elif not concentration:
+        log.info("Moves with        : not applied (no correlation measurements reached the engine)")
+    else:
+        log.info(f"Moves with        : {', '.join(concentration.get('group') or []) or 'nothing held'}"
+                 + f"  (cap {concentration['cap_pct']:.0%} of equity in correlated risk)")
     log.info(f"Breakers tripped  : {len(trips)}"
              + ("" if trips else "  (only the inputs available here were checked)"))
     for reason in decision["reasons"]:
