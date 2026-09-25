@@ -358,3 +358,21 @@ def test_a_meeting_that_straddles_december_lands_in_the_next_year():
     dates = parse_fomc("2025 FOMC Meetings December 30-January 2",
                        today=date(1970, 1, 1), validate=False)
     assert dates == [date(2026, 1, 2)]
+
+
+def test_two_days_of_one_meeting_are_not_two_meetings():
+    """The Committee never meets on consecutive days as two meetings, so a pair
+    a day apart is one meeting seen twice -- which is what the 2027 block did
+    with "January 26-27"."""
+    from risk.event_sources import _one_meeting_per_meeting
+
+    assert _one_meeting_per_meeting([date(2027, 1, 26), date(2027, 1, 27)]) == [date(2027, 1, 27)]
+    assert _one_meeting_per_meeting([date(2027, 1, 27), date(2027, 3, 17)]) == [
+        date(2027, 1, 27), date(2027, 3, 17)]
+
+
+def test_the_collapse_does_not_depend_on_the_pages_wording():
+    """Every earlier fix did, and each one needed another look at the page."""
+    stray = REAL_PAGE.replace("October 27-28", "October 27 October 27-28")
+    assert parse_fomc(stray, today=date(2026, 1, 1), validate=False) == parse_fomc(
+        REAL_PAGE, today=date(2026, 1, 1), validate=False)

@@ -478,8 +478,15 @@ month (`April 30-May 1`) keeps its second month, and one that straddles
 December lands in the next year. An unscheduled one-day meeting is therefore
 missed, which is the right way round: those are announced days ahead rather
 than scheduled a year out, and a pattern loose enough to catch them is exactly
-what let the minutes dates in. `tests/fixtures/fomc_page.txt` is text captured
-from a live `--diagnose`, so the parser is tested against the real page.
+what let the minutes dates in. Two dates a day apart are then collapsed into the later one: the Committee
+never meets on consecutive days as two meetings, so a pair like that is one
+meeting seen twice — its first day picked up from somewhere else on the page,
+which is what the 2027 block did with "January 26-27". That rule does not
+depend on the page's wording, which is the point: every fix before it did, and
+each one cost another look at the page.
+
+`tests/fixtures/fomc_page.txt` is text captured from a live `--diagnose`, so
+the parser is tested against the real page.
 
 Both pages are parsed **after the tags are stripped**, not through them: the
 Fed lays a meeting out as separate cells — `<td>January</td><td>27-28</td>` —

@@ -100,7 +100,29 @@ def parse_fomc(html, today=None, validate=True):
                 found.add(date(meeting_year, last_month, day))
             except ValueError:
                 continue
-    return _validated(sorted(found), FOMC_PER_YEAR, "FOMC", today, validate)
+    return _validated(_one_meeting_per_meeting(sorted(found)), FOMC_PER_YEAR, "FOMC",
+                      today, validate)
+
+
+def _one_meeting_per_meeting(dates):
+    """Collapse consecutive days into the later one.
+
+    The Committee never meets on two consecutive days as two meetings, so a
+    pair a day apart is one meeting seen twice -- its first day picked up from
+    somewhere else on the page, as happened with "January 26-27" in the 2027
+    block. The decision, and therefore the day that moves the market, is the
+    second one.
+
+    This does not depend on the page's wording, which is the point: every fix
+    before it did, and each one needed another look at the page.
+    """
+    kept = []
+    for day in dates:
+        if kept and (day - kept[-1]).days == 1:
+            kept[-1] = day
+        else:
+            kept.append(day)
+    return kept
 
 
 def parse_cpi(html, today=None, validate=True):
