@@ -32,6 +32,7 @@ from data.sector_map import sector_of
 from db.database import open_database
 from db.reports import trading_history
 from risk import breakers, kill_switch
+from risk.event_blackout import blackout, calendar_state, estimate_next_earnings
 from risk.session_rules import entry_refusal, session_window
 
 log = logging.getLogger("analysis.risk_engine")
@@ -325,7 +326,8 @@ def _tighter(chosen, other):
 def evaluate_trade(plan, symbol, account, positions=(), sector=_FROM_THE_MAP, limits=None,
                    market_context=None, regime_signal=None, open_orders=(), breaker_trips=(),
                    correlations=None, trade_history=None, at=None,
-                   session_state=None, day_type=None, liquidity=None):
+                   session_state=None, day_type=None, liquidity=None, event_calendar=None,
+                   earnings=None):
     """Approve/reject a plan and return an allowed share quantity.
 
     ``account`` requires ``equity``; the day's loss is read from ``equity_change``
@@ -343,6 +345,13 @@ def evaluate_trade(plan, symbol, account, positions=(), sector=_FROM_THE_MAP, li
 
     # First, before anything else can qualify or excuse it. Read from disk on
     # every call so a switch thrown in another terminal stops this one too.
+    events = calendar_state()
+    try:
+        earnings = estimate_next_earnings(symbol)
+    except Exception as error:                          # noqa: BLE001
+        log.warning(f"could not estimate {symbol}'s next report ({error}); "
+                    "the earnings blackout has nothing to go on")
+        earnings = None
     engaged = kill_switch.state()
     if engaged:
         return {"approved": False, "shares": 0, "reasons": [kill_switch.describe(engaged)],
@@ -360,6 +369,10 @@ def evaluate_trade(plan, symbol, account, positions=(), sector=_FROM_THE_MAP, li
                 "limits": risk_limits, "day": day}
     if session_state is None:
         notes.append("Session rules were NOT applied: no session state was supplied.")
+    blacked_out = blackout(symbol, at=at, earnings=earnings, calendar=event_calendar)
+    if blacked_out:
+        return {"approved": False, "shares": 0, "reasons": [f"Event blackout: {blacked_out}"],
+                "limits": risk_limits, "day": day}
     if equity <= 0:
         return {"approved": False, "shares": 0, "reasons": ["Account equity must be positive."], "limits": risk_limits, "day": day}
     if plan["action"] not in {"LONG", "SHORT"} or plan["risk_plan"] is None:
@@ -487,6 +500,13 @@ def main():
         history = trading_history(connection)
     finally:
         connection.close()
+    events = calendar_state()
+    try:
+        earnings = estimate_next_earnings(symbol)
+    except Exception as error:                          # noqa: BLE001
+        log.warning(f"could not estimate {symbol}'s next report ({error}); "
+                    "the earnings blackout has nothing to go on")
+        earnings = None
     engaged = kill_switch.state()
     if engaged:
         # Before the analysis, not after it. "Stopped" means stopped now, not
@@ -515,7 +535,7 @@ def main():
         open_orders=account.get("open_orders", ()), breaker_trips=trips,
         correlations=market_context.get("correlation_matrix") or None,
         trade_history=history, session_state=state, day_type=day.get("day_type"),
-        liquidity=liquidity,
+        liquidity=liquidity, event_calendar=events, earnings=earnings,
     )
     log.info("=" * 70)
     log.info(f"RISK ENGINE | {symbol} | {label}")
@@ -550,6 +570,12 @@ def main():
     else:
         log.info(f"Moves with        : {', '.join(concentration.get('group') or []) or 'nothing held'}"
                  + f"  (cap {concentration['cap_pct']:.0%} of equity in correlated risk)")
+    log.info(f"Event calendar    : {events['state']}"
+             + (f", valid until {events['valid_until']}" if events["valid_until"] else "")
+             + f", {len(events['events'])} events on file")
+    log.info(f"Next report       : "
+             + (f"~{earnings['date']} +/-{earnings['uncertainty_days']}d (estimated)"
+                if earnings else "not estimated"))
     log.info(f"Sector            : {sector_of(symbol) or 'NOT IN THE MAP'}")
     log.info(f"Liquidity         : "
              + (f"{millions(liquidity['dollar_volume'], 0)}/day at ${liquidity['price']:,.2f}"

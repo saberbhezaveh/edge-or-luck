@@ -59,6 +59,30 @@ def test_universe_has_sectors():
 
 
 @pytest.fixture(autouse=True)
+def a_calendar_that_has_been_looked_at(tmp_path, monkeypatch):
+    """A current, empty-of-nearby-events calendar for tests that are not about it.
+
+    The shipped data/events.csv starts EXPIRED on purpose, which refuses every
+    trade -- correct in production, and noise in a test about sector caps.
+    tests/test_event_blackout.py points at its own files to exercise the real
+    states, including the stale one.
+    """
+    import risk.event_blackout as blackout
+    from datetime import date, timedelta
+
+    far = date.today() + timedelta(days=3650)
+    # In its own folder: tmp_path is where tests look for the files they made,
+    # and a fixture's calendar turning up in a glob for "*.csv" is a bug that
+    # looks like a failure of the code under test.
+    folder = tmp_path / "fixture_calendar"
+    folder.mkdir(exist_ok=True)
+    path = folder / "events.csv"
+    path.write_text("kind,date,time_et,scope,source,valid_until\n"
+                    f"FOMC,{far},14:00,MARKET,test fixture,{date.today() + timedelta(days=365)}\n")
+    monkeypatch.setattr(blackout, "EVENT_FILE", path)
+
+
+@pytest.fixture(autouse=True)
 def isolated_kill_switch(tmp_path, monkeypatch):
     """Point the kill switch at a temp file.
 

@@ -1,0 +1,16 @@
+# Market-wide events that move every position at once.
+#
+# THIS FILE STARTS EXPIRED, ON PURPOSE. `valid_until` is in the past, so the
+# system reports the calendar as STALE and refuses new entries until it is
+# filled in. That is the whole design: a calendar's silence must never be read
+# as "no events ahead" when it actually means "nobody has looked".
+#
+# Fill it with:   python risk/event_blackout.py --fetch      (Fed + BLS)
+#           or:   python risk/event_blackout.py --add FOMC 2026-11-04 --valid-until 2027-06-30
+#
+# No dates are shipped here because they could not be verified from inside this
+# sandbox, and plausible-looking wrong dates in a safety file are worse than an
+# empty one that says so.
+#
+# kind: FOMC | CPI | OTHER   scope: MARKET
+kind,date,time_et,scope,source,valid_until

@@ -311,6 +311,18 @@ max_correlated_risk_pct = 0.11
 # see the least, which is the wrong direction to be wrong in.
 unmeasured_correlation = 1.0
 
+[events]
+# A calendar is the one file whose silence is dangerous. See risk/event_blackout.py.
+enabled = true
+market_days_before = 1              # FOMC and CPI: the day itself and the day before
+earnings_days_before = 2            # ... plus the estimate's own uncertainty
+earnings_days_after = 1             # the day after a report is still not a chart
+# Two filings are a coincidence, not a rhythm.
+min_filings_for_a_rhythm = 4
+# What a refilled calendar is trusted for. Short on purpose: the point of the
+# expiry is that somebody looks again, not that the file lasts.
+valid_for_days = 180
+
 [risk.liquidity]
 # NOTE UP FRONT: none of these can bind on today's universe. Over the 32 cached
 # symbols the thinnest name trades $212M a day and the cheapest is $39, so every

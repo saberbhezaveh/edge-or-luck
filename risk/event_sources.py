@@ -1,0 +1,133 @@
+"""Refilling the event calendar from the schedules the issuers publish.
+
+    python risk/event_blackout.py --fetch
+
+Both sources are official and free: the Federal Reserve publishes its FOMC
+calendar more than a year ahead, and BLS publishes the CPI release schedule a
+year ahead. Neither offers a clean API, so both are parsed out of HTML -- which
+is exactly why **nothing is written unless it passes validation**. A parser
+that quietly returns three meetings a year, or dates in the past, would fill
+the calendar with something worse than emptiness: a file that looks fresh.
+
+These parsers cannot be tested where they were written -- that sandbox has no
+network -- so the validation below is the part that has to be right. It is
+written to refuse rather than to cope.
+"""
+import csv
+import logging
+import re
+from datetime import date, timedelta
+from pathlib import Path
+
+log = logging.getLogger("risk.event_sources")
+
+FOMC_URL = "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+CPI_URL = "https://www.bls.gov/schedule/news_release/cpi.htm"
+MONTHS = {name: number for number, name in enumerate(
+    ("january", "february", "march", "april", "may", "june", "july",
+     "august", "september", "october", "november", "december"), start=1)}
+FOMC_PER_YEAR = (7, 9)          # eight scheduled meetings, with room for an unscheduled one
+CPI_PER_YEAR = (11, 13)         # one a month
+
+
+class CalendarSourceError(RuntimeError):
+    """The page was fetched but what came back could not be trusted."""
+
+
+def _fetch(url):
+    import requests
+
+    response = requests.get(url, timeout=30, headers={
+        "User-Agent": "trading-ai calendar refresh (contact via SEC_USER_AGENT)"})
+    response.raise_for_status()
+    return response.text
+
+
+def parse_fomc(html, today=None):
+    """Meeting dates from the Fed's calendar page: the DECISION day.
+
+    A meeting runs two days and the statement lands on the second, so
+    "January 27-28" is a 28 January event. Taking the first day would black out
+    the wrong session and leave the loud one open.
+    """
+    today = today or date.today()
+    found = set()
+    for year_block in re.finditer(r"(20\d\d)\s*FOMC\s*Meetings(.*?)(?=(20\d\d)\s*FOMC\s*Meetings|$)",
+                                  html, re.IGNORECASE | re.DOTALL):
+        year = int(year_block.group(1))
+        for match in re.finditer(
+                r"([A-Z][a-z]+)(?:\s*[-/]\s*[A-Z][a-z]+)?\s*(\d{1,2})\s*[-–]\s*(\d{1,2})|"
+                r"([A-Z][a-z]+)\s+(\d{1,2})\b", year_block.group(2)):
+            if match.group(1):
+                month, last = MONTHS.get(match.group(1).lower()), int(match.group(3))
+            else:
+                month, last = MONTHS.get(match.group(4).lower()), int(match.group(5))
+            if month and 1 <= last <= 31:
+                try:
+                    found.add(date(year, month, last))
+                except ValueError:
+                    continue
+    return _validated(sorted(found), FOMC_PER_YEAR, "FOMC", today)
+
+
+def parse_cpi(html, today=None):
+    """CPI release dates from the BLS schedule page."""
+    today = today or date.today()
+    found = set()
+    for match in re.finditer(r"([A-Z][a-z]{2,8})\.?\s+(\d{1,2}),\s*(20\d\d)", html):
+        month = MONTHS.get(match.group(1).lower())
+        if month:
+            try:
+                found.add(date(int(match.group(3)), month, int(match.group(2))))
+            except ValueError:
+                continue
+    return _validated(sorted(found), CPI_PER_YEAR, "CPI", today)
+
+
+def _validated(dates, per_year, kind, today):
+    """Refuse anything that does not look like the schedule it claims to be."""
+    ahead = [day for day in dates if day >= today]
+    if not ahead:
+        raise CalendarSourceError(
+            f"{kind}: the page parsed to {len(dates)} dates and none of them are in the future. "
+            f"Use --add rather than trusting this.")
+    span_years = max(1, (max(ahead) - min(ahead)).days / 365.25)
+    rate = len(ahead) / span_years
+    low, high = per_year
+    if not low <= rate <= high:
+        raise CalendarSourceError(
+            f"{kind}: parsed {len(ahead)} future dates over {span_years:.1f} years "
+            f"({rate:.1f} a year), which is not {low}-{high}. The page layout has probably "
+            f"changed; fill the calendar with --add instead of trusting this.")
+    if max(ahead) - today > timedelta(days=800):
+        raise CalendarSourceError(f"{kind}: parsed a date more than two years out; that is not a "
+                                  f"published schedule, it is a parsing accident.")
+    return ahead
+
+
+def refill(path, today=None, fetch=_fetch, valid_for_days=None):
+    """Rewrite the calendar. Either every source works, or the file is untouched."""
+    from core.config import CONFIG
+
+    today = today or date.today()
+    valid_for_days = valid_for_days or CONFIG["events"]["valid_for_days"]
+    collected = []
+    for kind, url, parser in (("FOMC", FOMC_URL, parse_fomc), ("CPI", CPI_URL, parse_cpi)):
+        dates = parser(fetch(url), today)
+        log.info(f"{kind}: {len(dates)} future dates, {min(dates)} to {max(dates)}")
+        collected += [(kind, day, url) for day in dates]
+
+    # One horizon for the whole file, and never past the last date we actually
+    # have: a calendar may not vouch for a period it has no dates for.
+    horizon = min(today + timedelta(days=valid_for_days),
+                  max(day for _, day, _ in collected))
+    header = Path(path).read_text().split("kind,date")[0] if Path(path).exists() else ""
+    with Path(path).open("w", newline="") as handle:
+        handle.write(header)
+        writer = csv.writer(handle)
+        writer.writerow(["kind", "date", "time_et", "scope", "source", "valid_until"])
+        for kind, day, url in sorted(collected, key=lambda row: (row[1], row[0])):
+            writer.writerow([kind, day, "14:00" if kind == "FOMC" else "08:30",
+                             "MARKET", url, horizon])
+    log.info(f"calendar rewritten: {len(collected)} events, valid until {horizon}")
+    return collected

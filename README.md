@@ -85,6 +85,8 @@ Always run from the project root with the virtual environment active.
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan against the **real paper account** (`--demo` for the pretend one); reads the trading record for the overtrading limits |
 | `python data/account.py` | Equity, cash, buying power, open positions and open orders |
+| `python risk/event_blackout.py [--symbol S]` | The event calendar, whether it has expired, and the next estimated report |
+| `python risk/event_blackout.py --fetch` | Refills the calendar from the Fed's and BLS's own schedules |
 | `python data/sector_map.py [SYMBOLS]` | Which sector each symbol is filed under, and which universe symbols are missing |
 | `python data/quotes.py [SYMBOLS]` | Live bid/ask, the spread in bps, and how much the name turns over on a normal day |
 | `python data/account.py --history 30` | The daily equity history the drawdown breaker reads |
@@ -237,6 +239,8 @@ trading-ai/
 │   └── universe_scan.py       many-symbol scan with batched downloads
 ├── risk/
 │   ├── breakers.py            automatic stops, each with a declared tier
+│   ├── event_blackout.py      days when the market stops being about the chart
+│   ├── event_sources.py       refilling the calendar from the Fed and BLS
 │   ├── session_rules.py       what the clock allows
 │   └── kill_switch.py         the one switch that stops everything
 ├── core/
@@ -415,6 +419,56 @@ different numbers, and only the first one belongs in today's loss.
 The limit is a share of equity at the **open** (`last_equity`), not equity now.
 A limit measured against equity that is itself falling is one nobody can state
 in advance: at 2% it would actually trigger at 1.96% of the opening balance.
+
+## Days when the market stops being about the chart
+
+Two kinds of event, and they are not variations of one thing. **An earnings
+report belongs to one symbol** and blacks out that name. **FOMC and CPI belong
+to the whole book**: at 14:00 on a Fed day every position is the same trade,
+including the ones the correlation matrix calls unrelated — because that
+matrix was measured over sixty-three *ordinary* days, and an ordinary day is
+precisely what a Fed day is not.
+
+Where the dates come from, and how sure we are:
+
+| | source | window |
+|---|---|---|
+| `KNOWN` | the Fed's and BLS's own published schedules | narrow |
+| `ESTIMATED` | the company's own SEC filing cadence | **wider** — the width *is* the uncertainty |
+| `UNKNOWN` | nothing at all | — |
+
+There is no free, reliable calendar of *future* earnings dates. There is a
+free and reliable record of *past* ones: SEC's submissions feed, which this
+project already trusts for fundamentals. A company reports on a rhythm, so the
+next date is projected from the dates it has actually filed on — and four
+filings are required, because two are a coincidence. The estimate's own
+scatter widens the blackout window, so not knowing is paid for in caution
+rather than hidden.
+
+**And the rule that makes this a safeguard rather than decoration: a calendar
+expires.** The sector map can be six months old and still be roughly true; a
+calendar six months old is dangerous, because its silence reads as "nothing
+ahead" when it means "nobody has looked". Past `valid_until` the module
+reports `STALE` and entries are refused until someone refills it — never
+treated as an empty calendar. The horizon is the **earliest** `valid_until` in
+the file, not the latest, so one far-future row cannot vouch for a file nobody
+has touched in a year. And a refilled calendar never vouches past its own last
+date.
+
+`data/events.csv` **ships expired on purpose.** No dates were written into it,
+because they could not be verified from where the code was written, and
+plausible-looking wrong dates in a safety file are worse than an empty one
+that says so. The first `--fetch` fills it; until then the system refuses and
+says exactly which command fixes it.
+
+The fetchers **refuse rather than cope**. Both pages are HTML with no API, so
+a parse that yields three meetings a year, or dates in the past, or something
+two years out, raises instead of writing — a half-filled calendar is a file
+that looks fresh. Either every source works or the file is untouched.
+
+Dates are read as **New York days**. At 20:00 in Central Time it is already
+tomorrow in UTC, and a blackout that slipped a day would open exactly the
+session it meant to close.
 
 ## The sector of a symbol
 
