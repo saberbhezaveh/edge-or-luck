@@ -301,6 +301,27 @@ max_correlated_risk_pct = 0.11
 # see the least, which is the wrong direction to be wrong in.
 unmeasured_correlation = 1.0
 
+[risk.overtrading]
+# Measured first, because the reason matters: over 85 five-minute closes on two
+# symbols the entry engine changed its mind ZERO times -- AAPL read LONG for 47
+# bars straight, NVDA WAIT for 38. The signal is not jumpy, it is persistent,
+# so the moment a position closes at a loss the system will re-open the very
+# trade that just failed, with the same signal that just failed. That is what
+# these limits are for; it is not noise filtering.
+#
+# DERIVED: four full losses at risk_per_trade_pct (0.5%) exhaust
+# max_daily_loss_pct (2%). Past four, the count is no longer what binds on a
+# losing day -- so four is where a trade cap stops being redundant with the
+# loss limit and starts being a cap on churn.
+max_trades_per_day = 4
+# PROVISIONAL, and a judgement rather than a measurement: no record of losses
+# exists to measure against. Long enough for the intraday structure to move,
+# short enough not to abandon a trend day.
+cooldown_minutes_after_loss = 30
+# PROVISIONAL: a second entry in the same name waits for a new 1H bar, the
+# fastest timeframe in the stack that carries structure rather than noise.
+min_minutes_between_entries = 60
+
 [risk.regime_size_multiplier]
 high_volatility = 0.25
 bear_long = 0.50

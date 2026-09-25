@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 import pandas as pd
 
 # 2026-09-15T19:55:00.000Z
+SECONDS_PER_MINUTE = 60.0
 ISO_UTC = "%Y-%m-%dT%H:%M:%S.%f"
 MICROSECONDS_TO_MILLISECONDS = -3
 
@@ -35,6 +36,17 @@ def moment(value):
     if stamp.tzinfo is None:
         raise ValueError(f"refusing a naive timestamp: {value!r}")
     return stamp.tz_convert("UTC")
+
+
+def minutes_between(earlier, later):
+    """Minutes from `earlier` to `later`, or None when there is no `earlier`.
+
+    A unit conversion, not a tunable: it lives here so the magic-number guard
+    over the analysis packages can stay strict.
+    """
+    if earlier is None:
+        return None
+    return (moment(later) - moment(earlier)).total_seconds() / SECONDS_PER_MINUTE
 
 
 def utc(value):

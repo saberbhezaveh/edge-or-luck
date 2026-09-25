@@ -83,7 +83,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/correlation.py` | Which names move together, and which groups are one position |
 | `python analysis/intraday_regime.py` | Trend day, range day or reversal, from the opening range |
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
-| `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan against the **real paper account** (`--demo` for the pretend one) |
+| `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan against the **real paper account** (`--demo` for the pretend one); reads the trading record for the overtrading limits |
 | `python data/account.py` | Equity, cash, buying power, open positions and open orders |
 | `python data/account.py --history 30` | The daily equity history the drawdown breaker reads |
 | `python risk/breakers.py --explain` | Every circuit breaker and the promise its tier makes |
@@ -408,6 +408,31 @@ different numbers, and only the first one belongs in today's loss.
 The limit is a share of equity at the **open** (`last_equity`), not equity now.
 A limit measured against equity that is itself falling is one nobody can state
 in advance: at 2% it would actually trigger at 1.96% of the opening balance.
+
+## Overtrading, and why the reason is the opposite of the obvious one
+
+Before choosing any number, the engine was walked bar by bar over cached data
+to see how often it changes its mind. Over 85 five-minute closes on two
+symbols it changed it **zero times**: AAPL read LONG for 47 bars straight,
+NVDA WAIT for 38.
+
+So the signal is not jumpy — it is persistent, and that inverts the motive.
+A minimum spacing between entries is not a noise filter; there is no noise to
+filter. It is there because the moment a position closes at a loss, the same
+signal that just failed is still on, and without a pause the system re-opens
+the trade it was just stopped out of. That is revenge trading arrived at by
+discipline rather than by emotion, which makes it no cheaper.
+
+| limit | value | where it comes from |
+|---|---|---|
+| `max_trades_per_day` | 4 | **derived**: four full losses at 0.5% exhaust the 2% daily loss limit, so past four the count is no longer what binds on a losing day |
+| `cooldown_minutes_after_loss` | 30 | **provisional judgement** — no record of losses exists to measure against |
+| `min_minutes_between_entries` | 60 | **provisional**: a second entry in one name waits for a new 1H bar |
+
+The cooldown applies to every symbol, not only the one that lost: a tilt is
+not symbol-specific. The spacing applies per name. And throughout,
+**hypothetical predictions are excluded** — a trade that was not taken did not
+use up the day's count, cannot have lost money, and did not enter a symbol.
 
 ## Names that are really one trade
 

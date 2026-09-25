@@ -149,6 +149,37 @@ def not_taken_summary(frame):
     return summary.reset_index()[columns]
 
 
+def trading_history(connection, at=None):
+    """What the overtrading limits need to know, read from the record itself.
+
+    Hypothetical predictions are excluded throughout: a trade that was not
+    taken did not use up the day's count, cannot have lost money, and did not
+    enter a symbol. Only what actually happened restrains what happens next.
+
+    A loss is a negative R where one was measured, and a stop-out where it was
+    not -- an exit reason is the only evidence left when the R is missing.
+    """
+    from core.timestamps import now, utc
+
+    day = utc(at or now())[:10]
+    taken = ("SELECT d.symbol AS symbol, p.created_at AS created_at, p.id AS id "
+             "FROM predictions p JOIN decisions d ON d.id = p.decision_id "
+             "WHERE p.hypothetical = 0")
+    entries_today = connection.execute(
+        f"SELECT COUNT(*) FROM ({taken}) WHERE substr(created_at, 1, 10) = ?", (day,)
+    ).fetchone()[0]
+    last_loss = connection.execute(
+        f"SELECT MAX(o.resolved_at) FROM outcomes o JOIN ({taken}) t ON t.id = o.prediction_id "
+        "WHERE (o.r_multiple IS NOT NULL AND o.r_multiple < 0) "
+        "   OR (o.r_multiple IS NULL AND o.exit_reason = 'stop')"
+    ).fetchone()[0]
+    rows = connection.execute(
+        f"SELECT symbol, MAX(created_at) AS last FROM ({taken}) GROUP BY symbol").fetchall()
+    return {"entries_today": entries_today,
+            "last_loss_at": last_loss,
+            "last_entry_at": {row["symbol"].upper(): row["last"] for row in rows}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("report", choices=["not-taken"])

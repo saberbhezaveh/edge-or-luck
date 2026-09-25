@@ -22,7 +22,10 @@ if str(PROJECT_ROOT) not in sys.path:
 from analysis.entry_risk import analyze_symbol
 from brains.regime import analyze_regime
 from core.config import CONFIG
+from core.timestamps import minutes_between, moment, now
 from data.account import equity_history, snapshot
+from db.database import open_database
+from db.reports import trading_history
 from risk import breakers, kill_switch
 
 log = logging.getLogger("analysis.risk_engine")
@@ -39,6 +42,7 @@ DEFAULT_RISK_LIMITS = {
         "max_correlated_risk_pct",
     )
 }
+OVERTRADING = CONFIG["risk"]["overtrading"]
 UNMEASURED = CONFIG["risk"]["unmeasured_correlation"]
 PAIR_HIGH = CONFIG["correlation"]["pair_high"]
 SIZE = CONFIG["risk"]["regime_size_multiplier"]
@@ -77,6 +81,49 @@ def daily_pnl_view(account):
         total = realized
     return {"start_equity": start_equity, "total": total, "realized": realized,
             "open": round(total - realized, 2), "worst": min(total, realized)}
+
+
+def overtrading_refusal(symbol, history, at=None, limits=None):
+    """Too many trades, too soon after a loss, or too soon in the same name.
+
+    These exist because the signal is PERSISTENT, not because it is noisy: over
+    85 five-minute closes the entry engine never once changed its mind. A
+    position closed at a loss is therefore followed immediately by the same
+    signal that just failed, and without a pause the system re-opens the trade
+    it was just stopped out of. That is revenge trading arrived at by
+    discipline rather than emotion, which makes it no less expensive.
+
+    `history` is whatever the caller knows; anything missing simply does not
+    refuse. Returns a sentence, or None.
+    """
+    if not history:
+        return None
+    limits = {**OVERTRADING, **(limits or {})}
+    at = moment(at or now())
+
+    taken = history.get("entries_today")
+    ceiling = int(limits["max_trades_per_day"])
+    if taken is not None and int(taken) >= ceiling:
+        return (f"{taken} trades already today (limit {ceiling}): "
+                f"past this the count, not the outcome, is deciding.")
+
+    since_loss = _minutes_since(history.get("last_loss_at"), at)
+    cooling = float(limits["cooldown_minutes_after_loss"])
+    if since_loss is not None and since_loss < cooling:
+        return (f"a trade closed at a loss {since_loss:.0f} minutes ago "
+                f"(cooldown {cooling:.0f}): the signal has not changed, which is the point.")
+
+    last = (history.get("last_entry_at") or {}).get(symbol.upper())
+    spacing = float(limits["min_minutes_between_entries"])
+    since_entry = _minutes_since(last, at)
+    if since_entry is not None and since_entry < spacing:
+        return (f"{symbol.upper()} was entered {since_entry:.0f} minutes ago "
+                f"(minimum {spacing:.0f}): one trade, not a queue of them.")
+    return None
+
+
+def _minutes_since(when, at):
+    return minutes_between(when, at)
 
 
 def _direction(side, default=1.0):
@@ -205,7 +252,7 @@ def _market_multiplier(action, market_context, sector, regime_signal=None):
 
 def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits=None,
                    market_context=None, regime_signal=None, open_orders=(), breaker_trips=(),
-                   correlations=None):
+                   correlations=None, trade_history=None, at=None):
     """Approve/reject a plan and return an allowed share quantity.
 
     ``account`` requires ``equity``; the day's loss is read from ``equity_change``
@@ -251,6 +298,10 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
     # An unfilled order is a position waiting to happen; two of them is a double position.
     if any(order.get("symbol", "").upper() == symbol.upper() for order in open_orders):
         return {"approved": False, "shares": 0, "reasons": [f"An order is already open in {symbol.upper()}."], "limits": risk_limits, "day": day}
+    too_much = overtrading_refusal(symbol, trade_history, at=at)
+    if too_much:
+        return {"approved": False, "shares": 0, "reasons": [f"Overtrading: {too_much}"],
+                "limits": risk_limits, "day": day}
 
     risk_plan = plan["risk_plan"]
     entry = float(risk_plan["entry"])
@@ -334,6 +385,12 @@ def main():
         label = f"PAPER ${account['equity']:,.2f}"
 
     symbol = CONFIG["general"]["default_symbol"]
+    # Read-only: what the record says about how much has already been traded.
+    connection = open_database()
+    try:
+        history = trading_history(connection)
+    finally:
+        connection.close()
     engaged = kill_switch.state()
     if engaged:
         # Before the analysis, not after it. "Stopped" means stopped now, not
@@ -355,6 +412,7 @@ def main():
         sector=sector, market_context=market_context, regime_signal=regime_signal,
         open_orders=account.get("open_orders", ()), breaker_trips=trips,
         correlations=market_context.get("correlation_matrix") or None,
+        trade_history=history,
     )
     log.info("=" * 70)
     log.info(f"RISK ENGINE | {symbol} | {label}")
@@ -389,6 +447,10 @@ def main():
     else:
         log.info(f"Moves with        : {', '.join(concentration.get('group') or []) or 'nothing held'}"
                  + f"  (cap {concentration['cap_pct']:.0%} of equity in correlated risk)")
+    log.info(f"Traded today      : {history['entries_today']} of "
+             f"{OVERTRADING['max_trades_per_day']}"
+             + (f"; last loss {history['last_loss_at']}" if history["last_loss_at"]
+                else "; no losing trade on record"))
     log.info(f"Breakers tripped  : {len(trips)}"
              + ("" if trips else "  (only the inputs available here were checked)"))
     for reason in decision["reasons"]:
