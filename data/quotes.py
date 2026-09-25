@@ -1,0 +1,121 @@
+"""The price you would actually pay, and how thin the name is.
+
+    python data/quotes.py [SYMBOL]
+
+A bar tells you what traded; a quote tells you what it would cost you to trade
+now. The difference matters most exactly where this system is weakest -- the
+first minutes of a session, where the last bar looks ordinary and the book is
+half an inch wide.
+
+Liquidity itself comes from daily bars, not from the quote: one day's dollar
+volume is a property of the name, while the quote is a property of this
+instant. Keeping them apart means a stale quote cannot make a liquid stock
+look illiquid.
+"""
+import argparse
+import logging
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from core.timestamps import utc                    # noqa: E402
+
+log = logging.getLogger("data.quotes")
+
+
+def latest_quote(symbol, client=None):
+    """Bid, ask and the spread between them, or None when it cannot be read.
+
+    Returns None rather than raising: a missing quote must be visible to the
+    caller as "I do not know", never as a number that happens to look fine.
+    """
+    try:
+        if client is None:
+            from alpaca.data.historical import StockHistoricalDataClient
+
+            from data.account import credentials             # the same .env keys
+
+            client = StockHistoricalDataClient(*credentials())
+        from alpaca.data.requests import StockLatestQuoteRequest
+
+        answer = client.get_stock_latest_quote(
+            StockLatestQuoteRequest(symbol_or_symbols=symbol.upper()))
+        quote = answer[symbol.upper()] if isinstance(answer, dict) else answer
+        bid, ask = float(quote.bid_price), float(quote.ask_price)
+    except Exception as error:                                # noqa: BLE001
+        log.warning(f"no quote for {symbol.upper()}: {error}")
+        return None
+    if bid <= 0 or ask <= 0 or ask < bid:
+        log.warning(f"nonsensical quote for {symbol.upper()}: bid {bid}, ask {ask}")
+        return None
+    return {"symbol": symbol.upper(), "bid": bid, "ask": ask, "spread": round(ask - bid, 4),
+            "mid": round((ask + bid) / 2, 4),
+            "as_of": utc(getattr(quote, "timestamp", None)) if getattr(quote, "timestamp", None)
+            else None}
+
+
+def dollar_volume(daily_bars, sessions=None):
+    """The MEDIAN of recent daily dollar volume, not the mean.
+
+    One earnings day can triple a mean and make a thin name look tradable for a
+    month afterwards. The median asks what a normal day looks like.
+    """
+    if daily_bars is None or len(daily_bars) == 0:
+        return None
+    from core.config import CONFIG
+
+    window = daily_bars.tail(sessions or CONFIG["risk"]["liquidity"]["volume_sessions"])
+    return float((window["close"] * window["volume"]).median())
+
+
+def liquidity_reading(symbol, daily_bars=None, quote=None, client=None, sessions=None):
+    """What the liquidity rules read. Anything unavailable is simply absent."""
+    reading = {"symbol": symbol.upper()}
+    volume = dollar_volume(daily_bars, sessions)
+    if volume is not None:
+        reading["dollar_volume"] = volume
+        reading["price"] = float(daily_bars["close"].iloc[-1])
+    quote = quote if quote is not None else latest_quote(symbol, client)
+    if quote:
+        reading["spread"] = quote["spread"]
+        reading["quote_as_of"] = quote["as_of"]
+        reading.setdefault("price", quote["mid"])
+    return reading
+
+
+def main():
+    from core.logging_setup import setup_logging
+    from core.config import CONFIG
+    from data.multi_timeframe import MultiTimeframeDataEngine
+
+    parser = argparse.ArgumentParser(description="The current quote and how thin the name is.")
+    parser.add_argument("symbols", nargs="*", default=None)
+    arguments = parser.parse_args()
+    setup_logging()
+
+    symbols = [s.upper() for s in arguments.symbols] or [CONFIG["general"]["default_symbol"]]
+    engine = MultiTimeframeDataEngine()
+    log.info("=" * 70)
+    log.info(f"{'symbol':8}{'bid':>10}{'ask':>10}{'spread':>9}{'bps':>7}{'$ volume/day':>16}")
+    log.info("=" * 70)
+    for symbol in symbols:
+        bars = engine.fetch_bars(symbol, "1D", days=120, mode="historical")
+        reading = liquidity_reading(symbol, bars)
+        quote = latest_quote(symbol)
+        spread = reading.get("spread")
+        price = reading.get("price") or 0.0
+        log.info(f"{symbol:8}"
+                 + (f"{quote['bid']:>10,.2f}{quote['ask']:>10,.2f}" if quote else f"{'-':>10}{'-':>10}")
+                 + (f"{spread:>9,.3f}{1e4 * spread / price:>7,.1f}" if spread and price
+                    else f"{'-':>9}{'-':>7}")
+                 + (f"{reading['dollar_volume'] / 1e6:>15,.1f}M" if reading.get("dollar_volume")
+                    else f"{'-':>16}"))
+
+
+if __name__ == "__main__":
+    from core.logging_setup import run_main
+
+    run_main(main, "quotes")

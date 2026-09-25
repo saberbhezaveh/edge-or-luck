@@ -85,6 +85,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/universe_scan.py` | Batched scan of the whole universe: decision, MTF score and confidence per symbol, strongest first |
 | `python analysis/risk_engine.py` | Runs the risk gate on the AAPL plan against the **real paper account** (`--demo` for the pretend one); reads the trading record for the overtrading limits |
 | `python data/account.py` | Equity, cash, buying power, open positions and open orders |
+| `python data/quotes.py [SYMBOLS]` | Live bid/ask, the spread in bps, and how much the name turns over on a normal day |
 | `python data/account.py --history 30` | The daily equity history the drawdown breaker reads |
 | `python risk/session_rules.py [--at ISO]` | Where the session stands: phase, minutes to the close, whether entries are allowed |
 | `python risk/breakers.py --explain` | Every circuit breaker and the promise its tier makes |
@@ -183,6 +184,7 @@ that combines them.
 ```
 trading-ai/
 ├── data/
+│   ├── quotes.py              what it would cost to trade now, and how thin the name is
 │   ├── bar_cache.py           local Parquet cache of downloaded bars
 │   ├── history.py             long-history download + coverage report
 │   ├── market_calendar.py     trading days, holidays, early closes
@@ -410,6 +412,41 @@ different numbers, and only the first one belongs in today's loss.
 The limit is a share of equity at the **open** (`last_equity`), not equity now.
 A limit measured against equity that is itself falling is one nobody can state
 in advance: at 2% it would actually trigger at 1.96% of the opening balance.
+
+## Liquidity — correct, tested, and inert until phase 16
+
+Said first, because it is the honest state of this filter: **none of these
+thresholds can bind on today's universe.** Over the 32 cached symbols the
+thinnest name turns over $212M a day and the cheapest trades at $39, so every
+floor below excludes exactly zero of them. They are written from principle
+rather than measured, and they start to matter when the universe widens.
+
+| rule | value | where it comes from |
+|---|---|---|
+| `min_price` | $5 | the Reg T marginability line, below which borrow, increments and spreads all change character — a rule of the market, not a taste |
+| `min_dollar_volume` | $20M | a convention from practice; it says so |
+| `max_participation_pct` | 1% | the rule that actually scales — a position should be a small slice of a normal day |
+| `max_spread_r_fraction` | 10% of 1R | **provisional** |
+
+**The spread is judged against the risk, not in cents.** A $0.15 quote is
+cheap against $2.00 of risk per share and ruinous against $0.20, because the
+spread is a toll paid out of the same budget. Reusing `[entry].min_reward_risk`
+alone would allow *half* of 1R — at a 2R target, `(2−x)/(1+x) ≥ 1.0` gives
+`x ≤ 0.5` — which is absurd in practice and says more about `min_reward_risk =
+1.0` being low than it does about spreads. Both bounds apply and the tighter
+wins.
+
+**Participation caps size; it does not refuse.** Being 2% of the tape is a
+reason to trade less, not a reason the name is untradable. It also cannot bind
+on this account: with a $20M floor and a 10% position cap, the position cap is
+tighter until equity passes **$2M**. A test states that crossing point rather
+than letting the rule look busy.
+
+Volume comes from the **median** of recent daily dollar volume, never the
+mean: one earnings day can triple a mean and keep a thin name looking tradable
+for a month. And volume and the quote are kept apart, so a missing quote can
+never make a liquid stock look illiquid — each missing piece silences only its
+own rule.
 
 ## What the clock allows
 

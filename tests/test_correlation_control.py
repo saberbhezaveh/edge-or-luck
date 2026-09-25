@@ -168,6 +168,10 @@ def test_the_live_command_supplies_the_matrix(monkeypatch):
     monkeypatch.setattr(engine, "analyze_regime", lambda: (
         SimpleNamespace(abstain=False, confidence=0.4, summary=lambda: "regime"),
         {"market_regime": "BULL", "correlation_matrix": {"AAPL": {"AMD": 0.42}}}))
+    monkeypatch.setattr(engine, "MultiTimeframeDataEngine",
+                        lambda *a, **k: SimpleNamespace(fetch_bars=lambda *b, **c: None))
+    monkeypatch.setattr(engine, "liquidity_reading",
+                        lambda *a, **k: {"price": 100.0, "dollar_volume": 500e6, "spread": 0.02})
     monkeypatch.setattr(engine, "analyze_intraday_regime",
                         lambda *a, **k: {"day_type": "TREND_UP"})
     monkeypatch.setattr(engine, "session_window", lambda *a, **k: {"phase": "CORE", "is_trading_day": True, "is_open": True, "minutes_since_open": 120.0, "minutes_to_close": 240.0, "early_close": False, "day_type": "TREND_UP"})
@@ -200,6 +204,10 @@ def test_the_report_does_not_confuse_no_data_with_no_trade(monkeypatch, caplog):
     monkeypatch.setattr(engine, "analyze_regime", lambda: (
         SimpleNamespace(abstain=False, confidence=0.4, summary=lambda: "regime"),
         {"market_regime": "BULL", "correlation_matrix": {"AAPL": {"AMD": 0.42}, "AMD": {}}}))
+    monkeypatch.setattr(engine, "MultiTimeframeDataEngine",
+                        lambda *a, **k: SimpleNamespace(fetch_bars=lambda *b, **c: None))
+    monkeypatch.setattr(engine, "liquidity_reading",
+                        lambda *a, **k: {"price": 100.0, "dollar_volume": 500e6, "spread": 0.02})
     monkeypatch.setattr(engine, "analyze_intraday_regime",
                         lambda *a, **k: {"day_type": "TREND_UP"})
     monkeypatch.setattr(engine, "session_window", lambda *a, **k: {"phase": "CORE", "is_trading_day": True, "is_open": True, "minutes_since_open": 120.0, "minutes_to_close": 240.0, "early_close": False, "day_type": "TREND_UP"})

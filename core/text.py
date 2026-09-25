@@ -12,3 +12,11 @@ def ordinal(number):
     teens = 10 <= number % 100 <= 20
     suffix = "th" if teens else {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th")
     return f"{number}{suffix}"
+
+
+MILLION = 1_000_000.0
+
+
+def millions(value, digits=1):
+    """A dollar figure written the way a trader says it: "$212.4M"."""
+    return f"${value / MILLION:,.{digits}f}M"

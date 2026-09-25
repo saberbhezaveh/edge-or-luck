@@ -54,9 +54,8 @@ def _text(value):
     return str(getattr(value, "value", value))
 
 
-def trading_client(paper=True):
-    """A trading client from the keys in .env; never logs them."""
-    from alpaca.trading.client import TradingClient
+def credentials():
+    """The Alpaca keys from .env. Returned, never logged, never printed."""
     from dotenv import load_dotenv
 
     load_dotenv(PROJECT_ROOT / ".env")
@@ -64,7 +63,14 @@ def trading_client(paper=True):
     secret = os.getenv("ALPACA_SECRET_KEY", "").strip()
     if not key or not secret:
         raise AccountError("ALPACA_API_KEY and ALPACA_SECRET_KEY must be set in .env")
-    return TradingClient(key, secret, paper=paper)
+    return key, secret
+
+
+def trading_client(paper=True):
+    """A trading client from the keys in .env; never logs them."""
+    from alpaca.trading.client import TradingClient
+
+    return TradingClient(*credentials(), paper=paper)
 
 
 def position_row(position):

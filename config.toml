@@ -311,6 +311,33 @@ max_correlated_risk_pct = 0.11
 # see the least, which is the wrong direction to be wrong in.
 unmeasured_correlation = 1.0
 
+[risk.liquidity]
+# NOTE UP FRONT: none of these can bind on today's universe. Over the 32 cached
+# symbols the thinnest name trades $212M a day and the cheapest is $39, so every
+# floor below excludes exactly zero of them. They are written from principle,
+# not measured, and they start to matter in phase 16 when the universe widens.
+#
+# $5 is the Reg T marginability line, below which borrow, increments and
+# spreads all change character. It is a rule of the market, not a taste.
+min_price = 5.0
+# A convention from practice rather than a measurement, and it says so.
+min_dollar_volume = 20000000
+# The rule that actually scales: a position should be a small share of a day's
+# volume, or the order moves the price it is trying to get. This caps SIZE, it
+# does not refuse -- at 1%, a $10,000 position needs $1M a day behind it.
+max_participation_pct = 0.01
+# The spread is a toll paid before the trade starts, so it is measured against
+# the risk the trade is taking, not in cents: a plan risking $2.00 a share can
+# absorb a wider quote than one risking $0.20.
+#
+# Reusing [entry].min_reward_risk alone would allow HALF of 1R (at a 2R target,
+# (2-x)/(1+x) >= 1.0 gives x <= 0.5), which is absurd in practice and says more
+# about min_reward_risk = 1.0 being low than about spreads. Both bounds apply
+# and the tighter wins; this one is PROVISIONAL.
+max_spread_r_fraction = 0.10
+volume_sessions = 63                # a quarter of sessions behind the median
+lookback_days = 120                 # calendar days of daily bars fetched for it
+
 [risk.overtrading]
 # Measured first, because the reason matters: over 85 five-minute closes on two
 # symbols the entry engine changed its mind ZERO times -- AAPL read LONG for 47

@@ -23,8 +23,11 @@ from analysis.entry_risk import analyze_symbol
 from analysis.intraday_regime import analyze_intraday_regime
 from brains.regime import analyze_regime
 from core.config import CONFIG
+from core.text import millions
 from core.timestamps import minutes_between, moment, now
 from data.account import equity_history, snapshot
+from data.multi_timeframe import MultiTimeframeDataEngine
+from data.quotes import liquidity_reading
 from db.database import open_database
 from db.reports import trading_history
 from risk import breakers, kill_switch
@@ -44,6 +47,7 @@ DEFAULT_RISK_LIMITS = {
         "max_correlated_risk_pct",
     )
 }
+LIQUIDITY = CONFIG["risk"]["liquidity"]
 OVERTRADING = CONFIG["risk"]["overtrading"]
 UNMEASURED = CONFIG["risk"]["unmeasured_correlation"]
 PAIR_HIGH = CONFIG["correlation"]["pair_high"]
@@ -83,6 +87,55 @@ def daily_pnl_view(account):
         total = realized
     return {"start_equity": start_equity, "total": total, "realized": realized,
             "open": round(total - realized, 2), "worst": min(total, realized)}
+
+
+def liquidity_refusal(symbol, liquidity, risk_per_share, limits=None):
+    """Whether the name itself, or the quote right now, forbids the trade.
+
+    None of these can bind on today's 32-symbol universe -- the thinnest name
+    trades $212M a day and the cheapest is $39 -- so they are written from
+    principle and start to matter when phase 16 widens the universe.
+
+    The spread is judged against the RISK the trade is taking rather than in
+    cents: a plan risking $2.00 a share can absorb a wider quote than one
+    risking $0.20, because the spread is a toll paid out of the same budget.
+    """
+    if not liquidity:
+        return None
+    limits = {**LIQUIDITY, **(limits or {})}
+
+    price = liquidity.get("price")
+    floor = float(limits["min_price"])
+    if price is not None and price < floor:
+        return (f"{symbol.upper()} trades at ${price:,.2f}, below the ${floor:,.2f} floor "
+                f"where borrow, increments and spreads all change character.")
+
+    volume = liquidity.get("dollar_volume")
+    minimum = float(limits["min_dollar_volume"])
+    if volume is not None and volume < minimum:
+        return (f"{symbol.upper()} turns over {millions(volume)} on a normal day, "
+                f"under the {millions(minimum, 0)} floor.")
+
+    spread = liquidity.get("spread")
+    share = float(limits["max_spread_r_fraction"])
+    if spread is not None and risk_per_share and spread > share * risk_per_share:
+        return (f"the quote is ${spread:,.3f} wide against ${risk_per_share:,.3f} of risk per "
+                f"share -- {spread / risk_per_share:.0%} of the trade's budget paid as a toll "
+                f"before it starts (limit {share:.0%}).")
+    return None
+
+
+def participation_shares(liquidity, entry, limits=None):
+    """How many shares stay a small enough slice of a normal day's volume.
+
+    A cap on SIZE, not a refusal: being 2% of the tape is a reason to trade
+    less, not a reason the name is untradable.
+    """
+    limits = {**LIQUIDITY, **(limits or {})}
+    volume = (liquidity or {}).get("dollar_volume")
+    if volume is None or entry <= 0:
+        return math.inf
+    return math.floor(volume * float(limits["max_participation_pct"]) / entry)
 
 
 def overtrading_refusal(symbol, history, at=None, limits=None):
@@ -270,7 +323,7 @@ def _tighter(chosen, other):
 def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits=None,
                    market_context=None, regime_signal=None, open_orders=(), breaker_trips=(),
                    correlations=None, trade_history=None, at=None,
-                   session_state=None, day_type=None):
+                   session_state=None, day_type=None, liquidity=None):
     """Approve/reject a plan and return an allowed share quantity.
 
     ``account`` requires ``equity``; the day's loss is read from ``equity_change``
@@ -330,6 +383,12 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
     risk_plan = plan["risk_plan"]
     entry = float(risk_plan["entry"])
     risk_per_share = float(risk_plan["risk_per_share"])
+    thin = liquidity_refusal(symbol, liquidity, risk_per_share)
+    if thin:
+        return {"approved": False, "shares": 0, "reasons": [f"Liquidity: {thin}"],
+                "limits": risk_limits, "day": day}
+    if liquidity is None:
+        notes.append("Liquidity rules were NOT applied: no price, volume or quote was supplied.")
     if entry <= 0 or risk_per_share <= 0:
         return {"approved": False, "shares": 0, "reasons": ["Entry and risk per share must be positive."], "limits": risk_limits, "day": day}
 
@@ -351,7 +410,7 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
     else:
         shares_by_correlation = math.floor(room / entry)
     base_shares = min(shares_by_risk, shares_by_position, shares_by_exposure, shares_by_sector,
-                      shares_by_correlation)
+                      shares_by_correlation, participation_shares(liquidity, entry))
     market_multiplier, market_reason = _market_multiplier(
         plan["action"], market_context, sector, regime_signal, day_type
     )
@@ -364,7 +423,8 @@ def evaluate_trade(plan, symbol, account, positions=(), sector="UNKNOWN", limits
                 f"carry {concentration['held_risk_pct']:.1%} of correlated risk against a "
                 f"{concentration['cap_pct']:.0%} cap: this would be the same trade again.")
         else:
-            reasons.append("Risk, position, portfolio, sector or correlation limits allow no shares.")
+            reasons.append("Risk, position, portfolio, sector, correlation or "
+                           "participation limits allow no shares.")
     return {
         "approved": shares > 0,
         "shares": max(0, shares),
@@ -426,6 +486,10 @@ def main():
         return
     regime_signal, market_context = analyze_regime()
     day = analyze_intraday_regime()
+    engine = MultiTimeframeDataEngine()
+    liquidity = liquidity_reading(symbol, engine.fetch_bars(symbol, "1D",
+                                                            days=LIQUIDITY["lookback_days"],
+                                                            mode="historical"))
     state = session_window(day_type=day.get("day_type"))
     # The `kill` tier throws the switch here, before a plan is even built; the
     # rest come back as trips and refuse the trade below.
@@ -439,6 +503,7 @@ def main():
         open_orders=account.get("open_orders", ()), breaker_trips=trips,
         correlations=market_context.get("correlation_matrix") or None,
         trade_history=history, session_state=state, day_type=day.get("day_type"),
+        liquidity=liquidity,
     )
     log.info("=" * 70)
     log.info(f"RISK ENGINE | {symbol} | {label}")
@@ -473,6 +538,11 @@ def main():
     else:
         log.info(f"Moves with        : {', '.join(concentration.get('group') or []) or 'nothing held'}"
                  + f"  (cap {concentration['cap_pct']:.0%} of equity in correlated risk)")
+    log.info(f"Liquidity         : "
+             + (f"{millions(liquidity['dollar_volume'], 0)}/day at ${liquidity['price']:,.2f}"
+                if liquidity.get("dollar_volume") else "volume unknown")
+             + (f", quote ${liquidity['spread']:,.3f} wide" if liquidity.get("spread") is not None
+                else ", no quote"))
     log.info(f"Session           : {state['phase']}"
              + (f", {state['minutes_to_close']:.0f} min to the close" if state["is_open"] else "")
              + ("  (early close today)" if state["early_close"] else ""))
