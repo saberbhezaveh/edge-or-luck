@@ -624,6 +624,15 @@ structure that does not change when the bell rings. A time ban would not
 filter a bad signal; it would postpone a decision already made, and the real
 opening risk — the spread — is filtered directly by the liquidity rules.
 
+The session whose shape is read is the one `at` falls in, taken from `at`
+itself and not from the last completed bar. That distinction was a live bug:
+before the first bar of a session closes, the last completed bar belongs to
+the *previous* session, so at 09:31 on Monday the reading came back as Friday's
+shape with 390 minutes elapsed. "The day has not shown itself yet" therefore
+never fired in the minutes it exists for, and the engine sized as though the
+day were known — the guard below was quietly disarmed exactly where it matters.
+A day with no bars of its own is now an honest `UNKNOWN`.
+
 What *is* missing at the open is the day type: `analysis/intraday_regime`
 cannot say what kind of day it is for the first `min_minutes`, and a trend day
 and a range day punish opposite behaviour. So the rule is tied to **"the day

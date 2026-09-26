@@ -47,7 +47,16 @@ ABOVE, INSIDE, BELOW = "ABOVE", "INSIDE", "BELOW"
 
 
 def session_bars(frame, at, timeframe=None):
-    """The bars of the session `at` falls in, up to and including `at`."""
+    """The bars of the session `at` falls in, up to and including `at`.
+
+    The day comes from `at`, not from the last completed bar -- which is what
+    this used to do, and it is a quiet and dangerous difference. Before the
+    first bar of a session closes, the last completed bar belongs to the
+    PREVIOUS session; taking its day handed back yesterday's shape with a full
+    session's worth of minutes elapsed, so "the day has not shown itself yet"
+    never fired in the minutes it was written for, and the Risk Engine sized as
+    though the day were known. No bars for today yet is an honest None.
+    """
     timeframe = timeframe or INTRADAY["timeframe"]
     if frame is None or len(frame) == 0:
         return None
@@ -58,7 +67,7 @@ def session_bars(frame, at, timeframe=None):
     complete = frame[ends.notna() & (ends <= at)]
     if complete.empty:
         return None
-    day = complete.index[-1].tz_convert("America/New_York").date()
+    day = at.tz_convert("America/New_York").date()
     today = complete[complete.index.tz_convert("America/New_York").date == day]
     return None if today.empty else today
 

@@ -14,3 +14,16 @@
 #
 # kind: FOMC | CPI | OTHER   scope: MARKET
 kind,date,time_et,scope,source,valid_until
+CPI,2026-10-14,08:30,MARKET,https://www.bls.gov/schedule/news_release/cpi.htm,2026-12-10
+FOMC,2026-10-28,14:00,MARKET,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,2026-12-10
+CPI,2026-11-10,08:30,MARKET,https://www.bls.gov/schedule/news_release/cpi.htm,2026-12-10
+FOMC,2026-12-09,14:00,MARKET,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,2026-12-10
+CPI,2026-12-10,08:30,MARKET,https://www.bls.gov/schedule/news_release/cpi.htm,2026-12-10
+FOMC,2027-01-27,14:00,MARKET,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,2026-12-10
+FOMC,2027-03-17,14:00,MARKET,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,2026-12-10
+FOMC,2027-04-28,14:00,MARKET,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,2026-12-10
+FOMC,2027-06-09,14:00,MARKET,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,2026-12-10
+FOMC,2027-07-28,14:00,MARKET,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,2026-12-10
+FOMC,2027-09-15,14:00,MARKET,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,2026-12-10
+FOMC,2027-10-27,14:00,MARKET,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,2026-12-10
+FOMC,2027-12-08,14:00,MARKET,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,2026-12-10

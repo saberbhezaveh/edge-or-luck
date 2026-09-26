@@ -282,3 +282,40 @@ def test_the_score_centres_intraday_breadth_on_zero(db):
             db, run, {"day_type": RANGE, "intraday_up_pct": share}, as_of=CLOSE)
         assert db.execute("SELECT score FROM regimes WHERE id = ?",
                           (regime_id,)).fetchone()["score"] == pytest.approx(expected)
+
+
+# --- the session is the one `at` is in, not the one the last bar was in ------
+
+def _friday_session():
+    """A full Friday of 5Min bars, 09:30 to 16:00 New York."""
+    index = pd.date_range("2026-09-25 13:30", "2026-09-25 19:55", freq="5min", tz="UTC")
+    return pd.DataFrame({"open": 100.0, "high": 101.0, "low": 99.0, "close": 100.5,
+                         "volume": 1_000.0}, index=index)
+
+
+def test_before_the_first_bar_closes_there_is_no_session_yet():
+    """The bug this replaced: the day came from the last completed bar, so at
+    09:31 on Monday the last bar was Friday's and the reading came back with a
+    full session elapsed and yesterday's shape -- which silently disarmed the
+    "the day has not shown itself yet" guard in the minutes it exists for."""
+    monday_open = pd.Timestamp("2026-09-28 13:31", tz="UTC")
+    assert session_bars(_friday_session(), monday_open) is None
+
+
+def test_a_day_that_is_not_a_session_has_no_bars_of_its_own():
+    saturday = pd.Timestamp("2026-09-26 15:00", tz="UTC")
+    assert session_bars(_friday_session(), saturday) is None
+
+
+def test_the_reading_is_unknown_when_today_has_no_bars():
+    monday_open = pd.Timestamp("2026-09-28 13:31", tz="UTC")
+    reading = build_intraday_regime(_friday_session(), monday_open)
+    assert reading["day_type"] == "UNKNOWN"
+
+
+def test_during_a_session_its_own_bars_are_used():
+    at = pd.Timestamp("2026-09-25 17:00", tz="UTC")
+    bars = session_bars(_friday_session(), at)
+    assert bars is not None
+    assert bars.index[0] == pd.Timestamp("2026-09-25 13:30", tz="UTC")
+    assert bars.index[-1] <= at
