@@ -8,6 +8,15 @@ evaporate between one bar and the next.
 """
 import pytest
 
+from types import SimpleNamespace
+
+MARKET_CONTEXT = {"market_regime": "BULL"}
+OPEN_SESSION = {"phase": "CORE", "is_trading_day": True, "is_open": True,
+                "minutes_since_open": 120.0, "minutes_to_close": 240.0,
+                "early_close": False, "day_type": "TREND_UP"}
+BROKER_ASSET = {"symbol": "AAPL", "tradable": True, "shortable": True,
+                "easy_to_borrow": True, "marginable": True}
+
 from analysis.risk_engine import daily_pnl_view, evaluate_trade
 
 LONG_PLAN = {"action": "LONG", "risk_plan": {"entry": 100.0, "risk_per_share": 2.0}}

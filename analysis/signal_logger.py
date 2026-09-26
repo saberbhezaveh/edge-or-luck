@@ -22,7 +22,8 @@ from analysis.intraday_regime import analyze_intraday_regime
 from brains.technical import signal_from_plan
 from core.config import CONFIG, project_path
 from db.database import open_database
-from db.journal import record_intraday_regime, record_plan, record_signal, recording
+from db.journal import (record_intraday_regime, record_plan, record_signal, record_vetoes,
+                        recording)
 
 log = logging.getLogger("analysis.signal_logger")
 
@@ -121,6 +122,28 @@ def record_and_log(connection, run_id, symbol, plan, log_path=None, regime_id=No
     return decision_id, prediction_id, csv_path
 
 
+def record_risk(connection, decision_id, symbol, plan):
+    """Run the risk gate on this plan and record every rule that refused it.
+
+    A broker that cannot be reached loses the VETOES, not the decision: the
+    decision is evidence we already have, and throwing it away to punish a
+    failure of observation would be the wrong trade. It is said out loud.
+    """
+    from analysis.risk_engine import decide, gather_inputs
+
+    try:
+        inputs = gather_inputs(symbol)
+    except Exception as error:                          # noqa: BLE001
+        log.warning(f"the risk gate could not be run ({error}); this decision is recorded "
+                    "WITHOUT its vetoes, so the veto report will understate what stopped us")
+        return []
+    decision = decide(plan, inputs)
+    ids = record_vetoes(connection, decision_id, decision)
+    for veto in decision.get("vetoes") or ():
+        log.info(f"Risk veto    : [{veto.rule}] {veto.text}")
+    return ids
+
+
 def main():
     symbol = CONFIG["general"]["default_symbol"]
     plan = analyze_symbol(symbol)
@@ -132,8 +155,13 @@ def main():
         regime_id = record_intraday_regime(connection, run_id, day)
         decision_id, prediction_id, log_path = record_and_log(connection, run_id, symbol, plan,
                                                               regime_id=regime_id)
+        # The risk gate's refusals belong to this decision. Recorded after it,
+        # because risk_vetoes.decision_id is NOT NULL and a refusal with nothing
+        # to point at cannot be read later.
+        vetoes = record_risk(connection, decision_id, symbol, plan)
     log.info(f"Decision     : #{decision_id}" + (f" with prediction #{prediction_id}" if prediction_id else ""))
     log.info(f"Signal logged: {log_path}")
+    log.info(f"Vetoes stored: {len(vetoes)}")
     log.info(f"Decision     : {plan['action']}")
     log.info(f"MTF Score    : {plan['mtf']['MTF_Alignment_Score']:+.2f}/100")
     log.info(f"Confidence   : {plan['mtf']['confidence']} ({plan['mtf']['confidence_score']:.2f}/100)")

@@ -13,6 +13,7 @@ import math
 import logging
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -51,6 +52,15 @@ DEFAULT_RISK_LIMITS = {
     )
 }
 _FROM_THE_MAP = object()
+# A closed vocabulary, for the same reason setups have one: a report that groups
+# by rule must not split on a typo, and "how often and why did Risk stop the
+# AI" is
+# unreadable if one rule appears under three spellings. The database enforces
+# this list too (migration 0005), so adding a rule is a deliberate act.
+RULES = ("kill_switch", "circuit_breaker", "session_rules", "event_blackout", "equity_non_positive",
+         "no_qualified_plan", "max_daily_loss", "account_blocked", "duplicate_position",
+         "open_order", "overtrading", "sector_unmapped", "short_borrow", "pdt_restriction",
+         "liquidity", "correlated_risk", "size_limits")
 LIQUIDITY = CONFIG["risk"]["liquidity"]
 SHORTING = CONFIG["risk"]["shorting"]
 MARGIN = CONFIG["risk"]["margin"]
@@ -59,6 +69,36 @@ OVERTRADING = CONFIG["risk"]["overtrading"]
 UNMEASURED = CONFIG["risk"]["unmeasured_correlation"]
 PAIR_HIGH = CONFIG["correlation"]["pair_high"]
 SIZE = CONFIG["risk"]["regime_size_multiplier"]
+
+
+class Veto(NamedTuple):
+    """One rule, refusing, with the numbers it refused on.
+
+    `text` is for a person and may be reworded freely; `rule` is for the report
+    and may not. Keeping them apart is why the veto report can be grouped at all.
+    """
+
+    rule: str
+    text: str
+    limit: float = None
+    actual: float = None
+    detail: dict = {}
+
+    def row(self, decision_id, at=None):
+        from db.journal import to_json, utc
+
+        if self.rule not in RULES:
+            raise ValueError(f"unknown veto rule {self.rule!r}; the vocabulary is {RULES}")
+        return {"decision_id": decision_id, "created_at": utc(at or now()), "rule": self.rule,
+                "limit_value": None if self.limit is None else float(self.limit),
+                "actual_value": None if self.actual is None else float(self.actual),
+                "detail": to_json({**self.detail, "text": self.text})}
+
+
+def _refused(veto, risk_limits, day):
+    """The one shape a refusal takes, so no branch can forget the rule code."""
+    return {"approved": False, "shares": 0, "reasons": [veto.text], "vetoes": [veto],
+            "limits": risk_limits, "day": day}
 
 
 def _position_value(position):
@@ -431,74 +471,93 @@ def evaluate_trade(plan, symbol, account, positions=(), sector=_FROM_THE_MAP, li
     # every call so a switch thrown in another terminal stops this one too.
     engaged = kill_switch.state()
     if engaged:
-        return {"approved": False, "shares": 0, "reasons": [kill_switch.describe(engaged)],
-                "limits": risk_limits, "day": day}
+        return _refused(Veto("kill_switch", kill_switch.describe(engaged),
+                             detail={"source": engaged.get("source")}), risk_limits, day)
     # A tripped breaker is a refusal whatever the plan says. The `kill` tier has
     # already thrown the switch above; these are the ones that clear by
     # themselves, and they still stop this trade.
     if breaker_trips:
         return {"approved": False, "shares": 0, "limits": risk_limits, "day": day,
                 "reasons": [f"Circuit breaker [{trip.tier}] {trip.breaker}: {trip.reason}"
-                            for trip in breaker_trips]}
+                            for trip in breaker_trips],
+                "vetoes": [Veto("circuit_breaker",
+                                f"Circuit breaker [{trip.tier}] {trip.breaker}: {trip.reason}",
+                                limit=trip.limit, actual=trip.actual,
+                                detail={"breaker": trip.breaker, "tier": trip.tier})
+                           for trip in breaker_trips]}
     shut = entry_refusal(session_state)
     if shut:
-        return {"approved": False, "shares": 0, "reasons": [f"The session refuses this: {shut}"],
-                "limits": risk_limits, "day": day}
+        return _refused(Veto("session_rules", f"The session refuses this: {shut}",
+                             detail={"phase": (session_state or {}).get("phase")}),
+                        risk_limits, day)
     if session_state is None:
         notes.append("Session rules were NOT applied: no session state was supplied.")
     blacked_out = blackout(symbol, at=at, earnings=earnings, calendar=event_calendar)
     if blacked_out:
-        return {"approved": False, "shares": 0, "reasons": [f"Event blackout: {blacked_out}"],
-                "limits": risk_limits, "day": day}
+        return _refused(Veto("event_blackout", f"Event blackout: {blacked_out}",
+                             detail={"calendar": (event_calendar or {}).get("state")}),
+                        risk_limits, day)
     if equity <= 0:
-        return {"approved": False, "shares": 0, "reasons": ["Account equity must be positive."], "limits": risk_limits, "day": day}
+        return _refused(Veto("equity_non_positive", "Account equity must be positive.",
+                             limit=0.0, actual=equity), risk_limits, day)
     if plan["action"] not in {"LONG", "SHORT"} or plan["risk_plan"] is None:
-        return {"approved": False, "shares": 0, "reasons": ["No qualified LONG or SHORT trade plan."], "limits": risk_limits, "day": day}
+        return _refused(Veto("no_qualified_plan", "No qualified LONG or SHORT trade plan.",
+                             detail={"action": plan.get("action")}), risk_limits, day)
     loss_limit = day["start_equity"] * risk_limits["max_daily_loss_pct"]
     if day["worst"] <= -loss_limit:
         closed_or_open = ("closed" if day["realized"] <= day["total"] else "open and closed together")
-        return {"approved": False, "shares": 0,
-                "reasons": [f"Maximum daily loss has been reached: ${-day['worst']:,.2f} lost "
-                            f"({closed_or_open}) against a ${loss_limit:,.2f} limit."],
-                "limits": risk_limits, "day": day}
+        return _refused(Veto("max_daily_loss",
+                             f"Maximum daily loss has been reached: ${-day['worst']:,.2f} lost "
+                             f"({closed_or_open}) against a ${loss_limit:,.2f} limit.",
+                             limit=loss_limit, actual=-day["worst"],
+                             detail={"closed": day["realized"], "open": day["open"]}),
+                        risk_limits, day)
     if account.get("trading_blocked") or account.get("account_blocked"):
-        return {"approved": False, "shares": 0, "reasons": ["Trading is blocked on this account."], "limits": risk_limits, "day": day}
+        return _refused(Veto("account_blocked", "Trading is blocked on this account."),
+                        risk_limits, day)
     if any(position.get("symbol", "").upper() == symbol.upper() for position in positions):
-        return {"approved": False, "shares": 0, "reasons": [f"An open position already exists in {symbol.upper()}."], "limits": risk_limits, "day": day}
+        return _refused(Veto("duplicate_position",
+                             f"An open position already exists in {symbol.upper()}.",
+                             detail={"symbol": symbol.upper()}), risk_limits, day)
     # An unfilled order is a position waiting to happen; two of them is a double position.
     if any(order.get("symbol", "").upper() == symbol.upper() for order in open_orders):
-        return {"approved": False, "shares": 0, "reasons": [f"An order is already open in {symbol.upper()}."], "limits": risk_limits, "day": day}
+        return _refused(Veto("open_order", f"An order is already open in {symbol.upper()}.",
+                             detail={"symbol": symbol.upper()}), risk_limits, day)
     too_much = overtrading_refusal(symbol, trade_history, at=at)
     if too_much:
-        return {"approved": False, "shares": 0, "reasons": [f"Overtrading: {too_much}"],
-                "limits": risk_limits, "day": day}
+        return _refused(Veto("overtrading", f"Overtrading: {too_much}"), risk_limits, day)
 
     risk_plan = plan["risk_plan"]
     entry = float(risk_plan["entry"])
     risk_per_share = float(risk_plan["risk_per_share"])
     if not sector:
-        return {"approved": False, "shares": 0, "limits": risk_limits, "day": day,
-                "reasons": [f"{symbol.upper()} is not in data/sectors.csv, so its sector cap "
-                            f"cannot be applied. An unmapped symbol means the file is out of "
-                            f"date, not that the trade is safe."]}
+        return _refused(Veto("sector_unmapped",
+                             f"{symbol.upper()} is not in data/sectors.csv, so its sector cap "
+                             f"cannot be applied. An unmapped symbol means the file is out of "
+                             f"date, not that the trade is safe.",
+                             detail={"symbol": symbol.upper()}), risk_limits, day)
     borrow = short_refusal(symbol, plan["action"], account, asset)
     if borrow:
-        return {"approved": False, "shares": 0, "reasons": [f"Short rules: {borrow}"],
-                "limits": risk_limits, "day": day}
+        return _refused(Veto("short_borrow", f"Short rules: {borrow}",
+                             detail={"asset": asset}), risk_limits, day)
     if plan["action"] == "SHORT" and asset is None and account.get("shorting_enabled", True):
         notes.append("Short rules were NOT applied: the broker's view of the symbol was missing.")
     restricted = pdt_refusal(account)
     if restricted:
-        return {"approved": False, "shares": 0, "reasons": [f"Day-trading restriction: {restricted}"],
-                "limits": risk_limits, "day": day}
+        return _refused(Veto("pdt_restriction", f"Day-trading restriction: {restricted}",
+                             limit=float(PDT["broker_minimum_equity"]), actual=equity),
+                        risk_limits, day)
     thin = liquidity_refusal(symbol, liquidity, risk_per_share)
     if thin:
-        return {"approved": False, "shares": 0, "reasons": [f"Liquidity: {thin}"],
-                "limits": risk_limits, "day": day}
+        return _refused(Veto("liquidity", f"Liquidity: {thin}",
+                             detail={k: v for k, v in (liquidity or {}).items()
+                                     if k != "quote_as_of"}), risk_limits, day)
     if liquidity is None:
         notes.append("Liquidity rules were NOT applied: no price, volume or quote was supplied.")
     if entry <= 0 or risk_per_share <= 0:
-        return {"approved": False, "shares": 0, "reasons": ["Entry and risk per share must be positive."], "limits": risk_limits, "day": day}
+        return _refused(Veto("no_qualified_plan", "Entry and risk per share must be positive.",
+                             detail={"entry": entry, "risk_per_share": risk_per_share}),
+                        risk_limits, day)
 
     total_exposure = sum(_position_value(position) for position in positions)
     # A held position whose sector is unknown counts against whichever sector
@@ -528,16 +587,37 @@ def evaluate_trade(plan, symbol, account, positions=(), sector=_FROM_THE_MAP, li
     )
     shares = math.floor(base_shares * market_multiplier)
 
+    # Which cap actually bound, named rather than hidden behind "limits allow
+    # no shares": a report that cannot tell the sector cap from the margin one
+    # cannot answer which rules earn their keep.
+    caps = {"risk_per_trade": shares_by_risk, "max_position": shares_by_position,
+            "portfolio_exposure": shares_by_exposure, "sector_exposure": shares_by_sector,
+            "correlated_risk": shares_by_correlation,
+            "participation": participation_shares(liquidity, entry),
+            "intraday_margin": margin_shares(equity, entry, positions, plan["action"])}
+    binding = min(caps, key=lambda name: caps[name])
+    vetoes = []
     if shares <= 0:
         if room is not None and shares_by_correlation <= 0:
-            reasons.append(
-                f"{symbol.upper()} moves with {', '.join(concentration['group'])}, which already "
-                f"carry {concentration['held_risk_pct']:.1%} of correlated risk against a "
-                f"{concentration['cap_pct']:.0%} cap: this would be the same trade again.")
+            text = (f"{symbol.upper()} moves with {', '.join(concentration['group'])}, which "
+                    f"already carry {concentration['held_risk_pct']:.1%} of correlated risk "
+                    f"against a {concentration['cap_pct']:.0%} cap: this would be the same trade "
+                    f"again.")
+            vetoes.append(Veto("correlated_risk", text, limit=concentration["cap_pct"],
+                               actual=concentration["held_risk_pct"],
+                               detail={"group": concentration["group"]}))
         else:
-            reasons.append("Risk, position, portfolio, sector, correlation, participation "
-                           "or intraday margin limits allow no shares.")
+            text = (f"Risk, position, portfolio, sector, correlation, participation or intraday "
+                    f"margin limits allow no shares; {binding} is the binding one.")
+            vetoes.append(Veto("size_limits", text, actual=0,
+                               detail={"binding": binding,
+                                       "shares_allowed_by": {name: (None if count == math.inf
+                                                                    else count)
+                                                             for name, count in caps.items()}}))
+        reasons.append(text)
     return {
+        "vetoes": vetoes,
+        "binding_limit": binding,
         "approved": shares > 0,
         "shares": max(0, shares),
         "notional": round(max(0, shares) * entry, 2),
@@ -563,6 +643,72 @@ def demo_account():
             demo["sector"], f"DEMO ${demo['equity']:,.0f}")
 
 
+def gather_inputs(symbol, demo=False, connection=None):
+    """Everything the gate reads, fetched once, in one place.
+
+    The gate itself takes inputs and never goes looking for them (a test pins
+    that). Somebody still has to do the looking, and it has to be ONE somebody:
+    two callers assembling their own inputs is how the live path and the
+    recorded path drift apart until a rule fires in one and not the other.
+    """
+    inputs = {"symbol": symbol}
+    if demo:
+        account, _, inputs["label"] = demo_account()
+    else:
+        # No fallback on purpose: sizing against an imaginary balance is worse
+        # than stopping, so a broker that cannot be reached raises here.
+        account = snapshot()
+        inputs["label"] = f"PAPER ${account['equity']:,.2f}"
+    inputs["account"] = account
+    # Both paths read the same file. [risk.demo].sector used to decide this,
+    # which is how every position ended up labelled "Technology".
+    inputs["sector"] = sector_of(symbol)
+    inputs["engaged"] = kill_switch.state()
+    inputs["events"] = calendar_state()
+    try:
+        inputs["earnings"] = estimate_next_earnings(symbol)
+    except Exception as error:                          # noqa: BLE001
+        log.warning(f"could not estimate {symbol}'s next report ({error}); "
+                    "the earnings blackout has nothing to go on")
+        inputs["earnings"] = None
+    own_connection = connection is None
+    connection = connection or open_database()
+    try:
+        inputs["history"] = trading_history(connection)
+    finally:
+        if own_connection:
+            connection.close()
+    if inputs["engaged"]:
+        return inputs                       # stopped means stopped, not "in thirty seconds"
+    inputs["regime_signal"], inputs["market_context"] = analyze_regime()
+    inputs["intraday"] = analyze_intraday_regime()
+    engine = MultiTimeframeDataEngine()
+    inputs["liquidity"] = liquidity_reading(
+        symbol, engine.fetch_bars(symbol, "1D", days=LIQUIDITY["lookback_days"],
+                                  mode="historical"))
+    inputs["session_state"] = session_window(day_type=inputs["intraday"].get("day_type"))
+    inputs["asset"] = asset_row(symbol)
+    inputs["equity_history"] = {} if demo else equity_history()
+    inputs["trips"] = breakers.evaluate(breakers.gather(
+        regime=inputs["market_context"], equity_history=inputs["equity_history"]))
+    breakers.enforce(inputs["trips"])
+    return inputs
+
+
+def decide(plan, inputs):
+    """The gate, fed from `gather_inputs`. No fetching happens here."""
+    return evaluate_trade(
+        plan, inputs["symbol"], inputs["account"],
+        positions=inputs["account"].get("positions", ()), sector=inputs["sector"],
+        market_context=inputs.get("market_context"), regime_signal=inputs.get("regime_signal"),
+        open_orders=inputs["account"].get("open_orders", ()), breaker_trips=inputs.get("trips", ()),
+        correlations=(inputs.get("market_context") or {}).get("correlation_matrix") or None,
+        trade_history=inputs["history"], session_state=inputs.get("session_state"),
+        day_type=(inputs.get("intraday") or {}).get("day_type"), liquidity=inputs.get("liquidity"),
+        event_calendar=inputs["events"], earnings=inputs["earnings"], asset=inputs.get("asset"),
+    )
+
+
 def main():
     import argparse
 
@@ -572,60 +718,19 @@ def main():
     arguments = parser.parse_args()
 
     symbol = CONFIG["general"]["default_symbol"]
-    if arguments.demo:
-        account, _, label = demo_account()
-    else:
-        # No fallback on purpose: sizing against an imaginary balance is worse
-        # than stopping, so a broker that cannot be reached raises here.
-        account = snapshot()
-        label = f"PAPER ${account['equity']:,.2f}"
-    # Both paths read the same file. [risk.demo].sector used to decide this,
-    # which is how every position ended up labelled "Technology".
-    sector = sector_of(symbol)
-    # Read-only: what the record says about how much has already been traded.
-    connection = open_database()
-    try:
-        history = trading_history(connection)
-    finally:
-        connection.close()
-    events = calendar_state()
-    try:
-        earnings = estimate_next_earnings(symbol)
-    except Exception as error:                          # noqa: BLE001
-        log.warning(f"could not estimate {symbol}'s next report ({error}); "
-                    "the earnings blackout has nothing to go on")
-        earnings = None
-    engaged = kill_switch.state()
-    if engaged:
-        # Before the analysis, not after it. "Stopped" means stopped now, not
-        # in thirty seconds when the market data finally comes back.
+    inputs = gather_inputs(symbol, demo=arguments.demo)
+    account, label = inputs["account"], inputs["label"]
+    if inputs["engaged"]:
         log.info("=" * 70)
         log.info(f"RISK ENGINE | {symbol} | {label}")
         log.info("=" * 70)
-        log.warning(kill_switch.describe(engaged))
+        log.warning(kill_switch.describe(inputs["engaged"]))
         return
-    regime_signal, market_context = analyze_regime()
-    intraday = analyze_intraday_regime()
-    engine = MultiTimeframeDataEngine()
-    liquidity = liquidity_reading(symbol, engine.fetch_bars(symbol, "1D",
-                                                            days=LIQUIDITY["lookback_days"],
-                                                            mode="historical"))
-    state = session_window(day_type=intraday.get("day_type"))
-    # The `kill` tier throws the switch here, before a plan is even built; the
-    # rest come back as trips and refuse the trade below.
-    trips = breakers.evaluate(breakers.gather(
-        regime=market_context,
-        equity_history=None if arguments.demo else equity_history()))
-    breakers.enforce(trips)
-    decision = evaluate_trade(
-        analyze_symbol(symbol), symbol, account, positions=account.get("positions", ()),
-        sector=sector, market_context=market_context, regime_signal=regime_signal,
-        open_orders=account.get("open_orders", ()), breaker_trips=trips,
-        correlations=market_context.get("correlation_matrix") or None,
-        trade_history=history, session_state=state, day_type=intraday.get("day_type"),
-        liquidity=liquidity, event_calendar=events, earnings=earnings,
-        asset=asset_row(symbol),
-    )
+    regime_signal = inputs["regime_signal"]
+    intraday, state, liquidity = inputs["intraday"], inputs["session_state"], inputs["liquidity"]
+    events, earnings, trips = inputs["events"], inputs["earnings"], inputs["trips"]
+    history = inputs["history"]
+    decision = decide(analyze_symbol(symbol), inputs)
     log.info("=" * 70)
     log.info(f"RISK ENGINE | {symbol} | {label}")
     log.info("=" * 70)
@@ -648,7 +753,7 @@ def main():
     # matrix arrived at all, and what it said about this trade. A WAIT returns
     # before the correlation is ever looked at, so "no measurements" was printed
     # on a run that had them. Say each one separately, or say nothing.
-    supplied = market_context.get("correlation_matrix") or {}
+    supplied = (inputs.get("market_context") or {}).get("correlation_matrix") or {}
     log.info(f"Correlations      : {len(supplied)} symbols measured" if supplied
              else "Correlations      : NONE supplied -- the correlated-risk cap cannot apply")
     concentration = decision.get("concentration")

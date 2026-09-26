@@ -103,6 +103,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/fundamental.py` | SEC-based fundamental score for AAPL |
 | `python brains/regime.py` | The market's state as a BrainSignal, with what corroborates it |
 | `python brains/technical.py [SYMBOL]` | The technical brain's signal: score, direction, confidence, every reason and source |
+| `python db/reports.py vetoes` | How often each rule stopped the AI, how the stopped trades turned out, and which rules have never fired |
 | `python analysis/signal_logger.py` | Records the current AAPL decision in the trading database, and appends a line to `logs/signals.csv` |
 | `python analysis/backtester.py` | Backtests the entry rules on recent 5Min data; records every trade in the backtest database, CSV in `logs/backtests/` |
 
@@ -423,6 +424,42 @@ different numbers, and only the first one belongs in today's loss.
 The limit is a share of equity at the **open** (`last_equity`), not equity now.
 A limit measured against equity that is itself falling is one nobody can state
 in advance: at 2% it would actually trigger at 1.96% of the opening balance.
+
+## Which rules earn their keep
+
+`risk_vetoes` existed from the first migration and was never written to. The
+engine can refuse a trade for seventeen different reasons and none of them were
+recorded — so the question the plan asks, *how often and why did Risk stop
+the AI*, had no answer. Without it there is no way to tell the rules that earn
+their keep from the ones that are decoration.
+
+Every refusal now carries a **rule code as well as a sentence**. The sentence is
+for a person and may be reworded freely; the code is for the report and may not.
+Keeping them apart is the only reason the report can be grouped at all — and the
+vocabulary is closed, enforced both in `RULES` and by a trigger in migration
+0005, for the same reason setups' vocabulary is: a report that groups by rule
+must not split one rule across three spellings.
+
+Where several caps could have bound, the report says **which one did**.
+"Risk, position, portfolio, sector, correlation, participation or intraday
+margin limits allow no shares" is true and useless; `binding: sector_exposure`
+is an answer.
+
+`risk_vetoes.decision_id` is `NOT NULL`, so a veto is recorded *after* the
+decision it belongs to. That constraint is worth keeping rather than relaxing: a
+refusal with nothing to point at cannot be judged by an outcome later, and
+forcing the order means every recorded veto has a decision whose result will
+eventually argue with it. `python db/reports.py vetoes` shows that argument —
+per rule, how often it fired and how the trades it blocked turned out. A rule
+whose blocked trades would mostly have reached their target is a rule to argue
+with; a rule that has never fired is not wrong, it is **untested against the
+market**, and the report names those too.
+
+`gather_inputs()` is the single place that assembles what the gate reads, used
+by both the live command and the recording path. The gate itself never fetches
+(a test pins that), but somebody must, and it has to be one somebody: two
+callers assembling their own inputs is how a live path and a recorded path
+drift until a rule fires in one and not the other.
 
 ## Shorting, and the rule that replaced the pattern day trader test
 

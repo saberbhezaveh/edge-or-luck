@@ -149,6 +149,30 @@ def not_taken_summary(frame):
     return summary.reset_index()[columns]
 
 
+def veto_summary(connection):
+    """Per rule: how often it refused, and how the refused trades turned out.
+
+    The answer to "how often and why did Risk stop the AI". Two columns matter most
+    and they pull in opposite directions: a rule that never appears has never
+    fired, and a rule whose blocked trades would mostly have reached their
+    target is a rule to argue with rather than to trust.
+    """
+    frame = pd.DataFrame([dict(row) for row in connection.execute(
+        "SELECT * FROM risk_veto_performance ORDER BY vetoes DESC, rule")])
+    if frame.empty:
+        return pd.DataFrame(columns=["rule", "vetoes", "decisions", "first_seen", "last_seen",
+                                     "blocked_would_have_hit_target",
+                                     "blocked_would_have_stopped", "avg_r_of_blocked"])
+    return frame
+
+
+def never_fired(connection, rules):
+    """Which rules have never refused anything. Not proof they are wrong --
+    proof that nothing has tested them against the market."""
+    fired = {row[0] for row in connection.execute("SELECT DISTINCT rule FROM risk_vetoes")}
+    return sorted(set(rules) - fired)
+
+
 def trading_history(connection, at=None):
     """What the overtrading limits need to know, read from the record itself.
 
@@ -182,7 +206,7 @@ def trading_history(connection, at=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("report", choices=["not-taken"])
+    parser.add_argument("report", choices=["not-taken", "vetoes"])
     parser.add_argument("--since", help="first day, e.g. 2026-09-01 (UTC)")
     parser.add_argument("--until", help="day after the last, e.g. 2026-10-01 (UTC)")
     parser.add_argument("--csv", help="write every row to this CSV")
@@ -190,6 +214,23 @@ def main():
     args = parser.parse_args()
 
     connection = open_database(backtest=args.backtest)
+    if args.report == "vetoes":
+        from analysis.risk_engine import RULES
+
+        frame = veto_summary(connection)
+        log.info("How often each rule stopped the AI, and how the trades it stopped turned out")
+        if frame.empty:
+            log.info("No veto has been recorded yet.")
+        else:
+            with pd.option_context("display.width", 160, "display.max_columns", 20):
+                log.info("\n%s", frame.to_string(index=False))
+            if args.csv:
+                frame.to_csv(args.csv, index=False)
+                log.info("Wrote %d rows to %s", len(frame), args.csv)
+        silent = never_fired(connection, RULES)
+        log.info("Never fired (%d of %d): %s", len(silent), len(RULES), ", ".join(silent) or "none")
+        log.info("A rule that has never fired is not wrong -- it is untested against the market.")
+        return
     frame = not_taken(connection, since=args.since, until=args.until)
     if frame.empty:
         log.info("No trades not taken in the record%s.", f" since {args.since}" if args.since else "")

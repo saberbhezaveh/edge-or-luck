@@ -10,6 +10,15 @@ import math
 import pandas as pd
 import pytest
 
+from types import SimpleNamespace
+
+MARKET_CONTEXT = {"market_regime": "BULL", "correlation_matrix": {"AAPL": {"AMD": 0.42}}}
+OPEN_SESSION = {"phase": "CORE", "is_trading_day": True, "is_open": True,
+                "minutes_since_open": 120.0, "minutes_to_close": 240.0,
+                "early_close": False, "day_type": "TREND_UP"}
+BROKER_ASSET = {"symbol": "AAPL", "tradable": True, "shortable": True,
+                "easy_to_borrow": True, "marginable": True}
+
 from analysis.risk_engine import (DEFAULT_RISK_LIMITS, correlated_room, evaluate_trade,
                                   pair_correlation)
 

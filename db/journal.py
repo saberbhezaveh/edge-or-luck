@@ -369,6 +369,25 @@ AUDITS = {
 }
 
 
+def record_vetoes(connection, decision_id, decision, at=None):
+    """Every rule that refused this decision, one row each.
+
+    A veto is ABOUT a decision, so `risk_vetoes.decision_id` is NOT NULL and
+    this must be called after the decision exists. That constraint is worth
+    keeping rather than relaxing: a refusal with nothing to point at cannot be
+    read later, and forcing the order means every recorded veto has a decision
+    whose outcome can eventually judge it.
+    """
+    ids = []
+    for veto in decision.get("vetoes") or ():
+        row = veto.row(decision_id, at)
+        columns = ", ".join(row)
+        placeholders = ", ".join(f":{column}" for column in row)
+        ids.append(connection.execute(
+            f"INSERT INTO risk_vetoes ({columns}) VALUES ({placeholders})", row).lastrowid)
+    return ids
+
+
 def audit(connection):
     """{check: [offending ids]} for every broken rule; empty when the record is sound."""
     problems = {}

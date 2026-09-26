@@ -97,7 +97,7 @@ def full_chain(db):
     add_fill(db, order, 10.0)
     db.execute("INSERT INTO outcomes (prediction_id, labeled_at, resolved_at, exit_reason, return_pct)"
                " VALUES (?, ?, ?, 'target', 10.0)", (prediction, LATER, LATER))
-    db.execute("INSERT INTO risk_vetoes (decision_id, created_at, rule) VALUES (?, ?, 'test_rule')", (decision, T0))
+    db.execute("INSERT INTO risk_vetoes (decision_id, created_at, rule) VALUES (?, ?, 'max_daily_loss')", (decision, T0))
     db.execute("INSERT INTO breaker_events (run_id, at, breaker, tier, reason)"
                " VALUES (?, ?, 'stale_data', 'condition', 'the data stopped arriving')", (run, T0))
     db.execute("INSERT INTO positions (run_id, as_of, source, symbol, qty) VALUES (?, ?, 'broker', 'AAPL', 10)", (run, T2))
@@ -113,7 +113,8 @@ def full_chain(db):
 def test_a_fresh_database_gets_every_table(db):
     assert set(tables(db)) == REQUIRED_TABLES
     views = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'view'")}
-    assert views == {"order_status", "decision_journal", "decision_provenance", "setup_performance"}
+    assert views == {"order_status", "decision_journal", "decision_provenance",
+                     "setup_performance", "risk_veto_performance"}
     assert current_version(db) == latest_version()
 
 
