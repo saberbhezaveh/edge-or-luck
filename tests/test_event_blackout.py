@@ -164,14 +164,26 @@ def test_nobody_looked_is_reported_as_itself_not_as_no_earnings(tmp_path):
 # --- the fetchers refuse rather than cope ------------------------------------
 
 def test_a_page_that_parses_to_nothing_is_refused():
-    with pytest.raises(CalendarSourceError, match="none of them are in the future"):
+    with pytest.raises(CalendarSourceError, match="are in the future"):
         parse_fomc("<html>no dates here at all</html>", today=TODAY)
 
 
-def test_a_parse_that_finds_too_few_meetings_is_refused():
-    html = "2027 FOMC Meetings January 26-27 June 15-16"
-    with pytest.raises(CalendarSourceError, match="not 7-9"):
+def test_dates_spaced_unlike_a_schedule_are_refused():
+    """Spacing, not a yearly count: a count is fragile exactly where it
+    matters, since BLS in September has three dates left and any rate over
+    their 57-day span is nonsense."""
+    html = "2027 FOMC Meetings January 26-27 January 30-31"
+    with pytest.raises(CalendarSourceError, match="days apart"):
         parse_fomc(html, today=TODAY)
+
+
+def test_a_minutes_release_would_break_the_rhythm_even_if_it_slipped_through():
+    """Spacing also catches what a count would miss by luck."""
+    from risk.event_sources import CPI_GAP_DAYS, _validated
+
+    meeting_then_minutes = [date(2027, 1, 27), date(2027, 2, 17), date(2027, 3, 17)]
+    with pytest.raises(CalendarSourceError, match="days apart"):
+        _validated(meeting_then_minutes, (28, 84), "FOMC", TODAY)
 
 
 def test_a_parse_that_reaches_absurdly_far_is_refused():
@@ -201,20 +213,19 @@ def test_a_failed_source_leaves_the_file_untouched(tmp_path):
     assert path.read_text() == before
 
 
-def test_a_refilled_calendar_never_vouches_past_its_last_date(tmp_path):
+def test_a_refilled_calendar_stops_where_its_thinnest_source_does(tmp_path):
+    """The Fed publishes further ahead than BLS. Taking the last date overall
+    would have the calendar vouching for months in which it knows every Fed day
+    and no CPI day -- which reads as "no CPI ahead" on a CPI morning."""
     path = tmp_path / "events.csv"
     path.write_text(HEADER)
-    fomc = " ".join(f"2026 FOMC Meetings" for _ in range(1))
-    fomc += " October 27-28 November 17-18 December 15-16"
-    fomc += " 2027 FOMC Meetings January 26-27 March 16-17 April 27-28 June 15-16"
-    cpi = ("October 13, 2026 November 10, 2026 December 10, 2026 January 13, 2027 "
-           "February 10, 2027 March 10, 2027 April 13, 2027 May 12, 2027 June 10, 2027 "
-           "July 13, 2027 August 11, 2027 September 14, 2027")
-    refill(path, today=TODAY, fetch=lambda url: fomc if "federalreserve" in url else cpi,
-           valid_for_days=3650)
+    refill(path, today=TODAY, valid_for_days=3650,
+           fetch=lambda url: REAL_PAGE if "federalreserve" in url else REAL_CPI_PAGE)
     state = calendar_state(TODAY, path)
     assert state["state"] == KNOWN
-    assert state["valid_until"] == max(row["date"] for row in state["events"])
+    last_cpi = max(row["date"] for row in state["events"] if row["kind"] == "CPI")
+    last_fomc = max(row["date"] for row in state["events"] if row["kind"] == "FOMC")
+    assert state["valid_until"] == min(last_cpi, last_fomc)
 
 
 # --- through the risk engine -------------------------------------------------
@@ -302,30 +313,38 @@ def test_an_incomplete_calendar_refuses_like_a_stale_one(tmp_path):
         "AAPL", at=TODAY, path=overreaching_calendar(tmp_path))
 
 
-def test_a_calendar_that_stops_at_its_last_event_is_usable(tmp_path):
+def test_a_calendar_that_stops_where_its_thinnest_kind_does_is_usable(tmp_path):
     path = calendar_file(tmp_path, [("CPI", TODAY + timedelta(days=10)),
                                     ("FOMC", TODAY + timedelta(days=30))],
-                         valid_until=TODAY + timedelta(days=30))
+                         valid_until=TODAY + timedelta(days=10))
     assert calendar_state(TODAY, path)["state"] == KNOWN
 
 
+def test_one_kind_running_out_early_makes_the_whole_calendar_incomplete(tmp_path):
+    """Knowing every Fed day into next year is no comfort on a CPI morning."""
+    from risk.event_blackout import INCOMPLETE
+
+    path = calendar_file(tmp_path, [("CPI", TODAY + timedelta(days=10)),
+                                    ("FOMC", TODAY + timedelta(days=300))],
+                         valid_until=TODAY + timedelta(days=300))
+    state = calendar_state(TODAY, path)
+    assert state["state"] == INCOMPLETE and "no CPI event after" in state["reason"]
+
+
 def test_a_refilled_calendar_is_never_incomplete(tmp_path):
-    """refill() already bounds the horizon by the last date; this pins that the
-    two rules agree, so --fetch can never produce a file --add would refuse."""
+    """refill() and calendar_state() must bound the horizon the same way, or
+    --fetch would produce a file the reader refuses."""
     path = tmp_path / "events.csv"
     path.write_text(HEADER)
-    fomc = ("2026 FOMC Meetings October 27-28 November 17-18 December 15-16 "
-            "2027 FOMC Meetings January 26-27 March 16-17 April 27-28 June 15-16")
-    cpi = ("October 13, 2026 November 10, 2026 December 10, 2026 January 13, 2027 "
-           "February 10, 2027 March 10, 2027 April 13, 2027 May 12, 2027 June 10, 2027 "
-           "July 13, 2027 August 11, 2027 September 14, 2027")
-    refill(path, today=TODAY, fetch=lambda url: fomc if "federalreserve" in url else cpi)
+    refill(path, today=TODAY,
+           fetch=lambda url: REAL_PAGE if "federalreserve" in url else REAL_CPI_PAGE)
     assert calendar_state(TODAY, path)["state"] == KNOWN
 
 
 # --- the real page, saved from a live --diagnose -----------------------------
 
 REAL_PAGE = (Path(__file__).resolve().parent / "fixtures" / "fomc_page.txt").read_text()
+REAL_CPI_PAGE = (Path(__file__).resolve().parent / "fixtures" / "cpi_page.txt").read_text()
 
 
 def test_the_real_fed_page_yields_exactly_its_meetings():
@@ -391,3 +410,32 @@ def test_the_identity_is_the_one_already_configured_for_the_sec(monkeypatch):
 
     monkeypatch.setenv("SEC_USER_AGENT", "A Person someone@example.com")
     assert _identity() == "A Person someone@example.com"
+
+
+# --- the CPI page, saved from a live --diagnose ------------------------------
+
+def test_the_real_bls_page_yields_its_release_dates():
+    dates = parse_cpi(REAL_CPI_PAGE, today=date(1970, 1, 1), validate=False)
+    assert len(dates) == 13
+    assert dates[0] == date(2025, 12, 18) and dates[-1] == date(2026, 12, 10)
+
+
+def test_an_abbreviated_month_is_still_a_month():
+    """BLS writes "Dec. 18, 2025" and "Sep. 11, 2026". Only May is never
+    shortened, which is why it was the single date the first parser found."""
+    dates = parse_cpi(REAL_CPI_PAGE, today=date(1970, 1, 1), validate=False)
+    assert date(2026, 9, 11) in dates          # "Sep. 11, 2026"
+    assert date(2026, 5, 12) in dates          # "May 12, 2026", the one that always worked
+
+
+def test_a_long_word_starting_like_a_month_is_not_a_month():
+    from risk.event_sources import month_number
+
+    assert month_number("Marketing") is None and month_number("Mar") == 3
+    assert month_number("Sept") == 9 and month_number("September") == 9
+
+
+def test_three_remaining_dates_are_enough_when_they_are_spaced_right():
+    """The rate check refused this; spacing accepts it, which is the point."""
+    assert parse_cpi(REAL_CPI_PAGE, today=date(2026, 9, 26)) == [
+        date(2026, 10, 14), date(2026, 11, 10), date(2026, 12, 10)]

@@ -121,11 +121,19 @@ def calendar_state(at=None, path=None):
     # silence as "nothing ahead" for every week it has no row for -- which is
     # the exact thing this module exists to prevent, arrived at from the other
     # side. A calendar may only vouch as far as its last event.
-    last = max(row["date"] for row in rows)
+    # Per KIND, not overall. A file that knows every Fed day into 2027 and no
+    # CPI day past 2026 must not vouch for January 2027: on a CPI morning its
+    # silence would read as "nothing ahead".
+    last_of_each = {}
+    for row in rows:
+        last_of_each[row["kind"]] = max(row["date"], last_of_each.get(row["kind"], row["date"]))
+    last = min(last_of_each.values())
     if horizon > last:
+        thin = [kind for kind, day in last_of_each.items() if day == last]
         return {"state": INCOMPLETE, "valid_until": horizon, "events": rows, "last_event": last,
-                "reason": f"the calendar claims to cover until {horizon} but its last event is "
-                          f"{last}; it cannot speak for the weeks in between"}
+                "reason": f"the calendar claims to cover until {horizon} but it knows no "
+                          f"{'/'.join(sorted(thin))} event after {last}; it cannot speak for the "
+                          f"weeks in between"}
     return {"state": KNOWN, "valid_until": horizon, "events": rows, "last_event": last,
             "reason": None}
 

@@ -28,11 +28,23 @@ log = logging.getLogger("risk.event_sources")
 
 FOMC_URL = "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
 CPI_URL = "https://www.bls.gov/schedule/news_release/cpi.htm"
-MONTHS = {name: number for number, name in enumerate(
-    ("january", "february", "march", "april", "may", "june", "july",
-     "august", "september", "october", "november", "december"), start=1)}
-FOMC_PER_YEAR = (7, 9)          # eight scheduled meetings, with room for an unscheduled one
-CPI_PER_YEAR = (11, 13)         # one a month
+MONTH_NAMES = ("january", "february", "march", "april", "may", "june", "july",
+               "august", "september", "october", "november", "december")
+MONTHS = {name: number for number, name in enumerate(MONTH_NAMES, start=1)}
+# BLS writes "Dec. 18, 2025" and "Sep. 11, 2026"; only May is never shortened,
+# which is why it was the single date the first parser found. Every month's
+# first three letters are unique, so a prefix is enough -- but only for a SHORT
+# word, or "Marketing 15, 2026" would become March.
+MONTH_ABBREVIATIONS = {name[:3]: number for number, name in enumerate(MONTH_NAMES, start=1)}
+LONGEST_ABBREVIATION = 4        # "Sept"
+# How far apart two consecutive entries of a real schedule sit, in days. This
+# replaced a "so many a year" rate, which is fragile exactly where it matters:
+# BLS publishes about a year ahead, so late in the year only three future dates
+# remain and any rate computed over their 57-day span is nonsense. Spacing is a
+# property of the schedule itself and does not care how much of it is left.
+FOMC_GAP_DAYS = (28, 84)        # six to eight weeks, and longer across a year end
+CPI_GAP_DAYS = (25, 40)         # one a month, moved by holidays
+MIN_FUTURE_DATES = 2            # one date has no spacing to check
 
 
 class CalendarSourceError(RuntimeError):
@@ -86,6 +98,16 @@ def plain_text(html):
     return re.sub(r"\s+", " ", text)
 
 
+def month_number(word):
+    """A month from its name or its abbreviation, or None."""
+    word = word.strip().strip(".").lower()
+    if word in MONTHS:
+        return MONTHS[word]
+    if len(word) <= LONGEST_ABBREVIATION:
+        return MONTH_ABBREVIATIONS.get(word[:3])
+    return None
+
+
 def parse_fomc(html, today=None, validate=True):
     """Meeting dates from the Fed's calendar page: the DECISION day.
 
@@ -118,8 +140,8 @@ def parse_fomc(html, today=None, validate=True):
         for match in re.finditer(
                 r"\b([A-Z][a-z]{2,8})\s+(\d{1,2})\s*[-\u2013]\s*(?:([A-Z][a-z]{2,8})\s+)?(\d{1,2})\b",
                 year_block.group(2)):
-            first_month = MONTHS.get(match.group(1).lower())
-            last_month = MONTHS.get((match.group(3) or match.group(1)).lower())
+            first_month = month_number(match.group(1))
+            last_month = month_number(match.group(3) or match.group(1))
             if not first_month or not last_month:
                 continue
             day = int(match.group(4))
@@ -129,7 +151,7 @@ def parse_fomc(html, today=None, validate=True):
                 found.add(date(meeting_year, last_month, day))
             except ValueError:
                 continue
-    return _validated(_one_meeting_per_meeting(sorted(found)), FOMC_PER_YEAR, "FOMC",
+    return _validated(_one_meeting_per_meeting(sorted(found)), FOMC_GAP_DAYS, "FOMC",
                       today, validate)
 
 
@@ -158,38 +180,46 @@ def parse_cpi(html, today=None, validate=True):
     """CPI release dates from the BLS schedule page."""
     today = today or date.today()
     found = set()
-    for match in re.finditer(r"([A-Z][a-z]{2,8})\.?\s+(\d{1,2}),\s*(20\d\d)", plain_text(html)):
-        month = MONTHS.get(match.group(1).lower())
+    for match in re.finditer(r"\b([A-Z][a-z]{2,8})\.?\s+(\d{1,2}),\s*(20\d\d)", plain_text(html)):
+        month = month_number(match.group(1))
         if month:
             try:
                 found.add(date(int(match.group(3)), month, int(match.group(2))))
             except ValueError:
                 continue
-    return _validated(sorted(found), CPI_PER_YEAR, "CPI", today, validate)
+    return _validated(sorted(found), CPI_GAP_DAYS, "CPI", today, validate)
 
 
-def _validated(dates, per_year, kind, today, validate=True):
-    """Refuse anything that does not look like the schedule it claims to be.
+def _validated(dates, gap_days, kind, today, validate=True):
+    """Refuse anything that is not shaped like the schedule it claims to be.
+
+    The test is the SPACING of consecutive dates, not how many there are in a
+    year. Spacing belongs to the schedule; a count belongs to how much of the
+    page happens to be left, and BLS in September has three dates to go.
+
+    Spacing also catches the failures a count would miss by luck: a minutes
+    release three weeks after a meeting, or the same meeting read twice a day
+    apart, both break the rhythm whatever the total.
 
     `validate=False` returns the raw candidates instead, which is what
-    --diagnose needs: the whole point there is to see what a *failing* parse
-    picked up, and a validator that swallows them hides the evidence.
+    --diagnose needs: the point there is to see what a *failing* parse picked
+    up, and a validator that swallows them hides the evidence.
     """
     ahead = [day for day in dates if day >= today]
     if not validate:
         return ahead
-    if not ahead:
+    if len(ahead) < MIN_FUTURE_DATES:
         raise CalendarSourceError(
-            f"{kind}: the page parsed to {len(dates)} dates and none of them are in the future. "
-            f"Use --add rather than trusting this.")
-    span_years = max(1, (max(ahead) - min(ahead)).days / 365.25)
-    rate = len(ahead) / span_years
-    low, high = per_year
-    if not low <= rate <= high:
+            f"{kind}: the page parsed to {len(dates)} dates and only {len(ahead)} are in the "
+            f"future. Use --add rather than trusting this.")
+    low, high = gap_days
+    gaps = [(ahead[index + 1] - ahead[index]).days for index in range(len(ahead) - 1)]
+    wrong = [gap for gap in gaps if not low <= gap <= high]
+    if wrong:
         raise CalendarSourceError(
-            f"{kind}: parsed {len(ahead)} future dates over {span_years:.1f} years "
-            f"({rate:.1f} a year), which is not {low}-{high}. The page layout has probably "
-            f"changed; fill the calendar with --add instead of trusting this.")
+            f"{kind}: consecutive dates {wrong[:5]} days apart, which is not {low}-{high}. "
+            f"Parsed {len(ahead)} future dates {ahead[0]}..{ahead[-1]}. The page layout has "
+            f"probably changed; run --diagnose {kind.lower()} and look before trusting this.")
     if max(ahead) - today > timedelta(days=800):
         raise CalendarSourceError(f"{kind}: parsed a date more than two years out; that is not a "
                                   f"published schedule, it is a parsing accident.")
@@ -208,10 +238,18 @@ def refill(path, today=None, fetch=_fetch, valid_for_days=None):
         log.info(f"{kind}: {len(dates)} future dates, {min(dates)} to {max(dates)}")
         collected += [(kind, day, url) for day in dates]
 
-    # One horizon for the whole file, and never past the last date we actually
-    # have: a calendar may not vouch for a period it has no dates for.
-    horizon = min(today + timedelta(days=valid_for_days),
-                  max(day for _, day, _ in collected))
+    # One horizon, bounded by the EARLIEST kind to run out. The Fed publishes
+    # more than a year ahead and BLS about a year, so taking the last date
+    # overall would have the calendar vouching for months in which it knows
+    # every Fed day and no CPI day -- which reads as "no CPI ahead" on the
+    # morning of a CPI release. A calendar may only speak for a period it knows
+    # every kind of event in.
+    last_of_each = {}
+    for kind, day, _ in collected:
+        last_of_each[kind] = max(day, last_of_each.get(kind, day))
+    horizon = min(today + timedelta(days=valid_for_days), min(last_of_each.values()))
+    log.info("each source reaches: "
+             + ", ".join(f"{kind} {day}" for kind, day in sorted(last_of_each.items())))
     header = Path(path).read_text().split("kind,date")[0] if Path(path).exists() else ""
     with Path(path).open("w", newline="") as handle:
         handle.write(header)

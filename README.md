@@ -495,10 +495,27 @@ there. The first live run failed for exactly that reason, and `--diagnose`
 exists so the next such failure is fixed by looking at the page rather than
 guessing at it twice.
 
-The fetchers **refuse rather than cope**. Both pages are HTML with no API, so
-a parse that yields three meetings a year, or dates in the past, or something
-two years out, raises instead of writing — a half-filled calendar is a file
-that looks fresh. Either every source works or the file is untouched.
+The fetchers **refuse rather than cope**, and the test is the **spacing** of
+consecutive dates, not how many there are in a year. A yearly rate is fragile
+exactly where it matters: BLS publishes about a year ahead, so by September only
+three future CPI dates remain and any rate over their 57-day span is nonsense.
+Spacing belongs to the schedule itself. It also catches what a count would miss
+by luck — a minutes release three weeks after a meeting, or one meeting read
+twice a day apart, both break the rhythm whatever the total. Either every source
+works or the file is untouched; a half-filled calendar is a file that looks
+fresh.
+
+BLS writes its dates as `Dec. 18, 2025` and `Sep. 11, 2026`. Only May is never
+shortened, which is why it was the single date the first parser found — and a
+three-letter prefix is accepted only for a short word, or "Marketing 15, 2026"
+would become March. `tests/fixtures/cpi_page.txt` is that page's real text too.
+
+**The horizon stops where the thinnest source does.** The Fed publishes more
+than a year ahead and BLS about a year, so taking the last date overall would
+have the calendar vouching for months in which it knows every Fed day and no
+CPI day — which reads as "no CPI ahead" on the morning of a CPI release. A
+calendar may only speak for a period it knows *every kind* of event in, checked
+the same way when it is written and when it is read.
 
 Dates are read as **New York days**. At 20:00 in Central Time it is already
 tomorrow in UTC, and a blackout that slipped a day would open exactly the
