@@ -88,6 +88,7 @@ Always run from the project root with the virtual environment active.
 | `python risk/event_blackout.py [--symbol S]` | The event calendar, whether it has expired, and the next estimated report |
 | `python risk/event_blackout.py --diagnose fomc` | Prints what the parser actually sees on the page, to fix a failed `--fetch` |
 | `python risk/event_blackout.py --fetch` | Refills the calendar from the Fed's and BLS's own schedules |
+| `python data/assets.py [SYMBOLS]` | What the broker allows per symbol: tradable, shortable, borrowable today |
 | `python data/sector_map.py [SYMBOLS]` | Which sector each symbol is filed under, and which universe symbols are missing |
 | `python data/quotes.py [SYMBOLS]` | Live bid/ask, the spread in bps, and how much the name turns over on a normal day |
 | `python data/account.py --history 30` | The daily equity history the drawdown breaker reads |
@@ -190,6 +191,7 @@ that combines them.
 trading-ai/
 ├── data/
 │   ├── quotes.py              what it would cost to trade now, and how thin the name is
+│   ├── assets.py              what the broker allows per symbol
 │   ├── sector_map.py          which sector a symbol belongs to
 │   ├── sectors.csv            the map itself, checked in
 │   ├── bar_cache.py           local Parquet cache of downloaded bars
@@ -421,6 +423,38 @@ different numbers, and only the first one belongs in today's loss.
 The limit is a share of equity at the **open** (`last_equity`), not equity now.
 A limit measured against equity that is itself falling is one nobody can state
 in advance: at 2% it would actually trigger at 1.96% of the opening balance.
+
+## Shorting, and the rule that replaced the pattern day trader test
+
+The plan asked for the PDT rule and noted that FINRA's recent changes should
+be checked. They should have been: **the day-trade count and the $25,000
+pattern-day-trader minimum were eliminated on 2026-06-04** (FINRA Rule 4210 as
+amended, [Regulatory Notice 26-10](https://www.finra.org/rules-guidance/notices/26-10)),
+replaced by intraday margin standards. Implementing the old rule as law would
+have meant writing a repealed statute into a risk engine.
+
+What replaced it is a real, checkable number: equity must cover the maintenance
+requirement on open positions **throughout the day** — 25% of long market
+value, 30% for short equity. That is now a size cap like any other. Worth
+saying with a number rather than letting the rule look busy: with the 50% gross
+exposure cap, required margin is about **an eighth of equity**, so this account
+is nowhere near it.
+
+The old test survives only as **respect for the broker's own flag**. Firms have
+until 2027-10-20 to phase the new standards in and may keep applying the old
+provisions meanwhile, and what rejects an order is the broker rather than the
+rule book. So the refusal fires on `account.pattern_day_trader`, never on a
+day-trade count of our own — asserting a repealed rule would be as wrong as
+ignoring a broker that still enforces it — and the reason says the rule is gone
+and why the guard is still there.
+
+**Shorting asks the broker, because only the broker knows.** `shortable` is a
+property of the listing; `easy_to_borrow` is a property of this morning, and it
+is the one that decides whether the order is accepted. An asset we could not
+read **refuses the short**: "I could not ask" must never be stored as "yes, go
+ahead". That is a different answer from the correlation and liquidity rules,
+which stand aside when their input is missing — because there, absence leaves
+other caps in force, while here absence is the whole question.
 
 ## Days when the market stops being about the chart
 

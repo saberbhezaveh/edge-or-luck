@@ -26,6 +26,7 @@ from core.config import CONFIG
 from core.text import millions
 from core.timestamps import minutes_between, moment, now
 from data.account import equity_history, snapshot
+from data.assets import asset_row
 from data.multi_timeframe import MultiTimeframeDataEngine
 from data.quotes import liquidity_reading
 from data.sector_map import sector_of
@@ -51,6 +52,9 @@ DEFAULT_RISK_LIMITS = {
 }
 _FROM_THE_MAP = object()
 LIQUIDITY = CONFIG["risk"]["liquidity"]
+SHORTING = CONFIG["risk"]["shorting"]
+MARGIN = CONFIG["risk"]["margin"]
+PDT = CONFIG["risk"]["pdt"]
 OVERTRADING = CONFIG["risk"]["overtrading"]
 UNMEASURED = CONFIG["risk"]["unmeasured_correlation"]
 PAIR_HIGH = CONFIG["correlation"]["pair_high"]
@@ -90,6 +94,86 @@ def daily_pnl_view(account):
         total = realized
     return {"start_equity": start_equity, "total": total, "realized": realized,
             "open": round(total - realized, 2), "worst": min(total, realized)}
+
+
+def short_refusal(symbol, action, account, asset):
+    """Whether this short can be borrowed today. Only the broker knows.
+
+    `shortable` is a property of the listing; `easy_to_borrow` is a property of
+    this morning, and it is the one that decides whether the order is accepted.
+    An asset we could not read refuses the short: "I could not ask" must never
+    be treated as "yes".
+    """
+    if action != "SHORT":
+        return None
+    if not account.get("shorting_enabled", True):
+        return "shorting is not enabled on this account."
+    if asset is None:
+        return (f"the broker's view of {symbol.upper()} could not be read, so whether it can be "
+                f"borrowed is unknown -- and an unknown borrow is not a permitted one.")
+    if not asset.get("shortable"):
+        return f"{symbol.upper()} is not shortable at this broker."
+    if SHORTING["require_easy_to_borrow"] and not asset.get("easy_to_borrow"):
+        return (f"{symbol.upper()} is shortable but not easy to borrow today: a hard-to-borrow "
+                f"short can be called away at the worst moment and carries a borrow fee nobody "
+                f"quoted.")
+    return None
+
+
+def maintenance_margin(positions, added_notional=0.0, action="LONG", limits=None):
+    """Equity the broker requires against these positions, intraday.
+
+    This is the rule that REPLACED the pattern day trader test. FINRA Rule 4210
+    as amended (Regulatory Notice 26-10, effective 2026-06-04) dropped the
+    day-trade count and the $25,000 minimum, and requires instead that equity
+    cover the maintenance requirement on open positions throughout the day: 25%
+    of long market value, 30% for shorts.
+    """
+    limits = {**MARGIN, **(limits or {})}
+    required = 0.0
+    for position in positions:
+        rate = limits["short_maintenance"] if _direction(position.get("side")) < 0 \
+            else limits["long_maintenance"]
+        required += rate * _position_value(position)
+    if added_notional:
+        rate = limits["short_maintenance"] if action == "SHORT" else limits["long_maintenance"]
+        required += rate * abs(added_notional)
+    return required
+
+
+def margin_shares(equity, entry, positions, action, limits=None):
+    """How many shares still leave equity above the intraday requirement."""
+    if entry <= 0:
+        return math.inf
+    limits = {**MARGIN, **(limits or {})}
+    held = maintenance_margin(positions, limits=limits)
+    room = equity - held
+    if room <= 0:
+        return 0
+    rate = limits["short_maintenance"] if action == "SHORT" else limits["long_maintenance"]
+    return math.floor(room / (rate * entry))
+
+
+def pdt_refusal(account):
+    """The old pattern day trader rule, honoured only where a broker still is.
+
+    The regulation is gone as of 2026-06-04. Firms have until 2027-10-20 to
+    phase the new standards in and may keep applying the old provisions in the
+    meantime, and what rejects an order is the broker rather than the rule book.
+    So this fires on the BROKER'S OWN FLAG, never on a count we computed
+    ourselves -- asserting a repealed rule would be as wrong as ignoring a
+    broker that still enforces it.
+    """
+    if not PDT["respect_broker_flag"] or not account.get("pattern_day_trader"):
+        return None
+    equity = float(account.get("equity", 0.0))
+    minimum = float(PDT["broker_minimum_equity"])
+    if equity >= minimum:
+        return None
+    return (f"the broker has flagged this account as a pattern day trader and its equity "
+            f"(${equity:,.2f}) is under the ${minimum:,.0f} that a firm still on the pre-2026 "
+            f"day-trading provisions applies. The rule was repealed on 2026-06-04, but the "
+            f"broker is what rejects the order.")
 
 
 def liquidity_refusal(symbol, liquidity, risk_per_share, limits=None):
@@ -327,7 +411,7 @@ def evaluate_trade(plan, symbol, account, positions=(), sector=_FROM_THE_MAP, li
                    market_context=None, regime_signal=None, open_orders=(), breaker_trips=(),
                    correlations=None, trade_history=None, at=None,
                    session_state=None, day_type=None, liquidity=None, event_calendar=None,
-                   earnings=None):
+                   earnings=None, asset=None):
     """Approve/reject a plan and return an allowed share quantity.
 
     ``account`` requires ``equity``; the day's loss is read from ``equity_change``
@@ -345,13 +429,6 @@ def evaluate_trade(plan, symbol, account, positions=(), sector=_FROM_THE_MAP, li
 
     # First, before anything else can qualify or excuse it. Read from disk on
     # every call so a switch thrown in another terminal stops this one too.
-    events = calendar_state()
-    try:
-        earnings = estimate_next_earnings(symbol)
-    except Exception as error:                          # noqa: BLE001
-        log.warning(f"could not estimate {symbol}'s next report ({error}); "
-                    "the earnings blackout has nothing to go on")
-        earnings = None
     engaged = kill_switch.state()
     if engaged:
         return {"approved": False, "shares": 0, "reasons": [kill_switch.describe(engaged)],
@@ -404,6 +481,16 @@ def evaluate_trade(plan, symbol, account, positions=(), sector=_FROM_THE_MAP, li
                 "reasons": [f"{symbol.upper()} is not in data/sectors.csv, so its sector cap "
                             f"cannot be applied. An unmapped symbol means the file is out of "
                             f"date, not that the trade is safe."]}
+    borrow = short_refusal(symbol, plan["action"], account, asset)
+    if borrow:
+        return {"approved": False, "shares": 0, "reasons": [f"Short rules: {borrow}"],
+                "limits": risk_limits, "day": day}
+    if plan["action"] == "SHORT" and asset is None and account.get("shorting_enabled", True):
+        notes.append("Short rules were NOT applied: the broker's view of the symbol was missing.")
+    restricted = pdt_refusal(account)
+    if restricted:
+        return {"approved": False, "shares": 0, "reasons": [f"Day-trading restriction: {restricted}"],
+                "limits": risk_limits, "day": day}
     thin = liquidity_refusal(symbol, liquidity, risk_per_share)
     if thin:
         return {"approved": False, "shares": 0, "reasons": [f"Liquidity: {thin}"],
@@ -434,7 +521,8 @@ def evaluate_trade(plan, symbol, account, positions=(), sector=_FROM_THE_MAP, li
     else:
         shares_by_correlation = math.floor(room / entry)
     base_shares = min(shares_by_risk, shares_by_position, shares_by_exposure, shares_by_sector,
-                      shares_by_correlation, participation_shares(liquidity, entry))
+                      shares_by_correlation, participation_shares(liquidity, entry),
+                      margin_shares(equity, entry, positions, plan["action"]))
     market_multiplier, market_reason = _market_multiplier(
         plan["action"], market_context, sector, regime_signal, day_type
     )
@@ -447,8 +535,8 @@ def evaluate_trade(plan, symbol, account, positions=(), sector=_FROM_THE_MAP, li
                 f"carry {concentration['held_risk_pct']:.1%} of correlated risk against a "
                 f"{concentration['cap_pct']:.0%} cap: this would be the same trade again.")
         else:
-            reasons.append("Risk, position, portfolio, sector, correlation or "
-                           "participation limits allow no shares.")
+            reasons.append("Risk, position, portfolio, sector, correlation, participation "
+                           "or intraday margin limits allow no shares.")
     return {
         "approved": shares > 0,
         "shares": max(0, shares),
@@ -536,6 +624,7 @@ def main():
         correlations=market_context.get("correlation_matrix") or None,
         trade_history=history, session_state=state, day_type=intraday.get("day_type"),
         liquidity=liquidity, event_calendar=events, earnings=earnings,
+        asset=asset_row(symbol),
     )
     log.info("=" * 70)
     log.info(f"RISK ENGINE | {symbol} | {label}")
@@ -576,6 +665,15 @@ def main():
     log.info(f"Next report       : "
              + (f"~{earnings['date']} +/-{earnings['uncertainty_days']}d (estimated)"
                 if earnings else "not estimated"))
+    broker = asset_row(symbol)
+    log.info("Broker allows     : "
+             + ("unknown -- the broker's view could not be read" if broker is None else
+                f"tradable {broker['tradable']}, shortable {broker['shortable']}, "
+                f"borrowable today {broker['easy_to_borrow']}"))
+    log.info(f"Intraday margin   : ${maintenance_margin(account.get('positions', ())):,.2f} "
+             f"required against ${account['equity']:,.2f} of equity "
+             f"({MARGIN['long_maintenance']:.0%} long / {MARGIN['short_maintenance']:.0%} short, "
+             f"FINRA 4210 as amended)")
     log.info(f"Sector            : {sector_of(symbol) or 'NOT IN THE MAP'}")
     log.info(f"Liquidity         : "
              + (f"{millions(liquidity['dollar_volume'], 0)}/day at ${liquidity['price']:,.2f}"

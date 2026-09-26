@@ -26,11 +26,13 @@ def held(symbol="AMD", value=9_000, side="long"):
 # Not about the day type: an unknown one halves the size by design, so it is
 # named here to keep the correlation axis the only thing moving.
 KNOWN_DAY = "TREND_UP"
+BORROWABLE = {"symbol": "TEST", "tradable": True, "shortable": True,
+              "easy_to_borrow": True, "marginable": True}
 
 
 def decide(correlations, positions=None, plan=PLAN):
     return evaluate_trade(plan, "TEST", ACCOUNT, positions=positions or held(),
-                          correlations=correlations, day_type=KNOWN_DAY)
+                          correlations=correlations, day_type=KNOWN_DAY, asset=BORROWABLE)
 
 
 # --- what counts as "moves with" --------------------------------------------

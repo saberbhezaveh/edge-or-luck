@@ -323,6 +323,31 @@ min_filings_for_a_rhythm = 4
 # expiry is that somebody looks again, not that the file lasts.
 valid_for_days = 180
 
+[risk.shorting]
+# What the broker actually enforces, which is the only thing that stops an
+# order. A name can be shortable in principle and not borrowable today.
+require_easy_to_borrow = true
+
+[risk.margin]
+# THE RULE THAT REPLACED PDT. FINRA Rule 4210 as amended (Regulatory Notice
+# 26-10): the day-trade count and the $25,000 pattern-day-trader minimum were
+# eliminated on 2026-06-04 and replaced by intraday margin standards -- equity
+# must cover the maintenance requirement on open positions throughout the day,
+# not just at the close.
+#   long  : 25% of the current market value of long margin-eligible equities
+#   short : 30%, the long-standing maintenance requirement for short equity
+long_maintenance = 0.25
+short_maintenance = 0.30
+
+[risk.pdt]
+# The regulation is gone; the BROKER may not be. Firms have until 2027-10-20 to
+# phase the new standards in and "might continue operating under the old day
+# trading margin provisions during the transition" (FINRA). What rejects an
+# order is the broker, not the rule book, so this respects the broker's own
+# flag rather than asserting the old law.
+respect_broker_flag = true
+broker_minimum_equity = 25000       # the threshold a firm still on the old rule applies
+
 [risk.liquidity]
 # NOTE UP FRONT: none of these can bind on today's universe. Over the 32 cached
 # symbols the thinnest name trades $212M a day and the cheapest is $39, so every
