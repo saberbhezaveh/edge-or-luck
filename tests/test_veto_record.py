@@ -141,3 +141,75 @@ def test_the_report_says_which_rules_have_never_fired(db):
     silent = never_fired(db, RULES)
     assert "no_qualified_plan" not in silent
     assert "kill_switch" in silent and len(silent) == len(RULES) - 1
+
+
+# --- a refused plan is a trade NOT taken --------------------------------------
+
+def _shut_session():
+    return {"phase": "CLOSED", "is_trading_day": False, "is_open": False,
+            "minutes_since_open": None, "minutes_to_close": None,
+            "early_close": False, "day_type": None}
+
+
+def test_a_refused_plan_is_recorded_as_a_trade_not_taken(db):
+    """The record held a real LONG on AAPL and, three rows later, a veto saying
+    the market was shut. Both cannot be true -- and the consequences reached
+    past the report: the labeller would judge it as filled, trading_history
+    would count it as today's entry and refuse the next trade on a spacing rule,
+    and the veto report would never see its outcome."""
+    from analysis.risk_engine import refused_plan
+    from db.journal import record_plan, start_run
+
+    plan = {"action": "LONG", "blockers": [],
+            "risk_plan": {"entry": 100.0, "stop_loss": 98.0, "target_1": 102.0,
+                          "target_2": 104.0, "risk_per_share": 2.0,
+                          "reward_risk_target_2": 2.0},
+            "mtf": {"MTF_Alignment_Score": 66.0, "confidence": "HIGH", "confidence_score": 76.0,
+                    "HTF_Bias": "BULLISH", "conflict_level": "LOW"},
+            "reasons": ["it looked good"], "setup": "pullback"}
+    decision = evaluate_trade({"action": "LONG", "risk_plan": plan["risk_plan"]}, "AAPL", ACCOUNT,
+                              day_type="TREND_UP", session_state=_shut_session())
+    assert not decision["approved"]
+    recorded = refused_plan(plan, decision)
+    assert recorded["action"] == "NO_TRADE" and recorded["candidate_direction"] == "LONG"
+    assert recorded["risk_plan"] is None and recorded["hypothetical_risk_plan"]
+    assert "risk:session_rules" in recorded["blockers"]
+
+    run = start_run(db, "test")
+    decision_id, prediction_id = record_plan(db, run, "AAPL", recorded)
+    row = db.execute("SELECT hypothetical, direction FROM predictions WHERE id = ?",
+                     (prediction_id,)).fetchone()
+    assert row["hypothetical"] == 1 and row["direction"] == "LONG"
+    assert db.execute("SELECT action FROM decisions WHERE id = ?",
+                      (decision_id,)).fetchone()[0] == "NO_TRADE"
+
+
+def test_an_approved_plan_is_left_exactly_as_it_was():
+    from analysis.risk_engine import refused_plan
+
+    plan = {"action": "LONG", "risk_plan": {"entry": 100.0, "risk_per_share": 2.0}}
+    decision = evaluate_trade(plan, "AAPL", ACCOUNT, day_type="TREND_UP")
+    assert decision["approved"] and refused_plan(plan, decision) is plan
+
+
+def test_a_refused_trade_does_not_count_as_today_s_entry(db):
+    """The rule this protects: trading_history counts hypothetical = 0, so a
+    vetoed trade recorded as taken would spend the day's quota and trigger the
+    60-minute spacing rule on a trade that never happened."""
+    from analysis.risk_engine import refused_plan
+    from db.journal import record_plan, start_run
+    from db.reports import trading_history
+
+    plan = {"action": "LONG", "blockers": [],
+            "risk_plan": {"entry": 100.0, "stop_loss": 98.0, "target_1": 102.0,
+                          "target_2": 104.0, "risk_per_share": 2.0,
+                          "reward_risk_target_2": 2.0},
+            "mtf": {"MTF_Alignment_Score": 66.0, "confidence": "HIGH", "confidence_score": 76.0,
+                    "HTF_Bias": "BULLISH", "conflict_level": "LOW"},
+            "reasons": ["x"]}
+    decision = evaluate_trade({"action": "LONG", "risk_plan": plan["risk_plan"]}, "AAPL", ACCOUNT,
+                              day_type="TREND_UP", session_state=_shut_session())
+    run = start_run(db, "test")
+    record_plan(db, run, "AAPL", refused_plan(plan, decision))
+    history = trading_history(db)
+    assert history["entries_today"] == 0 and history["last_entry_at"] == {}

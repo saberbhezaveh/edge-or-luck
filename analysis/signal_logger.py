@@ -22,6 +22,7 @@ from analysis.intraday_regime import analyze_intraday_regime
 from brains.technical import signal_from_plan
 from core.config import CONFIG, project_path
 from db.database import open_database
+from analysis.risk_engine import refused_plan
 from db.journal import (record_intraday_regime, record_plan, record_signal, record_vetoes,
                         recording)
 
@@ -122,26 +123,26 @@ def record_and_log(connection, run_id, symbol, plan, log_path=None, regime_id=No
     return decision_id, prediction_id, csv_path
 
 
-def record_risk(connection, decision_id, symbol, plan):
-    """Run the risk gate on this plan and record every rule that refused it.
+def risk_decision(symbol, plan):
+    """The risk gate's verdict on this plan, or None when it could not be run.
 
-    A broker that cannot be reached loses the VETOES, not the decision: the
-    decision is evidence we already have, and throwing it away to punish a
-    failure of observation would be the wrong trade. It is said out loud.
+    A broker that cannot be reached loses the VERDICT, not the decision: the
+    plan is evidence we already have, and discarding it to punish a failure of
+    observation would be the wrong trade. But then the plan is recorded as the
+    entry engine saw it, which may overstate what was taken -- so it is said
+    out loud rather than left to be discovered in the record.
     """
     from analysis.risk_engine import decide, gather_inputs
 
     try:
-        inputs = gather_inputs(symbol)
+        decision = decide(plan, gather_inputs(symbol))
     except Exception as error:                          # noqa: BLE001
-        log.warning(f"the risk gate could not be run ({error}); this decision is recorded "
-                    "WITHOUT its vetoes, so the veto report will understate what stopped us")
-        return []
-    decision = decide(plan, inputs)
-    ids = record_vetoes(connection, decision_id, decision)
+        log.warning(f"the risk gate could not be run ({error}); this plan is recorded as the "
+                    "entry engine saw it, with no vetoes and no risk verdict")
+        return None
     for veto in decision.get("vetoes") or ():
         log.info(f"Risk veto    : [{veto.rule}] {veto.text}")
-    return ids
+    return decision
 
 
 def main():
@@ -153,12 +154,16 @@ def main():
         # should not have to fetch a whole universe to know that.
         day = analyze_intraday_regime()
         regime_id = record_intraday_regime(connection, run_id, day)
+        # The gate runs BEFORE the record, so a refused plan is written down as
+        # what it was -- a trade not taken -- rather than as a trade.
+        decision = risk_decision(symbol, plan)
+        plan = refused_plan(plan, decision) if decision else plan
         decision_id, prediction_id, log_path = record_and_log(connection, run_id, symbol, plan,
                                                               regime_id=regime_id)
-        # The risk gate's refusals belong to this decision. Recorded after it,
-        # because risk_vetoes.decision_id is NOT NULL and a refusal with nothing
-        # to point at cannot be read later.
-        vetoes = record_risk(connection, decision_id, symbol, plan)
+        # Vetoes point at the decision, so they are recorded after it:
+        # risk_vetoes.decision_id is NOT NULL and a refusal with nothing to
+        # point at cannot be judged by an outcome later.
+        vetoes = record_vetoes(connection, decision_id, decision or {})
     log.info(f"Decision     : #{decision_id}" + (f" with prediction #{prediction_id}" if prediction_id else ""))
     log.info(f"Signal logged: {log_path}")
     log.info(f"Vetoes stored: {len(vetoes)}")

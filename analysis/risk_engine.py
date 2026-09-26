@@ -643,6 +643,33 @@ def demo_account():
             demo["sector"], f"DEMO ${demo['equity']:,.0f}")
 
 
+def refused_plan(plan, decision):
+    """The same plan, recorded as what it actually was: a trade NOT taken.
+
+    A plan the gate refused must not be written down as a trade. It was, once:
+    the gate ran after the decision was recorded, so the record held a real
+    LONG on AAPL and, three rows later, a veto saying the market was shut. Both
+    cannot be true, and the consequences reached further than the report -- the
+    labeller would judge it as a filled trade, `trading_history` would count it
+    as today's entry and refuse the next one on a 60-minute spacing rule, and
+    the veto report would never see its outcome, because that report joins on
+    hypothetical predictions and this one was marked taken.
+
+    Phase 3 built the machinery for exactly this. A refused plan becomes a
+    NO_TRADE whose candidate direction and levels are kept, so the labeller
+    still answers "what would it have done" -- which is the whole point of
+    recording a refusal.
+    """
+    if decision.get("approved") or not decision.get("vetoes"):
+        return plan
+    return {**plan, "action": "NO_TRADE",
+            "candidate_direction": plan["action"],
+            "hypothetical_risk_plan": plan.get("risk_plan"),
+            "risk_plan": None,
+            "blockers": list(plan.get("blockers", []))
+                        + [f"risk:{veto.rule}" for veto in decision["vetoes"]]}
+
+
 def gather_inputs(symbol, demo=False, connection=None):
     """Everything the gate reads, fetched once, in one place.
 

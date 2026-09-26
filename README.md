@@ -445,6 +445,18 @@ Where several caps could have bound, the report says **which one did**.
 margin limits allow no shares" is true and useless; `binding: sector_exposure`
 is an answer.
 
+**A refused plan is written down as a trade not taken, not as a trade.** The
+gate runs *before* the record. The first version ran it after, and the record
+then held a real LONG on AAPL and, three rows later, a veto saying the market
+was shut — both cannot be true, and the damage reached past the report: the
+labeller would judge it as filled, `trading_history` would count it as today's
+entry and refuse the next trade on a 60-minute spacing rule, and the veto report
+would never see its outcome, because that report joins on hypothetical
+predictions and this one was marked taken. Phase 3 built the machinery for
+exactly this: a refused plan becomes a `NO_TRADE` that keeps its candidate
+direction and levels, so the labeller still answers *what would it have done* —
+which is the whole point of recording a refusal.
+
 `risk_vetoes.decision_id` is `NOT NULL`, so a veto is recorded *after* the
 decision it belongs to. That constraint is worth keeping rather than relaxing: a
 refusal with nothing to point at cannot be judged by an outcome later, and
