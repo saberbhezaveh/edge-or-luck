@@ -91,6 +91,7 @@ Always run from the project root with the virtual environment active.
 | `python data/sector_map.py [SYMBOLS]` | Which sector each symbol is filed under, and which universe symbols are missing |
 | `python data/quotes.py [SYMBOLS]` | Live bid/ask, the spread in bps, and how much the name turns over on a normal day |
 | `python data/account.py --history 30` | The daily equity history the drawdown breaker reads |
+| `PYTHONPATH=scripts python -m pytest -q -p reasons_audit` | Lists every Risk Engine refusal the suite actually produces — a rule missing from it is a rule nothing has run |
 | `python risk/session_rules.py [--at ISO]` | Where the session stands: phase, minutes to the close, whether entries are allowed |
 | `python risk/breakers.py --explain` | Every circuit breaker and the promise its tier makes |
 | `python risk/breakers.py [--record]` | Checks the breakers now; `--record` writes each trip to the trading database |
