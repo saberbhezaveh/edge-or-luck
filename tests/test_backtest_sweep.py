@@ -8,8 +8,8 @@ these tests hold still.
 import pandas as pd
 import pytest
 
-from analysis.backtest_sweep import (BARS_PER_SESSION, MAX_CLOCK_GAP_BARS, aliasing,
-                                     cached_timeframes, clock_times)
+from analysis.backtest_sweep import (BARS_PER_SESSION, MAX_CLOCK_GAP_BARS, SIGNAL_COLUMNS,
+                                     aliasing, cached_timeframes, clock_times, signal_row)
 from analysis.backtester import _trade_metrics, simulate_trade
 from core.config import CONFIG
 from tests.conftest import rth_index
@@ -138,3 +138,33 @@ def test_unfilled_signals_are_counted_but_never_averaged_with_trades():
 def test_a_run_where_nothing_filled_reports_that_rather_than_zero_trades():
     metrics = _trade_metrics([simulate_trade(bars([SIGNAL] + [AWAY] * 3), 0, "LONG", PLAN)])
     assert metrics["signals"] == 1 and metrics["trades"] == 0 and metrics["fill_rate_pct"] == 0.0
+
+
+# ---------------------------------------------- the shape of the evidence
+
+def test_the_declared_columns_are_the_columns_a_sweep_actually_writes():
+    # SIGNAL_COLUMNS exists so a symbol that found nothing can still say so in
+    # the same shape. If it drifts from the real row, an empty file stops being
+    # concatenable with a full one and nobody notices until the aggregation.
+    frame = bars([SIGNAL, (100.0, 104.5, 100.0, 104.2), AWAY, AWAY])
+    trade = simulate_trade(frame, 0, "LONG", PLAN, slippage_bps=0, commission_per_share=0)
+    plan = {"setup": "pullback", "mtf": {"MTF_Alignment_Score": 60.0, "confidence": 0.7}}
+    assert tuple(signal_row("aapl", plan, trade)) == SIGNAL_COLUMNS
+
+
+def test_a_row_carries_the_symbol_upper_cased_and_the_plan_beside_the_outcome():
+    frame = bars([SIGNAL, (100.0, 104.5, 100.0, 104.2), AWAY, AWAY])
+    trade = simulate_trade(frame, 0, "LONG", PLAN, slippage_bps=0, commission_per_share=0)
+    plan = {"setup": "pullback", "mtf": {"MTF_Alignment_Score": 60.0, "confidence": 0.7}}
+    row = signal_row("aapl", plan, trade)
+    assert row["symbol"] == "AAPL" and row["setup"] == "pullback"
+    assert row["confidence"] == 0.7 and row["outcome"] == "TARGET_2"
+
+
+def test_a_symbol_with_no_cache_is_not_the_same_answer_as_a_symbol_with_no_signals(monkeypatch):
+    # A file means "swept". A symbol we could not sweep must not get one, or the
+    # next run skips it and the hole is recorded as done.
+    import analysis.backtest_sweep as sweep
+
+    monkeypatch.setattr(sweep, "cached_timeframes", lambda *a, **k: None)
+    assert sweep.sweep_symbol("NOPE") is None

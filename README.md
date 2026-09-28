@@ -1290,6 +1290,15 @@ symbol is skipped if its file exists, so a run can be interrupted and resumed, a
 `--estimate` measures the cost and prints it before anything long starts, because a
 batch whose length nobody knows is a batch nobody starts.
 
+A file means "this symbol was swept", and that has two consequences. A symbol with
+no usable cache writes **no file**, because a resumed run skips whatever has one and
+a hole in the evidence recorded as done is worse than no evidence. A symbol that was
+swept and found nothing writes a **row-less file with the real columns** —
+`SIGNAL_COLUMNS`, pinned by a test against the row `signal_row()` actually builds —
+so "nothing found" is a positive statement that still concatenates. And a trial run
+(`--limit`) should be pointed elsewhere with `--out`: a truncated `AAPL.parquet` in
+the real folder is indistinguishable from a finished one.
+
 Three things decide whether that is even possible, and all three were measured
 rather than assumed:
 

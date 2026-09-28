@@ -67,6 +67,17 @@ BARS_PER_SESSION = int(CONFIG["volatility"]["bars_per_session"]["5Min"])   # 78:
 MINUTES_PER_BAR = BAR_MINUTES["5Min"]
 MAX_CLOCK_GAP_BARS = BACKTEST["max_clock_gap_bars"]
 
+# What one row of a sweep is. Written down so a symbol that produced no signals
+# still says so in the same shape as one that did -- a column-less file is a
+# file nothing can be concatenated with, and it cannot be told apart from a
+# symbol we never managed to sweep.
+SIGNAL_COLUMNS = ("symbol", "setup", "mtf_score", "confidence", "entry_timestamp",
+                  "direction", "signal_entry", "stop_loss", "target_2",
+                  "max_favorable_pct", "max_adverse_pct", "fill_timestamp",
+                  "exit_timestamp", "entry", "exit", "outcome", "bars_held",
+                  "gross_pnl_per_share", "estimated_costs_per_share",
+                  "net_pnl_per_share", "r_multiple")
+
 
 def cached_timeframes(symbol, feed=None, adjustment=None, cache=None):
     """The six timeframes for one symbol, from disk. Returns None if incomplete."""
@@ -105,6 +116,20 @@ def results_as_of(data, at, warmup):
     return results
 
 
+def signal_row(symbol, plan, trade):
+    """One row of a sweep: who, what the plan said, and what the market did.
+
+    Separate from the loop so `SIGNAL_COLUMNS` can be checked against it rather
+    than kept in step by hand.
+    """
+    return {
+        "symbol": symbol.upper(), "setup": plan.get("setup"),
+        "mtf_score": plan["mtf"]["MTF_Alignment_Score"],
+        "confidence": plan["mtf"]["confidence"],
+        **{key: value for key, value in trade.items() if key != "plan"},
+    }
+
+
 def sweep_symbol(symbol, start=None, end=None, stride=None, warmup=None,
                  max_holding_bars=None, limit=None):
     """Every signal this symbol's history produces, filled or not."""
@@ -114,7 +139,7 @@ def sweep_symbol(symbol, start=None, end=None, stride=None, warmup=None,
     data = cached_timeframes(symbol)
     if data is None:
         log.warning(f"{symbol}: no complete cache, skipped")
-        return []
+        return None                     # not the same answer as "swept, found nothing"
 
     bars = data["5Min"]
     inside = bars.index
@@ -141,25 +166,33 @@ def sweep_symbol(symbol, start=None, end=None, stride=None, warmup=None,
                                max_holding_bars)
         if trade is None:
             continue
-        signals.append({
-            "symbol": symbol.upper(), "setup": plan.get("setup"),
-            "mtf_score": plan["mtf"]["MTF_Alignment_Score"],
-            "confidence": plan["mtf"]["confidence"],
-            **{key: value for key, value in trade.items() if key != "plan"},
-        })
+        signals.append(signal_row(symbol, plan, trade))
         busy_until = trade["exit_timestamp"]
     return signals
 
 
 def _worker(job):
-    symbol, options = job
-    path = SWEEP_DIR / f"{symbol.upper()}.parquet"
+    """One symbol, into its own file. Named so a resumed run can skip it.
+
+    A trial run (`--limit`) must be able to write somewhere else, because a
+    truncated AAPL.parquet sitting in the real folder is indistinguishable from
+    a finished one and the full run would skip it -- a silent hole in the
+    evidence, which is worse than no evidence.
+    """
+    symbol, options, destination = job
+    path = Path(destination) / f"{symbol.upper()}.parquet"
     if path.exists():
         return symbol, "skipped", 0
     started = time.monotonic()
     signals = sweep_symbol(symbol, **options)
-    SWEEP_DIR.mkdir(parents=True, exist_ok=True)
-    pd.DataFrame(signals).to_parquet(path)
+    if signals is None:
+        # No file. A symbol we could not sweep must not look swept: the next run
+        # skips whatever has a file, so writing one here would put a silent hole
+        # in the evidence and call it done.
+        return symbol, "no cache", 0
+    path.parent.mkdir(parents=True, exist_ok=True)
+    frame = pd.DataFrame(signals) if signals else pd.DataFrame(columns=list(SIGNAL_COLUMNS))
+    frame.to_parquet(path)
     return symbol, f"{time.monotonic() - started:.0f}s", len(signals)
 
 
@@ -224,6 +257,10 @@ def main():
     parser.add_argument("--warmup", type=int, default=BACKTEST["warmup_bars"])
     parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 1) - 1))
     parser.add_argument("--limit", type=int, default=None, help="evaluations per symbol, for a trial")
+    parser.add_argument("--out", default=None,
+                        help=f"where the per-symbol files go; default {SWEEP_DIR}. "
+                             "Point a trial run somewhere else so its short files are never "
+                             "mistaken for finished ones.")
     parser.add_argument("--estimate", action="store_true", help="measure and print the cost, run nothing")
     arguments = parser.parse_args()
     setup_logging()
@@ -259,16 +296,20 @@ def main():
 
     from concurrent.futures import ProcessPoolExecutor
 
+    destination = Path(arguments.out) if arguments.out else SWEEP_DIR
+    if arguments.limit and destination == SWEEP_DIR:
+        log.warning(f"--limit writes short files into {destination}; a later full run would skip "
+                    f"those symbols. Pass --out to keep a trial separate.")
     options = {"start": arguments.start, "end": arguments.end, "stride": arguments.stride,
                "warmup": arguments.warmup, "limit": arguments.limit}
     started, found = time.monotonic(), 0
     with ProcessPoolExecutor(max_workers=arguments.workers) as pool:
-        for symbol, took, count in pool.map(_worker, [(s, options) for s in symbols]):
+        for symbol, took, count in pool.map(_worker, [(s, options, destination) for s in symbols]):
             found += count
             log.info(f"  {symbol:6} {took:>8}  {count:>5} signals")
     log.info("-" * 70)
     log.info(f"{found:,} signals from {len(symbols)} symbols in "
-             f"{(time.monotonic() - started) / 60:.1f} minutes -> {SWEEP_DIR}")
+             f"{(time.monotonic() - started) / 60:.1f} minutes -> {destination}")
 
 
 if __name__ == "__main__":
