@@ -16,6 +16,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from analysis.entry_risk import build_entry_risk_plan
+from analysis.fills import NO_FILL, resolve
 from analysis.mtf_alignment import TIMEFRAMES, build_mtf_alignment
 from analysis.mtf_technical import analyze_timeframe
 from core.config import CONFIG, project_path
@@ -62,32 +63,43 @@ def simulate_trade(
     slippage_bps=BACKTEST["slippage_bps"],
     commission_per_share=BACKTEST["commission_per_share"],
 ):
-    """Simulate one filled trade. Stop wins ties to avoid optimistic results."""
+    """Simulate one signal, which may or may not become a trade.
+
+    The decision is made at the CLOSE of `entry_index`, so the first bar that
+    can fill it is the next one. The previous version checked the fill against
+    the signal bar's own range -- a bar that had already finished when the
+    decision was taken -- and then watched for the stop from one bar later
+    still, so a trade could not be stopped on the bar it entered on.
+
+    The arithmetic is `analysis/fills.py`, the same function the outcome
+    labeller uses, because a backtest scored by different rules from the live
+    record cannot be compared with it.
+    """
     entry = risk_plan["entry"]
-    stop = risk_plan["stop_loss"]
-    target = risk_plan["target_2"]
-    last_index = min(entry_index + max_holding_bars, len(bars) - 1)
+    first = entry_index + 1
+    window = bars.iloc[first:first + max_holding_bars]
+    if window.empty:
+        return None
+    outcome = resolve(window, direction, entry, risk_plan["stop_loss"], risk_plan["target_2"])
 
-    for index in range(entry_index + 1, last_index + 1):
-        bar = bars.iloc[index]
-        if direction == "LONG":
-            if bar["low"] <= stop:
-                exit_price, outcome = stop, "STOP"
-                break
-            if bar["high"] >= target:
-                exit_price, outcome = target, "TARGET_2"
-                break
-        else:
-            if bar["high"] >= stop:
-                exit_price, outcome = stop, "STOP"
-                break
-            if bar["low"] <= target:
-                exit_price, outcome = target, "TARGET_2"
-                break
-    else:
-        exit_price, outcome = float(bars.iloc[last_index]["close"]), "TIME_EXIT"
-        index = last_index
+    common = {
+        "entry_timestamp": bars.index[entry_index],
+        "direction": direction,
+        "signal_entry": round(entry, 2),
+        "stop_loss": round(risk_plan["stop_loss"], 2),
+        "target_2": round(risk_plan["target_2"], 2),
+        "max_favorable_pct": outcome["max_favorable_pct"],
+        "max_adverse_pct": outcome["max_adverse_pct"],
+    }
+    if outcome["exit_reason"] == NO_FILL:
+        # Not a trade. Counted, because how often the market refuses to give
+        # you your own entry price is a property of the strategy.
+        return {**common, "outcome": "NO_FILL", "fill_timestamp": None,
+                "exit_timestamp": outcome["last_index"], "entry": None, "exit": None,
+                "gross_pnl_per_share": None, "estimated_costs_per_share": None,
+                "net_pnl_per_share": None, "r_multiple": None}
 
+    exit_price = outcome["exit_price"]
     slippage_rate = slippage_bps / 10_000
     if direction == "LONG":
         filled_entry = entry * (1 + slippage_rate)
@@ -99,34 +111,47 @@ def simulate_trade(
         filled_exit = exit_price * (1 + slippage_rate)
         gross_pnl = entry - exit_price
         net_pnl = filled_entry - filled_exit - 2 * commission_per_share
-    estimated_costs = gross_pnl - net_pnl
     return {
-        "entry_timestamp": bars.index[entry_index],
-        "exit_timestamp": bars.index[index],
-        "direction": direction,
-        "signal_entry": round(entry, 2),
+        **common,
+        "fill_timestamp": outcome["fill_index"],
+        "exit_timestamp": outcome["exit_index"],
         "entry": round(filled_entry, 2),
-        "stop_loss": round(stop, 2),
-        "target_2": round(target, 2),
         "exit": round(filled_exit, 2),
-        "outcome": outcome,
+        "outcome": {"stop": "STOP", "target": "TARGET_2",
+                    "horizon": "TIME_EXIT"}[outcome["exit_reason"]],
+        "bars_held": outcome["bars_held"],
         "gross_pnl_per_share": round(gross_pnl, 2),
-        "estimated_costs_per_share": round(estimated_costs, 2),
+        "estimated_costs_per_share": round(gross_pnl - net_pnl, 2),
         "net_pnl_per_share": round(net_pnl, 2),
         "r_multiple": round(net_pnl / risk_plan["risk_per_share"], 3),
     }
 
 
-def _trade_metrics(trades):
-    if not trades:
-        return {"trades": 0, "win_rate_pct": 0.0, "total_pnl_per_share": 0.0, "max_drawdown_per_share": 0.0}
+def _trade_metrics(signals):
+    """Metrics over the signals that became trades, and the fill rate beside them.
+
+    A signal the market never filled is not a trade and must not be averaged
+    with ones that were -- but how often that happens is a property of the
+    strategy, so it is reported rather than dropped.
+    """
+    filled = [trade for trade in signals if trade["outcome"] != "NO_FILL"]
+    unfilled = len(signals) - len(filled)
+    fill_rate = round(100.0 * len(filled) / len(signals), 2) if signals else 0.0
+    if not filled:
+        return {"signals": len(signals), "trades": 0, "never_filled": unfilled,
+                "fill_rate_pct": fill_rate, "win_rate_pct": 0.0,
+                "total_net_pnl_per_share": 0.0, "max_drawdown_per_share": 0.0}
+    trades = filled
     gross_pnl = pd.Series([trade["gross_pnl_per_share"] for trade in trades], dtype=float)
     costs = pd.Series([trade["estimated_costs_per_share"] for trade in trades], dtype=float)
     pnl = pd.Series([trade["net_pnl_per_share"] for trade in trades], dtype=float)
     equity = pnl.cumsum()
     drawdown = equity - equity.cummax()
     return {
+        "signals": len(signals),
         "trades": len(trades),
+        "never_filled": unfilled,
+        "fill_rate_pct": fill_rate,
         "wins": int((pnl > 0).sum()),
         "losses": int((pnl <= 0).sum()),
         "win_rate_pct": round(float((pnl > 0).mean() * 100), 2),
@@ -168,15 +193,14 @@ def run_backtest(
         if plan["action"] == "WAIT" or plan["risk_plan"] is None:
             continue
 
-        bar = execution_bars.iloc[index]
-        entry = plan["risk_plan"]["entry"]
-        can_fill = bar["low"] <= entry <= bar["high"]
-        if not can_fill:
-            continue
+        # No pre-check against the signal bar: that bar had already closed when
+        # the decision was taken, so filling on it is reading the past.
         trade = simulate_trade(
             execution_bars, index, plan["action"], plan["risk_plan"],
             max_holding_bars, slippage_bps, commission_per_share,
         )
+        if trade is None:
+            continue
         trade["plan"] = plan                      # for the record; not part of the CSV
         trades.append(trade)
         next_available_index = execution_bars.index.get_loc(trade["exit_timestamp"]) + 1

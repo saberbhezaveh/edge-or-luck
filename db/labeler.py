@@ -32,6 +32,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from analysis.fills import extremes, resolve  # noqa: E402
 from core.config import CONFIG  # noqa: E402
 from data.multi_timeframe import bar_completed_at  # noqa: E402
 from db.journal import now, transaction, utc  # noqa: E402
@@ -75,19 +76,14 @@ def _resolved(stamp, timeframe=LEVEL_TIMEFRAME):
     return bar_completed_at(pd.DatetimeIndex([stamp]), timeframe)[0]
 
 
-def _extremes(frame, reference, direction):
-    """Best and worst move, in percent, signed by the predicted direction."""
-    if frame.empty:
-        return None, None
-    up = (frame["high"].max() - reference) / reference * 100
-    down = (frame["low"].min() - reference) / reference * 100
-    if direction == "SHORT":
-        up, down = -down, -up
-    return float(max(up, 0.0)), float(min(down, 0.0))
-
-
 def judge(prediction, bars):
-    """The outcome of one prediction, from the bars of its horizon."""
+    """The outcome of one prediction, from the bars of its horizon.
+
+    The arithmetic lives in `analysis/fills.py` because the backtester asks the
+    same question and used to answer it differently -- assuming every entry
+    filled, and watching for the stop one bar late. Two answers to one question
+    made the backtest and the record incomparable.
+    """
     reference = float(prediction["reference"])
     direction = prediction["direction"]
     frame = window(bars, prediction["created_at"], prediction["horizon_until"])
@@ -95,7 +91,7 @@ def judge(prediction, bars):
         raise NotReady("no bars inside the horizon")
 
     if direction == "NEUTRAL":
-        favorable, adverse = _extremes(frame, reference, "LONG")
+        favorable, adverse = extremes(frame, reference, "LONG")
         return {
             "exit_reason": "horizon", "exit_price": float(frame["close"].iloc[-1]),
             "return_pct": (float(frame["close"].iloc[-1]) - reference) / reference * 100,
@@ -103,42 +99,12 @@ def judge(prediction, bars):
             "correct": None, "resolved_at": _resolved(frame.index[-1]),
         }
 
-    target, stop = float(prediction["target"]), float(prediction["stop"])
-    long_side = direction == "LONG"
-    risk = reference - stop if long_side else stop - reference
-
-    filled = frame[(frame["low"] <= reference) & (frame["high"] >= reference)]
-    if filled.empty:
-        favorable, adverse = _extremes(frame, reference, direction)
-        return {
-            "exit_reason": "no_fill", "exit_price": None, "return_pct": None, "r_multiple": None,
-            "max_favorable_pct": favorable, "max_adverse_pct": adverse,
-            "correct": None, "resolved_at": _resolved(frame.index[-1]),
-        }
-
-    held = frame[frame.index >= filled.index[0]]
-    exit_price, exit_reason, exit_index = None, "horizon", held.index[-1]
-    for stamp, bar in held.iterrows():
-        hit_stop = bar["low"] <= stop if long_side else bar["high"] >= stop
-        hit_target = bar["high"] >= target if long_side else bar["low"] <= target
-        if hit_stop:                                   # a bar that could be either is a stop
-            exit_price, exit_reason, exit_index = stop, "stop", stamp
-            break
-        if hit_target:
-            exit_price, exit_reason, exit_index = target, "target", stamp
-            break
-    if exit_price is None:
-        exit_price = float(held["close"].iloc[-1])
-
-    move = exit_price - reference if long_side else reference - exit_price
-    favorable, adverse = _extremes(held[held.index <= exit_index], reference, direction)
-    return {
-        "exit_reason": exit_reason, "exit_price": float(exit_price),
-        "return_pct": move / reference * 100,
-        "r_multiple": move / risk if risk > 0 else None,
-        "max_favorable_pct": favorable, "max_adverse_pct": adverse,
-        "correct": int(move > 0), "resolved_at": _resolved(exit_index),
-    }
+    outcome = resolve(frame, direction, reference,
+                      float(prediction["stop"]), float(prediction["target"]))
+    last = outcome["exit_index"] or outcome["last_index"]
+    return {key: outcome[key] for key in
+            ("exit_reason", "exit_price", "return_pct", "r_multiple",
+             "max_favorable_pct", "max_adverse_pct", "correct")} | {"resolved_at": _resolved(last)}
 
 
 # ---------------------------------------------------------------- bars
