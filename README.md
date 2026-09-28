@@ -292,10 +292,14 @@ Found in the 2026-09-15 code review; they are scheduled on the plan
    reproduces Wilder's own worked example (it was off by up to 19.8 points), the trend score
    runs -100..+100 instead of 0..100, and Bollinger uses the population deviation.
 6. Fundamentals may compare the wrong fiscal periods; debt uses only the current portion.
-7. The backtest covers 10 days and 4 trades, so its results mean nothing statistically.
-   `analysis/backtest_sweep.py` now exists to fix this — 31 symbols, two years of 5Min
-   bars, one file per symbol — but the weakness stays open until a sweep has actually
-   run and the trade count is in hand. A tool that could produce evidence is not evidence.
+7. ~~The backtest covers 10 days and 4 trades~~ Fixed 2026-09-28: a full sweep ran —
+   31 symbols, 2024-09-11 to 2026-09-25, **10,152 signals and 7,898 trades**. See
+   "What the first real backtest said" below. The sample is no longer the problem;
+   what it says is.
+8. **The entry rules have no measurable edge.** Mean gross R over 7,898 trades is
+   −0.012 (t = −1.0), i.e. indistinguishable from zero before costs. Nothing downstream
+   — sizing, regime, risk — can rescue an entry with no edge, so this is the thing to
+   fix, and phase 7's remaining tasks exist to find out where the edge should come from.
 
 ## What a brain may say
 
@@ -1357,6 +1361,66 @@ settles it.
 The useful consequence: because coverage depends on the gcd and not on the size of
 the stride, a stride of 36 visits the same thirteen clock times as a stride of 12
 at a third of the cost.
+
+## What the first real backtest said
+
+Run 2026-09-28: 31 symbols, 2024-09-11 → 2026-09-25, every 36th 5Min bar, one position
+at a time per symbol, 24-bar holding limit. **10,152 signals, 7,898 of them filled
+(77.8%), 2,254 the market never gave.** That is the sample known issue 7 was waiting for.
+
+| | |
+|---|---|
+| mean net R | **−0.109** (t = −9.1) |
+| mean **gross** R | **−0.012** (t = −1.0) |
+| mean cost | **0.098 R per trade** |
+| win rate | 40.5% |
+| outcomes | 39.4% stop (−1.13 R), 14.3% target (+1.86 R), 46.3% horizon (+0.15 R) |
+
+**The headline is the gross number, not the net one.** Before costs the entry rules are
+indistinguishable from a coin — −0.012 R with a standard error of 0.012, and the same
+answer when the 31 symbol means are treated as the sample (−0.015, t = −1.2; 13 of 31
+positive). There is no edge here to size, filter or time. Anything downstream inherits
+that.
+
+The net loss is then arithmetic: **zero edge minus any cost is negative.** The cost
+model is an assumption (1 bps slippage a leg, $0.005 a share, two legs — the phase-7
+the realistic-slippage task exists to replace it with something measured), but the sign
+of the conclusion does not depend on it.
+
+What the costs *do* explain is where the loss is concentrated, because they are charged
+per share while R is measured against the stop — so the tighter the stop, the more of R
+they eat:
+
+| risk per share, as % of price | trades | gross R | cost R | net R |
+|---|---|---|---|---|
+| < 0.1% | 224 | +0.097 | 0.327 | −0.225 |
+| 0.1–0.2% | 1,578 | −0.039 | 0.198 | −0.233 |
+| 0.2–0.35% | 2,087 | −0.045 | 0.108 | −0.151 |
+| 0.35–0.6% | 1,663 | −0.029 | 0.061 | −0.089 |
+| 0.6–1% | 1,142 | +0.052 | 0.037 | **+0.016** |
+| > 1% | 1,204 | +0.021 | 0.018 | **+0.003** |
+
+Gross R is flat and near zero across every band; `cost R` is monotone and spans an order
+of magnitude. Two thirds of trades pay more than 0.05 R in costs and a ninth pay more
+than 0.20 R. The median stop is $0.78 on a $280 average price — 0.28%. The tightest
+observed was **three cents**, where the modelled costs alone are about 2 R.
+
+**A minimum stop width would take net R from −0.11 to roughly zero. It would not create
+an edge**, and it is not being applied: a change that alters live decisions is reported
+until there is evidence for it, and "removes a loss caused by an assumed cost model" is
+not yet that. It is recorded here as the first thing to test once slippage is measured.
+
+Two structural notes for the remaining phase-7 tasks: 46% of trades end at the horizon
+rather than at a level, so a 2 h limit and a 2R target are not compatible geometry; and
+`pullback` (−0.165 R, 4,736 trades) is both the most common setup and the worst, while
+`breakout` (−0.014 R, 2,511) is nearly flat.
+
+**What this does not prove.** Nothing was tuned on this data, so these numbers are not
+overfit — but they are also not a portfolio: trades overlap across 31 correlated names
+(sector ETFs and their own members), so the effective sample is smaller than 7,898 and
+the t-statistics above are optimistic. There is no out-of-sample split, no walk-forward,
+no drawdown path and no position sizing here. Those are the next tasks, and none of them
+changes the gross-edge finding.
 
 ## No look-ahead
 
