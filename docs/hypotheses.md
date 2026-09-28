@@ -28,6 +28,35 @@ Baseline they are measured against: **mean gross R = −0.012, clustered t = −
 The entry rules have no measurable edge overall (README known issue 8). These four
 claims are about *where* that zero is made up of non-zeros.
 
+## Correction, same day: the standard error was wrong, and three claims fell with it
+
+The claims below were tested by clustering on **symbol alone**. That allows any
+correlation inside one name over time but assumes the names are independent — and they
+are not. This universe holds eleven sector ETFs beside their own members, and on a bad
+day for the market most trades are bad together. Clustering by **day** instead gives a
+larger standard error, which means symbol clustering was understating it and
+manufacturing findings.
+
+The reported test is now **two-way** (Cameron–Gelbach–Miller): correlation allowed
+within a symbol *and* within a day. A finding must also clear a second, different bar —
+the unweighted mean of the per-symbol means — so that no claim is one name's story.
+
+| claim | symbol-clustered t (as claimed below) | two-way clustered t |
+|---|---|---|
+| H1 pullback while timeframes disagree | −3.60 | **−3.15** |
+| H2 the 12:00 ET hour, with strong signals | −2.03 | **−1.14** |
+| H3 breakout while timeframes agree | +1.35 | **+0.99** |
+| H4 widest stops | +2.40 | **+0.97** |
+
+**Only H1 survives.** Across the whole report 3 of 55 comparisons now clear the bar,
+where noise alone would be expected to supply about 2.8 — the harvest is no longer
+distinguishable from noise. H2, H3 and H4 are left below as they were claimed, and are
+**withdrawn**: they must not be carried to the out-of-sample test.
+
+This also changes what would fix the power problem. The binding correlation is *within
+a day*, so the lever is the number of independent **days** — which means more history,
+not more symbols, since symbols mostly add trades to days already in the sample.
+
 ## The claims
 
 | # | claim | definition, exactly | in-sample gross R | clustered t | predicted sign out of sample |
@@ -64,25 +93,32 @@ For a clustered test across *k* symbols, 80% power needs the true effect to be a
 | 40 | 31 | 0.056 | 0.111 |
 | 80 | 31 | 0.050 | 0.100 |
 
-H1 needs SE ≤ 0.044 and the contrast needs SE ≤ 0.058. **Neither is reachable.** The
-standard error plateaus around 0.050 however many trades each symbol contributes,
-because past roughly 20–40 trades per symbol the limit stops being sampling noise
-within a symbol and becomes the spread *between* symbols. More history does not fix
-that. More symbols does:
+**That table was computed under the wrong standard error** and is kept only because it
+is what the first version claimed. Under two-way clustering both the arithmetic and the
+conclusion about what would fix it change.
 
-* H1 (spread between symbols ≈ 0.28) needs about **41 symbols** at SE 0.044.
-* The contrast (spread ≈ 0.34) needs about **35 symbols** at SE 0.058.
+The binding correlation is **within a day**, not within a symbol. H1's day-clustered
+standard error over 327 in-sample trading days is 0.049, and its two-way standard error
+is 0.040. Adding symbols mostly adds trades to days already in the sample, and trades on
+the same day move together — so symbols help far less than the first version claimed.
+**Independent days are the lever, and days come from history:**
 
-We have 31, the low end of the plan's own "20 to 50 symbols". **About 45 symbols, each
-with two years of 5Min bars and at least ~20 trades per cell, would make this test
-capable of answering.** That is a data task, and it has to come first, because a
-holdout can only be spent once and an underpowered test spends it for nothing.
+| history | in-sample trading days | H1 cell, day-clustered SE |
+|---|---|---|
+| 2 years (what we have) | 327 | 0.049 |
+| 3 years | ~605 | 0.036 |
+| 5 years | ~1,008 | 0.028 |
+| 8 years | ~1,613 | 0.022 |
 
-The two problems have one solution. The symbols needed for power are the same symbols
-that are clean of the contamination above: download roughly 15–20 names that have
-never been analysed, name them in `[backtest.out_of_sample] symbols` before reading a
-single bar of them, sweep them, and test H1–H4 there. Nothing else available settles
-these claims.
+H1 needs SE ≤ 0.045 for 80% power against its own effect size. **Three years would do
+it; five leaves room.** `config.toml [cache].years` asks for 2 years of 5Min today,
+which is a choice and not a limit — SIP intraday history goes back to 2016.
+
+More symbols still matters, for two reasons that are not this power calculation: it
+lowers the noise inside each day's mean, and — the important one — **a symbol that has
+never been analysed is the only clean out-of-sample left for claims formed on the whole
+cached range**. So the data task is both: more years, *and* a set of never-read symbols
+named before any of their bars are.
 
 ## Rules for spending it
 
@@ -94,9 +130,12 @@ these claims.
    module reading the sweep files around it. `analysis/out_of_sample.py` records every opening in
    `docs/out-of-sample-ledger.md`, before handing over any rows. An empty ledger is
    the healthy state; `python analysis/out_of_sample.py status` prints the count.
-3. **The direction is what is tested**, not the magnitude. An effect that comes back
+3. **Only H1 goes forward.** H2, H3 and H4 were withdrawn by the correction at the top
+   of this file. Spending the window on a claim already known to be indistinguishable
+   from noise spends it for nothing.
+4. **The direction is what is tested**, not the magnitude. An effect that comes back
    with the predicted sign and a clustered |t| ≥ 2 survives; one that comes back with
    the opposite sign is dead and must be said to be dead, not re-explained.
-4. **Failing to confirm is a result**, and the most likely one. Twelve levels cleared
-   the bar in-sample where noise alone would have supplied about 2.8. That leaves room
-   for several of these to be nothing.
+5. **Failing to confirm is a result**, and the most likely one. Twelve levels cleared
+   the bar in-sample where noise alone would have supplied about 2.8 — and after the
+   correction above, three do.

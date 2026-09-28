@@ -1440,12 +1440,16 @@ so the module is mostly guards:
   cost-in-R is mechanically larger when the stop is tighter. Any variable correlated
   with stop width would look predictive of *net* R while predicting only the cost. Net
   is printed beside it and never tested.
-* **Clustered by symbol.** The trades overlap in time, and the universe holds sector
-  ETFs together with their own members. Each effect is computed per symbol and then
-  tested across the 31, which is the honest unit. Both the naive and the clustered
-  t-statistic are printed, and the gap between them is the point — a single loud
-  symbol can produce a naive t above 10 and a clustered t below 1, which
-  `test_one_loud_symbol_cannot_speak_for_the_others` pins.
+* **Two-way clustered, and it has to clear two different bars.** The first version
+  clustered on symbol alone. That allows any correlation inside one name over time but
+  assumes the names are independent, and they are not: this universe holds eleven
+  sector ETFs beside their own members, and on a bad day most trades are bad together.
+  Clustering by *day* gives a larger standard error, so symbol clustering was
+  understating it — and manufacturing findings. The test is now two-way
+  (Cameron–Gelbach–Miller), and a finding must **also** clear the unweighted mean of
+  the per-symbol means, so that no claim is one name's story. Each bar is blind to what
+  the other catches: 400 trades in one symbol can carry the aggregate, and one vote each
+  can bury an effect that only lives in the liquid names. Two tests pin both directions.
 * **Every comparison is counted**, and the report prints how many "significant"
   results pure noise would be expected to hand back at that many looks.
 * **Two names for the same trades are one finding.** `overlapping()` names any pair of
@@ -1457,35 +1461,33 @@ so the module is mostly guards:
 * **A two-way cut is not a different kind of analysis**, so it does not get one: it is
   another column, tested and counted like the rest.
 
-### What it found (2026-09-28) — all UNCONFIRMED
+### What it found (2026-09-28) — almost nothing
 
-56 comparisons, 12 clearing a clustered |t| of 2, where noise alone would supply about
-2.8. All twelve kept their sign across both halves. Stripped of duplicates, they are
-four claims:
+First pass, clustering on symbol alone: 56 comparisons, 12 clearing |t| ≥ 2 against a
+noise floor of about 2.8. That looked like a harvest. Then the standard error was
+corrected, and it was not.
 
-| claim | trades | gross R | clustered t |
-|---|---|---|---|
-| **Pullbacks taken while the timeframes disagree** (\|MTF\| < 43.5) | 1,012 | −0.123 | −3.53 |
-| **The 12:00 ET hour**, and not because of weak signals — it is worse *with* strong ones | 981 | −0.077 | −3.27 |
-| **Breakouts taken while the timeframes agree** | 2,078 | +0.039 | +2.24 |
-| **The widest quintile of stop widths** | 1,580 | +0.034 | +2.37 |
+| claim | symbol-clustered t | two-way clustered t |
+|---|---|---|
+| pullback while the timeframes disagree (\|MTF\| < 43.5) | −3.60 | **−3.15** |
+| the 12:00 ET hour, with strong signals | −2.03 | −1.14 |
+| breakout while the timeframes agree | +1.35 | +0.99 |
+| the widest quintile of stop widths | +2.40 | +0.97 |
 
-Two of those interact, and the interaction is the interesting part. Pullback is the most
-common setup and the worst overall (−0.037), but almost all of that loss is in the weak
-band: pullback with a strong signal is −0.016 with a clustered t of −0.78, which is
-nothing. Breakout is the mirror image: +0.039 when the timeframes agree, +0.005 when they
-do not. So "setup" and "signal strength" are not two findings, they are one — **the setup
-that works depends on whether the timeframes agree**, which is a mechanism rather than a
-number, and mechanisms are the kind of thing that survives out-of-sample.
+Under the correct error, **3 of 55 comparisons clear the bar where noise alone would
+supply about 2.8.** The harvest is not distinguishable from noise. One claim is
+materially stronger than the rest — pullbacks taken while the timeframes disagree,
+−0.127 gross R over 660 trades at t = −3.15, stable in both halves — and it is a
+mechanism rather than a number, which is the kind of thing that sometimes survives:
+a pullback entry taken when the timeframes contradict each other is a falling knife.
 
-**The uncomfortable one:** the engine's own `confidence` label does not separate anything.
-HIGH against MODERATE is a gross-R spread of 0.037 with a clustered t of +0.76 — noise —
-while |MTF| below 43.5 is −0.068 at t = −2.96. The engine has a number that predicts
-(weakly) and a label that does not, and it acts on the label. This is the deferred phase-4
-task "confidence calibration" arriving on its own.
+**The uncomfortable finding stands and did not depend on the error.** The engine's own
+`confidence` label separates nothing, while `abs(mtf_score)` does some of the work. The
+engine has a number that predicts weakly and a label that does not, and it acts on the
+label -- the deferred phase-4 confidence-calibration task arriving on its own.
 
-**None of this has been acted on and none of it is a result.** Every row above is a
-hypothesis for the out-of-sample split, which is the next task.
+Nothing here has been acted on, and only the first claim goes forward to the
+out-of-sample test. The others are withdrawn in `docs/hypotheses.md`.
 
 ## The window nobody is allowed to look at yet
 
@@ -1535,11 +1537,14 @@ be about 2.8 standard errors:
 | 40 | 31 | 0.056 |
 | 80 | 31 | 0.050 |
 
-H1 needs SE ≤ 0.044 and the primary contrast needs ≤ 0.058. **The standard error
-plateaus near 0.050 however many trades each symbol contributes**, because past roughly
-20–40 trades per symbol the limit stops being noise *within* a symbol and becomes the
-spread *between* symbols. More history does not fix that; more symbols does — about 41
-for H1, about 35 for the contrast. We have 31.
+That table was computed under the symbol-clustered error and is superseded. Under the
+correct two-way error the binding correlation is **within a day**, so the lever is the
+number of independent days — which is history. H1's day-clustered SE over the 327
+in-sample days is 0.049 and it needs about 0.045; three years of history would reach it
+and five would leave room. `config.toml [cache].years` asks for two years of 5Min today,
+which is a choice rather than a limit. More symbols still helps — it lowers the noise
+inside each day's mean, and unseen symbols are the only clean holdout left for claims
+formed on the whole range — but days are the lever.
 
 ### And the claims are already visibly fragile
 
@@ -1552,14 +1557,14 @@ Removing the held-out third changes the answer, which is what fragile findings l
 | H3 breakout while timeframes agree | +0.039, t +2.24 | +0.035, t **+1.35** |
 | H4 widest stops | +0.034, t +2.37 | +0.048, t +2.40 |
 
-H3 and the plain form of H2 stop clearing the bar. Meanwhile a level that had not cleared
-before — SPY below its 50-day average, −0.138 at t −4.58 — becomes the strongest of all,
-on 863 trades whose two halves read −0.120 and −0.433. Only H1 and H4 are steady across
-both cuts.
+H3 and the plain form of H2 stop clearing the bar on the window change alone. The
+standard-error correction above then removes H4 as well. Only H1 is steady across both
+the window change and the correct error.
 
 **So the window stays sealed.** It can be spent once. Spending it on an underpowered test
-of claims it is contaminated for would spend it for nothing. What comes first is data:
-roughly 15–20 symbols that have never been analysed, named in
+of claims it is contaminated for would spend it for nothing. What comes first is data,
+and it is two things: **more years** — three at least, five preferably, against the two
+we hold — and a set of symbols that have never been analysed, named in
 `[backtest.out_of_sample] symbols` before a single one of their bars is read.
 
 ## No look-ahead

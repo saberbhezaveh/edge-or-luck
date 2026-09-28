@@ -101,32 +101,91 @@ def load(folder=None, include_held_out=False):
     return frame
 
 
-def cluster_test(frame, value="gross_r", by="symbol"):
-    """Mean of `value`, tested across clusters rather than across rows.
+def _cluster_variance(values, groups):
+    """Variance of the mean when anything inside a group may be correlated."""
+    count = len(values)
+    groups_seen = groups.nunique()
+    residual = values - values.mean()
+    sums = residual.groupby(groups).sum()
+    correction = groups_seen / max(groups_seen - 1, 1)
+    return float((sums ** 2).sum() / count ** 2 * correction)
 
-    The rows overlap in time and across correlated names, so the number that
-    matters is how many *symbols* agree, not how many trades there are. Returns
-    the naive figures too, labelled, because the gap between them is the point.
+
+def two_way_variance(values, first, second):
+    """Correlated within a symbol over time AND across symbols on the same day.
+
+    Cameron-Gelbach-Miller: V(a) + V(b) - V(a and b together). Clipped at zero,
+    which the estimator can undershoot in small samples.
     """
-    rows = frame[value].dropna()
-    if rows.empty:
+    both = first.astype(str) + "|" + second.astype(str)
+    return max(_cluster_variance(values, first)
+               + _cluster_variance(values, second)
+               - _cluster_variance(values, both), 0.0)
+
+
+def cluster_test(frame, value="gross_r", by="symbol", and_by="date"):
+    """The mean of `value` with a standard error that admits what is correlated.
+
+    The first version of this clustered by symbol alone, and that was wrong in
+    the generous direction. Clustering by symbol allows any correlation inside
+    one name over time but assumes the names are independent -- and they are
+    not: this universe holds eleven sector ETFs beside their own members, and
+    on a bad day for the market most trades are bad together. Measured on the
+    in-sample rows, the day-clustered standard error of the H1 cell is 0.049
+    against the symbol-clustered 0.035, so symbol clustering was understating
+    it by a third and manufacturing findings. Three of the four claims that
+    cleared the old bar do not clear this one.
+
+    So the reported test is two-way: correlation is allowed within a symbol and
+    within a day. The one-way figures are kept beside it, because the gap
+    between them is what says which dependence is doing the work.
+    """
+    values = frame[value].dropna()
+    if values.empty:
         return None
-    means = frame.groupby(by, observed=True)[value].mean().dropna()
-    clusters = len(means)
-    spread = means.std(ddof=1) if clusters > 1 else np.nan
-    error = spread / np.sqrt(clusters) if clusters > 1 and spread > 0 else np.nan
-    # No spread is not infinite confidence, it is a sample that cannot say how
-    # sure it is -- most often a contrived one. Undefined, not overwhelming.
-    naive_spread = rows.std(ddof=1) if len(rows) > 1 else np.nan
+    aligned = frame.loc[values.index]
+    names = aligned[by] if by in aligned else None
+    means = aligned.groupby(by, observed=True)[value].mean().dropna() if names is not None \
+        else pd.Series(dtype=float)
+
+    spread = values.std(ddof=1) if len(values) > 1 else np.nan
+    naive_error = spread / np.sqrt(len(values)) if spread and spread > 0 else np.nan
+
+    def one_way(column):
+        if column not in aligned or aligned[column].nunique() < 2:
+            return np.nan
+        return np.sqrt(_cluster_variance(values, aligned[column]))
+
+    by_error, day_error = one_way(by), one_way(and_by)
+    if np.isnan(by_error) or np.isnan(day_error):
+        error = by_error if not np.isnan(by_error) else day_error
+    else:
+        error = np.sqrt(two_way_variance(values, aligned[by], aligned[and_by]))
+
+    # Kept beside the aggregate: the unweighted mean of the per-symbol means, which
+    # gives every name one vote. The aggregate answers "what would this have
+    # earned"; this answers "is it more than one name's story". A finding has to
+    # clear both, because each is blind to what the other catches -- 400 trades in
+    # one symbol can carry the aggregate, and one vote each can bury a real effect
+    # that only lives in the liquid names.
+    symbol_spread = means.std(ddof=1) if len(means) > 1 else np.nan
+    symbol_error = symbol_spread / np.sqrt(len(means)) if symbol_spread and symbol_spread > 0 else np.nan
+
     return {
-        "n": int(len(rows)),
-        "mean": float(rows.mean()),
-        "naive_t": (float(rows.mean() / (naive_spread / np.sqrt(len(rows))))
-                    if naive_spread and naive_spread > 0 else np.nan),
-        "clusters": int(clusters),
-        "cluster_mean": float(means.mean()),
-        "cluster_t": float(means.mean() / error) if error and error > 0 else np.nan,
+        "n": int(len(values)),
+        "mean": float(values.mean()),
+        "naive_t": float(values.mean() / naive_error) if naive_error and naive_error > 0 else np.nan,
+        "clusters": int(len(means)),
+        "cluster_mean": float(values.mean()),
+        "cluster_t": float(values.mean() / error) if error and error > 0 else np.nan,
+        "symbol_mean": float(means.mean()) if len(means) else np.nan,
+        "symbol_t": (float(means.mean() / symbol_error)
+                     if symbol_error and symbol_error > 0 else np.nan),
         "clusters_positive": int((means > 0).sum()),
+        "se_naive": float(naive_error) if naive_error else np.nan,
+        "se_by": float(by_error) if not np.isnan(by_error) else np.nan,
+        "se_and_by": float(day_error) if not np.isnan(day_error) else np.nan,
+        "se": float(error) if error else np.nan,
     }
 
 
@@ -221,7 +280,10 @@ def findings(frame, named_tables, threshold=SURVIVES):
         if table is None:
             continue
         for level, row in table.iterrows():
-            if abs(row["cluster_t"]) < threshold or row["clusters"] < MIN_CLUSTERS:
+            if row["clusters"] < MIN_CLUSTERS:
+                continue
+            # Both bars, because each is blind to what the other catches.
+            if abs(row["cluster_t"]) < threshold or abs(row.get("symbol_t", 0)) < threshold:
                 continue
             found.append({"column": column, "level": level, "n": int(row["n"]),
                           "gross_r": row["cluster_mean"], "t": row["cluster_t"],
@@ -281,12 +343,13 @@ def _print(name, table, note=""):
         return
     log.info("")
     log.info(f"--- {name}{('  (' + note + ')') if note else ''}")
-    log.info(f"{'level':>18} {'trades':>7} {'gross R':>9} {'naive t':>8} "
-             f"{'symbols':>8} {'per-symbol R':>13} {'clustered t':>12} {'+ve':>5}")
+    log.info(f"{'level':>18} {'trades':>7} {'gross R':>9} {'SE rows':>8} {'SE sym':>8} "
+             f"{'SE day':>8} {'SE both':>8} {'t 2way':>7} {'t sym':>7} {'+ve':>6}")
     for level, row in table.iterrows():
         marker = "" if row["clusters"] >= MIN_CLUSTERS else "  (too few symbols)"
-        log.info(f"{str(level):>18} {int(row['n']):>7,} {row['mean']:>+9.3f} {row['naive_t']:>+8.2f} "
-                 f"{int(row['clusters']):>8} {row['cluster_mean']:>+13.3f} {row['cluster_t']:>+12.2f} "
+        log.info(f"{str(level):>18} {int(row['n']):>7,} {row['mean']:>+9.3f} "
+                 f"{row['se_naive']:>8.4f} {row['se_by']:>8.4f} {row['se_and_by']:>8.4f} "
+                 f"{row['se']:>8.4f} {row['cluster_t']:>+7.2f} {row['symbol_t']:>+7.2f} "
                  f"{int(row['clusters_positive']):>3}/{int(row['clusters']):<2}{marker}")
     shape = monotone(table)
     if shape is not None:
@@ -308,9 +371,11 @@ def report(frame):
     log.info("=" * 96)
 
     overall = cluster_test(trades)
-    log.info(f"Baseline gross R  {overall['mean']:+.4f}  (naive t {overall['naive_t']:+.2f}, "
-             f"clustered t {overall['cluster_t']:+.2f}, {overall['clusters_positive']}"
-             f"/{overall['clusters']} symbols positive)")
+    log.info(f"Baseline gross R  {overall['mean']:+.4f}   two-way clustered t {overall['cluster_t']:+.2f}"
+             f"   (SE: rows {overall['se_naive']:.4f}, by symbol {overall['se_by']:.4f}, "
+             f"by day {overall['se_and_by']:.4f}, both {overall['se']:.4f})")
+    log.info("Clustering by symbol alone understates the error: names are not independent, "
+             "and on a bad day most trades are bad together. The test below is two-way.")
     log.info(f"Baseline net   R  {trades['r_multiple'].mean():+.4f}   "
              f"mean cost {trades['cost_r'].mean():.4f} R — tested on GROSS, never net")
 
@@ -364,8 +429,8 @@ def report(frame):
     log.info(f"Comparisons made: {tally['comparisons']}. At p<{tally['level']}, pure noise would be "
              f"expected to hand back about {tally['expected_by_chance']:.1f} of them looking "
              f"'significant'.")
-    log.info(f"A clustered |t| above {SURVIVES:.0f} across {overall['clusters']} symbols is the "
-             "bar here, and even that is a hypothesis, not a result.")
+    log.info(f"A two-way clustered |t| above {SURVIVES:.0f} is the bar here, and even that is a "
+             "hypothesis, not a result.")
 
     survivors = findings(trades, named)
     log.info("")
@@ -373,7 +438,7 @@ def report(frame):
     log.info(f"CLEARED THE BAR: {len(survivors)} of {tally['comparisons']} comparisons "
              f"(noise alone would give about {tally['expected_by_chance']:.1f})")
     log.info("=" * 96)
-    log.info(f"{'where':>16} {'level':>20} {'trades':>7} {'gross R':>9} {'t':>6} "
+    log.info(f"{'where':>16} {'level':>20} {'trades':>7} {'gross R':>9} {'t 2way':>7} "
              f"{'first half':>11} {'second half':>12}  verdict")
     for item in sorted(survivors, key=lambda row: -abs(row["t"])):
         same = item.get("same_sign")

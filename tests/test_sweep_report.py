@@ -26,13 +26,39 @@ def trades(rows):
 
 def test_one_loud_symbol_cannot_speak_for_the_others():
     # 400 trades from one name all say +1; the other ten names say nothing.
-    # Counting rows, that is overwhelming. Counting names, it is one opinion.
+    # Counting rows, that is overwhelming. Giving each name one vote, it is one
+    # opinion out of eleven -- which is why a finding has to clear both bars.
     rows = [("LOUD", 1.0, i) for i in range(400)]
     rows += [(f"S{n}", 0.0, i) for n in range(10) for i in range(10)]
     result = cluster_test(trades(rows))
     assert result["naive_t"] > 10                       # what rows would tell you
-    assert abs(result["cluster_t"]) < 2                 # what names tell you
+    assert abs(result["symbol_t"]) < 2                  # what one vote each tells you
     assert result["clusters"] == 11 and result["clusters_positive"] == 1
+
+
+def test_correlation_within_a_day_is_admitted_as_well_as_within_a_symbol():
+    # Every symbol has the same answer on any given day: ten independent days
+    # wearing the coats of a hundred trades. Clustering by symbol alone cannot
+    # see that and reports a confidence the data does not support.
+    import numpy as np
+
+    rng = np.random.default_rng(0)
+    daily = {day: float(rng.normal(0, 0.5)) for day in range(10)}
+    frame = pd.DataFrame([{"symbol": f"S{n}", "date": day, "gross_r": daily[day]}
+                          for n in range(10) for day in range(10)])
+    result = cluster_test(frame)
+    assert result["se_and_by"] > result["se_by"] * 2     # the day is what binds
+    assert result["se"] >= result["se_by"]               # two-way cannot be the laxer one
+
+
+def test_a_finding_must_clear_both_bars():
+    # Strong in aggregate, carried by one name: not a finding.
+    frame = trades([("LOUD", 1.0, i) for i in range(400)]
+                   + [(f"S{n}", 0.0, i) for n in range(10) for i in range(10)])
+    frame["setup"] = "breakout"
+    table = pd.DataFrame([{"level": "breakout", "n": len(frame), "cluster_mean": 0.8,
+                           "cluster_t": 4.5, "symbol_t": 1.1, "clusters": 11}]).set_index("level")
+    assert findings(frame, [("setup", table)]) == []
 
 
 def test_an_effect_every_symbol_agrees_on_survives_clustering():
@@ -40,6 +66,7 @@ def test_an_effect_every_symbol_agrees_on_survives_clustering():
     result = cluster_test(trades(rows))
     assert result["clusters_positive"] == 20
     assert result["cluster_mean"] == pytest.approx(0.4)
+    assert result["symbol_mean"] == pytest.approx(0.4)
 
 
 def test_a_single_symbol_has_no_clustered_verdict():
@@ -114,7 +141,7 @@ def test_a_finding_below_the_bar_is_not_a_finding():
     frame = trades(rows)
     frame["setup"] = "breakout"
     table = pd.DataFrame([{"level": "breakout", "n": 120, "cluster_mean": 0.0,
-                           "cluster_t": 1.4, "clusters": 12}]).set_index("level")
+                           "cluster_t": 1.4, "symbol_t": 3.0, "clusters": 12}]).set_index("level")
     assert findings(frame, [("setup", table)]) == []
 
 
@@ -123,7 +150,7 @@ def test_a_finding_above_the_bar_is_reported_with_its_halves():
     frame = trades(rows)
     frame["setup"] = "pullback"
     table = pd.DataFrame([{"level": "pullback", "n": len(frame), "cluster_mean": -0.3,
-                           "cluster_t": -3.1, "clusters": 12}]).set_index("level")
+                           "cluster_t": -3.1, "symbol_t": -3.4, "clusters": 12}]).set_index("level")
     found = findings(frame, [("setup", table)])
     assert len(found) == 1 and found[0]["same_sign"] is True
     assert found[0]["early_n"] and found[0]["late_n"]
