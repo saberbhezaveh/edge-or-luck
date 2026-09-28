@@ -45,3 +45,19 @@ HD,Consumer Discretionary,stock,gics,2026-09-25
 COST,Consumer Staples,stock,gics,2026-09-25
 CAT,Industrials,stock,gics,2026-09-25
 BA,Industrials,stock,gics,2026-09-25
+BAC,Financials,stock,GICS,2026-09-28
+WFC,Financials,stock,GICS,2026-09-28
+GS,Financials,stock,GICS,2026-09-28
+CVX,Energy,stock,GICS,2026-09-28
+PFE,Health Care,stock,GICS,2026-09-28
+ABBV,Health Care,stock,GICS,2026-09-28
+MRK,Health Care,stock,GICS,2026-09-28
+WMT,Consumer Staples,stock,GICS,2026-09-28
+KO,Consumer Staples,stock,GICS,2026-09-28
+PEP,Consumer Staples,stock,GICS,2026-09-28
+VZ,Communication Services,stock,GICS,2026-09-28
+NEE,Utilities,stock,GICS,2026-09-28
+LIN,Materials,stock,GICS,2026-09-28
+UNP,Industrials,stock,GICS,2026-09-28
+AMD,Technology,stock,GICS,2026-09-28
+INTC,Technology,stock,GICS,2026-09-28

@@ -1562,10 +1562,27 @@ standard-error correction above then removes H4 as well. Only H1 is steady acros
 the window change and the correct error.
 
 **So the window stays sealed.** It can be spent once. Spending it on an underpowered test
-of claims it is contaminated for would spend it for nothing. What comes first is data,
-and it is two things: **more years** — three at least, five preferably, against the two
-we hold — and a set of symbols that have never been analysed, named in
-`[backtest.out_of_sample] symbols` before a single one of their bars is read.
+of claims it is contaminated for would spend it for nothing.
+
+### The data that would make the test capable (set 2026-09-28)
+
+`config.toml` now asks for **five years** of intraday instead of two, and the research
+universe grew from 31 symbols to 47. Sixteen of them are held out:
+
+    BAC WFC GS CVX PFE ABBV MRK WMT KO PEP VZ NEE LIN UNP AMD INTC
+
+They were chosen and written into `[backtest.out_of_sample] symbols` **before a single
+one of their bars was read**, which is the only thing that makes them a clean test of
+claims formed on the whole of the first 31. They were also picked to thin out what the
+first block over-weights — it holds seven mega-cap technology and consumer names and
+exactly one bank — so the second adds banks, pharmaceuticals, staples, utilities,
+materials and transport. Every one has a sector in `data/sectors.csv`, and a test
+refuses a held-out symbol that is missing from the download universe, because *held out*
+means unread, not absent: the sweep still has to produce its trades, or the holdout is
+quietly empty and nothing says so until the test comes back with no rows.
+
+The download is `python data/history.py`, which resumes where it stopped. Five years
+across 47 symbols is roughly 1.1 GB of intraday bars against the 315 MB held today.
 
 ## No look-ahead
 

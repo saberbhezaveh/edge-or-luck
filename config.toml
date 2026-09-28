@@ -85,13 +85,35 @@ price_tolerance = 0.00005           # overlap price change above this (0.005%) =
 
 [history]
 # Research universe for backtests: broad ETFs, all 11 sector ETFs, large caps across sectors.
+#
+# The second block was added 2026-09-28 and every one of those sixteen names is
+# HELD OUT in [backtest.out_of_sample].symbols. They were chosen and written down
+# before a single one of their bars was read, and they exist because the four
+# claims in docs/hypotheses.md were formed while looking at the whole cached
+# range of the first block -- so the date seal is contaminated for them and a
+# never-analysed symbol is the only clean test left. Reading them before that
+# test spends them, exactly as reading the sealed dates would.
+#
+# They were also picked to thin out what the first block over-weights: it holds
+# seven mega-cap technology and consumer names and only one bank, so the second
+# adds banks, pharmaceuticals, staples, utilities, materials and transport.
 symbols = [
   "SPY", "QQQ", "IWM", "DIA",
   "XLK", "XLF", "XLE", "XLV", "XLY", "XLP", "XLI", "XLB", "XLU", "XLRE", "XLC",
   "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "JPM", "XOM", "UNH",
   "JNJ", "PG", "HD", "COST", "CAT", "BA",
+  # --- held out, never analysed ---
+  "BAC", "WFC", "GS", "CVX", "PFE", "ABBV", "MRK", "WMT",
+  "KO", "PEP", "VZ", "NEE", "LIN", "UNP", "AMD", "INTC",
 ]
-years = { "1D" = 10, "15Min" = 2, "5Min" = 2, "1Min" = 2 }   # SIP history starts in 2016; 1H/4H come from 15Min
+# Five years of intraday, not two. MEASURED: the binding correlation in the
+# clustered test is WITHIN A DAY -- eleven sector ETFs sit beside their own
+# members and on a bad day most trades are bad together -- so the standard error
+# falls with the number of independent DAYS, not with the number of trades or
+# symbols. Over the 327 in-sample days the H1 cell's day-clustered SE is 0.049
+# and it needs about 0.045; three years reaches it and five leaves room. SIP
+# intraday history starts in 2016, so five is available rather than ambitious.
+years = { "1D" = 10, "15Min" = 5, "5Min" = 5, "1Min" = 5 }   # 1H/4H come from 15Min
 max_attempts = 5                    # per series, on rate limits or network errors
 retry_wait_seconds = 60
 partial_session_ratio = 0.8         # an intraday session with fewer bars than this share is "partial"
@@ -704,7 +726,10 @@ starts = "2026-01-01"
 # never been analysed is not contaminated by anything, which makes unseen symbols
 # the only honest out-of-sample left for H1-H4. Empty until they are downloaded;
 # the list is fixed at download time, before any of their bars are read.
-symbols = []
+symbols = [
+  "BAC", "WFC", "GS", "CVX", "PFE", "ABBV", "MRK", "WMT",
+  "KO", "PEP", "VZ", "NEE", "LIN", "UNP", "AMD", "INTC",
+]
 ledger = "docs/out-of-sample-ledger.md"
 why = "31 symbols cannot settle the pre-registered claims, and the date window is contaminated for them; see docs/hypotheses.md"
 

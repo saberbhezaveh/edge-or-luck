@@ -129,11 +129,39 @@ def test_a_held_out_symbol_is_withheld_whatever_its_dates(monkeypatch):
     assert list(withheld["symbol"]) == ["ZZZZ"]         # and one is still held out
 
 
-def test_with_no_held_out_symbols_only_the_dates_decide():
+def test_with_no_held_out_symbols_only_the_dates_decide(monkeypatch):
+    monkeypatch.setattr(out_of_sample, "HOLDOUT", {**out_of_sample.HOLDOUT, "symbols": []})
     assert out_of_sample.sealed_symbols() == set()
     frame = signals([-1, 1]).assign(symbol=["AAPL", "AAPL"])
     studied, withheld = split(frame)
     assert len(studied) == 1 and len(withheld) == 1
+
+
+def test_every_held_out_symbol_is_downloadable_and_has_a_sector():
+    """A name we never look at still has to be a real, mapped, downloaded name.
+
+    Held out means unread, not absent: the sweep has to produce its trades for
+    the test to have anything to read when the seal is finally broken. A
+    held-out symbol missing from the download universe would leave the holdout
+    quietly empty, and nothing would say so until the test came back with no
+    rows.
+    """
+    from core.config import CONFIG
+    from data.sector_map import unmapped
+
+    held = list(CONFIG["backtest"]["out_of_sample"]["symbols"])
+    universe = set(CONFIG["history"]["symbols"])
+    assert held, "the claims in docs/hypotheses.md have no clean holdout without these"
+    assert set(held) <= universe, f"held out but never downloaded: {sorted(set(held) - universe)}"
+    assert not unmapped(held), "an unmapped symbol is refused by the risk engine and never trades"
+
+
+def test_the_seen_universe_is_still_large_enough_to_cluster():
+    from core.config import CONFIG
+
+    held = set(CONFIG["backtest"]["out_of_sample"]["symbols"])
+    seen = [s for s in CONFIG["history"]["symbols"] if s not in held]
+    assert len(seen) >= 20        # the plan's own floor for the in-sample universe
 
 
 # ---------------------------------------------------------------- no back doors
