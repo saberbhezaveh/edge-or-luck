@@ -680,6 +680,34 @@ warmup_bars = 2000
 max_clock_gap_bars = 12             # PROVISIONAL
 estimate_samples = 8                # evaluations timed by --estimate before a long run
 
+[backtest.out_of_sample]
+# A slice of history no decision has been tuned against. Fixed BEFORE any result
+# from it is known, because choosing the holdout after seeing which window
+# flatters a hypothesis is the oldest way to cheat at this and it does not feel
+# like cheating at the time.
+#
+# Chosen 2026-09-28, when the cached history ran 2024-09-11 to 2026-09-25. That
+# puts 35% of the swept trades (2,787 of 7,898) beyond the seal, and everything
+# collected from now on falls inside it, so the window grows on its own.
+#
+# It is NOT enough to settle the four claims in docs/hypotheses.md. The power
+# analysis there found the limit is the number of SYMBOLS, not the number of
+# trades: at 31 symbols the standard error of the clustered test plateaus near
+# 0.050 R however many trades each symbol contributes, and the claims need about
+# 0.044. Roughly 41 symbols would. The window is sealed anyway -- it can only be
+# spent once, so it is sealed before it is worth spending.
+starts = "2026-01-01"
+# Symbols held out entirely, whatever their dates. This is the stronger seal and
+# the one that matters: the four claims in docs/hypotheses.md were formed while
+# looking at the WHOLE cached range, so the date window above is contaminated for
+# them -- it protects claims made from today on, not those. A symbol that has
+# never been analysed is not contaminated by anything, which makes unseen symbols
+# the only honest out-of-sample left for H1-H4. Empty until they are downloaded;
+# the list is fixed at download time, before any of their bars are read.
+symbols = []
+ledger = "docs/out-of-sample-ledger.md"
+why = "31 symbols cannot settle the pre-registered claims, and the date window is contaminated for them; see docs/hypotheses.md"
+
 [sweep_report]
 # Reading `analysis/sweep_report.py` -- what separates winning trades from losing
 # ones. These decide how hard it is to claim a finding, so they belong here where

@@ -108,7 +108,8 @@ Always run from the project root with the virtual environment active.
 | `python analysis/backtester.py` | Backtests the entry rules on recent 5Min data; records every trade in the backtest database, CSV in `logs/backtests/` |
 | `python analysis/backtest_sweep.py --estimate` | Measures what a full sweep would cost and prints it; runs nothing |
 | `python analysis/backtest_sweep.py --stride 36 --workers 8` | The same entry rules over every cached symbol and two years of history, one resumable file per symbol in `logs/backtests/sweep/` |
-| `python analysis/sweep_report.py` | Reads that sweep and asks what separates the winning trades from the losing ones — clustered by symbol, every comparison counted |
+| `python analysis/sweep_report.py` | Reads that sweep and asks what separates the winning trades from the losing ones — in-sample only, clustered by symbol, every comparison counted |
+| `python analysis/out_of_sample.py status` | Whether the held-out window is still intact, and how many times it has been opened |
 
 The symbol comes from `default_symbol` in `config.toml` (currently `AAPL`).
 
@@ -246,6 +247,7 @@ trading-ai/
 │   ├── backtest_sweep.py     the same rules over every cached symbol
 │   ├── fills.py              what happened to a trade, defined once
 │   ├── sweep_report.py       what separates winners from losers, if anything
+│   ├── out_of_sample.py      the window nobody is allowed to look at yet
 │   ├── signal_logger.py       records a decision, then writes the CSV report
 │   └── universe_scan.py       many-symbol scan with batched downloads
 ├── risk/
@@ -1484,6 +1486,81 @@ task "confidence calibration" arriving on its own.
 
 **None of this has been acted on and none of it is a result.** Every row above is a
 hypothesis for the out-of-sample split, which is the next task.
+
+## The window nobody is allowed to look at yet
+
+A backtest can always be made to look good on data you have already seen. The defence
+is a slice of history no decision was ever tuned against — and the only way that slice
+keeps its power is if the honesty is mechanical rather than a promise.
+`analysis/out_of_sample.py` holds two seals, and `config.toml [backtest.out_of_sample]`
+holds their definition, fixed before any result from them is known.
+
+* **A date window.** Everything from `starts` (2026-01-01) onwards: 3,625 of the 10,152
+  swept signals, and it grows on its own as new data arrives.
+* **A set of symbols**, held out entirely whatever their dates. Empty for now, and the
+  more important of the two — see below.
+
+`analysis/sweep_report.load()` returns in-sample only **by default**, because a loader
+that quietly handed back the holdout would spend it within a week and nobody would
+notice. Getting at the held-out rows needs a different function, an explicit
+confirmation and a reason, and the opening is appended to
+`docs/out-of-sample-ledger.md` *before* any rows come back — a holdout is a one-shot
+resource, and you cannot claim to have looked once unless looking is written down. A
+test scans `analysis/` for any module reading the sweep files around the seal.
+
+`python analysis/out_of_sample.py status` prints the count. An empty ledger is the
+healthy state.
+
+### The seal came one step too late, and that has to be said
+
+The four claims in `docs/hypotheses.md` were formed while looking at **the whole cached
+range, 2024-09-11 to 2026-09-25 — including the dates now sealed.** The window should
+have been sealed before the looking. It was not, and sealing it afterwards does not undo
+that: **the date window is not a valid out-of-sample test of those four claims.** It
+protects claims made from now on.
+
+What is still clean for them is a symbol that has never been analysed. That is why the
+symbol seal exists, and it happens to be the same thing the test needed anyway.
+
+### The test cannot be run yet, and the reason is not patience
+
+Bootstrapping per-symbol means from the in-sample rows (the holdout was not read — only
+row counts and timestamps, which carry no outcomes), 80% power needs the true effect to
+be about 2.8 standard errors:
+
+| trades per symbol per cell | symbols | SE of the clustered mean |
+|---|---|---|
+| 5 | 31 | 0.100 |
+| 20 | 31 | 0.064 |
+| 40 | 31 | 0.056 |
+| 80 | 31 | 0.050 |
+
+H1 needs SE ≤ 0.044 and the primary contrast needs ≤ 0.058. **The standard error
+plateaus near 0.050 however many trades each symbol contributes**, because past roughly
+20–40 trades per symbol the limit stops being noise *within* a symbol and becomes the
+spread *between* symbols. More history does not fix that; more symbols does — about 41
+for H1, about 35 for the contrast. We have 31.
+
+### And the claims are already visibly fragile
+
+Removing the held-out third changes the answer, which is what fragile findings look like:
+
+| claim | full range (how it was formed) | in-sample only |
+|---|---|---|
+| H1 pullback while timeframes disagree | −0.123, t −3.53 | −0.146, t −3.60 |
+| H2 the 12:00 ET hour | −0.063, t −3.25 | −0.057, t **−1.89** |
+| H3 breakout while timeframes agree | +0.039, t +2.24 | +0.035, t **+1.35** |
+| H4 widest stops | +0.034, t +2.37 | +0.048, t +2.40 |
+
+H3 and the plain form of H2 stop clearing the bar. Meanwhile a level that had not cleared
+before — SPY below its 50-day average, −0.138 at t −4.58 — becomes the strongest of all,
+on 863 trades whose two halves read −0.120 and −0.433. Only H1 and H4 are steady across
+both cuts.
+
+**So the window stays sealed.** It can be spent once. Spending it on an underpowered test
+of claims it is contaminated for would spend it for nothing. What comes first is data:
+roughly 15–20 symbols that have never been analysed, named in
+`[backtest.out_of_sample] symbols` before a single one of their bars is read.
 
 ## No look-ahead
 

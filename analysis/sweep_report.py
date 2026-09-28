@@ -49,6 +49,7 @@ import numpy as np                                            # noqa: E402
 import pandas as pd                                           # noqa: E402
 
 from analysis.backtest_sweep import SWEEP_DIR                 # noqa: E402
+from analysis.out_of_sample import in_sample                  # noqa: E402
 from core.config import CONFIG                                # noqa: E402
 
 log = logging.getLogger("analysis.sweep_report")
@@ -57,6 +58,7 @@ PERCENT = 100.0
 EASTERN = "America/New_York"
 
 READING = CONFIG["sweep_report"]
+OUT_OF_SAMPLE = CONFIG["backtest"]["out_of_sample"]
 MIN_GROUP = READING["min_trades_per_level"]
 MIN_CLUSTERS = READING["min_symbols_per_level"]
 QUANTILES = READING["quantiles"]
@@ -69,13 +71,23 @@ FEWEST_FOR_A_SHAPE = 3    # two points are a line; a shape needs a third
 HALVES = 2                # earlier and later, the cheapest stability check there is
 
 
-def load(folder=None):
-    """Every swept signal, with the columns this analysis needs derived once."""
+def load(folder=None, include_held_out=False):
+    """Every swept signal this analysis is allowed to see.
+
+    In-sample by default, and the default is the point: a loader that quietly
+    handed back the held-out window would spend it within a week and nobody
+    would notice. `include_held_out=True` exists for the sealing machinery
+    itself and for tests, not for analysis.
+    """
     folder = Path(folder) if folder else SWEEP_DIR
     files = sorted(folder.glob("*.parquet"))
     if not files:
         return None
     frame = pd.concat([pd.read_parquet(path) for path in files], ignore_index=True)
+    if not include_held_out:
+        frame = in_sample(frame).reset_index(drop=True)
+        if frame.empty:
+            return None
     frame["filled"] = frame["outcome"] != "NO_FILL"
     risk = (frame["signal_entry"] - frame["stop_loss"]).abs()
     frame["risk_per_share"] = risk
@@ -291,7 +303,8 @@ def report(frame):
     log.info(f"WHAT SEPARATES THE WINNERS FROM THE LOSERS?   "
              f"{len(frame):,} signals, {len(trades):,} trades, "
              f"{frame['symbol'].nunique()} symbols")
-    log.info(f"{frame['entry_timestamp'].min():%Y-%m-%d} to {frame['entry_timestamp'].max():%Y-%m-%d}")
+    log.info(f"{frame['entry_timestamp'].min():%Y-%m-%d} to {frame['entry_timestamp'].max():%Y-%m-%d}"
+             f"  — IN SAMPLE ONLY; everything from {OUT_OF_SAMPLE['starts']} is sealed")
     log.info("=" * 96)
 
     overall = cluster_test(trades)
