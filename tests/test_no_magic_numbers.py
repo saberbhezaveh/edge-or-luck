@@ -40,6 +40,8 @@ DEFINITIONAL = {
     ("technical/volatility.py", 0.5): "timeframe recognition tolerance, in minutes",
     ("technical/volatility.py", 0.1): "timeframe recognition tolerance, as a share of the bar",
     ("analysis/backtester.py", 10_000): "basis points per unit",
+    ("analysis/backtest_sweep.py", 3600): "seconds per hour, for printing an estimate",
+    ("analysis/backtest_sweep.py", 60): "seconds per minute, for printing an elapsed time",
     ("analysis/backtester.py", 2): "a round trip pays commission on two legs",
     ("analysis/fundamental.py", 30): "HTTP timeout for SEC requests, in seconds",
     ("analysis/breadth.py", 2): "two closes are the fewest from which a change can exist",

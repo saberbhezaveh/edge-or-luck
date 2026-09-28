@@ -660,6 +660,25 @@ max_holding_bars = 24
 slippage_bps = 1.0
 commission_per_share = 0.005
 output_dir = "logs/backtests"
+# --- the multi-symbol sweep (analysis/backtest_sweep.py) ---------------------
+sweep_feed = "sip"                  # the long cache: SIP, fully adjusted
+sweep_adjustment = "all"
+sweep_stride = 12                   # evaluate every 12th 5Min bar = hourly
+# Bars of history behind each evaluation. MEASURED: over a 2,000-bar tail every
+# indicator matched its full-history value to eleven significant figures
+# (EMA200 differed by 7e-9), and the cost per evaluation is the same at 500 as
+# at 2,000 because it is dominated by column writes, not by rows. So this is
+# generous on purpose -- the accuracy is free.
+warmup_bars = 2000
+# The coarsest spacing of sampled clock times the sweep will accept, in 5Min
+# bars. A stride whose greatest common divisor with the 78-bar session exceeds
+# this only ever lands on a few moments of the day, so its result describes
+# those moments rather than the strategy. One hour is the limit because the
+# system's own intraday model separates the opening hour, the middle of the day
+# and the close, and a sampler that cannot place a point inside each of those
+# cannot describe them. Written from principle; no distribution settles it.
+max_clock_gap_bars = 12             # PROVISIONAL
+estimate_samples = 8                # evaluations timed by --estimate before a long run
 
 [database]
 # Everything the system decides, predicts, orders and learns from.

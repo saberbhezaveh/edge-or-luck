@@ -106,6 +106,8 @@ Always run from the project root with the virtual environment active.
 | `python db/reports.py vetoes` | How often each rule stopped the AI, how the stopped trades turned out, and which rules have never fired |
 | `python analysis/signal_logger.py` | Records the current AAPL decision in the trading database, and appends a line to `logs/signals.csv` |
 | `python analysis/backtester.py` | Backtests the entry rules on recent 5Min data; records every trade in the backtest database, CSV in `logs/backtests/` |
+| `python analysis/backtest_sweep.py --estimate` | Measures what a full sweep would cost and prints it; runs nothing |
+| `python analysis/backtest_sweep.py --stride 36 --workers 8` | The same entry rules over every cached symbol and two years of history, one resumable file per symbol in `logs/backtests/sweep/` |
 
 The symbol comes from `default_symbol` in `config.toml` (currently `AAPL`).
 
@@ -240,6 +242,8 @@ trading-ai/
 │   ├── intraday_regime.py     what kind of day this is
 │   ├── fundamental.py         SEC XBRL fundamentals
 │   ├── backtester.py          no-look-ahead backtest
+│   ├── backtest_sweep.py     the same rules over every cached symbol
+│   ├── fills.py              what happened to a trade, defined once
 │   ├── signal_logger.py       records a decision, then writes the CSV report
 │   └── universe_scan.py       many-symbol scan with batched downloads
 ├── risk/
@@ -289,6 +293,9 @@ Found in the 2026-09-15 code review; they are scheduled on the plan
    runs -100..+100 instead of 0..100, and Bollinger uses the population deviation.
 6. Fundamentals may compare the wrong fiscal periods; debt uses only the current portion.
 7. The backtest covers 10 days and 4 trades, so its results mean nothing statistically.
+   `analysis/backtest_sweep.py` now exists to fix this — 31 symbols, two years of 5Min
+   bars, one file per symbol — but the weakness stays open until a sweep has actually
+   run and the trade count is in hand. A tool that could produce evidence is not evidence.
 
 ## What a brain may say
 
@@ -1242,6 +1249,105 @@ target: inside one bar the order is unknowable, so the loss is assumed.
 python db/labeler.py            # label every prediction that is due
 python db/labeler.py --dry-run
 ```
+
+## What happened to a trade, defined once
+
+The backtester and the outcome labeller were asking the same question of the same
+bars and answering it differently. The labeller required a bar whose range
+contained the entry price and watched for the stop from that bar onwards. The
+backtester assumed every entry filled — at a price the market may never have
+traded — and started watching one bar later, so a trade could not be stopped on
+the bar it entered on. A backtest that counts trades the market never gave you
+measures a strategy nobody could have run, and comparing it afterwards with a
+live record scored by different rules compares nothing.
+
+`analysis/fills.py` is now the only answer, and both callers ask it there. Three
+rules, each the pessimistic reading:
+
+* **A fill needs a bar whose range contains the entry.** An entry price is a
+  price, not a wish. A signal the market never filled is reported as `NO_FILL`
+  with no profit, no loss and no R — counted, because how often the market
+  refuses you your own price is a property of the strategy, but never averaged
+  in with trades that happened.
+* **Watching starts on the filling bar.** Price was inside that bar's range, and
+  so was everything else the bar did. Skipping it hands back a free bar of
+  protection nobody had.
+* **A bar that could be either is a stop.** Intrabar order is unknown.
+
+The decision is taken at the *close* of the signal bar, so the first bar that can
+fill it is the next one — the old code checked the fill against a bar that had
+already finished, which is reading the past. `_trade_metrics` reports `signals`,
+`trades`, `never_filled` and `fill_rate_pct` side by side so the two can never be
+confused again. The labeller's 23 tests pass unchanged: its behaviour was already
+the right one, it was simply the only place that had it.
+
+## Enough trades to argue with
+
+Four trades in ten days is not evidence (known issue 7). `analysis/backtest_sweep.py`
+runs the same entry rules across every symbol in the local cache — 31 names, two
+years of 5Min bars — writing one file per symbol to `logs/backtests/sweep/`. Each
+symbol is skipped if its file exists, so a run can be interrupted and resumed, and
+`--estimate` measures the cost and prints it before anything long starts, because a
+batch whose length nobody knows is a batch nobody starts.
+
+Three things decide whether that is even possible, and all three were measured
+rather than assumed:
+
+* **One evaluation costs about 1.2 seconds, and shortening the history does not
+  help.** Profiling puts the time in roughly 219 column assignments into a
+  DataFrame per timeframe, so the cost scales with the number of indicators, not
+  the number of bars: a 500-bar window and a 2,000-bar window cost the same.
+  Rewriting seven indicator engines that gate G1 already validated is not a price
+  worth paying for a task about gathering data, so the lever is parallelism.
+* **A bounded warmup is numerically safe.** Over a 2,000-bar tail every indicator
+  matched its full-history value to eleven significant figures; EMA200 differed by
+  7e-9. An EMA's memory of the distant past is not measurable at that distance.
+* **The bars come from the local cache, not from Alpaca.** The history is already
+  on disk; asking for it again would be slow, rate-limited and no more true.
+
+The timeframes are built the way the live engine builds them — 1H aggregated from
+15Min at the session open, 4H from 1H at the 13:30 split — rather than a second
+way that happens to agree. (The second way was checked: 1,007 4H blocks of AAPL
+matched to the cent. Agreeing today is not the same as being the same code.)
+
+### The sampling trap, and the wrong version of the guard
+
+Evaluating every bar of two years across 31 symbols is not affordable, so the
+sweep samples every *n*th 5Min bar. That invites a specific error: a regular
+session is 78 five-minute bars, so a stride of 78 evaluates once a day and always
+at 09:30, and whatever it measures is a fact about the open rather than about the
+strategy.
+
+The first version of this guard refused any stride that divided 78 evenly. That
+was wrong in both directions, and the test written for it is what showed it. The
+sampled offsets 0, *s*, 2*s* … are, modulo the session length, exactly the
+multiples of `gcd(s, 78)`. So the clock times a stride visits are always evenly
+spaced, that gcd is the gap between them, and their count is the session divided
+by it:
+
+| stride | gcd with 78 | times of day | spacing |
+|---|---|---|---|
+| 1 | 1 | 78 | 5 min |
+| 6 | 6 | 13 | 30 min |
+| 12 | 6 | 13 | 30 min |
+| 13 | 13 | 6 | 65 min |
+| 36 | 6 | 13 | 30 min |
+| 39 | 39 | 2 | 195 min |
+| 78 | 78 | 1 | one a day, at the open |
+
+A stride of 6 covers the session perfectly well and the old guard refused it; a
+stride of 12 was cleared as "drifting" when in fact it lands on exactly the same
+thirteen half-hourly times. Only the gcd answers the question. `clock_times()`
+returns it and `aliasing()` refuses a spacing wider than
+`[backtest].max_clock_gap_bars` — one hour, written from principle because the
+system's own intraday model separates the opening hour, the middle of the day and
+the close, and a sampler that cannot place a point inside each of those cannot
+describe them. It is labelled PROVISIONAL in `config.toml`: no distribution
+settles it.
+
+The useful consequence: because coverage depends on the gcd and not on the size of
+the stride, a stride of 36 visits the same thirteen clock times as a stride of 12
+at a third of the cost.
 
 ## No look-ahead
 
