@@ -680,6 +680,25 @@ warmup_bars = 2000
 max_clock_gap_bars = 12             # PROVISIONAL
 estimate_samples = 8                # evaluations timed by --estimate before a long run
 
+[sweep_report]
+# Reading `analysis/sweep_report.py` -- what separates winning trades from losing
+# ones. These decide how hard it is to claim a finding, so they belong here where
+# changing them is visible.
+min_trades_per_level = 30           # below this a level's mean is noise worth no ink
+min_symbols_per_level = 5           # the clustered test needs clusters to cluster
+quantiles = 5                       # bands a continuous variable is cut into
+noise_level = 0.05                  # the p-value a "finding" is claimed against
+surviving_t = 2.0                   # clustered |t| a level must clear to be looked at twice
+duplicate_share = 0.9               # two levels sharing this much of their rows are one finding
+# |MTF| below which the timeframes are not agreeing. MEASURED, not chosen: it is
+# the upper edge of the lowest quintile of |MTF| across the 7,898 swept trades
+# (27.2 to 43.5). Re-measure it if the alignment weights change.
+weak_signal = 43.5
+# The market-state proxy: SPY's close against this many daily bars of average.
+# A declared stand-in because the sweep did not record what the regime engine
+# thought, NOT the regime engine's answer.
+spy_average_days = 50
+
 [database]
 # Everything the system decides, predicts, orders and learns from.
 # Paper/live and backtests never share a file, so a backtest can never pollute

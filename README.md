@@ -108,6 +108,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/backtester.py` | Backtests the entry rules on recent 5Min data; records every trade in the backtest database, CSV in `logs/backtests/` |
 | `python analysis/backtest_sweep.py --estimate` | Measures what a full sweep would cost and prints it; runs nothing |
 | `python analysis/backtest_sweep.py --stride 36 --workers 8` | The same entry rules over every cached symbol and two years of history, one resumable file per symbol in `logs/backtests/sweep/` |
+| `python analysis/sweep_report.py` | Reads that sweep and asks what separates the winning trades from the losing ones — clustered by symbol, every comparison counted |
 
 The symbol comes from `default_symbol` in `config.toml` (currently `AAPL`).
 
@@ -244,6 +245,7 @@ trading-ai/
 │   ├── backtester.py          no-look-ahead backtest
 │   ├── backtest_sweep.py     the same rules over every cached symbol
 │   ├── fills.py              what happened to a trade, defined once
+│   ├── sweep_report.py       what separates winners from losers, if anything
 │   ├── signal_logger.py       records a decision, then writes the CSV report
 │   └── universe_scan.py       many-symbol scan with batched downloads
 ├── risk/
@@ -1422,6 +1424,67 @@ the t-statistics above are optimistic. There is no out-of-sample split, no walk-
 no drawdown path and no position sizing here. Those are the next tasks, and none of them
 changes the gross-edge finding.
 
+## Does anything separate the winners from the losers?
+
+Mean gross R is a coin. That leaves one question worth asking before any weight or
+threshold is touched: is there **any** variable already recorded that tells the good
+trades from the bad? If nothing does, the entry engine is noise and no tuning will
+fix it. `analysis/sweep_report.py` asks it.
+
+Looking for a pattern in 7,898 trades is also exactly how a losing system gets built,
+so the module is mostly guards:
+
+* **Gross R, never net.** Costs are per share while R is measured against the stop, so
+  cost-in-R is mechanically larger when the stop is tighter. Any variable correlated
+  with stop width would look predictive of *net* R while predicting only the cost. Net
+  is printed beside it and never tested.
+* **Clustered by symbol.** The trades overlap in time, and the universe holds sector
+  ETFs together with their own members. Each effect is computed per symbol and then
+  tested across the 31, which is the honest unit. Both the naive and the clustered
+  t-statistic are printed, and the gap between them is the point — a single loud
+  symbol can produce a naive t above 10 and a clustered t below 1, which
+  `test_one_loud_symbol_cannot_speak_for_the_others` pins.
+* **Every comparison is counted**, and the report prints how many "significant"
+  results pure noise would be expected to hand back at that many looks.
+* **Two names for the same trades are one finding.** `overlapping()` names any pair of
+  levels sharing 90% of their rows, because counting them twice flatters the harvest.
+* **Each survivor is re-measured on the first and second half of the history.** An
+  effect that changes sign between them was never an effect. This is not the
+  out-of-sample test — that is a separate task, run once, on data the analysis has
+  never seen — it is the cheapest possible way to avoid wasting the real test.
+* **A two-way cut is not a different kind of analysis**, so it does not get one: it is
+  another column, tested and counted like the rest.
+
+### What it found (2026-09-28) — all UNCONFIRMED
+
+56 comparisons, 12 clearing a clustered |t| of 2, where noise alone would supply about
+2.8. All twelve kept their sign across both halves. Stripped of duplicates, they are
+four claims:
+
+| claim | trades | gross R | clustered t |
+|---|---|---|---|
+| **Pullbacks taken while the timeframes disagree** (\|MTF\| < 43.5) | 1,012 | −0.123 | −3.53 |
+| **The 12:00 ET hour**, and not because of weak signals — it is worse *with* strong ones | 981 | −0.077 | −3.27 |
+| **Breakouts taken while the timeframes agree** | 2,078 | +0.039 | +2.24 |
+| **The widest quintile of stop widths** | 1,580 | +0.034 | +2.37 |
+
+Two of those interact, and the interaction is the interesting part. Pullback is the most
+common setup and the worst overall (−0.037), but almost all of that loss is in the weak
+band: pullback with a strong signal is −0.016 with a clustered t of −0.78, which is
+nothing. Breakout is the mirror image: +0.039 when the timeframes agree, +0.005 when they
+do not. So "setup" and "signal strength" are not two findings, they are one — **the setup
+that works depends on whether the timeframes agree**, which is a mechanism rather than a
+number, and mechanisms are the kind of thing that survives out-of-sample.
+
+**The uncomfortable one:** the engine's own `confidence` label does not separate anything.
+HIGH against MODERATE is a gross-R spread of 0.037 with a clustered t of +0.76 — noise —
+while |MTF| below 43.5 is −0.068 at t = −2.96. The engine has a number that predicts
+(weakly) and a label that does not, and it acts on the label. This is the deferred phase-4
+task "confidence calibration" arriving on its own.
+
+**None of this has been acted on and none of it is a result.** Every row above is a
+hypothesis for the out-of-sample split, which is the next task.
+
 ## No look-ahead
 
 `tests/test_no_look_ahead.py` finds every `calculate_*` engine in `technical/`
@@ -1434,6 +1497,12 @@ a green run means something. A new engine is covered the moment it exists.
 ## Plan
 
 Work is done strictly in order, against a written list kept outside this repository.
+
+**The plan is amended, not worked around.** When the evidence says a task is missing or
+in the wrong place — as it did on 2026-09-28, when the first real backtest turned the
+question from "is the sample big enough" into "is there an edge at all" — the list changes
+and the change is visible. Doing work that is not on the list quietly is what makes the list
+stop being true.
 
 ## Safety rules
 

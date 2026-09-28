@@ -41,6 +41,8 @@ DEFINITIONAL = {
     ("technical/volatility.py", 0.1): "timeframe recognition tolerance, as a share of the bar",
     ("analysis/backtester.py", 10_000): "basis points per unit",
     ("analysis/backtest_sweep.py", 3600): "seconds per hour, for printing an estimate",
+    ("analysis/sweep_report.py", 3): "two points are a line; a direction needs a third",
+    ("analysis/sweep_report.py", 2): "halves: earlier and later",
     ("analysis/backtest_sweep.py", 60): "seconds per minute, for printing an elapsed time",
     ("analysis/backtester.py", 2): "a round trip pays commission on two legs",
     ("analysis/fundamental.py", 30): "HTTP timeout for SEC requests, in seconds",
