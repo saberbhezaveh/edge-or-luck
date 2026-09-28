@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 from analysis.backtester import _completed_slice, simulate_trade
+from tests.conftest import rth_index
 from analysis.entry_risk import build_entry_risk_plan
 from analysis.mtf_alignment import build_mtf_alignment
 from analysis.mtf_technical import analyze_timeframe
@@ -96,3 +97,55 @@ def test_backtest_slice_hides_unfinished_bars(five_min_bars):
     visible = _completed_slice(five_min_bars, "5Min", evaluation_time)
     assert visible.index.max() + pd.Timedelta("5min") <= evaluation_time
     assert len(visible) == 10
+
+
+# ------------------------------------------------- the fast slice is the same slice
+
+def _rth_frame(sessions, freq):
+    """OHLCV on real RTH stamps, the shape every intraday frame has."""
+    index = rth_index(sessions, freq)
+    frame = pd.DataFrame({"open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0},
+                         index=index)
+    return frame
+
+
+@pytest.mark.parametrize("timeframe,freq", [("1Min", "1min"), ("5Min", "5min"), ("15Min", "15min")])
+def test_the_fast_slice_answers_exactly_what_the_scan_answers(timeframe, freq):
+    """Binary search instead of timing every bar -- but the same bars.
+
+    The scan cost nothing worth saving on two years of history; on five it was
+    74% of an evaluation, and 1.2 s of that was the 1Min frame alone. A faster
+    filter is only worth having if it is the same filter, so this compares them
+    at every bar boundary and either side of the ends.
+    """
+    from analysis.backtester import _completed_slice, _completed_slice_by_scan
+
+    frame = _rth_frame(3, freq)
+    probes = list(frame.index[::7])
+    probes += [frame.index[0] - pd.Timedelta(days=2), frame.index[-1] + pd.Timedelta(days=2)]
+    probes += [stamp + pd.Timedelta(seconds=1) for stamp in frame.index[::13]]
+    for at in probes:
+        fast = _completed_slice(frame, timeframe, at)
+        scan = _completed_slice_by_scan(frame, timeframe, at)
+        assert fast.index.equals(scan.index), f"{timeframe} at {at}: {len(fast)} vs {len(scan)}"
+
+
+def test_an_unsorted_index_falls_back_to_the_scan():
+    # The prefix argument needs a sorted index; without one, binary search would
+    # silently answer something else.
+    from analysis.backtester import _completed_slice, _completed_slice_by_scan
+
+    frame = _rth_frame(1, "5min")
+    shuffled = frame.iloc[[5, 0, 3, 1, 4, 2]]
+    at = frame.index[3]
+    assert not shuffled.index.is_monotonic_increasing
+    assert _completed_slice(shuffled, "5Min", at).index.equals(
+        _completed_slice_by_scan(shuffled, "5Min", at).index)
+
+
+def test_nothing_is_complete_before_the_first_bar_ends():
+    from analysis.backtester import _completed_slice
+
+    frame = _rth_frame(1, "5min")
+    assert _completed_slice(frame, "5Min", frame.index[0]).empty
+    assert len(_completed_slice(frame, "5Min", frame.index[0] + pd.Timedelta(minutes=5))) == 1

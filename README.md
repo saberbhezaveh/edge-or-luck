@@ -1310,12 +1310,17 @@ the real folder is indistinguishable from a finished one.
 Three things decide whether that is even possible, and all three were measured
 rather than assumed:
 
-* **One evaluation costs about 1.2 seconds, and shortening the history does not
-  help.** Profiling puts the time in roughly 219 column assignments into a
-  DataFrame per timeframe, so the cost scales with the number of indicators, not
-  the number of bars: a 500-bar window and a 2,000-bar window cost the same.
-  Rewriting seven indicator engines that gate G1 already validated is not a price
-  worth paying for a task about gathering data, so the lever is parallelism.
+* **One evaluation costs about 0.6 seconds**, and the two halves of that answer
+  to different things. The analysis itself is roughly 219 column assignments into
+  a DataFrame per timeframe, so it scales with the number of indicators and not
+  the number of bars — a 500-bar window and a 2,000-bar window cost the same, and
+  rewriting seven engines that G1 already validated is not a price worth paying.
+  Selecting the bars was the other half, and it *did* scale with history: the
+  filter timed every bar in the frame, which cost nothing on two years and 1.6 s
+  on five, 1.2 s of it in the 1Min frame alone. Completion times rise with the
+  index, so the complete bars are a prefix and a binary search finds the boundary
+  in a handful of probes — 1.639 s to 0.013 s, checked against the old filter at
+  528 real timestamps and pinned by a test. Beyond that the lever is parallelism.
 * **A bounded warmup is numerically safe.** Over a 2,000-bar tail every indicator
   matched its full-history value to eleven significant figures; EMA200 differed by
   7e-9. An EMA's memory of the distant past is not measurable at that distance.
@@ -1582,7 +1587,27 @@ means unread, not absent: the sweep still has to produce its trades, or the hold
 quietly empty and nothing says so until the test comes back with no rows.
 
 The download is `python data/history.py`, which resumes where it stopped. Five years
-across 47 symbols is roughly 1.1 GB of intraday bars against the 315 MB held today.
+across 47 symbols is roughly 1.1 GB of intraday bars against the 315 MB held before.
+
+It ran on 2026-09-28: all 47 symbols, 1D complete from 2016, intraday from 2021-09-22,
+7.5M five-minute bars and 31M one-minute bars. Every one of the sixteen new tickers
+exists and delivered a full history. Two things came out of it that were not about the
+data we asked for:
+
+**A day the vendor does not have.** On 2022-03-08 — an ordinary trading day — 26 of the
+47 symbols have all 78 five-minute bars (every ETF, every Nasdaq-listed name) while 21
+NYSE-listed common stocks have one bar or none. A search for a market-wide problem that
+day turns up nothing, so it is most likely a hole in the vendor's own history. The five
+with nothing at all are named in `[validation].known_gaps`, per symbol and per date, and
+a gap listed there warns instead of failing. That list is deliberately not a tolerance
+for missing sessions in general: a missing session is exactly what the check exists to
+catch, and the only thing that makes an exception safe is that it names what it excuses.
+
+**A quality verdict is not a retryable error.** The downloader treated it like a
+timeout, so those five series were each fetched five times, four minutes apart, and
+failed at the same date every time — about an hour of the run spent re-downloading data
+that was already on disk and already correct apart from one day. Transport errors are
+still retried; a verdict about what the vendor published is not.
 
 ## No look-ahead
 

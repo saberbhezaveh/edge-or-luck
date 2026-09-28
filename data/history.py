@@ -23,6 +23,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from core.config import CONFIG, project_path
 from data.bar_cache import INTRADAY_DURATION, CacheKey
+from data.validate import DataQualityError
 from data.market_calendar import EASTERN, get_calendar
 
 log = logging.getLogger("data.history")
@@ -47,6 +48,16 @@ def download_history(engine, symbols, timeframes, sleep=time.sleep):
                     results.append({"symbol": symbol, "timeframe": timeframe, "status": "ok", "rows": len(bars),
                                     "seconds": round(time.monotonic() - started, 1), "error": ""})
                     log.info(f"[{done}/{total}] {symbol:6} {timeframe:5} {len(bars):>9,} RTH bars")
+                    break
+                except DataQualityError as error:
+                    # Retrying cannot change what the vendor published. The first
+                    # version treated this like a timeout and spent five attempts
+                    # and four minutes per series re-downloading the same hole --
+                    # an hour of one run, on data that was already on disk.
+                    results.append({"symbol": symbol, "timeframe": timeframe, "status": "failed", "rows": 0,
+                                    "seconds": round(time.monotonic() - started, 1), "error": str(error)[:200]})
+                    log.error(f"[{done}/{total}] {symbol} {timeframe} failed the quality check, not retried "
+                              f"(a bad download is retried; absent data is not): {error}")
                     break
                 except Exception as error:  # rate limits, timeouts, API errors
                     if attempt == HISTORY["max_attempts"]:

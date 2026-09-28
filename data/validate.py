@@ -81,6 +81,26 @@ class QualityReport:
         return f"{self.label}: " + " | ".join(parts)
 
 
+def known_gaps():
+    """(symbol, date) pairs the vendor is known not to have, from config."""
+    pairs = set()
+    for gap in RULES.get("known_gaps", []):
+        day = pd.Timestamp(gap["date"]).date()
+        for symbol in gap["symbols"]:
+            pairs.add((symbol.upper(), day))
+    return pairs
+
+
+def is_known_gap(symbol, day):
+    """Whether this exact symbol and date is on the documented list.
+
+    Per symbol and per date on purpose. A blanket tolerance for missing sessions
+    would silence the check that catches a broken download, which is the thing it
+    is for; an exception is only safe when it names what it excuses.
+    """
+    return (str(symbol).upper(), day) in known_gaps()
+
+
 def _examples(index, limit=3):
     return ", ".join(str(stamp) for stamp in list(index)[:limit])
 
@@ -164,6 +184,12 @@ def validate_bars(bars, symbol, timeframe, as_of=None):
     # A daily bar for a session that is still open may not exist yet.
     finished = sessions if timeframe in DURATION else [s for s in sessions if pd.Timestamp(s.close) <= moment]
     missing = [s.day for s in finished if s.day not in have]
+    excused = [day for day in missing if is_known_gap(symbol, day)]
+    missing = [day for day in missing if day not in set(excused)]
+    if excused:
+        report.add(WARN, "known_gap", f"{len(excused)} session(s) the vendor does not have, "
+                                      f"listed in [validation].known_gaps: {', '.join(map(str, excused[:3]))}",
+                   len(excused))
     if len(missing) > RULES["max_missing_sessions"]:
         report.add(ERROR, "missing_sessions", f"{len(missing)} trading days without bars, e.g. {', '.join(map(str, missing[:3]))}", len(missing))
 

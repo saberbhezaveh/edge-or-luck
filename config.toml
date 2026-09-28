@@ -120,6 +120,24 @@ partial_session_ratio = 0.8         # an intraday session with fewer bars than t
 report_dir = "data/store/reports"
 
 [validation]
+# Sessions the data vendor simply does not have. A gap listed here is reported as
+# a warning instead of failing, because retrying cannot conjure bars that were
+# never published -- before this list existed, every run spent an hour
+# re-downloading five large series and failing them again at the same date.
+#
+# This is deliberately per symbol and per date, not a blanket tolerance: a
+# missing session is exactly what that check exists to catch, and the only thing
+# that makes an exception safe is that it names what it excuses.
+#
+# 2022-03-08: on a real, ordinary trading day, 26 of the 47 symbols have all 78
+# five-minute bars -- every ETF and every Nasdaq-listed name -- while 21
+# NYSE-listed common stocks have one bar or none. Sixteen have a single bar and
+# only warn; the five below have nothing. Searched for a market-wide problem that
+# day and found none reported, so the likeliest explanation is a hole in the
+# vendor's own history rather than anything that happened in the market.
+known_gaps = [
+  { date = "2022-03-08", symbols = ["JNJ", "CAT", "BAC", "PFE", "KO"], note = "SIP history has no bars for these NYSE-listed names; 26 other symbols have the full session" },
+]
 enabled = true
 block_on_error = true               # an ERROR stops analysis (DataQualityError) instead of trading on bad data
 # Staleness: the newest bar must end within this many minutes of the latest market moment.

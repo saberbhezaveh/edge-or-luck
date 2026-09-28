@@ -132,3 +132,75 @@ def test_overnight_gap_at_the_open_is_not_a_bad_tick(five):
     bars.loc[first_bar, "open"] = five.loc[first_bar, "open"] * 1.25
     report = validate_bars(bars, "TEST", "5Min", as_of=_as_of_after(five))
     assert "price_jump" not in checks(report)
+
+
+# ---------------------------------------------------------------- known vendor gaps
+
+def test_a_documented_gap_warns_instead_of_failing(monkeypatch):
+    """Retrying cannot conjure bars the vendor never published.
+
+    Before this existed, five series failed the quality check on the same date
+    every run, were retried five times each with a minute between, and an hour
+    of a download went on re-fetching data that was already on disk.
+    """
+    import datetime
+
+    import data.validate as validate
+
+    monkeypatch.setattr(validate, "RULES", {**validate.RULES, "known_gaps": [
+        {"date": "2022-03-08", "symbols": ["jnj"], "note": "vendor hole"}]})
+    assert validate.is_known_gap("JNJ", datetime.date(2022, 3, 8))
+    assert validate.is_known_gap("jnj", datetime.date(2022, 3, 8))     # case is not the point
+
+
+def test_the_excuse_names_exactly_what_it_excuses(monkeypatch):
+    # A blanket tolerance would silence the check that catches a broken
+    # download, which is the thing it is for.
+    import datetime
+
+    import data.validate as validate
+
+    monkeypatch.setattr(validate, "RULES", {**validate.RULES, "known_gaps": [
+        {"date": "2022-03-08", "symbols": ["JNJ"], "note": "vendor hole"}]})
+    assert not validate.is_known_gap("AAPL", datetime.date(2022, 3, 8))   # another symbol
+    assert not validate.is_known_gap("JNJ", datetime.date(2022, 3, 9))    # another day
+
+
+def test_with_no_list_nothing_is_excused(monkeypatch):
+    import datetime
+
+    import data.validate as validate
+
+    monkeypatch.setattr(validate, "RULES", {k: v for k, v in validate.RULES.items() if k != "known_gaps"})
+    assert validate.known_gaps() == set()
+    assert not validate.is_known_gap("JNJ", datetime.date(2022, 3, 8))
+
+
+def test_a_quality_verdict_is_not_retried(monkeypatch):
+    """A bad download is retried; absent data is not."""
+    import pandas as pd
+
+    import data.history as history
+    from data.validate import ERROR, DataQualityError, Issue, QualityReport
+
+    attempts = {"quality": 0, "network": 0}
+
+    class Engine:
+        def fetch_bars(self, symbol, timeframe, **kwargs):
+            if symbol == "GAPPY":
+                attempts["quality"] += 1
+                report = QualityReport(symbol, timeframe, rows=0,
+                                       issues=[Issue(ERROR, "missing_sessions",
+                                                     "1 trading day without bars")])
+                raise DataQualityError(report)
+            attempts["network"] += 1
+            if attempts["network"] < 3:
+                raise TimeoutError("the network, which retrying can fix")
+            return pd.DataFrame({"close": [1.0]})
+
+    waited = []
+    rows = history.download_history(Engine(), ["GAPPY", "FLAKY"], ["5Min"], sleep=waited.append)
+    assert attempts["quality"] == 1, "a quality verdict was retried"
+    assert attempts["network"] == 3, "a timeout was not retried"
+    assert list(rows["status"]) == ["failed", "ok"]
+    assert len(waited) == 2, "waited between retries only for the retryable one"
