@@ -160,25 +160,37 @@ def deflated_sharpe(sharpe, observations, trials_run, spread, skew=0.0, kurtosis
     return NORMAL.cdf((sharpe - benchmark) * sqrt(observations - 1) / sqrt(variance))
 
 
-def sensitivity(scores, tolerance=None):
-    """Is the best setting a plateau or a spike?
+def sensitivity(scores, tolerance=None, at=None):
+    """Is a setting a plateau or a spike?
 
     `scores` maps a parameter value to the statistic it produced, in the
-    parameter's own order. A real effect degrades gently either side of its
-    best; an artefact of fitting noise stands alone, with ordinary neighbours.
+    parameter's own order. A real effect degrades gently either side of the
+    setting in question; an artefact of fitting noise stands alone, with
+    ordinary neighbours.
+
+    Judges the best setting by default, or the one named by `at`. That argument
+    exists because the first version only ever judged the line's maximum, and a
+    caller asking about a different cell was told about the maximum instead —
+    which reads as an answer and is not one.
     """
     tolerance = RULES["plateau_tolerance"] if tolerance is None else tolerance
     items = list(scores.items())
     if len(items) < 3:
         return None
     values = [value for _, value in items]
-    best = max(values)
-    where = values.index(best)
+    keys = [key for key, _ in items]
+    if at is not None and at in keys:
+        where = keys.index(at)
+        best = values[where]
+    else:
+        best = max(values)
+        where = values.index(best)
     sides = [values[where - 1]] if where else []
     sides += [values[where + 1]] if where + 1 < len(values) else []
     neighbours = sum(sides) / len(sides)
     plateau = (sum(1 for value in values if value >= best * tolerance) / len(values)
                if best > 0 else None)
+    # `best` is whatever was judged -- the line's maximum, or the named setting.
     return {
         "best_at": items[where][0],
         "best": best,

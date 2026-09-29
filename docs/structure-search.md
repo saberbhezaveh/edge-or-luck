@@ -1,5 +1,35 @@
 # Pre-registration: where could the edge be?
 
+> ## Result, 2026-09-29: nothing goes forward — and the way it failed is the finding
+>
+> **My prediction above was wrong.** Three of the 150 cells cleared the Šidák bar of
+> 3.74, and they were not a lone lucky cell: gross R rose monotonically as the target
+> loosened (1R +0.001 · 1.5R +0.012 · 2R +0.023 · 3R +0.042 · **none +0.092**) and as the
+> horizon lengthened (12 bars +0.051 → 390 bars **+0.165**). A wall, not a spike. One cell
+> even showed positive *net* R, the first we had ever seen.
+>
+> **A control killed it.** A signal that picks direction should improve in *both*
+> directions when given more room. Market drift improves one and damages the other:
+>
+> | horizon | LONG | SHORT |
+> |---|---|---|
+> | 12 | +0.067 | +0.015 |
+> | 48 | +0.140 | +0.011 |
+> | 156 | +0.202 | −0.047 |
+> | 390 | **+0.287** | **−0.109** |
+>
+> Perfect mirror. The book is 69% long and US equities rose across these five years, so
+> "hold longer with no target" is "hold market exposure longer". It is beta, not edge, and
+> it is what the phase-7 Buy & Hold benchmark exists to catch, arriving early.
+>
+> **And a stronger negative than the null itself.** Look at the SHORT column: it gets
+> *worse* the longer a trade is held. If the entry signal carried any information about
+> direction, shorts would improve with room too. They do not — so the LONG/SHORT decision
+> is carrying nothing, and what looked like performance was exposure.
+>
+> So the paragraph below headed "What a negative result means" now applies as written, and
+> it was written before any of this was seen.
+
 Written 2026-09-29 and committed **before the search was written, let alone run**. That
 ordering is the whole point: a grid decided after seeing which cell looks good is not a
 grid, it is a story. `git log` is the evidence of the ordering.
