@@ -720,6 +720,79 @@ warmup_bars = 2000
 max_clock_gap_bars = 12             # PROVISIONAL
 estimate_samples = 8                # evaluations timed by --estimate before a long run
 
+# --- what a round trip actually costs ---------------------------------------
+# Read analysis/costs.py before changing anything here. The two keys above
+# (slippage_bps, commission_per_share) are what this block exists to replace;
+# they are still what analysis/backtester.py charges until the spread has been
+# MEASURED, because a cost model handed an invented spread is an assumption
+# wearing a measurement's clothes.
+[backtest.costs]
+# Alpaca charges no commission for US listed equities traded through the API by
+# a self-directed account. Read 2026-09-29 from alpaca.markets/support/
+# regulatory-fees and from the brokerage fee schedule (revision 2026-09-17).
+# The 0.005 above is an IBKR-style rate we have been charging ourselves: $0.01
+# of the $0.052 round trip, about 19% of a cost that was never paid.
+commission_per_share = 0.0
+
+# How each leg asks for its fill. A PASSIVE order rests at its price and does
+# not cross the spread; an AGGRESSIVE one crosses and pays half of it.
+#
+# entry_style is the one to argue about. The order table records a LIMIT order
+# (analysis/backtester.py), so on its face the entry is passive and costs
+# nothing. It is set to aggressive anyway, on purpose: the backtester fills a
+# limit order whenever a bar TOUCHES the price, and a touch is not a fill. A
+# touch that turns around would have left us at the back of the queue with
+# nothing; a touch that goes through filled us precisely because the market was
+# about to keep going. Charging half the spread is a crude stand-in for that
+# adverse selection, and the pessimistic reading is the honest one until either
+# the fill rule is tightened or real paper fills settle it.  PROVISIONAL.
+entry_style = "aggressive"
+target_style = "passive"            # a target is a resting limit order
+stop_style = "aggressive"           # a stop becomes a market order when it triggers
+time_exit_style = "aggressive"      # so does giving up on the clock
+
+[backtest.costs.regulatory]
+# PUBLISHED RATES, not choices. Each was read on 2026-09-29 from Alpaca's own
+# brokerage fee schedule (revision dated 2026-09-17) and cross-checked against a
+# second broker's published schedule, because a rate stated by only one source
+# is a transcription risk. FINRA's own Schedule A page still served the previous
+# TAF rate ($0.000166, cap $8.30) when read the same day; the two brokers agree
+# on the current one, so the brokers are believed here.
+#
+# These are TODAY's rates applied to trades back to 2021, which is an
+# anachronism. Its size is bounded and small: the Section 31 rate has ranged
+# roughly $5 to $28 per million over that period, which on a $209 share is under
+# half a cent per share either way, against a spread measured in whole cents.
+sec_rate = 0.0000206                # $20.60 per $1,000,000 of covered SALES
+sec_from = "2026-04-04"             # FINRA Information Notice 2026-03-17
+taf_per_share = 0.000195            # FINRA Trading Activity Fee, SELLS only
+taf_max_per_trade = 9.79            # binds at 50,205 shares; we are far below it
+taf_from = "2026-01-01"
+cat_per_share = 0.000003            # Consolidated Audit Trail, charged BOTH sides
+
+[backtest.costs.tick]
+# SEC Rule 612 as amended (Release 34-101070), compliance date the first
+# business day of November 2025. Before it every NMS stock at or above $1.00
+# quoted in whole pennies. After it, a stock whose time-weighted average quoted
+# spread over the evaluation quarter was $0.015 or less quotes in half-pennies
+# and the rest still quote in pennies. Which bucket a given name was in on a
+# given day is set by its listing exchange and is not something we hold, so
+# these are used only as a FLOOR -- the tightest spread that could legally have
+# been quoted -- to catch a measured spread that is impossible. They are never
+# used to invent a spread.
+half_penny_from = "2025-11-03"      # first business day of November 2025
+penny = 0.01
+half_penny = 0.005
+sub_dollar = 0.0001                 # Rule 612 for stocks under $1.00
+
+[backtest.costs.impact]
+# What our own size does to the price, by the square-root law. Present so that
+# it can be SHOWN to be nothing rather than omitted and assumed to be nothing.
+# The coefficient is the usual order-one constant; it is provisional because
+# nothing in our data measures it, and it does not matter while the term is
+# zero, which it is whenever the order fits inside the quote.
+coefficient = 1.0                   # PROVISIONAL
+
 [backtest.out_of_sample]
 # A slice of history no decision has been tuned against. Fixed BEFORE any result
 # from it is known, because choosing the holdout after seeing which window
