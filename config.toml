@@ -793,6 +793,23 @@ sub_dollar = 0.0001                 # Rule 612 for stocks under $1.00
 # zero, which it is whenever the order fits inside the quote.
 coefficient = 1.0                   # PROVISIONAL
 
+[backtest.spread_sample]
+# The MEASUREMENT behind [backtest.costs]: what the spread actually was at the
+# moments our own signals traded. See data/spread_sample.py.
+#
+# The sample is drawn from the swept signals themselves rather than from a grid
+# of symbols and times, because the cost that matters is the one paid where the
+# rules actually fire, and the rules do not fire uniformly through the day.
+draws = 1000                        # rows drawn; each asks for two quotes
+seed = 7                            # fixed, so the draw can be repeated and extended
+# A quote is an event, not a sample: between two quotes the previous one is
+# still the quote, so asking for an instant returns nothing. This is how far
+# back to look for the last quote at or before the moment.
+lookback_minutes = 5
+max_attempts = 3
+retry_wait_seconds = 2
+output_dir = "logs/backtests"
+
 [backtest.out_of_sample]
 # A slice of history no decision has been tuned against. Fixed BEFORE any result
 # from it is known, because choosing the holdout after seeing which window

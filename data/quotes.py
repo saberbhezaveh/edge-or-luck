@@ -21,6 +21,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+import pandas as pd                                # noqa: E402
+
 from core.timestamps import utc                    # noqa: E402
 
 log = logging.getLogger("data.quotes")
@@ -63,6 +65,62 @@ def latest_quote(symbol, client=None):
             "mid": round((ask + bid) / 2, 4),
             "as_of": utc(getattr(quote, "timestamp", None)) if getattr(quote, "timestamp", None)
             else None}
+
+
+def data_client():
+    """The historical data client, built from the same .env keys as everything else."""
+    from alpaca.data.historical import StockHistoricalDataClient
+
+    from data.account import credentials
+
+    return StockHistoricalDataClient(*credentials())
+
+
+def quote_at(symbol, when, client=None, lookback_minutes=None, feed=None):
+    """The NBBO quote in force at `when`, or None when it cannot be read.
+
+    Asks for the LAST quote at or before the moment, which is what an order
+    arriving then would have seen. A window is needed because a quote is an
+    EVENT, not a sample: between two quotes the earlier one is still the quote,
+    so a request for an instant comes back empty. The window is deliberately
+    short -- a quote from five minutes ago is already a different market, and a
+    name that has not quoted in five minutes of the regular session is telling
+    us something we would rather see as a gap than as a number.
+
+    Returns None rather than raising, for the same reason `latest_quote` does:
+    a missing quote must reach the caller as "I do not know".
+    """
+    from alpaca.common.enums import Sort
+    from alpaca.data.requests import StockQuotesRequest
+
+    from core.config import CONFIG
+    from data.multi_timeframe import FEEDS
+
+    settings = CONFIG["backtest"]["spread_sample"]
+    minutes = settings["lookback_minutes"] if lookback_minutes is None else lookback_minutes
+    end = pd.Timestamp(when).tz_convert("UTC") if pd.Timestamp(when).tzinfo else pd.Timestamp(when, tz="UTC")
+    start = end - pd.Timedelta(minutes=minutes)
+    client = client or data_client()
+    try:
+        answer = client.get_stock_quotes(StockQuotesRequest(
+            symbol_or_symbols=symbol.upper(), start=start.to_pydatetime(),
+            end=end.to_pydatetime(), limit=1, sort=Sort.DESC,
+            feed=feed or FEEDS[CONFIG["backtest"]["sweep_feed"]]))
+    except Exception as error:                                # noqa: BLE001
+        log.warning(f"no quote for {symbol.upper()} at {end}: {error}")
+        return None
+    quotes = (answer.data if hasattr(answer, "data") else answer).get(symbol.upper()) or []
+    if not quotes:
+        return None
+    quote = quotes[0]
+    bid, ask = float(quote.bid_price), float(quote.ask_price)
+    if bid <= 0 or ask <= 0 or ask < bid:
+        return None
+    return {"symbol": symbol.upper(), "bid": bid, "ask": ask, "spread": ask - bid,
+            "mid": (ask + bid) / 2, "bid_size": float(getattr(quote, "bid_size", 0) or 0),
+            "ask_size": float(getattr(quote, "ask_size", 0) or 0),
+            "as_of": utc(getattr(quote, "timestamp", None)) if getattr(quote, "timestamp", None)
+            else None, "asked_at": end}
 
 
 def dollar_volume(daily_bars, sessions=None):

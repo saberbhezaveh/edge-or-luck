@@ -1,0 +1,219 @@
+"""What the spread actually was, at the moments our own signals traded.
+
+    python data/spread_sample.py --draws 1000
+
+`analysis/costs.py` refuses to invent a spread. This is where the spread comes
+from: a random sample of the swept signals themselves, each asked what the NBBO
+was at the moment it filled and at the moment it left.
+
+The sample is drawn from the signals rather than from a grid of symbols and
+times because the cost that matters is the one paid where the rules actually
+fire, and the rules do not fire uniformly through the day. A grid would measure
+the universe; this measures us.
+
+Two things it does not claim. A 5Min bar is stamped at its OPEN, so the quote
+asked for is the one at the start of the bar the fill happened in, not at the
+instant of the fill, which no bar can tell us -- so this measures the spread
+prevailing around our trades, not the spread each trade paid. And the rates in
+`[backtest.costs.regulatory]` are today's applied back to 2021; the spread
+measured here is not, it is the spread of the day it is asked about.
+
+The network is the whole point of this script, so it runs on the machine with
+one. Everything it does with the answers is in functions that take the fetcher
+as an argument, so the arithmetic can be tested without a network at all.
+"""
+import argparse
+import logging
+import sys
+import time
+from pathlib import Path
+
+import pandas as pd
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from analysis.costs import bps, implausible, tick_floor   # noqa: E402
+from core.config import CONFIG, project_path              # noqa: E402
+
+log = logging.getLogger("data.spread_sample")
+
+SAMPLE = CONFIG["backtest"]["spread_sample"]
+SWEEP_DIR = "logs/backtests/sweep"
+# The two moments a trade pays: where it got in, and where it got out.
+LEGS = {"entry": ("fill_timestamp", "signal_entry"), "exit": ("exit_timestamp", "exit")}
+MEASURED = ("bid", "ask", "spread", "mid", "bid_size", "ask_size")
+
+
+def filled_signals(folder=SWEEP_DIR):
+    """Every swept signal that became a trade. A signal that never filled paid nothing."""
+    files = sorted(project_path(folder).glob("*.parquet"))
+    if not files:
+        return None
+    frames = [pd.read_parquet(path) for path in files]
+    signals = pd.concat(frames, ignore_index=True)
+    return signals[signals["fill_timestamp"].notna()].reset_index(drop=True)
+
+
+def draw(signals, draws=None, seed=None):
+    """A reproducible random sample of trades.
+
+    The seed is fixed in config so a later, larger draw is a SUPERSET of this
+    one rather than a different sample that happens to be bigger -- which would
+    make the two impossible to compare.
+    """
+    draws = SAMPLE["draws"] if draws is None else draws
+    seed = SAMPLE["seed"] if seed is None else seed
+    if signals is None or signals.empty:
+        return None
+    if draws >= len(signals):
+        return signals.copy()
+    return signals.sample(n=draws, random_state=seed).sort_values(
+        ["symbol", "fill_timestamp"]).reset_index(drop=True)
+
+
+def legs_of(sample):
+    """One row per quote to ask for: the entry leg and the exit leg of each trade."""
+    rows = []
+    for position, trade in sample.iterrows():
+        for leg, (stamp, price) in LEGS.items():
+            when = trade[stamp]
+            if pd.isna(when) or pd.isna(trade[price]):
+                continue
+            rows.append({"trade": position, "symbol": trade["symbol"], "leg": leg,
+                         "when": when, "price": float(trade[price]),
+                         "direction": trade["direction"], "outcome": trade["outcome"]})
+    return pd.DataFrame(rows)
+
+
+def measure(legs, fetch, sleep=time.sleep, attempts=None, wait=None, report_every=100):
+    """Ask for each quote, and say plainly which ones could not be read.
+
+    A failure is recorded as a row with a reason, not dropped: a sample that
+    silently loses its hardest cases measures the easy ones.
+    """
+    attempts = SAMPLE["max_attempts"] if attempts is None else attempts
+    wait = SAMPLE["retry_wait_seconds"] if wait is None else wait
+    answers = []
+    for count, leg in enumerate(legs.to_dict("records"), start=1):
+        quote, why = None, "no quote in the window"
+        for attempt in range(attempts):
+            try:
+                quote = fetch(leg["symbol"], leg["when"])
+            except Exception as error:                       # noqa: BLE001
+                why = f"{type(error).__name__}: {error}"
+                if attempt + 1 < attempts:
+                    sleep(wait)
+                continue
+            break
+        row = dict(leg)
+        if quote:
+            row.update({field: quote.get(field) for field in MEASURED})
+            row["quoted_at"] = quote.get("as_of")
+            row["why_missing"] = implausible(quote.get("spread"), leg["price"], leg["when"])
+        else:
+            row.update({field: None for field in MEASURED})
+            row["quoted_at"] = None
+            row["why_missing"] = why
+        answers.append(row)
+        if count % report_every == 0:
+            log.info(f"{count}/{len(legs)} quotes")
+    return pd.DataFrame(answers)
+
+
+def describe(measured):
+    """The distribution, in the two units that disagree about it.
+
+    Cents and basis points are both reported because the whole argument for
+    replacing a flat rate is that a spread is roughly constant in one of them
+    and therefore cannot be constant in the other.
+    """
+    good = measured[measured["why_missing"].isna() & measured["spread"].notna()].copy()
+    if good.empty:
+        return None
+    good["bps"] = [bps(spread, price) for spread, price in zip(good["spread"], good["price"])]
+    good["half_spread_bps"] = good["bps"] / 2
+    good["tick"] = [tick_floor(price, when) for price, when in zip(good["price"], good["when"])]
+    good["ticks_wide"] = good["spread"] / good["tick"]
+    good["minute"] = pd.to_datetime(good["when"], utc=True).dt.tz_convert("America/New_York")
+    good["hour"] = good["minute"].dt.strftime("%H:%M")
+    return good
+
+
+def _table(frame, by, label):
+    if frame is None or frame.empty:
+        return
+    grouped = frame.groupby(by)
+    log.info("")
+    log.info(f"{label:>14}{'n':>7}{'spread c':>10}{'p90 c':>8}{'bps':>8}{'p90 bps':>9}{'ticks':>8}")
+    log.info("-" * 70)
+    for key, part in grouped:
+        log.info(f"{str(key):>14}{len(part):>7}{100 * part['spread'].median():>10.2f}"
+                 f"{100 * part['spread'].quantile(0.9):>8.2f}{part['bps'].median():>8.2f}"
+                 f"{part['bps'].quantile(0.9):>9.2f}{part['ticks_wide'].median():>8.2f}")
+
+
+def main():
+    from core.logging_setup import setup_logging
+
+    parser = argparse.ArgumentParser(description="Measure the spread our own signals traded at.")
+    parser.add_argument("--draws", type=int, default=SAMPLE["draws"])
+    parser.add_argument("--seed", type=int, default=SAMPLE["seed"])
+    parser.add_argument("--out", default=None)
+    arguments = parser.parse_args()
+    setup_logging()
+
+    signals = filled_signals()
+    if signals is None:
+        log.error(f"No swept signals in {SWEEP_DIR}. Run the sweep first.")
+        return 1
+    sample = draw(signals, arguments.draws, arguments.seed)
+    legs = legs_of(sample)
+    log.info(f"{len(signals):,} filled signals; drawing {len(sample):,}, "
+             f"which is {len(legs):,} quotes to ask for.")
+
+    from data.quotes import data_client, quote_at
+
+    client = data_client()
+    started = time.time()
+    measured = measure(legs, lambda symbol, when: quote_at(symbol, when, client=client))
+    log.info(f"asked for {len(measured):,} quotes in {time.time() - started:,.0f}s")
+
+    missing = measured["why_missing"].notna().sum()
+    log.info(f"{len(measured) - missing:,} read, {missing:,} not -- "
+             f"{100 * missing / max(len(measured), 1):.1f}% missing")
+    if missing:
+        for why, count in measured["why_missing"].value_counts().head().items():
+            log.info(f"    {count:>6}  {why}")
+
+    good = describe(measured)
+    if good is None:
+        log.error("Nothing measurable came back.")
+        return 1
+    log.info("")
+    log.info(f"POOLED: median spread {100 * good['spread'].median():.2f}c "
+             f"= {good['bps'].median():.2f} bps; "
+             f"half-spread {good['half_spread_bps'].median():.2f} bps "
+             f"against the {CONFIG['backtest']['slippage_bps']:.1f} bps assumed.")
+    _table(good, "leg", "leg")
+    _table(good, pd.cut(good["price"], [0, 25, 50, 100, 200, 400, 1e6]), "price")
+    _table(good, "hour", "time (ET)")
+    _table(good, good["when"] >= pd.Timestamp(CONFIG["backtest"]["costs"]["tick"]["half_penny_from"],
+                                              tz="UTC"), "half-penny era")
+    _table(good, "symbol", "symbol")
+
+    stamp = pd.Timestamp.utcnow().strftime("%Y%m%dT%H%M%SZ")
+    out = Path(arguments.out) if arguments.out else (
+        project_path(SAMPLE["output_dir"]) / f"spread_sample_{stamp}.parquet")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    measured.to_parquet(out, index=False)
+    log.info("")
+    log.info(f"written: {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    from core.logging_setup import run_main
+
+    run_main(main, "spread_sample")
