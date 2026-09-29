@@ -1620,6 +1620,10 @@ a green run means something. A new engine is covered the moment it exists.
 
 ## Plan
 
+`docs/candidates.md` holds tools spotted before the phase that would use them, with the
+measurement that will decide whether they are used. Noticing something early is not a
+reason to adopt it early.
+
 Work is done strictly in order, against a written list kept outside this repository.
 
 **The plan is amended, not worked around.** When the evidence says a task is missing or
