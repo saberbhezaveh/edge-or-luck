@@ -155,6 +155,24 @@ def test_a_spread_tighter_than_the_tick_in_force_is_called_a_data_error():
     assert implausible(0.0, PRICE, AFTER) and implausible(None, PRICE, AFTER)
 
 
+def test_a_penny_is_not_tighter_than_a_penny():
+    # 164.31 - 164.30 is 0.009999999999990905 in binary floating point. The
+    # first version compared that with 0.01 and called every penny-wide quote
+    # impossible, which threw away 488 of 2,000 measured quotes -- all of them
+    # the tight ones, so the sample that survived was the wide ones.
+    assert implausible(164.31 - 164.30, PRICE, BEFORE) is None
+    assert implausible(0.505 - 0.5, PRICE, AFTER) is None      # and at the half-penny floor
+
+
+def test_a_locked_market_is_named_not_called_nonsense():
+    # Bid equal to ask is rare and real, and has no spread to cross.
+    assert "locked" in implausible(0.0, PRICE, AFTER)
+
+
+def test_a_crossed_quote_is_still_refused():
+    assert "crossed" in implausible(-0.01, PRICE, AFTER)
+
+
 def test_a_wide_spread_is_never_called_impossible():
     # The floor bounds one side only. A name can be as thin as it likes.
     assert implausible(1.0, PRICE, AFTER) is None

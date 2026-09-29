@@ -111,7 +111,10 @@ def measure(legs, fetch, sleep=time.sleep, attempts=None, wait=None, report_ever
         if quote:
             row.update({field: quote.get(field) for field in MEASURED})
             row["quoted_at"] = quote.get("as_of")
-            row["why_missing"] = implausible(quote.get("spread"), leg["price"], leg["when"])
+            # Against the quote's OWN midpoint, never the bar price: our bars are
+            # split AND dividend adjusted and the quote is raw, so the two are
+            # different prices for the same share. See describe().
+            row["why_missing"] = implausible(quote.get("spread"), quote.get("mid"), leg["when"])
         else:
             row.update({field: None for field in MEASURED})
             row["quoted_at"] = None
@@ -132,9 +135,18 @@ def describe(measured):
     good = measured[measured["why_missing"].isna() & measured["spread"].notna()].copy()
     if good.empty:
         return None
-    good["bps"] = [bps(spread, price) for spread, price in zip(good["spread"], good["price"])]
+    # Everything derived from the quote is derived from the QUOTE. The bar
+    # price cannot be used for this: the cached bars are adjusted for splits
+    # AND dividends while a quote is raw, so for any name that has split or
+    # paid a dividend since, the two are different prices for the same share.
+    # MEASURED: 448 of 1,999 sampled quotes -- 22% -- had a bar price and a
+    # quote midpoint more than 10% apart, ABBV at 112.38 against 133.34 among
+    # them. Dividing a raw spread by an adjusted price overstated the cost of
+    # every dividend payer in the sample.
+    good["bps"] = [bps(spread, mid) for spread, mid in zip(good["spread"], good["mid"])]
     good["half_spread_bps"] = good["bps"] / 2
-    good["tick"] = [tick_floor(price, when) for price, when in zip(good["price"], good["when"])]
+    good["adjustment_ratio"] = good["price"] / good["mid"]
+    good["tick"] = [tick_floor(mid, when) for mid, when in zip(good["mid"], good["when"])]
     good["ticks_wide"] = good["spread"] / good["tick"]
     good["minute"] = pd.to_datetime(good["when"], utc=True).dt.tz_convert("America/New_York")
     good["hour"] = good["minute"].dt.strftime("%H:%M")
@@ -197,13 +209,13 @@ def main():
              f"half-spread {good['half_spread_bps'].median():.2f} bps "
              f"against the {CONFIG['backtest']['slippage_bps']:.1f} bps assumed.")
     _table(good, "leg", "leg")
-    _table(good, pd.cut(good["price"], [0, 25, 50, 100, 200, 400, 1e6]), "price")
+    _table(good, pd.cut(good["mid"], [0, 25, 50, 100, 200, 400, 1e6]), "price")
     _table(good, "hour", "time (ET)")
     _table(good, good["when"] >= pd.Timestamp(CONFIG["backtest"]["costs"]["tick"]["half_penny_from"],
                                               tz="UTC"), "half-penny era")
     _table(good, "symbol", "symbol")
 
-    stamp = pd.Timestamp.utcnow().strftime("%Y%m%dT%H%M%SZ")
+    stamp = pd.Timestamp.now("UTC").strftime("%Y%m%dT%H%M%SZ")
     out = Path(arguments.out) if arguments.out else (
         project_path(SAMPLE["output_dir"]) / f"spread_sample_{stamp}.parquet")
     out.parent.mkdir(parents=True, exist_ok=True)

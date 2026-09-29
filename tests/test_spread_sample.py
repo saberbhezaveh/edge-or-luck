@@ -26,10 +26,19 @@ def signals(count=4, filled=None):
     })
 
 
-def quote(spread=0.01, price=100.0):
-    return lambda symbol, when: {"bid": price, "ask": price + spread, "spread": spread,
-                                 "mid": price + spread / 2, "bid_size": 300.0,
-                                 "ask_size": 300.0, "as_of": when}
+PRICES = {"AAPL": 100.0, "MSFT": 200.0}       # what the QUOTE says, raw
+
+
+def quote(spread=0.01, prices=None):
+    prices = PRICES if prices is None else prices
+
+    def answer(symbol, when):
+        bid = prices[symbol]
+        return {"bid": bid, "ask": bid + spread, "spread": spread,
+                "mid": bid + spread / 2, "bid_size": 300.0, "ask_size": 300.0,
+                "as_of": when}
+
+    return answer
 
 
 # ---------------------------------------------------------------- what is sampled
@@ -136,9 +145,36 @@ def test_the_same_spread_is_a_different_cost_at_a_different_price():
     good = describe(measured)
     assert good["spread"].nunique() == 1
     assert good["bps"].nunique() > 1
-    cheapest = good.loc[good["price"].idxmin(), "bps"]
-    dearest = good.loc[good["price"].idxmax(), "bps"]
+    cheapest = good.loc[good["mid"].idxmin(), "bps"]
+    dearest = good.loc[good["mid"].idxmax(), "bps"]
     assert cheapest > dearest
+
+
+def test_the_cost_is_measured_against_the_quote_not_against_the_bar():
+    # The cached bars are adjusted for splits and dividends; a quote is raw. A
+    # raw spread over an adjusted price is two different prices for the same
+    # share, and it overstated every dividend payer in the first sample.
+    measured = measure(legs_of(signals(1)), quote(prices={"AAPL": 200.0}),
+                       sleep=lambda seconds: None)
+    good = describe(measured)
+    assert (good["price"] < good["mid"] / 1.5).all()          # the bar says 100, the quote 200
+    assert good["bps"].nunique() == 1                         # one quote, one cost
+    assert good["bps"].iloc[0] == pytest.approx(1e4 * 0.01 / 200.005)
+    assert (good["adjustment_ratio"] < 1).all()               # and the gap is recorded
+
+
+def test_a_penny_wide_quote_is_not_called_impossible():
+    # 0.01 in binary floating point is not 0.01. The first version of this
+    # threw away 488 of 2,000 measured quotes, every one of them a penny, and
+    # so measured only the wide ones.
+    measured = measure(legs_of(signals(1)), quote(spread=164.31 - 164.30),
+                       sleep=lambda seconds: None)
+    assert measured["why_missing"].isna().all()
+
+
+def test_a_locked_market_is_named_rather_than_called_nonsense():
+    measured = measure(legs_of(signals(1)), quote(spread=0.0), sleep=lambda seconds: None)
+    assert measured["why_missing"].str.contains("locked").all()
 
 
 def test_the_half_spread_is_what_a_leg_pays():

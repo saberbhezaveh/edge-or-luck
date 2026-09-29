@@ -43,6 +43,7 @@ DEFINITIONAL = {
     ("analysis/costs.py", 10_000): "basis points per unit",
     ("analysis/costs.py", 2): "the midpoint is half a spread from each side",
     ("analysis/costs.py", 0.5): "the square root of the square-root law",
+    ("analysis/costs.py", 6): "decimal places a US equity price is quoted in; Rule 612's finest increment is $0.0001, so six is exact and then some",
     ("analysis/backtest_sweep.py", 3600): "seconds per hour, for printing an estimate",
     ("analysis/sweep_report.py", 3): "two points are a line; a direction needs a third",
     ("analysis/structure_search.py", 60): "seconds per minute, for printing an elapsed time",

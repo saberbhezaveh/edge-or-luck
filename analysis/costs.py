@@ -43,6 +43,11 @@ REGULATORY = COSTS["regulatory"]
 TICK = COSTS["tick"]
 IMPACT = COSTS["impact"]
 
+# Prices are quoted in whole increments of a hundredth of a cent at the
+# finest, so a difference of two quoted prices is compared at that precision
+# and not at the precision binary floating point happens to give it.
+QUOTED_PLACES = 6
+
 PASSIVE, AGGRESSIVE = "passive", "aggressive"
 BUY, SELL = "buy", "sell"
 STYLES = (PASSIVE, AGGRESSIVE)
@@ -132,13 +137,29 @@ def tick_floor(price, on=None):
 
 
 def implausible(spread, price, on=None):
-    """Why this spread cannot be right, in words, or None if it can be."""
+    """Why this spread cannot be right, in words, or None if it can be.
+
+    The rounding is not cosmetic. An ask of 164.31 minus a bid of 164.30 is
+    0.009999999999990905 in binary floating point, which is less than 0.01, so
+    a naive comparison called every PENNY-WIDE quote impossible -- the single
+    most common spread in the market, and the tightest quotes in any sample.
+    The first version of this did exactly that and threw away 488 of 2,000
+    measured quotes, all of them a penny, which biased the measured spread
+    upwards by removing only the tight ones. Prices are quoted in whole
+    increments, so the comparison is made at the precision they are quoted in.
+
+    A locked market -- bid equal to ask -- is not an error. It is rare, real,
+    and has no spread to cross, so it is named rather than called nonsense.
+    """
     if spread is None:
         return "no spread was measured"
-    if spread <= 0:
-        return f"a spread of {spread} is not a spread"
-    floor = tick_floor(price, on)
-    if spread < floor:
+    if spread < 0:
+        return f"a crossed quote: {spread:.4f}"
+    spread = round(spread, QUOTED_PLACES)
+    if spread == 0:
+        return "a locked market, with no spread to cross"
+    if spread < round(tick_floor(price, on), QUOTED_PLACES):
+        floor = tick_floor(price, on)
         return f"{spread:.4f} is tighter than the {floor:.4f} tick in force"
     return None
 
