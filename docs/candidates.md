@@ -6,9 +6,18 @@ is a decision. Each entry names the task it belongs to and the measurement that
 task already demands, because that measurement — not enthusiasm — is what picks
 the winner.
 
-## Laya / laya-mlx — candidate for phase 12, "the sentiment model"
+## Laya / laya-mlx -- the ALTERNATIVE for phase 12's sentiment model
 
-Noticed 2026-09-29.
+Noticed 2026-09-29. **Saber decided the same day: FinBERT is the default for this slot,
+Laya is the challenger.** That is the order of work — build the sentiment task with
+FinBERT, and reach for Laya only if FinBERT is measurably not enough. Do not open with
+Laya and do not evaluate them as equals.
+
+What would make us reach for it: FinBERT answers one question, positive / negative /
+neutral. If phase 12 turns out to need the other two questions in its own task list —
+which event category a headline belongs to, and how material it is — that is the
+trigger, because those are typed questions FinBERT has no head for. Until that shows up
+as a real gap, it does not.
 
 - Upstream: <https://github.com/NandhaKishorM/laya> (Convai Innovations), weights on
   Hugging Face as `convaiinnovations/laya`.
