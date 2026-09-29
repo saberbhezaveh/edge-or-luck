@@ -36,6 +36,8 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from analysis.costs import bps, implausible, tick_floor   # noqa: E402
 from core.config import CONFIG, project_path              # noqa: E402
+# The bar the sweep ran on, taken from the sweep itself so the two cannot drift.
+from analysis.backtest_sweep import MINUTES_PER_BAR       # noqa: E402
 
 log = logging.getLogger("data.spread_sample")
 
@@ -44,6 +46,7 @@ SWEEP_DIR = "logs/backtests/sweep"
 # The two moments a trade pays: where it got in, and where it got out.
 LEGS = {"entry": ("fill_timestamp", "signal_entry"), "exit": ("exit_timestamp", "exit")}
 MEASURED = ("bid", "ask", "spread", "mid", "bid_size", "ask_size")
+SECONDS_PER_MINUTE = 60
 
 
 def filled_signals(folder=SWEEP_DIR):
@@ -73,16 +76,44 @@ def draw(signals, draws=None, seed=None):
         ["symbol", "fill_timestamp"]).reset_index(drop=True)
 
 
-def legs_of(sample):
-    """One row per quote to ask for: the entry leg and the exit leg of each trade."""
+def legs_of(sample, bar_minutes=None, seed=None):
+    """One row per quote to ask for: the entry leg and the exit leg of each trade.
+
+    The moment asked about is drawn UNIFORMLY INSIDE the bar rather than taken
+    at the bar's open stamp, because a bar does not say when in itself the
+    trade happened and its open is not a neutral guess.
+
+    MEASURED, which is why: asking at the open stamp put every question about
+    the first bar of the session at 09:30:00, twelve milliseconds after the
+    bell, where the book has not refilled after the opening cross. Those 156
+    quotes came back with a 22.5-cent median -- 17.4 basis points against 1.4
+    for the rest of the day -- and it is real, not an artefact: the quote
+    genuinely is that wide in the first instants. It is simply not the moment
+    our trades transacted in, and 13.6% of all exits land on that bar. By 09:35
+    the same names quote at 3 bps.
+
+    A uniform draw is unbiased for a fill equally likely anywhere in the bar.
+    That is not exactly our fill either -- a fill happens where price reached
+    the limit, which is not independent of how wide the book is at the time --
+    so this measures the bar our trades were in, not the instant they paid.
+    The open-of-bar reading stands as the pessimistic bound beside it.
+    """
+    from numpy.random import default_rng
+
+    minutes = MINUTES_PER_BAR if bar_minutes is None else bar_minutes
+    rng = default_rng(SAMPLE["seed"] if seed is None else seed)
     rows = []
     for position, trade in sample.iterrows():
         for leg, (stamp, price) in LEGS.items():
-            when = trade[stamp]
-            if pd.isna(when) or pd.isna(trade[price]):
+            bar_open = trade[stamp]
+            if pd.isna(bar_open) or pd.isna(trade[price]):
                 continue
+            # Half-open, so the draw can never land in the next bar.
+            offset = float(rng.uniform(0, minutes * SECONDS_PER_MINUTE))
             rows.append({"trade": position, "symbol": trade["symbol"], "leg": leg,
-                         "when": when, "price": float(trade[price]),
+                         "bar_open": bar_open, "offset_seconds": offset,
+                         "when": bar_open + pd.Timedelta(seconds=offset),
+                         "price": float(trade[price]),
                          "direction": trade["direction"], "outcome": trade["outcome"]})
     return pd.DataFrame(rows)
 
@@ -148,7 +179,9 @@ def describe(measured):
     good["adjustment_ratio"] = good["price"] / good["mid"]
     good["tick"] = [tick_floor(mid, when) for mid, when in zip(good["mid"], good["when"])]
     good["ticks_wide"] = good["spread"] / good["tick"]
-    good["minute"] = pd.to_datetime(good["when"], utc=True).dt.tz_convert("America/New_York")
+    # Bucketed by the BAR, not by the instant drawn inside it, so the table
+    # still lines up with the bars the strategy actually trades.
+    good["minute"] = pd.to_datetime(good["bar_open"], utc=True).dt.tz_convert("America/New_York")
     good["hour"] = good["minute"].dt.strftime("%H:%M")
     return good
 

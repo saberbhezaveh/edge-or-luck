@@ -89,6 +89,32 @@ def test_a_leg_with_no_timestamp_is_not_asked_about():
     assert len(legs_of(frame)) == 3
 
 
+def test_the_moment_asked_about_is_inside_the_bar_and_never_its_edge():
+    # The bar does not say when in itself the trade happened, and its open is
+    # not a neutral guess: at 09:30 the open stamp is twelve milliseconds after
+    # the bell, where the book has not refilled and the quote is ten times
+    # wider than it is a minute later.
+    legs = legs_of(signals(4), bar_minutes=5)
+    inside = legs["when"] - legs["bar_open"]
+    assert (inside >= pd.Timedelta(0)).all()
+    assert (inside < pd.Timedelta(minutes=5)).all()
+    assert (inside > pd.Timedelta(0)).all()               # never the open itself
+
+
+def test_the_same_seed_asks_about_the_same_moments():
+    first = legs_of(signals(4), bar_minutes=5, seed=3)["when"]
+    again = legs_of(signals(4), bar_minutes=5, seed=3)["when"]
+    assert list(first) == list(again)
+    other = legs_of(signals(4), bar_minutes=5, seed=4)["when"]
+    assert list(first) != list(other)
+
+
+def test_the_bar_is_kept_so_a_result_can_be_read_by_time_of_day():
+    legs = legs_of(signals(1), bar_minutes=5)
+    assert (legs["bar_open"].dt.second == 0).all()
+    assert legs["offset_seconds"].between(0, 300).all()
+
+
 def test_each_leg_carries_the_price_it_traded_at():
     # Needed for both units: cents on their own cannot be turned into bps.
     legs = legs_of(signals(1))
