@@ -1,5 +1,13 @@
 # Pre-registered hypotheses
 
+> **REFUTED 2026-09-29, and not by the sealed window.** Three years of extra history —
+> data these claims were never formed on — put all four inside noise, and H1, H3 and H4
+> changed sign. H1, the primary claim, went from −0.127 at t −3.15 to **+0.018 at
+> t +0.61**. Year by year that cell reads −0.008, +0.024, +0.045, +0.105, −0.093: a
+> number wandering around zero, and the two-year window happened to catch one end of the
+> wander. The seal is still **INTACT** — none of this cost the holdout. The rest of the
+> file stands as written, as the record of what was claimed and how it died.
+
 Written 2026-09-28, **before** the held-out window was opened, and committed so the
 date is checkable. A hypothesis written after seeing the answer is not a hypothesis;
 this file exists so that the out-of-sample test, when it is finally run, is testing a

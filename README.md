@@ -1494,6 +1494,48 @@ label -- the deferred phase-4 confidence-calibration task arriving on its own.
 Nothing here has been acted on, and only the first claim goes forward to the
 out-of-sample test. The others are withdrawn in `docs/hypotheses.md`.
 
+## What five years said, and what it cost the hypotheses
+
+The sweep was re-run on 2026-09-29 over 47 symbols and five years: 38,412 signals, of
+which 22,145 are in sample (31 symbols, 2021-09-22 → 2025-12-31, 1,073 trading days,
+17,734 filled trades). The held-out window took 16,267 rows without being read.
+
+**All four pre-registered claims are refuted — by history, not by the holdout.**
+
+| claim | on two years | on five |
+|---|---|---|
+| H1 pullback while the timeframes disagree | −0.127, t −3.15 | **+0.018, t +0.61** |
+| H2 the 12:00 ET hour with strong signals | −0.058, t −1.14 | −0.011, t −0.32 |
+| H3 breakout while the timeframes agree | +0.035, t +0.99 | −0.015, t −0.79 |
+| H4 the widest stops | +0.037, t +0.97 | −0.023, t −1.31 |
+
+H1 was the survivor: the one claim that had held through a window change, a corrected
+standard error and both halves of its own sample, and the one with a story attached — a
+pullback entry taken while the timeframes contradict each other is a falling knife. Year
+by year that cell reads **−0.008, +0.024, +0.045, +0.105, −0.093**. It is a number
+wandering around zero, and the two-year window caught one end of the wander.
+
+**That is the apparatus working.** The claim was pre-registered, it was tested against
+data it had never seen, and it died — for the price of a download and a five-hour sweep,
+without spending the sealed window, which is still intact. Acting on H1 would have felt
+justified: mechanism, stability, t = −3.15.
+
+### The edge is now bounded, and the bound is below the cost
+
+With 17,734 trades the baseline is no longer just "indistinguishable from zero". It is
+**+0.009 gross R with a two-way standard error of 0.014**, a 95% interval of
+**[−0.019, +0.037]** — against a mean cost of **0.101 R**.
+
+**Even the most optimistic end of that interval is 2.7× smaller than what a trade costs.**
+So this is no longer only "no edge found". Within these entry rules, an edge large
+enough to pay for its own execution is now ruled out — and it follows that the strategy
+cannot be rescued by cutting costs either, because there is not enough left underneath
+them to rescue.
+
+The report's own harvest says the same: 5 levels clear the bar out of 56 comparisons,
+where noise alone would supply about 2.8. Those five are recorded, and after watching
+the previous list evaporate they deserve more scepticism than the last set, not less.
+
 ## The window nobody is allowed to look at yet
 
 A backtest can always be made to look good on data you have already seen. The defence
