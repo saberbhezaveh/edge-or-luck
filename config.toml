@@ -751,6 +751,16 @@ symbols = [
 ledger = "docs/out-of-sample-ledger.md"
 why = "31 symbols cannot settle the pre-registered claims, and the date window is contaminated for them; see docs/hypotheses.md"
 
+[robustness]
+# Guards against finding something that is not there. See analysis/robustness.py.
+alpha = 0.05                        # family-wise error rate the Sidak bar is set for
+ledger = "docs/trials-ledger.md"    # append-only, cumulative ACROSS sessions
+# A setting counts as part of the best one's plateau if it keeps at least this
+# share of the best score. Below it, the best stands alone and is a spike --
+# which is what a grid search returns when it is fitting noise. Written from
+# principle; no distribution settles it.
+plateau_tolerance = 0.5             # PROVISIONAL
+
 [sweep_report]
 # Reading `analysis/sweep_report.py` -- what separates winning trades from losing
 # ones. These decide how hard it is to claim a finding, so they belong here where

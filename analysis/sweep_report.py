@@ -50,6 +50,8 @@ import pandas as pd                                           # noqa: E402
 
 from analysis.backtest_sweep import SWEEP_DIR                 # noqa: E402
 from analysis.out_of_sample import in_sample                  # noqa: E402
+from analysis.robustness import (expected_best_t, sidak_threshold,   # noqa: E402
+                                 total_trials)
 from core.config import CONFIG                                # noqa: E402
 
 log = logging.getLogger("analysis.sweep_report")
@@ -429,6 +431,18 @@ def report(frame):
     log.info(f"Comparisons made: {tally['comparisons']}. At p<{tally['level']}, pure noise would be "
              f"expected to hand back about {tally['expected_by_chance']:.1f} of them looking "
              f"'significant'.")
+
+    # The bar a finding has to clear depends on how much has been looked at in
+    # total, not on how much this run looked at. See analysis/robustness.py.
+    looked = max(total_trials(), tally["comparisons"])
+    bar, luck = sidak_threshold(looked), expected_best_t(looked)
+    log.info(f"Trials recorded against this data in total: {total_trials():,}. "
+             f"Judging against {looked:,}:")
+    log.info(f"  a single result must clear |t| >= {bar:.2f} for the family to hold "
+             f"its error rate (Sidak, a FLOOR -- these looks overlap)")
+    log.info(f"  and pure noise alone would hand back a best of about |t| = {luck:.2f}")
+    log.info("If this run was a NEW search, record it: "
+             "python analysis/robustness.py --record '...' --combinations N")
     log.info(f"A two-way clustered |t| above {SURVIVES:.0f} is the bar here, and even that is a "
              "hypothesis, not a result.")
 
@@ -444,6 +458,8 @@ def report(frame):
         same = item.get("same_sign")
         verdict = "UNCONFIRMED, stable in both halves" if same else \
                   "DISCARD — changes sign between halves" if same is False else "too thin to split"
+        if abs(item["t"]) < bar:
+            verdict = f"BELOW THE {bar:.2f} BAR for {looked:,} looks — " + verdict
         log.info(f"{item['column']:>16} {str(item['level']):>20} {item['n']:>7,} "
                  f"{item['gross_r']:>+9.3f} {item['t']:>+6.2f} "
                  f"{item.get('early', float('nan')):>+11.3f} {item.get('late', float('nan')):>+12.3f}"

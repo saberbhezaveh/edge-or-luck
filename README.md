@@ -110,6 +110,7 @@ Always run from the project root with the virtual environment active.
 | `python analysis/backtest_sweep.py --stride 36 --workers 8` | The same entry rules over every cached symbol and two years of history, one resumable file per symbol in `logs/backtests/sweep/` |
 | `python analysis/sweep_report.py` | Reads that sweep and asks what separates the winning trades from the losing ones — in-sample only, clustered by symbol, every comparison counted |
 | `python analysis/out_of_sample.py status` | Whether the held-out window is still intact, and how many times it has been opened |
+| `python analysis/robustness.py` | How many trials have ever been run against this data, and how high a bar that many looks raises |
 
 The symbol comes from `default_symbol` in `config.toml` (currently `AAPL`).
 
@@ -248,6 +249,7 @@ trading-ai/
 │   ├── fills.py              what happened to a trade, defined once
 │   ├── sweep_report.py       what separates winners from losers, if anything
 │   ├── out_of_sample.py      the window nobody is allowed to look at yet
+│   ├── robustness.py         how high a bar the searching has raised
 │   ├── signal_logger.py       records a decision, then writes the CSV report
 │   └── universe_scan.py       many-symbol scan with batched downloads
 ├── risk/
@@ -1650,6 +1652,60 @@ timeout, so those five series were each fetched five times, four minutes apart, 
 failed at the same date every time — about an hour of the run spent re-downloading data
 that was already on disk and already correct apart from one day. Transport errors are
 still retried; a verdict about what the vendor published is not.
+
+## How high a bar has the searching raised?
+
+Fifty-six comparisons over two years produced twelve levels clearing |t| = 2 against a
+noise floor of about 2.8. Three more years of history killed all four of the claims
+carried forward, three of them changing sign. Nothing about that was careless — it is
+the ordinary arithmetic of looking at a lot of things at once, and `analysis/robustness.py`
+makes that arithmetic explicit.
+
+**Every search is written down, and the count is cumulative across sessions.**
+`docs/trials-ledger.md` is append-only, like the out-of-sample ledger. The number that
+matters is not how many combinations one script tried this afternoon; it is how many have
+ever been tried against this data. A per-run count resets whenever somebody opens a
+terminal, which is precisely the accounting a hopeful person would choose — and a search
+that found nothing belongs in the ledger too, because leaving it out is how twenty trials
+get reported as one.
+
+**The bar rises with the count.**
+
+| trials | Šidák bar for \|t\| | what luck alone gives |
+|---|---|---|
+| 1 | 1.96 | 0.52 |
+| 20 | 3.02 | 1.90 |
+| 56 | 3.32 | 2.32 |
+| 124 | 3.53 | 2.61 |
+| 1000 | 4.05 | 3.26 |
+
+Both are **floors**. Šidák is exact when the looks are independent, and ours overlap —
+different cuts of the same trades — so the real bar is higher than the table says. The
+second column is what an entirely empty search returns: the luckiest of *k* draws.
+
+**And the guard immediately earns its place.** Backfilling the ledger with the searches
+actually run — 56 comparisons on the two-year cache, 12 ad-hoc interaction cuts, 56 on
+the five-year cache — gives 124 trials and a bar of 3.53. H1, the claim that survived
+everything else, scored **3.15**. It beat what luck alone gives (2.61) and it did not
+clear the bar. It sat in the gap, and the gap is where things die. The guard would have
+rejected it in advance, three days before five years of data did.
+
+Applied to the current report, all five of its surviving levels are now marked **below
+the bar** — which is the honest reading of five hits from fifty-six looks when noise
+alone supplies about three.
+
+**A result that only exists at one setting is not a result.** `sensitivity()` asks
+whether the best setting's neighbours are also good: a real effect degrades gently either
+side of its peak, while an artefact stands alone with ordinary neighbours. A spike is
+what a grid search returns when it is fitting noise, and the structural search coming
+next is a grid search.
+
+`deflated_sharpe()` is the same idea in the form Bailey and López de Prado state it — a
+Sharpe discounted for how many strategies were tried, how much they varied, and how
+non-normal the returns were. It is here for when there is a Sharpe to deflate; there is
+not one yet, because the portfolio simulation has not been built and the per-trade mean
+is what we measure. It needs the spread of Sharpes *across* the trials, and refuses to
+answer without it rather than inventing one.
 
 ## No look-ahead
 
