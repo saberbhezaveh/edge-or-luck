@@ -163,7 +163,7 @@ def sweep_symbol(symbol, start=None, end=None, stride=None, warmup=None,
             continue
         index = bars.index.get_loc(at)
         trade = simulate_trade(bars, index, plan["action"], plan["risk_plan"],
-                               max_holding_bars)
+                               max_holding_bars, symbol=symbol)
         if trade is None:
             continue
         signals.append(signal_row(symbol, plan, trade))

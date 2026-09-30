@@ -1,0 +1,261 @@
+{
+  "by_symbol": {
+    "AAPL": {
+      "bootstrap_se": 0.0413,
+      "bps": 0.6561,
+      "n": 44
+    },
+    "ABBV": {
+      "bootstrap_se": 0.5042,
+      "bps": 3.8193,
+      "n": 56
+    },
+    "AMD": {
+      "bootstrap_se": 0.2337,
+      "bps": 1.918,
+      "n": 32
+    },
+    "AMZN": {
+      "bootstrap_se": 0.186,
+      "bps": 0.9381,
+      "n": 34
+    },
+    "BA": {
+      "bootstrap_se": 0.7275,
+      "bps": 3.1789,
+      "n": 46
+    },
+    "BAC": {
+      "bootstrap_se": 0.1003,
+      "bps": 2.363,
+      "n": 52
+    },
+    "CAT": {
+      "bootstrap_se": 0.626,
+      "bps": 4.4902,
+      "n": 26
+    },
+    "COST": {
+      "bootstrap_se": 0.5452,
+      "bps": 6.3508,
+      "n": 40
+    },
+    "CVX": {
+      "bootstrap_se": 0.2118,
+      "bps": 1.7602,
+      "n": 30
+    },
+    "DIA": {
+      "bootstrap_se": 0.0628,
+      "bps": 0.6521,
+      "n": 40
+    },
+    "GOOGL": {
+      "bootstrap_se": 0.1174,
+      "bps": 0.7467,
+      "n": 30
+    },
+    "GS": {
+      "bootstrap_se": 0.3683,
+      "bps": 5.8637,
+      "n": 48
+    },
+    "HD": {
+      "bootstrap_se": 0.4951,
+      "bps": 3.7763,
+      "n": 48
+    },
+    "INTC": {
+      "bootstrap_se": 0.296,
+      "bps": 2.9399,
+      "n": 42
+    },
+    "IWM": {
+      "bootstrap_se": 0.0218,
+      "bps": 0.5343,
+      "n": 45
+    },
+    "JNJ": {
+      "bootstrap_se": 0.315,
+      "bps": 1.7239,
+      "n": 32
+    },
+    "JPM": {
+      "bootstrap_se": 0.2867,
+      "bps": 2.5902,
+      "n": 30
+    },
+    "KO": {
+      "bootstrap_se": 0.0357,
+      "bps": 1.5784,
+      "n": 54
+    },
+    "LIN": {
+      "bootstrap_se": 0.4879,
+      "bps": 6.3459,
+      "n": 44
+    },
+    "META": {
+      "bootstrap_se": 0.3736,
+      "bps": 2.1148,
+      "n": 22
+    },
+    "MRK": {
+      "bootstrap_se": 0.2321,
+      "bps": 1.8264,
+      "n": 38
+    },
+    "MSFT": {
+      "bootstrap_se": 0.1614,
+      "bps": 0.937,
+      "n": 30
+    },
+    "NEE": {
+      "bootstrap_se": 0.3215,
+      "bps": 1.9427,
+      "n": 34
+    },
+    "NVDA": {
+      "bootstrap_se": 0.3559,
+      "bps": 0.9539,
+      "n": 26
+    },
+    "PEP": {
+      "bootstrap_se": 0.2467,
+      "bps": 1.7451,
+      "n": 44
+    },
+    "PFE": {
+      "bootstrap_se": 0.1659,
+      "bps": 3.3991,
+      "n": 44
+    },
+    "PG": {
+      "bootstrap_se": 0.2528,
+      "bps": 1.8014,
+      "n": 42
+    },
+    "QQQ": {
+      "bootstrap_se": 0.0311,
+      "bps": 0.3301,
+      "n": 50
+    },
+    "SPY": {
+      "bootstrap_se": 0.012,
+      "bps": 0.2241,
+      "n": 68
+    },
+    "TSLA": {
+      "bootstrap_se": 0.2116,
+      "bps": 1.8948,
+      "n": 36
+    },
+    "UNH": {
+      "bootstrap_se": 0.3766,
+      "bps": 4.8862,
+      "n": 62
+    },
+    "UNP": {
+      "bootstrap_se": 0.5247,
+      "bps": 5.2013,
+      "n": 60
+    },
+    "VZ": {
+      "bootstrap_se": 0.0496,
+      "bps": 2.2601,
+      "n": 54
+    },
+    "WFC": {
+      "bootstrap_se": 0.1421,
+      "bps": 2.0749,
+      "n": 37
+    },
+    "WMT": {
+      "bootstrap_se": 0.1059,
+      "bps": 1.4707,
+      "n": 46
+    },
+    "XLB": {
+      "bootstrap_se": 0.1644,
+      "bps": 1.2918,
+      "n": 34
+    },
+    "XLC": {
+      "bootstrap_se": 0.0644,
+      "bps": 1.237,
+      "n": 32
+    },
+    "XLE": {
+      "bootstrap_se": 0.1268,
+      "bps": 1.4196,
+      "n": 50
+    },
+    "XLF": {
+      "bootstrap_se": 0.1667,
+      "bps": 2.8616,
+      "n": 54
+    },
+    "XLI": {
+      "bootstrap_se": 0.0284,
+      "bps": 1.0338,
+      "n": 38
+    },
+    "XLK": {
+      "bootstrap_se": 0.032,
+      "bps": 0.7061,
+      "n": 53
+    },
+    "XLP": {
+      "bootstrap_se": 0.0193,
+      "bps": 1.2592,
+      "n": 43
+    },
+    "XLRE": {
+      "bootstrap_se": 0.0272,
+      "bps": 2.4417,
+      "n": 48
+    },
+    "XLU": {
+      "bootstrap_se": 0.0289,
+      "bps": 1.4626,
+      "n": 48
+    },
+    "XLV": {
+      "bootstrap_se": 0.0137,
+      "bps": 0.7429,
+      "n": 47
+    },
+    "XLY": {
+      "bootstrap_se": 0.0642,
+      "bps": 0.7441,
+      "n": 38
+    },
+    "XOM": {
+      "bootstrap_se": 0.194,
+      "bps": 1.2101,
+      "n": 42
+    }
+  },
+  "measured": {
+    "draws": 1000,
+    "on": "20260930T000205Z",
+    "quotes": 1993,
+    "seed": 7,
+    "source": "logs/backtests/spread_sample_20260929T235358Z.parquet"
+  },
+  "opening": {
+    "early": {
+      "multiple": 1.776,
+      "n": 107
+    },
+    "first": {
+      "multiple": 2.787,
+      "n": 159
+    },
+    "rest": {
+      "multiple": 1.0,
+      "n": 1727
+    }
+  },
+  "pooled_bps": 1.7811025024490834
+}

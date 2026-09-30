@@ -16,6 +16,13 @@ from tests.conftest import rth_index
 
 PLAN = {"entry": 100.0, "stop_loss": 98.0, "target_2": 104.0, "risk_per_share": 2.0}
 
+# These tests are about FILLS, not about cost. A cost of zero says so out loud,
+# where zeroing two cost knobs used to say it by implication -- and left the
+# tests coupled to whatever those knobs happened to be called.
+def FREE(*_, **__):
+    return 0.0
+
+
 
 def bars(rows, sessions=3):
     index = rth_index(sessions, "5min")[:len(rows)]
@@ -88,14 +95,14 @@ def test_the_signal_bar_cannot_fill_its_own_decision():
     # The decision is taken at the CLOSE of bar 0. Bar 0's range contains the
     # entry, but that bar had already finished -- filling on it reads the past.
     frame = bars([SIGNAL, AWAY, AWAY, AWAY])
-    trade = simulate_trade(frame, 0, "LONG", PLAN, slippage_bps=0, commission_per_share=0)
+    trade = simulate_trade(frame, 0, "LONG", PLAN, cost=FREE)
     assert trade["outcome"] == "NO_FILL"
     assert trade["fill_timestamp"] is None
 
 
 def test_a_signal_the_market_never_filled_carries_no_profit_or_loss():
     trade = simulate_trade(bars([SIGNAL] + [AWAY] * 3), 0, "LONG", PLAN,
-                           slippage_bps=0, commission_per_share=0)
+                           cost=FREE)
     assert trade["net_pnl_per_share"] is None and trade["r_multiple"] is None
     assert trade["entry"] is None and trade["exit"] is None
 
@@ -104,7 +111,7 @@ def test_a_trade_can_be_stopped_on_the_bar_it_entered_on():
     # Bar 1 contains both the entry and the stop. The old backtester started
     # watching at bar 2 and handed this trade a free bar of protection.
     frame = bars([SIGNAL, (100.0, 100.5, 97.5, 98.5), (98.0, 105.0, 98.0, 104.5)])
-    trade = simulate_trade(frame, 0, "LONG", PLAN, slippage_bps=0, commission_per_share=0)
+    trade = simulate_trade(frame, 0, "LONG", PLAN, cost=FREE)
     assert trade["outcome"] == "STOP"
     assert trade["fill_timestamp"] == trade["exit_timestamp"] == frame.index[1]
 
@@ -118,7 +125,7 @@ def test_the_holding_limit_counts_bars_after_the_decision():
     # Two bars of holding: the target arrives on the third and must be missed.
     frame = bars([SIGNAL, SIGNAL, SIGNAL, (100.0, 104.5, 100.0, 104.2)])
     trade = simulate_trade(frame, 0, "LONG", PLAN, max_holding_bars=2,
-                           slippage_bps=0, commission_per_share=0)
+                           cost=FREE)
     assert trade["outcome"] == "TIME_EXIT" and trade["exit_timestamp"] == frame.index[2]
 
 
@@ -126,9 +133,9 @@ def test_the_holding_limit_counts_bars_after_the_decision():
 
 def test_unfilled_signals_are_counted_but_never_averaged_with_trades():
     frame = bars([SIGNAL, (100.0, 104.5, 100.0, 104.2), AWAY, AWAY])
-    filled = simulate_trade(frame, 0, "LONG", PLAN, slippage_bps=0, commission_per_share=0)
+    filled = simulate_trade(frame, 0, "LONG", PLAN, cost=FREE)
     missed = simulate_trade(bars([SIGNAL] + [AWAY] * 3), 0, "LONG", PLAN,
-                            slippage_bps=0, commission_per_share=0)
+                            cost=FREE)
     metrics = _trade_metrics([filled, missed])
     assert metrics["signals"] == 2 and metrics["trades"] == 1 and metrics["never_filled"] == 1
     assert metrics["fill_rate_pct"] == pytest.approx(50.0)
@@ -147,14 +154,14 @@ def test_the_declared_columns_are_the_columns_a_sweep_actually_writes():
     # the same shape. If it drifts from the real row, an empty file stops being
     # concatenable with a full one and nobody notices until the aggregation.
     frame = bars([SIGNAL, (100.0, 104.5, 100.0, 104.2), AWAY, AWAY])
-    trade = simulate_trade(frame, 0, "LONG", PLAN, slippage_bps=0, commission_per_share=0)
+    trade = simulate_trade(frame, 0, "LONG", PLAN, cost=FREE)
     plan = {"setup": "pullback", "mtf": {"MTF_Alignment_Score": 60.0, "confidence": 0.7}}
     assert tuple(signal_row("aapl", plan, trade)) == SIGNAL_COLUMNS
 
 
 def test_a_row_carries_the_symbol_upper_cased_and_the_plan_beside_the_outcome():
     frame = bars([SIGNAL, (100.0, 104.5, 100.0, 104.2), AWAY, AWAY])
-    trade = simulate_trade(frame, 0, "LONG", PLAN, slippage_bps=0, commission_per_share=0)
+    trade = simulate_trade(frame, 0, "LONG", PLAN, cost=FREE)
     plan = {"setup": "pullback", "mtf": {"MTF_Alignment_Score": 60.0, "confidence": 0.7}}
     row = signal_row("aapl", plan, trade)
     assert row["symbol"] == "AAPL" and row["setup"] == "pullback"

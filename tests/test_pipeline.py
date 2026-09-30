@@ -10,6 +10,13 @@ from analysis.mtf_technical import analyze_timeframe
 from analysis.risk_engine import evaluate_trade
 
 
+# These tests are about FILLS, not about cost. A cost of zero says so out loud,
+# where zeroing two cost knobs used to say it by implication -- and left the
+# tests coupled to whatever those knobs happened to be called.
+def FREE(*_, **__):
+    return 0.0
+
+
 def test_analyze_timeframe_returns_every_engine(daily_bars):
     result = analyze_timeframe(daily_bars)
     for key in ("trend", "momentum", "volatility", "volume", "price_action", "vwap_support", "market_structure"):
@@ -87,7 +94,7 @@ def test_backtest_stop_wins_when_bar_hits_stop_and_target():
     bars = pd.DataFrame({"open": [100, 100, 100], "high": [100, 105, 100], "low": [100, 95, 100],
                          "close": [100, 100, 100], "volume": [1, 1, 1]}, index=index)
     plan = {"entry": 100.0, "stop_loss": 98.0, "target_2": 104.0, "risk_per_share": 2.0}
-    trade = simulate_trade(bars, 0, "LONG", plan, slippage_bps=0, commission_per_share=0)
+    trade = simulate_trade(bars, 0, "LONG", plan, cost=FREE)
     assert trade["outcome"] == "STOP"
     assert trade["net_pnl_per_share"] == pytest.approx(-2.0)
 

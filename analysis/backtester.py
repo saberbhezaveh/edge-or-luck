@@ -15,6 +15,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from analysis.costs import measured_spread, round_trip
 from analysis.entry_risk import build_entry_risk_plan
 from analysis.fills import NO_FILL, resolve
 from analysis.mtf_alignment import TIMEFRAMES, build_mtf_alignment
@@ -22,6 +23,9 @@ from analysis.mtf_technical import analyze_timeframe
 from core.config import CONFIG, project_path
 
 log = logging.getLogger("analysis.backtester")
+
+PRICE_PLACES = 2      # a price is quoted in cents
+COST_PLACES = 4       # a cost is not
 from data.multi_timeframe import EASTERN, MultiTimeframeDataEngine, bar_completed_at
 
 
@@ -94,14 +98,30 @@ def _results_as_of(data, evaluation_time):
     return results
 
 
+def measured_cost(symbol):
+    """The cost of a round trip, per share, from the measured spread table.
+
+    Returned as a function of the trade so `simulate_trade` can stay ignorant
+    of how cost is worked out -- and so a test about FILLS can hand it
+    `lambda **_: 0.0` and be about fills.
+    """
+    def cost(entry, exit_price, direction, outcome, fill_at, exit_at):
+        return round_trip(
+            entry, exit_price, direction, outcome, on=fill_at,
+            entry_spread=measured_spread(symbol, entry, fill_at),
+            exit_spread=measured_spread(symbol, exit_price, exit_at))["per_share"]
+
+    return cost
+
+
 def simulate_trade(
     bars,
     entry_index,
     direction,
     risk_plan,
     max_holding_bars=BACKTEST["max_holding_bars"],
-    slippage_bps=BACKTEST["slippage_bps"],
-    commission_per_share=BACKTEST["commission_per_share"],
+    symbol=None,
+    cost=None,
 ):
     """Simulate one signal, which may or may not become a trade.
 
@@ -114,7 +134,15 @@ def simulate_trade(
     The arithmetic is `analysis/fills.py`, the same function the outcome
     labeller uses, because a backtest scored by different rules from the live
     record cannot be compared with it.
+
+    Cost is `analysis/costs.py` and depends on the name, the price, the time of
+    day and the way out. It used to be a flat basis point on both legs plus a
+    commission that does not exist; that charged SPY five times what it costs
+    and COST a third of what it does. Pass `cost=` to override -- a test about
+    fills should pass one that returns zero and say so.
     """
+    if cost is None:
+        cost = measured_cost(symbol)
     entry = risk_plan["entry"]
     first = entry_index + 1
     window = bars.iloc[first:first + max_holding_bars]
@@ -140,29 +168,28 @@ def simulate_trade(
                 "net_pnl_per_share": None, "r_multiple": None}
 
     exit_price = outcome["exit_price"]
-    slippage_rate = slippage_bps / 10_000
-    if direction == "LONG":
-        filled_entry = entry * (1 + slippage_rate)
-        filled_exit = exit_price * (1 - slippage_rate)
-        gross_pnl = exit_price - entry
-        net_pnl = filled_exit - filled_entry - 2 * commission_per_share
-    else:
-        filled_entry = entry * (1 - slippage_rate)
-        filled_exit = exit_price * (1 + slippage_rate)
-        gross_pnl = entry - exit_price
-        net_pnl = filled_entry - filled_exit - 2 * commission_per_share
+    name = {"stop": "STOP", "target": "TARGET_2", "horizon": "TIME_EXIT"}[outcome["exit_reason"]]
+    gross_pnl = (exit_price - entry) if direction == "LONG" else (entry - exit_price)
+    charged = cost(entry, exit_price, direction, name,
+                   outcome["fill_index"], outcome["exit_index"])
+    net_pnl = gross_pnl - charged
     return {
         **common,
         "fill_timestamp": outcome["fill_index"],
         "exit_timestamp": outcome["exit_index"],
-        "entry": round(filled_entry, 2),
-        "exit": round(filled_exit, 2),
-        "outcome": {"stop": "STOP", "target": "TARGET_2",
-                    "horizon": "TIME_EXIT"}[outcome["exit_reason"]],
+        # The prices that traded. The old columns held prices shifted by an
+        # assumed slippage, which was a fiction in a field that looks like a
+        # fact; cost now lives in its own column, where it can be argued with.
+        "entry": round(entry, PRICE_PLACES),
+        "exit": round(exit_price, PRICE_PLACES),
+        "outcome": name,
         "bars_held": outcome["bars_held"],
-        "gross_pnl_per_share": round(gross_pnl, 2),
-        "estimated_costs_per_share": round(gross_pnl - net_pnl, 2),
-        "net_pnl_per_share": round(net_pnl, 2),
+        # Not rounded to the cent: the measured cost of a liquid name is under
+        # two cents a share, and rounding it to the cent was throwing away more
+        # than the number it was rounding.
+        "gross_pnl_per_share": round(gross_pnl, COST_PLACES),
+        "estimated_costs_per_share": round(charged, COST_PLACES),
+        "net_pnl_per_share": round(net_pnl, COST_PLACES),
         "r_multiple": round(net_pnl / risk_plan["risk_per_share"], 3),
     }
 
@@ -208,8 +235,6 @@ def run_backtest(
     lookback_days=MAX_LOOKBACK_DAYS,
     evaluation_stride=BACKTEST["evaluation_stride"],
     max_holding_bars=BACKTEST["max_holding_bars"],
-    slippage_bps=BACKTEST["slippage_bps"],
-    commission_per_share=BACKTEST["commission_per_share"],
 ):
     """Backtest the current rules on recent 5Min bars, sampled every 15 minutes."""
     data = MultiTimeframeDataEngine().get_all_timeframes(symbol=symbol, mode="historical")
@@ -237,7 +262,7 @@ def run_backtest(
         # the decision was taken, so filling on it is reading the past.
         trade = simulate_trade(
             execution_bars, index, plan["action"], plan["risk_plan"],
-            max_holding_bars, slippage_bps, commission_per_share,
+            max_holding_bars, symbol=symbol.upper(),
         )
         if trade is None:
             continue
@@ -250,8 +275,6 @@ def run_backtest(
         "lookback_days": lookback_days,
         "evaluation_stride": evaluation_stride,
         "max_holding_bars": max_holding_bars,
-        "slippage_bps": slippage_bps,
-        "commission_per_share": commission_per_share,
         "trades": trades,
         "metrics": _trade_metrics(trades),
     }

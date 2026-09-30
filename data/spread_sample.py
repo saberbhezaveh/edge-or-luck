@@ -34,7 +34,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from analysis.costs import bps, implausible, tick_floor   # noqa: E402
+from analysis.costs import (REST, bps, implausible, opening_bucket,  # noqa: E402
+                            tick_floor)
 from core.config import CONFIG, project_path              # noqa: E402
 # The bar the sweep ran on, taken from the sweep itself so the two cannot drift.
 from analysis.backtest_sweep import MINUTES_PER_BAR       # noqa: E402
@@ -186,10 +187,50 @@ def describe(measured):
     return good
 
 
+def spread_table(good, bootstraps=400, seed=None):
+    """The measurement, reduced to what a cost model can be handed.
+
+    Per SYMBOL, in basis points, and not pooled: the spread of SPY is 0.22 bps
+    and of LIN 5.75, a factor of twenty-six, so any single number is wrong for
+    half the universe. MEASURED on a split half of the sample, mean absolute
+    error against the other half: 1.94 bps for one number everywhere, 1.31 for
+    a per-symbol rate, 1.20 once the opening is separated. The same test is why
+    the rate is in basis points with a TICK FLOOR under it rather than in cents
+    -- for a name pinned at one tick the cents are constant and the rate is
+    not, and for a name wide enough to be unconstrained it is the other way
+    round, so the floor picks whichever binds.
+
+    It predicts an AVERAGE well and a single trade badly: the mean error is
+    1.20 bps against a median spread of 1.78. That is the right way round for
+    what it is for, but it is not a quote.
+    """
+    from numpy.random import default_rng
+
+    rng = default_rng(SAMPLE["seed"] if seed is None else seed)
+    good = good.copy()
+    good["bucket"] = [opening_bucket(bar) for bar in good["bar_open"]]
+    rest = good[good["bucket"] == REST]["bps"].median()
+    table = {"by_symbol": {}, "opening": {}, "pooled_bps": float(good["bps"].median())}
+    for bucket in ("first", "early", REST):
+        part = good[good["bucket"] == bucket]
+        table["opening"][bucket] = {
+            "multiple": round(float(part["bps"].median() / rest), 3) if len(part) else 1.0,
+            "n": int(len(part))}
+    for symbol, part in good.groupby("symbol"):
+        values = part["bps"].to_numpy()
+        spread_of_medians = [float(pd.Series(rng.choice(values, len(values))).median())
+                             for _ in range(bootstraps)]
+        table["by_symbol"][symbol] = {
+            "bps": round(float(pd.Series(values).median()), 4),
+            "n": int(len(values)),
+            "bootstrap_se": round(float(pd.Series(spread_of_medians).std()), 4)}
+    return table
+
+
 def _table(frame, by, label):
     if frame is None or frame.empty:
         return
-    grouped = frame.groupby(by)
+    grouped = frame.groupby(by, observed=True)
     log.info("")
     log.info(f"{label:>14}{'n':>7}{'spread c':>10}{'p90 c':>8}{'bps':>8}{'p90 bps':>9}{'ticks':>8}")
     log.info("-" * 70)
@@ -206,8 +247,17 @@ def main():
     parser.add_argument("--draws", type=int, default=SAMPLE["draws"])
     parser.add_argument("--seed", type=int, default=SAMPLE["seed"])
     parser.add_argument("--out", default=None)
+    parser.add_argument("--read", default=None, metavar="PARQUET",
+                        help="describe a measurement already taken, instead of taking one")
+    parser.add_argument("--table", nargs="?", const=SAMPLE["table"], default=None,
+                        help="also write the reduced table a cost model is handed")
     arguments = parser.parse_args()
     setup_logging()
+
+    if arguments.read:
+        measured = pd.read_parquet(arguments.read)
+        log.info(f"describing {len(measured):,} quotes already measured in {arguments.read}")
+        return _report(measured, arguments, taken=False)
 
     signals = filled_signals()
     if signals is None:
@@ -225,6 +275,12 @@ def main():
     measured = measure(legs, lambda symbol, when: quote_at(symbol, when, client=client))
     log.info(f"asked for {len(measured):,} quotes in {time.time() - started:,.0f}s")
 
+    return _report(measured, arguments, taken=True)
+
+
+def _report(measured, arguments, taken):
+    import json
+
     missing = measured["why_missing"].notna().sum()
     log.info(f"{len(measured) - missing:,} read, {missing:,} not -- "
              f"{100 * missing / max(len(measured), 1):.1f}% missing")
@@ -240,7 +296,7 @@ def main():
     log.info(f"POOLED: median spread {100 * good['spread'].median():.2f}c "
              f"= {good['bps'].median():.2f} bps; "
              f"half-spread {good['half_spread_bps'].median():.2f} bps "
-             f"against the {CONFIG['backtest']['slippage_bps']:.1f} bps assumed.")
+             f"against the 1.0 bps that used to be assumed for every name.")
     _table(good, "leg", "leg")
     _table(good, pd.cut(good["mid"], [0, 25, 50, 100, 200, 400, 1e6]), "price")
     _table(good, "hour", "time (ET)")
@@ -249,12 +305,25 @@ def main():
     _table(good, "symbol", "symbol")
 
     stamp = pd.Timestamp.now("UTC").strftime("%Y%m%dT%H%M%SZ")
-    out = Path(arguments.out) if arguments.out else (
-        project_path(SAMPLE["output_dir"]) / f"spread_sample_{stamp}.parquet")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    measured.to_parquet(out, index=False)
     log.info("")
-    log.info(f"written: {out}")
+    if taken:
+        out = Path(arguments.out) if arguments.out else (
+            project_path(SAMPLE["output_dir"]) / f"spread_sample_{stamp}.parquet")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        measured.to_parquet(out, index=False)
+        log.info(f"written: {out}")
+    if arguments.table:
+        table = spread_table(good, seed=arguments.seed)
+        table["measured"] = {
+            "on": stamp, "quotes": int(len(good)),
+            "source": str(arguments.read or (arguments.out or f"spread_sample_{stamp}.parquet")),
+            "draws": int(arguments.draws), "seed": int(arguments.seed)}
+        where = project_path(arguments.table)
+        where.parent.mkdir(parents=True, exist_ok=True)
+        where.write_text(json.dumps(table, indent=2, sort_keys=True) + "\n")
+        log.info(f"table:   {where}  ({len(table['by_symbol'])} symbols)")
+        for bucket, what in sorted(table["opening"].items()):
+            log.info(f"    {bucket:>6}  x{what['multiple']:.2f}  (n={what['n']})")
     return 0
 
 

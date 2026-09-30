@@ -36,7 +36,7 @@ the arithmetic; the numbers it is given come from measurement.
 """
 import pandas as pd
 
-from core.config import CONFIG
+from core.config import CONFIG, project_path
 
 COSTS = CONFIG["backtest"]["costs"]
 REGULATORY = COSTS["regulatory"]
@@ -47,6 +47,8 @@ IMPACT = COSTS["impact"]
 # finest, so a difference of two quoted prices is compared at that precision
 # and not at the precision binary floating point happens to give it.
 QUOTED_PLACES = 6
+
+_TABLE = None      # the measured table, read from disk at most once
 
 PASSIVE, AGGRESSIVE = "passive", "aggressive"
 BUY, SELL = "buy", "sell"
@@ -162,6 +164,66 @@ def implausible(spread, price, on=None):
         floor = tick_floor(price, on)
         return f"{spread:.4f} is tighter than the {floor:.4f} tick in force"
     return None
+
+
+# The opening is wider, and where it stops being wider was read off the
+# measurement rather than assumed. MEASURED over 1,993 quotes: the first bar of
+# the session runs at 2.79 times the median of the rest of the day, the bars up
+# to 09:55 at 1.78, and 10:00 is already back to 0.81. The last bar is 1.02 --
+# there is no closing effect to match the opening one.
+FIRST_BAR, EARLY_UNTIL, REST = "09:30", "10:00", "rest"
+EXCHANGE_TIME = "America/New_York"
+
+
+def opening_bucket(bar_open):
+    """Which part of the session a bar belongs to, as far as the book's width goes."""
+    if bar_open is None:
+        return REST
+    when = pd.Timestamp(bar_open)
+    when = when.tz_localize("UTC") if when.tzinfo is None else when
+    clock = when.tz_convert(EXCHANGE_TIME).strftime("%H:%M")
+    if clock == FIRST_BAR:
+        return "first"
+    return "early" if clock < EARLY_UNTIL else REST
+
+
+def measured_table(path=None):
+    """The measurement, reduced and loaded once. See data/spread_sample.py."""
+    global _TABLE
+    if _TABLE is None or path is not None:
+        import json
+
+        where = project_path(path or CONFIG["backtest"]["spread_sample"]["table"])
+        if not where.exists():
+            raise UnknownSpread(f"nothing has been measured yet: {where} does not exist")
+        table = json.loads(where.read_text())
+        if path is not None:
+            return table
+        _TABLE = table
+    return _TABLE
+
+
+def measured_spread(symbol, price, on=None, table=None):
+    """What this name was measured to quote at this price and time, in dollars.
+
+    The rate is per symbol and in basis points, with the TICK FLOOR under it,
+    because neither unit is constant on its own: a name pinned at one tick has
+    a constant spread in cents and a rate that falls with price, and a name
+    wide enough to be unconstrained is the other way round. The floor picks
+    whichever binds.
+
+    A symbol that was never measured raises. A universe that has grown past the
+    measurement has to be measured again, not guessed at from its neighbours --
+    the measured spreads run from 0.22 bps for SPY to 6.35 for LIN, so a
+    neighbour is worth nothing.
+    """
+    table = table or measured_table()
+    entry = table["by_symbol"].get(str(symbol).upper())
+    if entry is None:
+        raise UnknownSpread(f"{symbol} was not in the measured sample")
+    multiple = table["opening"].get(opening_bucket(on), {}).get("multiple", 1)
+    rate = entry["bps"] * multiple / 10_000
+    return max(tick_floor(price, on), rate * price)
 
 
 def half_spread(spread):

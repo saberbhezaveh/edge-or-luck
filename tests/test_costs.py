@@ -9,10 +9,13 @@ crosses). Each of those is a test here.
 """
 import pytest
 
-from analysis.costs import (AGGRESSIVE, BUY, PASSIVE, SELL, COSTS, REGULATORY,
+import pandas as pd
+
+from analysis.costs import (AGGRESSIVE, BUY, PASSIVE, REST, SELL, COSTS, REGULATORY,
                             UnknownSpread, bps, half_spread, impact_fraction,
-                            implausible, in_r, leg_cost, regulatory_fees,
-                            round_trip, sell_leg, side_of, tick_floor)
+                            implausible, in_r, leg_cost, measured_spread, measured_table,
+                            opening_bucket, regulatory_fees, round_trip, sell_leg,
+                            side_of, tick_floor)
 
 PRICE = 209.0                       # the mean price in the swept universe
 STOP_DISTANCE = 0.62                # its median stop, in dollars
@@ -230,3 +233,63 @@ def test_a_stop_at_the_entry_leaves_the_cost_in_r_undefined_rather_than_infinite
 
 def test_a_short_stop_is_measured_by_its_width_not_its_sign():
     assert in_r(0.01, -STOP_DISTANCE) == in_r(0.01, STOP_DISTANCE)
+
+
+# ---------------------------------------------------------------- the measured table
+
+TABLE = {                                   # a stand-in, shaped like the real one
+    "by_symbol": {"WIDE": {"bps": 6.0, "n": 40}, "TIGHT": {"bps": 0.22, "n": 60}},
+    "opening": {"first": {"multiple": 2.787}, "early": {"multiple": 1.776},
+                REST: {"multiple": 1.0}},
+    "pooled_bps": 1.78,
+}
+
+
+def at(clock, day="2026-06-01"):
+    return pd.Timestamp(f"{day} {clock}", tz="America/New_York")
+
+
+def test_the_session_has_three_parts_and_the_open_is_its_own():
+    assert opening_bucket(at("09:30")) == "first"
+    assert opening_bucket(at("09:45")) == "early"
+    assert opening_bucket(at("10:00")) == REST          # already back to 0.81 measured
+    assert opening_bucket(at("15:55")) == REST          # no closing effect to match
+
+
+def test_a_bar_is_placed_by_the_exchange_clock_whatever_clock_it_arrives_on():
+    assert opening_bucket(pd.Timestamp("2026-06-01 13:30", tz="UTC")) == "first"
+    assert opening_bucket(pd.Timestamp("2026-06-01 13:30")) == "first"    # naive means UTC
+    assert opening_bucket(None) == REST
+
+
+def test_the_open_costs_more_to_trade_in():
+    tight = measured_spread("TIGHT", 500.0, at("15:00"), table=TABLE)
+    open_ = measured_spread("TIGHT", 500.0, at("09:30"), table=TABLE)
+    assert open_ == pytest.approx(tight * TABLE["opening"]["first"]["multiple"])
+
+
+def test_the_tick_is_a_floor_under_the_rate():
+    # 0.22 bps of a $20 share is a twentieth of a cent, which is not a price
+    # anyone may quote.
+    assert measured_spread("TIGHT", 20.0, at("15:00"), table=TABLE) == tick_floor(20.0, at("15:00"))
+
+
+def test_the_rate_wins_wherever_it_is_above_the_tick():
+    assert measured_spread("WIDE", 450.0, at("15:00"), table=TABLE) == pytest.approx(0.27)
+
+
+def test_a_symbol_that_was_never_measured_is_refused_not_borrowed_from():
+    # The measured spreads run from 0.22 bps to 6.35. A neighbour is worth
+    # nothing, so a universe that has outgrown the measurement is measured
+    # again rather than guessed at.
+    with pytest.raises(UnknownSpread):
+        measured_spread("NEVERSEEN", 100.0, at("15:00"), table=TABLE)
+
+
+def test_the_committed_table_is_per_symbol_and_not_one_number_in_disguise():
+    table = measured_table()
+    rates = {symbol: what["bps"] for symbol, what in table["by_symbol"].items()}
+    assert len(rates) > 40
+    assert max(rates.values()) / min(rates.values()) > 10      # SPY 0.22 against LIN 6.35
+    assert all(what["n"] > 0 for what in table["by_symbol"].values())
+    assert table["measured"]["quotes"] > 1_000
