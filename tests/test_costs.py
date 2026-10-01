@@ -13,7 +13,8 @@ import pandas as pd
 
 from analysis.costs import (AGGRESSIVE, BUY, PASSIVE, REST, SELL, COSTS, REGULATORY,
                             UnknownSpread, bps, half_spread, impact_fraction,
-                            implausible, in_r, leg_cost, measured_spread, measured_table,
+                            entry_style_for, implausible, in_r, leg_cost, measured_spread,
+                            measured_table,
                             opening_bucket, regulatory_fees, round_trip, sell_leg,
                             side_of, tick_floor)
 
@@ -293,3 +294,47 @@ def test_the_committed_table_is_per_symbol_and_not_one_number_in_disguise():
     assert max(rates.values()) / min(rates.values()) > 10      # SPY 0.22 against LIN 6.35
     assert all(what["n"] > 0 for what in table["by_symbol"].values())
     assert table["measured"]["quotes"] > 1_000
+
+
+# ---------------------------------------------------------------- how the entry order asked
+
+def test_a_buy_above_the_market_has_to_cross_to_get_there():
+    # Whatever the order type is called, a buy above the market waits for price
+    # to rise to it and then takes the ask.
+    assert entry_style_for(101.0, 100.0, "LONG") == AGGRESSIVE
+    assert entry_style_for(100.0, 100.0, "LONG") == AGGRESSIVE      # at the market, marketable
+
+
+def test_a_buy_below_the_market_rests_and_is_taken():
+    assert entry_style_for(99.0, 100.0, "LONG") == PASSIVE
+
+
+def test_a_sell_is_the_mirror_of_a_buy():
+    assert entry_style_for(99.0, 100.0, "SHORT") == AGGRESSIVE      # has to fall to it
+    assert entry_style_for(101.0, 100.0, "SHORT") == PASSIVE        # rests above as an offer
+
+
+def test_without_a_market_price_it_says_it_does_not_know():
+    # So the caller falls back to config rather than being handed a guess.
+    assert entry_style_for(100.0, None, "LONG") is None
+    assert entry_style_for(None, 100.0, "LONG") is None
+
+
+def test_the_style_of_the_entry_is_derived_in_preference_to_the_setting():
+    # The setting is wrong for about two trades in five whichever way it is set:
+    # measured over all 30,893 filled swept trades, 60.7% of entries cross and
+    # 39.3% rest. So where the market was beats what config says.
+    resting = round_trip(99.0, 101.0, "LONG", "TARGET_2", entry_spread=PENNY,
+                         on=AFTER, market=100.0)
+    crossing = round_trip(101.0, 103.0, "LONG", "TARGET_2", entry_spread=PENNY,
+                          on=AFTER, market=100.0)
+    assert resting["styles"]["entry"] == PASSIVE
+    assert crossing["styles"]["entry"] == AGGRESSIVE
+    assert resting["entry"]["spread"] == 0 < crossing["entry"]["spread"]
+
+
+def test_an_explicit_style_still_wins_over_the_data():
+    # Needed to price the same trades both ways and report the band.
+    both = round_trip(99.0, 101.0, "LONG", "TARGET_2", entry_spread=PENNY, on=AFTER,
+                      market=100.0, entry_style=AGGRESSIVE)
+    assert both["styles"]["entry"] == AGGRESSIVE

@@ -9,7 +9,7 @@ behind a different stop.
 import pandas as pd
 import pytest
 
-from analysis.reprice import priced
+from analysis.reprice import markets, priced
 
 TABLE = {
     "by_symbol": {"WIDE": {"bps": 6.0, "n": 40}, "TIGHT": {"bps": 0.22, "n": 60}},
@@ -30,9 +30,11 @@ def trades(rows):
     return frame
 
 
-def trade(symbol="TIGHT", outcome="TARGET_2", entry=100.0, exit_price=102.0, stop=99.0):
+def trade(symbol="TIGHT", outcome="TARGET_2", entry=100.0, exit_price=102.0, stop=99.0,
+          market=None):
     return {"symbol": symbol, "direction": "LONG", "outcome": outcome,
             "signal_entry": entry, "exit": exit_price, "stop_loss": stop,
+            "market_at_order": market,
             "gross_pnl_per_share": exit_price - entry,
             "estimated_costs_per_share": 0.05,
             "fill_timestamp": NOON, "exit_timestamp": NOON}
@@ -84,3 +86,31 @@ def test_a_symbol_that_was_never_measured_is_kept_blank_rather_than_dropped():
     assert len(out) == 2
     assert out["new_cost_per_share"].isna().sum() == 1
     assert out["why_unpriced"].notna().sum() == 1
+
+
+# ---------------------------------------------------------------- how the entry asked
+
+def test_an_entry_below_the_market_is_cheaper_than_one_above_it():
+    # Not a setting: a buy below the market rests and is taken, a buy above it
+    # waits for price to rise and then crosses. Measured over the swept trades,
+    # 60.2% cross and 39.8% rest, so one global answer is wrong for two trades
+    # in five.
+    resting = priced(trades([trade(entry=99.0, market=100.0)]), TABLE)
+    crossing = priced(trades([trade(entry=101.0, market=100.0)]), TABLE)
+    assert resting["entry_style"].iloc[0] == "passive"
+    assert crossing["entry_style"].iloc[0] == "aggressive"
+    assert resting["new_cost_per_share"].iloc[0] < crossing["new_cost_per_share"].iloc[0]
+
+
+def test_a_trade_with_no_market_price_falls_back_rather_than_guessing():
+    out = priced(trades([trade(market=None)]), TABLE)
+    assert out["new_cost_per_share"].notna().all()
+    assert out["entry_style"].iloc[0] in ("passive", "aggressive")
+
+
+def test_the_style_can_be_forced_so_both_ends_of_the_band_can_be_reported():
+    # The resting 39.8% are the part touch-is-fill is still open for, so the
+    # report prices them both ways rather than picking one.
+    free = priced(trades([trade(entry=99.0, market=100.0)]), TABLE, entry_style="passive")
+    charged = priced(trades([trade(entry=99.0, market=100.0)]), TABLE, entry_style="aggressive")
+    assert charged["new_cost_per_share"].iloc[0] > free["new_cost_per_share"].iloc[0]

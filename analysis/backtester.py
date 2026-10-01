@@ -105,9 +105,9 @@ def measured_cost(symbol):
     of how cost is worked out -- and so a test about FILLS can hand it
     `lambda **_: 0.0` and be about fills.
     """
-    def cost(entry, exit_price, direction, outcome, fill_at, exit_at):
+    def cost(entry, exit_price, direction, outcome, fill_at, exit_at, market):
         return round_trip(
-            entry, exit_price, direction, outcome, on=fill_at,
+            entry, exit_price, direction, outcome, on=fill_at, market=market,
             entry_spread=measured_spread(symbol, entry, fill_at),
             exit_spread=measured_spread(symbol, exit_price, exit_at))["per_share"]
 
@@ -149,8 +149,14 @@ def simulate_trade(
     if window.empty:
         return None
     outcome = resolve(window, direction, entry, risk_plan["stop_loss"], risk_plan["target_2"])
+    # Where the market was when the order went live. The decision is taken at
+    # the close of the signal bar, so the first price the order can meet is the
+    # open of the next one -- and that is what decides whether the order rests
+    # or crosses. See analysis/costs.py::entry_style_for.
+    market = float(window["open"].iloc[0])
 
     common = {
+        "market_at_order": round(market, PRICE_PLACES),
         "entry_timestamp": bars.index[entry_index],
         "direction": direction,
         "signal_entry": round(entry, 2),
@@ -171,7 +177,7 @@ def simulate_trade(
     name = {"stop": "STOP", "target": "TARGET_2", "horizon": "TIME_EXIT"}[outcome["exit_reason"]]
     gross_pnl = (exit_price - entry) if direction == "LONG" else (entry - exit_price)
     charged = cost(entry, exit_price, direction, name,
-                   outcome["fill_index"], outcome["exit_index"])
+                   outcome["fill_index"], outcome["exit_index"], market)
     net_pnl = gross_pnl - charged
     return {
         **common,

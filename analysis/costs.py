@@ -226,6 +226,31 @@ def measured_spread(symbol, price, on=None, table=None):
     return max(tick_floor(price, on), rate * price)
 
 
+def entry_style_for(entry, market, direction):
+    """Whether the entry order rests or crosses -- read off the data, not configured.
+
+    A buy ABOVE the market has to wait for price to rise to it, and when it
+    arrives the order crosses the ask: aggressive, whatever the order type is
+    called. A buy BELOW the market rests as a bid and is taken: passive. Mirror
+    both for a sell.
+
+    So this was never one choice for the whole system, and treating it as one
+    was the mistake. MEASURED over all 30,893 filled swept trades against the
+    open of the bar after the signal: **60.7% aggressive, 39.3% passive** -- and
+    it splits by setup exactly as the geometry says it must. A breakout is 69.5%
+    aggressive because its entry is the level being broken, which sits above the
+    close for a long. A pullback is 52.7%, nearly a coin flip, because its entry
+    IS the signal bar's close and the next bar's open lands either side of it.
+
+    `market=None` means we do not know where the market was when the order went
+    live, and then the configured fallback stands rather than a guess.
+    """
+    if market is None or entry is None:
+        return None
+    crosses = entry >= market if str(direction).upper() == "LONG" else entry <= market
+    return AGGRESSIVE if crosses else PASSIVE
+
+
 def half_spread(spread):
     """What crossing costs, per share, against the midpoint."""
     return spread / 2                       # the mid is half a spread from each side
@@ -286,14 +311,21 @@ def leg_cost(price, shares, side, style, spread=None, on=None, impact=0.0,
 
 def round_trip(entry, exit_price, direction, outcome, shares=1,
                entry_spread=None, exit_spread=None, on=None,
-               entry_style=None, exit_style=None, impact=0.0):
+               entry_style=None, exit_style=None, impact=0.0, market=None):
     """Every cost of one trade, in dollars for the order and per share.
 
     `outcome` is the backtester's word for how the trade ended, which is what
     decides whether the exit crossed the spread: a target rests and is taken, a
     stop and a time exit go to the market.
+
+    `market` is where the market was when the entry order went live -- the open
+    of the first bar that could have filled it. Given it, the entry's style is
+    DERIVED rather than configured; see `entry_style_for`. Without it the
+    configured fallback stands, and that fallback is wrong for about two trades
+    in five whichever way it is set.
     """
-    entry_style = COSTS["entry_style"] if entry_style is None else entry_style
+    if entry_style is None:
+        entry_style = entry_style_for(entry, market, direction) or COSTS["entry_style"]
     if exit_style is None:
         if outcome not in STYLE_BY_OUTCOME:
             raise ValueError(f"no style for outcome {outcome!r}; "

@@ -72,7 +72,7 @@ MAX_CLOCK_GAP_BARS = BACKTEST["max_clock_gap_bars"]
 # file nothing can be concatenated with, and it cannot be told apart from a
 # symbol we never managed to sweep.
 SIGNAL_COLUMNS = ("symbol", "setup", "mtf_score", "confidence", "confidence_score",
-                  "entry_timestamp",
+                  "market_at_order", "entry_timestamp",
                   "direction", "signal_entry", "stop_loss", "target_2",
                   "max_favorable_pct", "max_adverse_pct", "fill_timestamp",
                   "exit_timestamp", "entry", "exit", "outcome", "bars_held",

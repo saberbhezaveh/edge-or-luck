@@ -735,15 +735,15 @@ commission_per_share = 0.0
 # How each leg asks for its fill. A PASSIVE order rests at its price and does
 # not cross the spread; an AGGRESSIVE one crosses and pays half of it.
 #
-# entry_style is the one to argue about. The order table records a LIMIT order
-# (analysis/backtester.py), so on its face the entry is passive and costs
-# nothing. It is set to aggressive anyway, on purpose: the backtester fills a
-# limit order whenever a bar TOUCHES the price, and a touch is not a fill. A
-# touch that turns around would have left us at the back of the queue with
-# nothing; a touch that goes through filled us precisely because the market was
-# about to keep going. Charging half the spread is a crude stand-in for that
-# adverse selection, and the pessimistic reading is the honest one until either
-# the fill rule is tightened or real paper fills settle it.  PROVISIONAL.
+# entry_style is a FALLBACK ONLY, used when we do not know where the market was
+# when the order went live. It is not the answer: whether the entry rests or
+# crosses is a fact about where its price sits relative to the market, and
+# `analysis/costs.py::entry_style_for` reads it off the data per trade. MEASURED
+# over all 30,893 filled swept trades: 60.7% aggressive, 39.3% passive. Any
+# single setting is wrong for about two trades in five.
+#
+# The fallback is aggressive because that is the pessimistic side, and because a
+# trade whose market price we cannot recover is usually one we know least about.
 entry_style = "aggressive"
 target_style = "passive"            # a target is a resting limit order
 stop_style = "aggressive"           # a stop becomes a market order when it triggers

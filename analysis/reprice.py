@@ -45,6 +45,34 @@ CONFIDENCE = NormalDist().inv_cdf(1 - CONFIG["robustness"]["alpha"] / TWO_SIDED)
 DEAREST = 10          # how many names to name in one line of log
 
 
+def markets(frame):
+    """Where the market was when each order went live, from the bar cache.
+
+    The five years of sweep output on disk predate the column, so it is
+    recovered here from the same bars the sweep read: the open of the bar after
+    the signal. Sweeps run from 2026-09-30 carry it and this is skipped.
+    """
+    from data.bar_cache import BarCache, CacheKey
+    from data.multi_timeframe import MultiTimeframeDataEngine
+
+    cache, parts = BarCache(), []
+    for symbol, part in frame.groupby("symbol"):
+        bars, _ = cache.load(CacheKey(symbol, "5Min", BACKTEST["sweep_feed"],
+                                      BACKTEST["sweep_adjustment"]))
+        if bars is None or bars.empty:
+            parts.append(part.assign(market_at_order=None))
+            continue
+        index = MultiTimeframeDataEngine.filter_regular_session(bars)
+        where = index.index.searchsorted(part["entry_timestamp"].to_numpy(), side="right")
+        inside = where < len(index)
+        found = part.copy()
+        found["market_at_order"] = pd.Series(
+            index["open"].to_numpy()[where.clip(max=len(index) - 1)],
+            index=part.index).where(pd.Series(inside, index=part.index))
+        parts.append(found)
+    return pd.concat(parts).loc[frame.index]
+
+
 def priced(frame, table=None, entry_style=None):
     """Every filled trade, with what it would have cost under the measurement.
 
@@ -65,9 +93,10 @@ def priced(frame, table=None, entry_style=None):
         cost = round_trip(trade["signal_entry"], trade["exit"], trade["direction"],
                           trade["outcome"], entry_spread=entry_spread,
                           exit_spread=exit_spread, on=trade["fill_timestamp"],
-                          entry_style=entry_style)
+                          entry_style=entry_style, market=trade.get("market_at_order"))
         rows.append({**trade, "new_cost_per_share": cost["per_share"],
                      "entry_spread": entry_spread, "exit_spread": exit_spread,
+                     "entry_style": cost["styles"]["entry"],
                      "spread_cost": (cost["entry"]["spread"] + cost["exit"]["spread"]),
                      "fee_cost": (cost["entry"]["fees"] + cost["exit"]["fees"]),
                      "why_unpriced": None})
@@ -110,6 +139,9 @@ def main():
     if frame is None:
         log.error("No swept signals to re-cost. Run the sweep first.")
         return 1
+    if "market_at_order" not in frame.columns:
+        log.info("the sweep output predates market_at_order; recovering it from the bar cache")
+        frame = markets(frame)
     table = measured_table()
     log.info(f"measured on {table['measured']['on']} from {table['measured']['quotes']:,} quotes, "
              f"{len(table['by_symbol'])} symbols")
@@ -153,7 +185,19 @@ def main():
     # in for the adverse selection a touch-fills-it rule hands us for free. That
     # is a choice, and this is what the choice is worth.
     log.info("")
-    log.info("WHAT THE PESSIMISTIC ENTRY IS WORTH")
+    log.info("HOW THE ENTRY ORDER ACTUALLY ASKED  (derived per trade, not configured)")
+    known = good["market_at_order"].notna().sum()
+    log.info(f"  market price recovered for {known:,} of {len(good):,} trades")
+    for style, part in good.groupby("entry_style"):
+        log.info(f"  {style:11} {100 * len(part) / len(good):5.1f}%  n={len(part):6,}  "
+                 f"cost {part['new_cost_r'].mean():.4f} R   "
+                 f"gross {part['gross_r'].mean():+.4f} R")
+    by_setup = pd.crosstab(good["setup"].fillna("(none)"), good["entry_style"],
+                           normalize="index").mul(100).round(1)
+    for setup, row in by_setup.iterrows():
+        log.info(f"    {str(setup):10} " + "  ".join(f"{k} {v:.1f}%" for k, v in row.items()))
+    log.info("")
+    log.info("WHAT THE GLOBAL CHOICE WAS WORTH, now that it is not a choice")
     free = priced(frame, table, entry_style="passive")
     free = free[free["new_cost_r"].notna()]
     log.info(f"  entry charged (as configured)  cost {good['new_cost_r'].mean():.4f} R")

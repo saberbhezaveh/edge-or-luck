@@ -104,28 +104,80 @@ the top of their interval, is +0.037 R against a cost of 0.068 R — the optimis
 is 1.8× smaller than the cost, where under the old assumption it was 2.7× smaller.
 Net R is still clearly negative.
 
-## The one choice that decides the answer
+## The choice that decided the answer was not a choice — 2026-10-01
 
-The entry is a **limit** order, and a limit order that rests and is taken does not
-cross the spread. It is charged half a spread anyway, because the backtester fills a
-limit order whenever a bar *touches* it — and a touch is not a fill. A touch that
-turned around would have left us at the back of the queue with nothing; a touch that
-went through filled us precisely because the market was about to keep going. Half a
-spread stands in for that adverse selection.
+The entry was charged half a spread as a stand-in for adverse selection, and that single
+setting moved net R from −0.0266 (t −1.76, interval touching zero) to −0.0585 (t −3.48). It
+looked like the largest open question in the model. It was the wrong question.
 
-It is not a small choice:
+**Whether an order rests or crosses is a fact about where its price sits relative to the
+market, not a setting.** A buy above the market has to wait for price to rise to it and then
+takes the ask — aggressive, whatever the order type is called. A buy below the market rests
+as a bid and is taken. Mirror both for a sell. Our entries are a mixture, because
+`strategies/setups.py` builds them differently per setup: a breakout enters at the level
+being broken, which sits above the close for a long; a pullback, reversal or range enters at
+the signal bar's close, which the next bar's open lands either side of.
 
-| entry | cost | net R | t | 95% |
+Measured against the open of the bar after the signal, over all 30,893 filled trades:
+
+| | share | cost | gross R |
+|---|---|---|---|
+| **aggressive** (crosses) | **60.2%** | 0.0634 R | −0.0031 |
+| **passive** (rests) | **39.8%** | 0.0390 R | +0.0279 |
+
+By setup, exactly as the geometry says it must: breakout 69.7% aggressive, pullback 52.1%,
+reversal 51.4%, unnamed 86.9%. Any single global setting is wrong for about two trades in
+five, and `analysis/costs.py::entry_style_for` now derives it per trade. The config key
+survives only as a fallback for a trade whose market price cannot be recovered.
+
+### What that does to the result
+
+| | mean | se | t | 95% |
 |---|---|---|---|---|
-| charged (as configured) | 0.068 R | −0.0585 | −3.48 | [−0.092, −0.026] |
-| free (a limit order is) | 0.036 R | −0.0266 | −1.76 | [−0.056, **+0.003**] |
+| gross R | +0.0093 | 0.0144 | +0.64 | [−0.019, +0.037] |
+| net R, assumed cost | −0.0916 | 0.0178 | −5.15 | [−0.126, −0.057] |
+| net R, measured cost, global aggressive | −0.0585 | 0.0168 | −3.48 | [−0.092, −0.026] |
+| **net R, measured cost, style derived** | **−0.0444** | 0.0159 | **−2.79** | [−0.076, −0.013] |
 
-It is the difference between *loses money* and *cannot be told apart from
-break-even*. The pessimistic reading stands until one of two things settles it:
-the fill rule is tightened so that a limit order must trade *through* its price to
-fill, or real paper fills measure the adverse selection directly. Until then this is
-an open question and not a result, and it is the single largest uncertainty left in
-the cost model.
+Mean cost **0.101 → 0.068 → 0.0537 R**. The optimistic end of the gross interval is now
+**1.4×** smaller than a round trip, against 1.8× and originally 2.7×. Cost by way out also
+separates properly: TARGET 0.034 R, TIME_EXIT 0.036, STOP 0.084.
+
+### What is left of the open question, and which way it points
+
+For the 60.2% that cross, touch-is-fill is the right rule: an order that becomes marketable
+when price reaches it does fill on a trade at that price. The question survives only for the
+39.8% that rest, and it is now **bounded** rather than open:
+
+| the resting 39.8% are… | cost | net R | t |
+|---|---|---|---|
+| filled as modelled, free | 0.0537 R | −0.0444 | −2.79 |
+| every one adversely selected | 0.0680 R | −0.0585 | −3.48 |
+
+Both ends are clearly negative; the interval no longer touches zero. The −0.0266 at t −1.76
+was an artefact of treating every entry as passive, which three in five are not.
+
+And the direction of the untested part is known. Tightening the fill rule — requiring a bar
+to trade *through* a resting limit rather than touch it — would remove the passive fills
+where price touched and turned, which for a long is price dipping to our bid and then
+rallying: the best of them. So tightening can only make the gross result worse. It is
+therefore not needed to settle the sign, and it is not done here, because `analysis/fills.py`
+is shared with the live outcome labeller and changing it would change how real trades are
+scored.
+
+### A pattern that looked like a finding and is not
+
+Passive entries show gross R **+0.0279** against **−0.0031** for aggressive — a spread of
++0.0310 R on a quantity cost cannot touch. It is consistent in every way the dead structural
+wall was not: **LONG +0.0306 against SHORT +0.0320** (so not beta), and **first half +0.0299
+against second half +0.0321** (so not one era). That consistency is what made it worth
+testing properly rather than mentioning.
+
+It does not clear the bar. Two-way clustered t **+1.38**, per-symbol t **+1.70**, 95%
+**[−0.013, +0.075]** — against a Šidák threshold of **3.74** at 283 cumulative trials, and
+**2.88** being what the best of that many looks like on luck alone. Recorded in
+`docs/trials-ledger.md` as 9 comparisons. **Reported, not acted on.** Consistency is not
+magnitude, and a strategy built on this would be built on noise that happens to be tidy.
 
 ## Two things this does not claim
 
