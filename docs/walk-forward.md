@@ -1,5 +1,29 @@
 # Walk-forward: pre-registered, 2026-10-01
 
+> **RESULT, 2026-10-01.** Ten windows, two geometries, in-sample only, seal intact.
+> **P1 held** — 0 of 10 windows clear the Šidák bar, as the arithmetic below said they could
+> not. **P4 held** — the go-live rule fired 0 times. **P2 failed** (0 of 7 and 0 of 3 windows
+> positive, where at least one was predicted) but says little alone, since 0-of-7 has about a
+> 32% probability on noise; what it does say is that **net R is negative in every one of the
+> ten windows, including the one where gross R was at its best** (+0.0614 gross, −0.0038 net).
+> **There is no half-year or year in four years where these rules paid for their own
+> execution.** **P3 failed in both directions and therefore says nothing**: the fitted grid
+> winner carried **+0.0381 R** against the window average at 126 days (t +1.33) and
+> **−0.0105** at 252 days (t −0.57) — the two geometries disagreeing in *sign*, both intervals
+> covering zero. The pre-registration's promise to report both is the only reason that reads
+> as noise rather than as a result.
+>
+> Gross R by half-year: −0.046, −0.026, +0.043, +0.061, +0.038, +0.050, −0.044. Four
+> consecutive positive windows from 2023-03 to 2025-03, and the most recent in-sample
+> half-year is the worst of all: gross −0.044, net −0.0997, t −2.96.
+>
+> One bug found, because five of seven folds came back blank: the grid's open-ended target is
+> None going in and NaN coming out, `nan == nan` is False, and matching the winner by identity
+> dropped every fold whose winner had no target — leaving P3 answered on two folds and looking
+> perfectly reasonable. Fixed in `same_cell`, with a test on that case.
+>
+> The rest of this file stands as written, as the record of what was predicted before the run.
+
 Written and committed **before** `analysis/walk_forward.py` existed and before any window's
 result was seen. The grid, the window geometry and the four predictions below are frozen by
 this commit; `git log` is the evidence of the ordering. Nothing here was chosen after seeing
