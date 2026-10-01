@@ -155,17 +155,34 @@ def test_the_declared_columns_are_the_columns_a_sweep_actually_writes():
     # concatenable with a full one and nobody notices until the aggregation.
     frame = bars([SIGNAL, (100.0, 104.5, 100.0, 104.2), AWAY, AWAY])
     trade = simulate_trade(frame, 0, "LONG", PLAN, cost=FREE)
-    plan = {"setup": "pullback", "mtf": {"MTF_Alignment_Score": 60.0, "confidence": 0.7}}
+    plan = {"setup": "pullback", "mtf": {"MTF_Alignment_Score": 60.0,
+                                        "confidence": "HIGH", "confidence_score": 68.4}}
     assert tuple(signal_row("aapl", plan, trade)) == SIGNAL_COLUMNS
 
 
 def test_a_row_carries_the_symbol_upper_cased_and_the_plan_beside_the_outcome():
     frame = bars([SIGNAL, (100.0, 104.5, 100.0, 104.2), AWAY, AWAY])
     trade = simulate_trade(frame, 0, "LONG", PLAN, cost=FREE)
-    plan = {"setup": "pullback", "mtf": {"MTF_Alignment_Score": 60.0, "confidence": 0.7}}
+    plan = {"setup": "pullback", "mtf": {"MTF_Alignment_Score": 60.0,
+                                        "confidence": "HIGH", "confidence_score": 68.4}}
     row = signal_row("aapl", plan, trade)
     assert row["symbol"] == "AAPL" and row["setup"] == "pullback"
-    assert row["confidence"] == 0.7 and row["outcome"] == "TARGET_2"
+    assert row["confidence"] == "HIGH" and row["outcome"] == "TARGET_2"
+
+
+def test_the_number_behind_the_confidence_label_is_recorded_beside_it():
+    # The label takes two values in five years of swept history, MODERATE and
+    # HIGH, because the entry rules refuse LOW outright. Two values are not a
+    # calibration curve, so the question «was a signal said to be 70% sure right
+    # 70% of the time?» cannot be asked of the label at all. The number can
+    # answer it, costs one column, and is already in the plan.
+    frame = bars([SIGNAL, (100.0, 104.5, 100.0, 104.2), AWAY, AWAY])
+    trade = simulate_trade(frame, 0, "LONG", PLAN, cost=FREE)
+    plan = {"setup": "pullback", "mtf": {"MTF_Alignment_Score": 60.0,
+                                        "confidence": "HIGH", "confidence_score": 68.4}}
+    row = signal_row("aapl", plan, trade)
+    assert row["confidence_score"] == 68.4
+    assert row["confidence"] != row["confidence_score"]
 
 
 def test_a_symbol_with_no_cache_is_not_the_same_answer_as_a_symbol_with_no_signals(monkeypatch):

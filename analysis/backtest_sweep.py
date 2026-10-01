@@ -71,7 +71,8 @@ MAX_CLOCK_GAP_BARS = BACKTEST["max_clock_gap_bars"]
 # still says so in the same shape as one that did -- a column-less file is a
 # file nothing can be concatenated with, and it cannot be told apart from a
 # symbol we never managed to sweep.
-SIGNAL_COLUMNS = ("symbol", "setup", "mtf_score", "confidence", "entry_timestamp",
+SIGNAL_COLUMNS = ("symbol", "setup", "mtf_score", "confidence", "confidence_score",
+                  "entry_timestamp",
                   "direction", "signal_entry", "stop_loss", "target_2",
                   "max_favorable_pct", "max_adverse_pct", "fill_timestamp",
                   "exit_timestamp", "entry", "exit", "outcome", "bars_held",
@@ -126,6 +127,13 @@ def signal_row(symbol, plan, trade):
         "symbol": symbol.upper(), "setup": plan.get("setup"),
         "mtf_score": plan["mtf"]["MTF_Alignment_Score"],
         "confidence": plan["mtf"]["confidence"],
+        # The NUMBER behind the label, not just the label. Recorded because
+        # phase 4's confidence-calibration task asks whether a signal said to be
+        # 70% sure is right 70% of the time, and a label cannot answer that:
+        # the five years already on disk hold two values, MODERATE and HIGH,
+        # which is not a curve. One column here is cheap; finding out it was
+        # missing when the question is finally asked costs a five-hour sweep.
+        "confidence_score": plan["mtf"]["confidence_score"],
         **{key: value for key, value in trade.items() if key != "plan"},
     }
 
