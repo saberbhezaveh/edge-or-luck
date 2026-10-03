@@ -43,6 +43,7 @@ from analysis.risk_engine import evaluate_trade                    # noqa: E402
 from analysis.sweep_report import load                             # noqa: E402
 from core.config import CONFIG                                     # noqa: E402
 from risk import kill_switch                                       # noqa: E402
+from data.multi_timeframe import EASTERN as EXCHANGE               # noqa: E402
 from risk.session_rules import session_window                      # noqa: E402
 
 log = logging.getLogger("analysis.portfolio")
@@ -167,6 +168,18 @@ class Book:
         # that was never empty by lunchtime.
         self.peak_today = 0
         self.peak = 0
+        # The moment the last thing happened. A day's closing equity is marked
+        # here, not at the next morning's first decision: marking tomorrow's
+        # price onto yesterday's date is a small lie, and the whole daily
+        # return series -- and so every ratio built on it -- is made of those.
+        self.last_at = None
+        # Exposure has to be integrated over the session, not read at its end.
+        # This strategy holds for about two hours and is flat by the close, so
+        # a closing snapshot reports 0.0% for an account that was a tenth
+        # invested all afternoon.
+        self.exposed_seconds = 0.0
+        self.session_seconds = 0.0
+        self.day_exposed, self.day_session = 0.0, 0.0
 
     # ---------------------------------------------------------------- marking
 
@@ -194,11 +207,20 @@ class Book:
         if self.day == day:
             return
         if self.day is not None:
-            self.curve.append({"date": self.day, "equity": self.equity(at),
+            closed_at = self.last_at or at
+            equity = self.equity(closed_at)
+            self.curve.append({"date": self.day, "equity": equity,
                                "realized": self.day_realized,
+                               # Time-weighted across the session, not a closing
+                               # snapshot: this strategy is flat by the bell, so
+                               # a snapshot reads zero for a day it was invested
+                               # all afternoon.
+                               "exposure": (self.day_exposed / self.day_session
+                                            if self.day_session else 0.0),
                                "positions": self.peak_today, "orders": len(self.orders)})
         self.day, self.day_start_equity, self.day_realized = day, self.equity(at), 0.0
         self.entries_today, self.peak_today = 0, len(self.open)
+        self.day_exposed, self.day_session = 0.0, 0.0
 
     # ---------------------------------------------------------------- the trade
 
@@ -223,9 +245,37 @@ class Book:
                 f"(off by ${drift:,.2f})")
         return {"started_with": started_with, "realised": realised, "equity": equity}
 
+    def exposure(self):
+        """Average dollars at risk, weighted by how long they were at risk."""
+        return self.exposed_seconds / self.session_seconds if self.session_seconds else 0.0
+
     def history(self):
         return {"entries_today": self.entries_today, "last_loss_at": self.last_loss_at,
                 "last_entry_at": self.last_entry_at}
+
+    def accrue(self, at):
+        """Add the time since the last event at the exposure that was held through it.
+
+        Called BEFORE the event changes anything, so the stretch is credited to
+        the positions that actually spanned it. Overnight is not accrued: the
+        market was shut and nothing was at risk in it.
+        """
+        if self.last_at is not None and pd.Timestamp(at) > self.last_at:
+            seconds = (pd.Timestamp(at) - self.last_at).total_seconds()
+            same_day = (pd.Timestamp(at).tz_convert(EXCHANGE).date()
+                        == self.last_at.tz_convert(EXCHANGE).date())
+            if same_day:
+                invested = sum(abs(self.market_value(p, self.last_at))
+                               for p in self.open.values())
+                self.exposed_seconds += invested * seconds
+                self.session_seconds += seconds
+                equity = self.equity(self.last_at)
+                self.day_exposed += (invested / equity if equity else 0.0) * seconds
+                self.day_session += seconds
+        self.last_at = pd.Timestamp(at)
+
+    def seen(self, at):
+        self.last_at = pd.Timestamp(at)
 
     def place(self, row, shares, at):
         self.orders[row["symbol"]] = {"symbol": row["symbol"], "shares": shares,
@@ -248,6 +298,7 @@ class Book:
                              "signed": signed, "opened": at, "row": row}
         self.peak_today = max(self.peak_today, len(self.open))
         self.peak = max(self.peak, len(self.open))
+        self.seen(at)
 
     def expire(self, symbol):
         self.orders.pop(symbol, None)
@@ -263,6 +314,7 @@ class Book:
         self.cash -= cost
         profit = signed * shares * (float(row["exit"]) - position["entry"]) - cost
         self.day_realized += profit
+        self.seen(at)
         self.closed.append({"symbol": symbol, "opened": position["opened"], "closed": at,
                             "shares": shares, "direction": row["direction"],
                             "profit": profit, "cost": cost})
@@ -287,6 +339,7 @@ def simulate(trades, price, liquidity=None, equity=None, limits=None, asset=ASSU
         """Everything already due before the next decision is considered."""
         while pending and pending[0][0] <= until:
             when, _, kind, symbol = heapq.heappop(pending)
+            book.accrue(when)
             if kind == "fill":
                 book.fill(symbol, when)
             elif kind == "close":
@@ -297,6 +350,7 @@ def simulate(trades, price, liquidity=None, equity=None, limits=None, asset=ASSU
     for row in rows:
         at = row["entry_timestamp"]
         drain(at)
+        book.accrue(at)
         book.roll_day(at)
 
         price_now = price(row["symbol"], at)
@@ -367,6 +421,8 @@ def summarise(book, taken, refusals, offered):
             "max_drawdown_pct": PERCENT * float(drawdown.min()),
             "days": len(curve), "years": years,
             "busiest": int(book.peak),
+            "mean_exposure_pct": PERCENT * book.exposure() / max(float(curve["equity"].mean()), 1),
+            "peak_exposure_pct": PERCENT * float(curve["exposure"].max()),
             "median_positions": float(curve["positions"].median()),
             "idle_days": int((curve["positions"] == 0).sum()),
             "deployed_pct": PERCENT * float(taken["notional"].sum()) / max(len(curve), 1)
@@ -403,6 +459,9 @@ def _report(book, taken, refusals, offered):
     log.info(f"  positions held at once: busiest day {numbers['median_positions']:.0f} on "
              f"the median session, {numbers['busiest']} at the peak; "
              f"{numbers['idle_days']:,} sessions held nothing at all")
+    log.info(f"  invested: {numbers['mean_exposure_pct']:.1f}% of equity on average through "
+             f"the session, measured by the clock, and {numbers['peak_exposure_pct']:.1f}% "
+             f"at the close of its busiest day")
     log.info(f"  median position: ${numbers['median_notional']:,.0f} "
              f"({PERCENT * numbers['median_notional'] / numbers['start']:.1f}% of the "
              f"starting account)")
@@ -419,6 +478,22 @@ def _report(book, taken, refusals, offered):
         first, last = part["equity"].iloc[0], part["equity"].iloc[-1]
         log.info(f"    {year}  ${first:>10,.0f} -> ${last:>10,.0f}  "
                  f"{PERCENT * (last / first - 1):+6.1f}%")
+    log.info("")
+    log.info("=" * 92)
+    log.info("THE STANDARD RATIOS")
+    log.info("=" * 92)
+    from analysis import metrics
+
+    try:
+        for line in metrics.lines(metrics.report(
+                numbers["curve"], pd.DataFrame(book.closed),
+                exposure_pct=numbers["mean_exposure_pct"])):
+            log.info("  " + line)
+    except metrics.MissingRate as why:
+        log.warning(f"  no ratios: {why}")
+        log.warning("  They are NOT computed against a risk-free of zero instead. Over this "
+                    "period that shortcut is worth about three percentage points a year, "
+                    "which is more than the whole return being measured.")
     log.info("")
     log.info("RULES NOT APPLIED, because the inputs they need are not on disk")
     for rule, why in WITHHELD.items():

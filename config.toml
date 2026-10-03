@@ -818,6 +818,17 @@ table = "data/measured_spreads.json"   # the reduced measurement a cost model is
 # does not, and that is a property of the account rather than of the strategy.
 starting_equity = 100_000.0
 
+[backtest.metrics]
+# The rate a Sharpe is measured against. The 3-month Treasury bill is the
+# standard choice for a strategy that holds for hours, and it is what the cash
+# this account mostly sits in would have earned. It is NOT optional and is NOT
+# defaulted to zero: over 2021-2025 it went from 0.05% to 5.4%, so the usual
+# shortcut of rf = 0 would flatter every ratio here by around three percentage
+# points a year -- on a strategy whose whole return is smaller than that.
+risk_free_series = "DGS3MO"
+risk_free_cache = "data/store/fred/DGS3MO.csv"
+trading_days_per_year = 252         # the convention these ratios are annualised by
+
 [backtest.out_of_sample]
 # A slice of history no decision has been tuned against. Fixed BEFORE any result
 # from it is known, because choosing the holdout after seeing which window
