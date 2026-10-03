@@ -494,6 +494,18 @@ def _report(book, taken, refusals, offered, benchmarks=None):
         log.warning("  They are NOT computed against a risk-free of zero instead. Over this "
                     "period that shortcut is worth about three percentage points a year, "
                     "which is more than the whole return being measured.")
+    from analysis import monte_carlo
+
+    resampled = monte_carlo.report(pd.DataFrame(book.closed), equity=numbers["start"])
+    if resampled:
+        log.info("")
+        log.info("=" * 92)
+        log.info("THE SAME TRADES IN A DIFFERENT ORDER")
+        log.info("=" * 92)
+        for line in monte_carlo.lines(resampled, observed=numbers["max_drawdown_pct"]):
+            log.info("  " + line)
+        log.info("  Resampling the trades we had cannot change their mean, so none of this "
+                 "says anything about whether there is an edge.")
     if benchmarks:
         log.info("")
         log.info("=" * 92)

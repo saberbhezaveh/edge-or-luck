@@ -836,6 +836,16 @@ trading_days_per_year = 252         # the convention these ratios are annualised
 # and the "survivorship-bias prevention" task that follows.
 market = "SPY"
 
+[backtest.monte_carlo]
+# Thin on purpose. Resampling the trades we had cannot change their mean, so
+# this answers "how bad could it get" and never "is there an edge".
+draws = 10_000                      # enough for a 5th percentile to be stable
+seed = 7                            # fixed, so the interval is reproducible
+equity = 100_000.0                  # the same account the portfolio starts with
+# Slices of the account to report the bleed in. Not thresholds that decide
+# anything -- a scale, so "how long until this hurts" has an answer.
+levels = [0.10, 0.25, 0.50]
+
 [backtest.out_of_sample]
 # A slice of history no decision has been tuned against. Fixed BEFORE any result
 # from it is known, because choosing the holdout after seeing which window
