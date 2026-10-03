@@ -829,6 +829,13 @@ risk_free_series = "DGS3MO"
 risk_free_cache = "data/store/fred/DGS3MO.csv"
 trading_days_per_year = 252         # the convention these ratios are annualised by
 
+[backtest.benchmarks]
+# The index a result is read against. SPY rather than the 31 names we traded,
+# because an index carries its own real composition changes while a basket of
+# today's mega-caps is survivorship-biased upwards -- see analysis/benchmarks.py
+# and the "survivorship-bias prevention" task that follows.
+market = "SPY"
+
 [backtest.out_of_sample]
 # A slice of history no decision has been tuned against. Fixed BEFORE any result
 # from it is known, because choosing the holdout after seeing which window

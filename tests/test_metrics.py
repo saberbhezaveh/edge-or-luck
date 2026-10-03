@@ -23,8 +23,17 @@ def curve(equity, exposure=0.0):
                          "exposure": [exposure] * len(equity)})
 
 
-def rising(rate=0.001, n=60):
-    return [100_000 * (1 + rate) ** i for i in range(n)]
+def rising(rate=0.001, n=60, jitter=0.002, seed=0):
+    """A rising account with REAL day-to-day variation.
+
+    Not a geometric series: a perfectly constant return has no standard
+    deviation, so every ratio is undefined and a test built on one is testing
+    the floating-point noise left over from exponentiation. That noise is
+    exactly what `NOISE` now refuses, and these fixtures used to depend on it.
+    """
+    wobble = np.random.default_rng(seed).normal(0, jitter, n - 1)
+    steps = np.concatenate([[1.0], 1 + rate + wobble])
+    return list(100_000 * np.cumprod(steps))
 
 
 # ---------------------------------------------------------------- the rate
@@ -148,3 +157,20 @@ def test_the_report_carries_the_rate_it_was_measured_against():
     assert numbers["risk_free_pct"] > 0
     assert numbers["per_trade"]["trades"] == 2
     assert "Sharpe" in "\n".join(metrics.lines(numbers))
+
+
+# ---------------------------------------------------------------- the oracle
+
+def test_an_account_that_exactly_earns_the_rate_has_no_sharpe():
+    # The check that found a real bug. Subtracting a series from itself leaves
+    # 1e-16, not 0, so a guard written as `== 0` let a Sharpe of +0.26 through
+    # on a line that said "Treasury bills" -- noise divided by noise, printed
+    # to two decimals.
+    rate = np.linspace(0.00015, 0.00020, 199)
+    exactly = 100_000 * np.cumprod(1 + np.concatenate([[0.0], rate]))
+    curve = pd.DataFrame({"date": [d.date() for d in pd.bdate_range("2024-01-02", periods=200)],
+                          "equity": exactly, "exposure": 0.0})
+    daily = returns(curve)
+    assert np.abs(daily - rate).max() < 1e-12
+    assert sharpe(daily, rate) is None
+    assert sortino(daily, rate) is None

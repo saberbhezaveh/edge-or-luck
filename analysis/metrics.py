@@ -42,6 +42,12 @@ METRICS = CONFIG["backtest"]["metrics"]
 YEAR = METRICS["trading_days_per_year"]
 PERCENT = 100
 HALF = 0.5                     # the 1 + S^2/2 of the Sharpe's own variance
+# Below this, a daily standard deviation is not a market -- it is the rounding
+# error left over from subtracting a series from itself. The benchmark table is
+# what found this: Treasury bills measured against Treasury bills must have NO
+# Sharpe, and instead reported +0.26 on a confident-looking line, because the
+# guard tested for a standard deviation of exactly zero and got 1e-16.
+NOISE = 1e-12
 
 
 class MissingRate(Exception):
@@ -111,7 +117,7 @@ def sharpe(daily, rate):
     them together.
     """
     excess = np.asarray(daily, dtype=float) - np.asarray(rate, dtype=float)
-    if len(excess) < 2 or excess.std(ddof=1) == 0:
+    if len(excess) < 2 or excess.std(ddof=1) <= NOISE:
         return None
     per_period = excess.mean() / excess.std(ddof=1)
     error = sqrt((1 + HALF * per_period ** 2) / len(excess))
@@ -125,7 +131,7 @@ def sortino(daily, rate):
     excess = np.asarray(daily, dtype=float) - np.asarray(rate, dtype=float)
     below = np.minimum(excess, 0.0)
     downside = sqrt((below ** 2).mean())
-    if len(excess) < 2 or downside == 0:
+    if len(excess) < 2 or downside <= NOISE:
         return None
     return excess.mean() / downside * sqrt(YEAR)
 

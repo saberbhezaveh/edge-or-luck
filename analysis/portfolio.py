@@ -431,7 +431,7 @@ def summarise(book, taken, refusals, offered):
             "curve": curve}
 
 
-def _report(book, taken, refusals, offered):
+def _report(book, taken, refusals, offered, benchmarks=None):
     numbers = summarise(book, taken, refusals, offered)
     if numbers is None:
         log.error("nothing was simulated")
@@ -494,6 +494,13 @@ def _report(book, taken, refusals, offered):
         log.warning("  They are NOT computed against a risk-free of zero instead. Over this "
                     "period that shortcut is worth about three percentage points a year, "
                     "which is more than the whole return being measured.")
+    if benchmarks:
+        log.info("")
+        log.info("=" * 92)
+        log.info("AGAINST DOING NOTHING CLEVER, over exactly the same days")
+        log.info("=" * 92)
+        for line in benchmarks:
+            log.info("  " + line)
     log.info("")
     log.info("RULES NOT APPLIED, because the inputs they need are not on disk")
     for rule, why in WITHHELD.items():
@@ -538,22 +545,57 @@ def main():
     frames = bars_for(symbols)
     price = prices_from(frames)
 
-    liquidity = None
-    if not arguments.no_liquidity:
-        from data.bar_cache import BarCache, CacheKey
+    # Daily bars are needed either way: the liquidity rules read a normal day's
+    # turnover, and the benchmarks are built from the same closes.
+    from data.bar_cache import BarCache, CacheKey
 
-        cache = BarCache()
-        daily = {}
-        for symbol in symbols:
-            bars, _ = cache.load(CacheKey(symbol, "1D", CONFIG["backtest"]["sweep_feed"],
-                                          CONFIG["backtest"]["sweep_adjustment"]))
-            if bars is not None and not bars.empty:
-                daily[symbol] = bars
-        liquidity = liquidity_from(daily)
+    cache, daily = BarCache(), {}
+    for symbol in sorted(set(symbols) | {CONFIG["backtest"]["benchmarks"]["market"]}):
+        bars, _ = cache.load(CacheKey(symbol, "1D", CONFIG["backtest"]["sweep_feed"],
+                                      CONFIG["backtest"]["sweep_adjustment"]))
+        if bars is not None and not bars.empty:
+            daily[symbol] = bars
+    liquidity = None if arguments.no_liquidity else liquidity_from(daily)
 
     log.info(f"{len(offered):,} decisions, {arguments.equity:,.0f} starting equity")
     book, taken, refusals = simulate(offered, price, liquidity, equity=arguments.equity)
-    return _report(book, taken, refusals, len(offered))
+    return _report(book, taken, refusals, len(offered),
+                   benchmarks=against_doing_nothing(book, daily, symbols, arguments.equity))
+
+
+def against_doing_nothing(book, daily, symbols, equity):
+    """The four benchmarks, scored by the same code as the account.
+
+    Returns the printable lines, or None when the rate is missing -- a
+    comparison with no risk-free is not one, and a silent zero would make cash
+    look like it returned nothing for four years when it returned 17.7%.
+    """
+    from analysis import benchmarks, metrics
+
+    curve = pd.DataFrame(book.curve)
+    if curve.empty or not daily:
+        return None
+    dates = curve["date"]
+    try:
+        rate = metrics.risk_free(dates.iloc[1:])
+    except metrics.MissingRate as why:
+        log.warning(f"no benchmarks: {why}")
+        return None
+    market = CONFIG["backtest"]["benchmarks"]["market"]
+    index = benchmarks.closes_on(daily.get(market), dates)
+    held = benchmarks.cost_of_holding(market, float(index[0]), pd.Timestamp(dates.iloc[0])) \
+        if index is not None else 0.0
+    exposure = float(curve["exposure"].mean())
+    rows = benchmarks.table(curve, {
+        f"{market}, bought and held": benchmarks.hold(index, dates, equity, held),
+        f"the {len(symbols)} names, equal-weighted": benchmarks.equal_weight(
+            {name: bars for name, bars in daily.items() if name in set(symbols)}, dates, equity),
+        "Treasury bills": benchmarks.bills(dates, equity, rate),
+        f"{market} at OUR exposure, rest in bills": benchmarks.at_our_exposure(
+            index, dates, equity, rate, exposure),
+    }, pd.DataFrame(book.closed), rate,
+        PERCENT * book.exposure() / max(float(curve["equity"].mean()), 1))
+    return benchmarks.lines(rows)
 
 
 if __name__ == "__main__":

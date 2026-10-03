@@ -45,6 +45,7 @@ DEFINITIONAL = {
     ("analysis/costs.py", 0.5): "the square root of the square-root law",
     ("analysis/reprice.py", 2): "a two-sided interval",
     ("analysis/metrics.py", 0.5): "the S-squared-over-two of the Sharpe's own variance",
+    ("analysis/metrics.py", 1e-12): "the floor below which a daily standard deviation is rounding error, not a market",
     ("analysis/metrics.py", 2): "the square in a variance, and the fewest returns a spread can be measured from",
     ("analysis/metrics.py", 365.25): "days in a year including the leap one, for annualising",
     ("analysis/portfolio.py", 0.01): "a cent, the tolerance the books have to balance within",
