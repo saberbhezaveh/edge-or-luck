@@ -809,6 +809,15 @@ retry_wait_seconds = 2
 output_dir = "logs/backtests"
 table = "data/measured_spreads.json"   # the reduced measurement a cost model is handed
 
+[backtest.portfolio]
+# The account the simulation starts with. It is not a detail: every cap is a
+# fraction of equity and share counts are floored, so the SIZE of the account
+# decides which rule binds. At $100,000 the 0.5% risk budget is $500, which at
+# the median $0.62 stop buys 806 shares -- $168,000 of a $209 share, far past
+# the 10% position cap of $10,000. So the position cap binds and the risk rule
+# does not, and that is a property of the account rather than of the strategy.
+starting_equity = 100_000.0
+
 [backtest.out_of_sample]
 # A slice of history no decision has been tuned against. Fixed BEFORE any result
 # from it is known, because choosing the holdout after seeing which window
