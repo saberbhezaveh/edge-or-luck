@@ -44,6 +44,7 @@ DEFINITIONAL = {
     ("analysis/costs.py", 2): "the midpoint is half a spread from each side",
     ("analysis/costs.py", 0.5): "the square root of the square-root law",
     ("analysis/reprice.py", 2): "a two-sided interval",
+    ("analysis/stress.py", 2): "two closes is the fewest a gap or a daily move can be measured from",
     ("analysis/monte_carlo.py", 0.05): "the 5th, 50th and 95th of a reported band, the same alpha the rest of the project uses",
     ("analysis/monte_carlo.py", 0.5): "the 5th, 50th and 95th of a reported band, the same alpha the rest of the project uses",
     ("analysis/monte_carlo.py", 0.95): "the 5th, 50th and 95th of a reported band, the same alpha the rest of the project uses",

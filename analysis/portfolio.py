@@ -431,7 +431,7 @@ def summarise(book, taken, refusals, offered):
             "curve": curve}
 
 
-def _report(book, taken, refusals, offered, benchmarks=None):
+def _report(book, taken, refusals, offered, benchmarks=None, stress=None):
     numbers = summarise(book, taken, refusals, offered)
     if numbers is None:
         log.error("nothing was simulated")
@@ -494,6 +494,13 @@ def _report(book, taken, refusals, offered, benchmarks=None):
         log.warning("  They are NOT computed against a risk-free of zero instead. Over this "
                     "period that shortcut is worth about three percentage points a year, "
                     "which is more than the whole return being measured.")
+    if stress:
+        log.info("")
+        log.info("=" * 92)
+        log.info("THE WORST STRETCHES THE DATA ACTUALLY CONTAINS, picked by rule")
+        log.info("=" * 92)
+        for line in stress:
+            log.info("  " + line)
     from analysis import monte_carlo
 
     resampled = monte_carlo.report(pd.DataFrame(book.closed), equity=numbers["start"])
@@ -572,7 +579,23 @@ def main():
     log.info(f"{len(offered):,} decisions, {arguments.equity:,.0f} starting equity")
     book, taken, refusals = simulate(offered, price, liquidity, equity=arguments.equity)
     return _report(book, taken, refusals, len(offered),
-                   benchmarks=against_doing_nothing(book, daily, symbols, arguments.equity))
+                   benchmarks=against_doing_nothing(book, daily, symbols, arguments.equity),
+                   stress=under_stress(book, daily, arguments.equity))
+
+
+def under_stress(book, daily, equity):
+    """The stress windows, or None when the index or VIX cannot be read."""
+    from analysis import stress as under
+    from core.config import project_path
+    from data.fred import read_cache
+
+    curve = pd.DataFrame(book.curve)
+    if curve.empty:
+        return None
+    market = daily.get(CONFIG["backtest"]["stress"]["market"])
+    vix = read_cache(project_path(CONFIG["regime"]["vix"]["cache_file"]))
+    rows = under.report(pd.DataFrame(book.closed), curve, market, vix, equity)
+    return under.lines(rows, equity) if rows else None
 
 
 def against_doing_nothing(book, daily, symbols, equity):

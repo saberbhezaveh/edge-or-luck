@@ -846,6 +846,23 @@ equity = 100_000.0                  # the same account the portfolio starts with
 # anything -- a scale, so "how long until this hurts" has an answer.
 levels = [0.10, 0.25, 0.50]
 
+[backtest.stress]
+# Windows are found by RULE, never by naming famous dates: choosing a window
+# because of what happened in it is choosing after seeing the answer. See
+# analysis/stress.py.
+market = "SPY"
+tail_share = 0.05                   # what counts as the tail, for VIX and for gaps
+worst_sessions = 20                 # how many single bad days to group together
+# Below this, a window's result is a count and not a measurement, and the report
+# says so instead of printing a reassuring number near zero.
+too_few_trades = 30
+
+[backtest.stress.not_in_the_data]
+# Named by the plan and NOT testable, reported as a hole rather than skipped.
+# The fix is a longer intraday download (SIP reaches 2016), deliberately not
+# spent yet: stress-testing a strategy with no edge buys nothing.
+"the 2020 crash" = "the intraday cache begins 2021-09-22"
+
 [backtest.out_of_sample]
 # A slice of history no decision has been tuned against. Fixed BEFORE any result
 # from it is known, because choosing the holdout after seeing which window

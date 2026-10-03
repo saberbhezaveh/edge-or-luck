@@ -42,6 +42,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from analysis import metrics                                       # noqa: E402
+from core.timestamps import by_session                             # noqa: E402
 from data.multi_timeframe import EASTERN as EXCHANGE               # noqa: E402
 from analysis.costs import round_trip                              # noqa: E402
 from core.config import CONFIG                                     # noqa: E402
@@ -70,11 +71,8 @@ def closes_on(bars, dates):
     """
     if bars is None or bars.empty:
         return None
-    index = pd.DatetimeIndex(bars.index)
-    sessions = (index.tz_convert(EXCHANGE).date if index.tz is not None else index.date)
-    series = pd.Series(bars["close"].to_numpy(dtype=float),
-                       index=pd.to_datetime(pd.Index(sessions)))
-    series = series[~series.index.duplicated(keep="last")].sort_index()
+    series = by_session(pd.Series(bars["close"].to_numpy(dtype=float), index=bars.index))
+    series.index = pd.to_datetime(series.index)
     wanted = pd.to_datetime(pd.Index(list(dates)))
     where = series.index.searchsorted(wanted, side="right") - 1
     if (where < 0).any():

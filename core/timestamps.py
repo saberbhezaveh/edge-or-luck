@@ -52,3 +52,33 @@ def minutes_between(earlier, later):
 def utc(value):
     """The only string form the schema accepts."""
     return moment(value).strftime(ISO_UTC)[:MICROSECONDS_TO_MILLISECONDS] + "Z"
+
+
+EXCHANGE = "America/New_York"
+
+
+def by_session(data, exchange=EXCHANGE):
+    """Re-index a stamped Series or DataFrame by the exchange SESSION it belongs to.
+
+    Written once because the same mistake has now been made three times, in
+    three files, each time silently:
+
+      * a daily bar is stamped at the close (21:00 UTC), and a session date read
+        as a timestamp is midnight, so "the last value at or before day D"
+        returns day D-1's -- every benchmark lagged by a session;
+      * the FRED cache stamps each value at its publishing close, so an exact
+        reindex onto midnight matched nothing and turned every ratio into NaN;
+      * VIX carries the same stamps, so a window defined by "VIX in its top 5%"
+        matched no day at all and the window simply did not appear in the report.
+
+    None of the three announced itself. Comparing a stamp with a date is the
+    error; this converts the stamp to its session once, keeps the last value when
+    a session has several, and sorts. Anything that needs the instant should not
+    use this.
+    """
+    index = pd.DatetimeIndex(data.index)
+    sessions = index.tz_convert(exchange).date if index.tz is not None else index.date
+    out = data.copy()
+    out.index = pd.Index(sessions)
+    out = out[~out.index.duplicated(keep="last")]
+    return out.sort_index()
