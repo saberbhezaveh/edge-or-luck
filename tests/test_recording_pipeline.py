@@ -88,7 +88,7 @@ def test_the_signal_logger_records_a_scan_run_in_the_trading_database(db, monkey
         return db
 
     monkeypatch.setattr(signal_logger, "open_database", fake_open)
-    monkeypatch.setattr(signal_logger, "analyze_symbol", lambda symbol: plan())
+    monkeypatch.setattr(signal_logger, "for_symbol", lambda symbol: plan())
     monkeypatch.setattr(signal_logger, "analyze_intraday_regime",
                         lambda *args, **kwargs: {"day_type": "RANGE", "day_reason": "test",
                                                  "intraday_up_pct": 50.0})

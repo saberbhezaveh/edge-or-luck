@@ -35,7 +35,6 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from analysis.entry_risk import data_as_of  # noqa: E402
 from analysis.mtf_alignment import TIMEFRAME_WEIGHTS, build_mtf_alignment  # noqa: E402
-from analysis.mtf_technical import analyze_timeframes  # noqa: E402
 from core.config import CONFIG  # noqa: E402
 from core.signal import BrainSignal, Reason, SignalError, Source, horizon_for  # noqa: E402
 from core.timestamps import now  # noqa: E402
@@ -254,9 +253,20 @@ def signal_from_plan(symbol, plan, created_at=None, calendar=None):
 
 
 def analyze_symbol(symbol=CONFIG["general"]["default_symbol"]):
-    """Fetch, analyze and answer for one symbol."""
+    """Fetch, analyze and answer for one symbol, off the one decision path.
+
+    When no moment can be judged the brain ABSTAINS rather than answering from
+    whichever timeframes happened to arrive -- which is what the contract in
+    core/signal.py is for, and the honest answer besides.
+    """
+    from core.decide import results_at
+
     data = MultiTimeframeDataEngine().get_all_timeframes(symbol=symbol)
-    results = analyze_timeframes(data, TIMEFRAMES)
+    results = results_at(data)
+    if results is None:
+        return abstain(symbol, Reason(code="no_complete_bar",
+                                      text="At least one timeframe had no complete bar, so "
+                                           "there is no basis this system has been measured on."))
     return technical_signal(symbol, results)
 
 

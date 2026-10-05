@@ -16,86 +16,20 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from analysis.costs import measured_spread, round_trip
-from analysis.entry_risk import build_entry_risk_plan
 from analysis.fills import NO_FILL, resolve
-from analysis.mtf_alignment import TIMEFRAMES, build_mtf_alignment
-from analysis.mtf_technical import analyze_timeframe
 from core.config import CONFIG, project_path
+from core.decide import decide
 
 log = logging.getLogger("analysis.backtester")
 
 PRICE_PLACES = 2      # a price is quoted in cents
 COST_PLACES = 4       # a cost is not
-from data.multi_timeframe import EASTERN, MultiTimeframeDataEngine, bar_completed_at
+from data.multi_timeframe import MultiTimeframeDataEngine
 
 
 BACKTEST = CONFIG["backtest"]
 DEFAULT_OUTPUT_DIR = project_path(BACKTEST["output_dir"])
 MAX_LOOKBACK_DAYS = BACKTEST["max_lookback_days"]  # Limited by the configured 1Min data history.
-
-
-def _completed_slice_by_scan(dataframe, timeframe, evaluation_time):
-    """The original, obvious version: build the whole mask and apply it.
-
-    Kept because it is the definition `_completed_slice` has to match, and
-    `test_no_look_ahead.py` checks the fast one against it over real frames.
-    """
-    if timeframe == "1D":
-        evaluation_date = evaluation_time.tz_convert(EASTERN).date()
-        return dataframe[dataframe.index.tz_convert(EASTERN).date < evaluation_date]
-
-    return dataframe[bar_completed_at(dataframe.index, timeframe) <= evaluation_time]
-
-
-def _first_incomplete(index, timeframe, evaluation_time):
-    """Position of the first bar not yet complete, found by binary search.
-
-    Bar completion times rise with the index -- an intraday bar ends one length
-    later, clipped at its own session's close, and the next session's close is
-    later still -- so the complete bars are a prefix and the boundary can be
-    found in a handful of probes instead of by timing every bar.
-    """
-    low, high = 0, len(index)
-    while low < high:
-        middle = (low + high) // 2
-        end = bar_completed_at(index[middle:middle + 1], timeframe)[0]
-        if pd.notna(end) and end <= evaluation_time:
-            low = middle + 1
-        else:
-            high = middle
-    return low
-
-
-def _completed_slice(dataframe, timeframe, evaluation_time):
-    """Return only bars fully known at ``evaluation_time`` (no look-ahead).
-
-    Same answer as `_completed_slice_by_scan`, reached without touching every
-    row. The scan cost nothing worth saving on two years of history; on five it
-    was 74% of an evaluation and 1.2 s of that was the 1Min frame alone, which
-    turned a sweep into a ten-hour job. The index has to be sorted for the
-    prefix argument to hold, so an unsorted one falls back to the scan.
-    """
-    if timeframe == "1D":
-        evaluation_date = evaluation_time.tz_convert(EASTERN).date()
-        return dataframe[dataframe.index.tz_convert(EASTERN).date < evaluation_date]
-    if not dataframe.index.is_monotonic_increasing:
-        return _completed_slice_by_scan(dataframe, timeframe, evaluation_time)
-    return dataframe.iloc[:_first_incomplete(dataframe.index, timeframe, evaluation_time)]
-
-
-def _results_as_of(data, evaluation_time):
-    """Run the existing technical engine using only data available then."""
-    results = {}
-    daily = _completed_slice(data["1D"], "1D", evaluation_time)
-    for timeframe in TIMEFRAMES:
-        history = _completed_slice(data[timeframe], timeframe, evaluation_time)
-        if history.empty:
-            return None
-        result = analyze_timeframe(history, timeframe, daily=daily)
-        if result is None:
-            return None
-        results[timeframe] = result
-    return results
 
 
 def measured_cost(symbol):
@@ -257,10 +191,9 @@ def run_backtest(
     for index, timestamp in candidates:
         if index < next_available_index:
             continue
-        results = _results_as_of(data, timestamp)
-        if results is None:
+        plan = decide(data, timestamp)
+        if plan is None:
             continue
-        plan = build_entry_risk_plan(results, build_mtf_alignment(results))
         if plan["action"] == "WAIT" or plan["risk_plan"] is None:
             continue
 

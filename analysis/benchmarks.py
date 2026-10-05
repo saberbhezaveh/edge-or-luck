@@ -43,7 +43,6 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from analysis import metrics                                       # noqa: E402
 from core.timestamps import by_session                             # noqa: E402
-from data.multi_timeframe import EASTERN as EXCHANGE               # noqa: E402
 from analysis.costs import round_trip                              # noqa: E402
 from core.config import CONFIG                                     # noqa: E402
 

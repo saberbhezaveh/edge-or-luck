@@ -161,7 +161,7 @@ def test_the_report_prints_the_day_type_that_was_actually_used(monkeypatch, capl
     from types import SimpleNamespace
 
     monkeypatch.setattr(core.logging_setup, "setup_logging", lambda *a, **k: None)
-    monkeypatch.setattr(engine, "analyze_symbol", lambda symbol: PLAN)
+    monkeypatch.setattr(engine, "for_symbol", lambda symbol: PLAN)
     monkeypatch.setattr(engine, "analyze_intraday_regime", lambda *a, **k: {"day_type": "RANGE"})
     monkeypatch.setattr(engine, "session_window", lambda *a, **k: at("2026-09-24T15:00:00+00:00"))
     monkeypatch.setattr(engine, "analyze_regime", lambda: (

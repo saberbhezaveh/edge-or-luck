@@ -192,7 +192,7 @@ def test_the_risk_engine_stops_before_it_analyses_anything(monkeypatch, caplog):
 
     monkeypatch.setattr(core.logging_setup, "setup_logging", lambda *a, **k: None)
     monkeypatch.setattr(engine, "analyze_regime", refuse)
-    monkeypatch.setattr(engine, "analyze_symbol", refuse)
+    monkeypatch.setattr(engine, "for_symbol", refuse)
     monkeypatch.setattr(engine, "snapshot", lambda: ACCOUNT)
     monkeypatch.setattr("sys.argv", ["risk_engine.py"])
     kill_switch.engage("stop everything", client=Broker())

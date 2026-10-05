@@ -17,8 +17,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from analysis.entry_risk import analyze_symbol
 from analysis.intraday_regime import analyze_intraday_regime
+from core.decide import for_symbol
 from brains.technical import signal_from_plan
 from core.config import CONFIG, project_path
 from db.database import open_database
@@ -147,7 +147,14 @@ def risk_decision(symbol, plan):
 
 def main():
     symbol = CONFIG["general"]["default_symbol"]
-    plan = analyze_symbol(symbol)
+    plan = for_symbol(symbol)
+    if plan is None:
+        # Nothing is recorded. A decision that could not be made is not a WAIT:
+        # a WAIT is a judgement and this is the absence of one, and writing it
+        # as a WAIT would put a judgement nobody made into the trading record.
+        log.error(f"{symbol.upper()}: no decision to record -- a timeframe had no "
+                  f"complete bar (see the warning above).")
+        return
     connection = open_database()
     with recording(connection, "scan", notes=f"signal_logger {symbol.upper()}") as run_id:
         # What kind of day it is, from the proxy alone: a single-symbol scan

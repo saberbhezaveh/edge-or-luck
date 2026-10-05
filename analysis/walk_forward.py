@@ -38,7 +38,6 @@ from analysis.reprice import markets, priced                      # noqa: E402
 from analysis.robustness import (CONFIDENCE, sidak_threshold,     # noqa: E402
                                  total_trials)
 from analysis.sweep_report import cluster_test, load              # noqa: E402
-from core.config import CONFIG                                    # noqa: E402
 
 log = logging.getLogger("analysis.walk_forward")
 

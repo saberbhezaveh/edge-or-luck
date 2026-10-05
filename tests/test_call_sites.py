@@ -36,3 +36,64 @@ def test_analyze_timeframe_always_gets_its_timeframe_and_daily_bars():
 
 def test_the_guard_sees_the_callers():
     assert len(list(calls_to("analyze_timeframe"))) >= 3
+
+
+# ---------------------------------------------------------------- the one path
+#
+# A backtest is evidence about the live system only if it IS the live system
+# with different bars. The decision functions were already shared; what drifted
+# was the plumbing, into four versions of "which bars were complete at this
+# moment" and two different answers to "what if a timeframe is missing". The
+# fix is one path, `core/decide.py` -- and a single path holds only as long as
+# nothing is allowed to go around it, which is what these tests are.
+#
+# Every exemption below is an exemption WITH A REASON, like DEFINITIONAL in
+# tests/test_no_magic_numbers.py. A new name in one of these lists should have
+# to be argued for.
+
+THE_ONE_PATH = "core/decide.py"
+
+ALLOWED = {
+    # The plan builder itself. Only the one path may turn results into a plan.
+    "build_entry_risk_plan": {THE_ONE_PATH},
+    # ... and only the one path, plus the plan builder's own default when a
+    # caller hands it results without an alignment (same function, so it cannot
+    # disagree -- it is a convenience, not a second route). The alignment CLI
+    # used to be here too; it now reads the alignment off the plan instead,
+    # because a report that recomputes what it reports on can disagree with it.
+    "build_mtf_alignment": {THE_ONE_PATH, "analysis/entry_risk.py"},
+    # The engines. mtf_technical owns the function and its own CLI prints one;
+    # market_regime asks a different question -- the market's state from one
+    # daily frame -- and is not a trade decision.
+    "analyze_timeframe": {THE_ONE_PATH, "analysis/mtf_technical.py",
+                          "analysis/market_regime.py"},
+    # The multi-timeframe wrapper SKIPS a timeframe it has no bars for, which is
+    # the policy the one path exists to replace: it slices first, so nothing
+    # empty ever reaches the skip. Tests may call it directly; production may
+    # not, because then the skip is reachable again.
+    "analyze_timeframes": {THE_ONE_PATH},
+}
+
+
+def test_nothing_goes_around_the_one_decision_path():
+    offenders = []
+    for name, allowed in ALLOWED.items():
+        for where, call in calls_to(name):
+            if where not in allowed:
+                offenders.append(f"{where}:{call.lineno} calls {name}()")
+    assert not offenders, (
+        "these call the decision path's own functions directly instead of going "
+        f"through {THE_ONE_PATH}, which is how a backtest stops being evidence "
+        f"about the live system: {offenders}")
+
+
+def test_the_one_path_really_is_on_the_path():
+    # A guard that passes because the thing it guards has been renamed away is
+    # worse than no guard. Each name must still be called somewhere.
+    for name in ALLOWED:
+        assert list(calls_to(name)), f"nothing calls {name}() any more; fix this guard"
+
+
+def test_the_one_path_builds_the_plan():
+    callers = {where for where, _ in calls_to("build_entry_risk_plan")}
+    assert callers == {THE_ONE_PATH}

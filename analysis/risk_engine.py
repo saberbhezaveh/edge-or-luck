@@ -20,8 +20,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from analysis.entry_risk import analyze_symbol
 from analysis.intraday_regime import analyze_intraday_regime
+from core.decide import for_symbol
 from brains.regime import analyze_regime
 from core.config import CONFIG
 from core.text import millions
@@ -757,7 +757,12 @@ def main():
     intraday, state, liquidity = inputs["intraday"], inputs["session_state"], inputs["liquidity"]
     events, earnings, trips = inputs["events"], inputs["earnings"], inputs["trips"]
     history = inputs["history"]
-    decision = decide(analyze_symbol(symbol), inputs)
+    plan = for_symbol(symbol)
+    if plan is None:
+        log.error(f"{symbol.upper()}: refusing to judge a plan that could not be built; "
+                  f"a timeframe had no complete bar (see the warning above).")
+        return
+    decision = decide(plan, inputs)
     log.info("=" * 70)
     log.info(f"RISK ENGINE | {symbol} | {label}")
     log.info("=" * 70)

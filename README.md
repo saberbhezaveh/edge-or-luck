@@ -259,6 +259,7 @@ trading-ai/
 │   ├── session_rules.py       what the clock allows
 │   └── kill_switch.py         the one switch that stops everything
 ├── core/
+│   ├── decide.py              THE one path from bars to a decision
 │   ├── config.py              loads config.toml (read-only)
 │   ├── text.py                readable numbers for reports (1st, 2nd, 3rd)
 │   ├── signal.py              the BrainSignal contract every brain answers in

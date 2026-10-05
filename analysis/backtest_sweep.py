@@ -46,10 +46,8 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import pandas as pd                                          # noqa: E402
 
-from analysis.backtester import _completed_slice, simulate_trade  # noqa: E402
-from analysis.mtf_alignment import build_mtf_alignment        # noqa: E402
-from analysis.mtf_technical import TIMEFRAMES, analyze_timeframe  # noqa: E402
-from analysis.entry_risk import build_entry_risk_plan         # noqa: E402
+from analysis.backtester import simulate_trade               # noqa: E402
+from core.decide import decide, results_at                    # noqa: E402
 from core.config import CONFIG, project_path                  # noqa: E402
 from data.bar_cache import BarCache, CacheKey                 # noqa: E402
 from data.multi_timeframe import BAR_MINUTES, MultiTimeframeDataEngine  # noqa: E402
@@ -102,21 +100,6 @@ def cached_timeframes(symbol, feed=None, adjustment=None, cache=None):
     return data
 
 
-def results_as_of(data, at, warmup):
-    """Every timeframe analysed on the bars complete at `at`, tail-bounded."""
-    daily = _completed_slice(data["1D"], "1D", at).tail(warmup)
-    results = {}
-    for timeframe in TIMEFRAMES:
-        history = _completed_slice(data[timeframe], timeframe, at).tail(warmup)
-        if history.empty:
-            return None
-        result = analyze_timeframe(history, timeframe, daily=daily)
-        if result is None:
-            return None
-        results[timeframe] = result
-    return results
-
-
 def signal_row(symbol, plan, trade):
     """One row of a sweep: who, what the plan said, and what the market did.
 
@@ -163,10 +146,9 @@ def sweep_symbol(symbol, start=None, end=None, stride=None, warmup=None,
     for at in points:
         if busy_until is not None and at <= busy_until:
             continue                       # one position at a time, as live
-        results = results_as_of(data, at, warmup)
-        if results is None:
+        plan = decide(data, at, warmup)
+        if plan is None:
             continue
-        plan = build_entry_risk_plan(results, build_mtf_alignment(results))
         if plan["action"] == "WAIT" or plan["risk_plan"] is None:
             continue
         index = bars.index.get_loc(at)
@@ -249,7 +231,7 @@ def estimate(symbol, stride, warmup, samples=BACKTEST["estimate_samples"]):
     points = list(data["5Min"].index[-samples * stride::stride])[:samples]
     started = time.monotonic()
     for at in points:
-        results_as_of(data, at, warmup)
+        results_at(data, at, warmup)
     return (time.monotonic() - started) / max(1, len(points))
 
 

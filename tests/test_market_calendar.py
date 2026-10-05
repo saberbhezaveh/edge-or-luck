@@ -4,7 +4,7 @@ from datetime import date, time
 import pandas as pd
 import pytest
 
-from analysis.backtester import _completed_slice
+from data.multi_timeframe import completed_bars
 from data.market_calendar import nyse_early_closes, nyse_holidays, rules_calendar
 from data.multi_timeframe import MultiTimeframeDataEngine as Engine
 
@@ -30,6 +30,11 @@ def test_holidays_match_nyse(year):
 @pytest.mark.parametrize("year", sorted(PUBLISHED_EARLY_CLOSES))
 def test_early_closes_match_nyse(year):
     assert sorted(d.strftime("%m-%d") for d in nyse_early_closes(year)) == PUBLISHED_EARLY_CLOSES[year]
+
+
+def _kept(usable):
+    """How many bars were complete; `completed_bars` says None, not an empty frame."""
+    return 0 if usable is None else len(usable)
 
 
 def test_sessions_and_navigation():
@@ -84,14 +89,14 @@ def test_normal_day_keeps_both_4h_blocks():
 def test_backtest_sees_early_close_4h_block_at_13_00():
     four_hour = Engine.build_4h_from_1h(Engine.filter_regular_session(_hourly_day("2026-11-27")))
     at_close = pd.Timestamp("2026-11-27 13:00", tz="America/New_York").tz_convert("UTC")
-    assert len(_completed_slice(four_hour, "4H", at_close)) == 1
-    assert len(_completed_slice(four_hour, "4H", at_close - pd.Timedelta("1min"))) == 0
+    assert _kept(completed_bars(four_hour, at_close, "4H")) == 1
+    assert _kept(completed_bars(four_hour, at_close - pd.Timedelta("1min"), "4H")) == 0
 
 
 def test_backtest_last_hourly_bar_of_early_close_completes_at_13_00():
     hourly = Engine.filter_regular_session(_hourly_day("2026-11-27"))
     at_close = pd.Timestamp("2026-11-27 13:00", tz="America/New_York").tz_convert("UTC")
-    assert len(_completed_slice(hourly, "1H", at_close)) == 4
+    assert _kept(completed_bars(hourly, at_close, "1H")) == 4
 
 
 def test_daily_bar_status_uses_session_close(monkeypatch):

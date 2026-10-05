@@ -175,7 +175,7 @@ def test_the_live_command_supplies_the_matrix(monkeypatch):
                 "concentration": {"group": [], "cap_pct": CAP}}
 
     monkeypatch.setattr(core.logging_setup, "setup_logging", lambda *a, **k: None)
-    monkeypatch.setattr(engine, "analyze_symbol", lambda symbol: PLAN)
+    monkeypatch.setattr(engine, "for_symbol", lambda symbol: PLAN)
     monkeypatch.setattr(engine, "analyze_regime", lambda: (
         SimpleNamespace(abstain=False, confidence=0.4, summary=lambda: "regime"),
         {"market_regime": "BULL", "correlation_matrix": {"AAPL": {"AMD": 0.42}}}))
@@ -211,7 +211,7 @@ def test_the_report_does_not_confuse_no_data_with_no_trade(monkeypatch, caplog):
     from types import SimpleNamespace
 
     monkeypatch.setattr(core.logging_setup, "setup_logging", lambda *a, **k: None)
-    monkeypatch.setattr(engine, "analyze_symbol", lambda symbol: {"action": "WAIT", "risk_plan": None})
+    monkeypatch.setattr(engine, "for_symbol", lambda symbol: {"action": "WAIT", "risk_plan": None})
     monkeypatch.setattr(engine, "analyze_regime", lambda: (
         SimpleNamespace(abstain=False, confidence=0.4, summary=lambda: "regime"),
         {"market_regime": "BULL", "correlation_matrix": {"AAPL": {"AMD": 0.42}, "AMD": {}}}))

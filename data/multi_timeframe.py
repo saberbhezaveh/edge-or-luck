@@ -94,19 +94,71 @@ def bar_completed_at(index, timeframe):
     return ends.where(closes.isna() | (ends <= closes), closes)
 
 
-def completed_bars(frame, at, timeframe="1D"):
+def completed_bars_by_scan(frame, at, timeframe="1D", tail=None):
+    """The obvious version: time every bar, build the mask, apply it.
+
+    Kept because it is the DEFINITION the fast one has to match, and
+    `tests/test_no_look_ahead.py` checks the fast one against it over real
+    frames, intraday and daily.
+    """
+    ends = pd.DatetimeIndex(bar_completed_at(frame.index, timeframe))
+    usable = frame[ends.notna() & (ends <= at)]
+    return usable if tail is None else usable.tail(tail)
+
+
+def _first_incomplete(index, timeframe, at):
+    """Position of the first bar not yet complete at `at`, by binary search.
+
+    Bar completion times rise with the index -- an intraday bar ends one length
+    later, clipped at its own session's close, and the next session's close is
+    later still -- so the complete bars are a prefix and the boundary can be
+    found in a handful of probes instead of by timing every bar.
+    """
+    low, high = 0, len(index)
+    while low < high:
+        middle = (low + high) // 2
+        end = bar_completed_at(index[middle:middle + 1], timeframe)[0]
+        if pd.notna(end) and end <= at:
+            low = middle + 1
+        else:
+            high = middle
+    return low
+
+
+def completed_bars(frame, at, timeframe="1D", tail=None):
     """Only the bars that were fully known at `at`; None when that is nothing.
 
-    The point-in-time filter every market-context engine needs: a reading built
-    at 11:00 must not contain today's daily close, which does not exist yet.
+    THE point-in-time filter, for every layer: a reading built at 11:00 must not
+    contain today's daily close, which does not exist yet. It is one function
+    because it was four -- this one for the market-context engines, a private
+    `_completed_slice` in the backtester with its own 1D rule, a copy of that in
+    the sweep with a warmup bound, and the live path relying instead on the
+    `is_complete` column. Four ways to answer one question is four ways to
+    disagree, and the backtest's answer has to be the live answer or the
+    backtest is measuring a different system.
+
+    Same answer as `completed_bars_by_scan`, reached without touching every row.
+    The scan cost nothing worth saving on two years of history; on five it was
+    74% of an evaluation and 1.2 s of that was the 1Min frame alone, which
+    turned a sweep into a ten-hour job. The prefix argument needs a sorted
+    index, so an unsorted one falls back to the scan.
+
+    `tail` bounds how much history is kept. MEASURED, not guessed: over a
+    2,000-bar tail every indicator matched its full-history value to eleven
+    significant figures (EMA200 differed by 7e-9), and the cost per evaluation
+    is the same at 500 as at 2,000 because it is dominated by column writes.
     """
     if frame is None or len(frame) == 0:
         return None
     at = pd.Timestamp(at)
     if at.tzinfo is None:
         raise ValueError(f"refusing a naive timestamp: {at!r}")
-    ends = pd.DatetimeIndex(bar_completed_at(frame.index, timeframe))
-    usable = frame[ends.notna() & (ends <= at)]
+    if not frame.index.is_monotonic_increasing:
+        usable = completed_bars_by_scan(frame, at, timeframe, tail)
+    else:
+        usable = frame.iloc[:_first_incomplete(frame.index, timeframe, at)]
+        if tail is not None:
+            usable = usable.tail(tail)
     return None if usable.empty else usable
 
 

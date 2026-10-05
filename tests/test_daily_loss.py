@@ -115,7 +115,7 @@ def test_the_printed_report_formats_on_every_path(monkeypatch, caplog):
     import analysis.risk_engine as engine
 
     monkeypatch.setattr(core.logging_setup, "setup_logging", lambda *a, **k: None)
-    monkeypatch.setattr(engine, "analyze_symbol", lambda symbol: LONG_PLAN)
+    monkeypatch.setattr(engine, "for_symbol", lambda symbol: LONG_PLAN)
     monkeypatch.setattr(engine, "analyze_regime", lambda: (
         SimpleNamespace(abstain=False, confidence=0.4, summary=lambda: "regime SPY LONG +76.0"),
         {"market_regime": "BULL"}))

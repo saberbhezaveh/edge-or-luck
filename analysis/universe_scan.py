@@ -16,10 +16,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from analysis.entry_risk import build_entry_risk_plan
-from analysis.mtf_alignment import TIMEFRAMES, build_mtf_alignment
-from analysis.mtf_technical import analyze_timeframes
 from core.config import CONFIG
+from core.decide import decide, why_not
 
 log = logging.getLogger("analysis.universe_scan")
 
@@ -36,9 +34,16 @@ def scan(engine, symbols, mode="live"):
                          "alignment": "", "reason": str(errors[symbol])[:160]})
             continue
         try:
-            results = analyze_timeframes(data[symbol], TIMEFRAMES)
-            alignment = build_mtf_alignment(results)
-            plan = build_entry_risk_plan(results, alignment)
+            plan = decide(data[symbol])
+            if plan is None:
+                # Named, not skipped: a symbol that could not be judged must not
+                # read as one that was judged and found uninteresting.
+                missing = ", ".join(why_not(data[symbol])) or "every timeframe"
+                rows.append({"symbol": symbol, "action": "NO DECISION", "score": None,
+                             "confidence": "", "alignment": "",
+                             "reason": f"no complete bar on {missing}"})
+                continue
+            alignment = plan["mtf"]
             rows.append({"symbol": symbol, "action": plan["action"], "score": alignment["MTF_Alignment_Score"],
                          "confidence": alignment["confidence"], "alignment": alignment["alignment"],
                          "reason": plan["reasons"][0]})

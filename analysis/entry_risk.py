@@ -11,9 +11,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from analysis.mtf_alignment import TIMEFRAMES, build_mtf_alignment
-from analysis.mtf_technical import analyze_timeframes, safe_float
-from data.multi_timeframe import MultiTimeframeDataEngine, bar_completed_at
+from analysis.mtf_alignment import build_mtf_alignment
+from analysis.mtf_technical import safe_float
+from data.multi_timeframe import bar_completed_at
 from core.config import CONFIG
 from strategies.setups import classify, levels as setup_levels
 
@@ -193,13 +193,6 @@ def build_entry_risk_plan(results, alignment=None):
     }
 
 
-def analyze_symbol(symbol=CONFIG["general"]["default_symbol"]):
-    """Fetch, analyze, align, and build a non-executing trade plan."""
-    data = MultiTimeframeDataEngine().get_all_timeframes(symbol=symbol)
-    results = analyze_timeframes(data, TIMEFRAMES)
-    return build_entry_risk_plan(results, build_mtf_alignment(results))
-
-
 def print_plan(symbol, plan):
     """Print the actionable decision, reasons, and levels if qualified."""
     mtf = plan["mtf"]
@@ -228,8 +221,18 @@ def print_plan(symbol, plan):
 
 
 def main():
+    # Imported here, not at the top: `core.decide` imports THIS module, so a
+    # module-level import would be a cycle. This module builds a plan from
+    # results and never fetches anything; fetching and deciding is one path and
+    # it lives in core/decide.py.
+    from core.decide import for_symbol
+
     symbol = CONFIG["general"]["default_symbol"]
-    print_plan(symbol, analyze_symbol(symbol))
+    plan = for_symbol(symbol)
+    if plan is None:
+        log.info(f"{symbol.upper()}: no decision -- see the warning above.")
+        return
+    print_plan(symbol, plan)
 
 
 if __name__ == "__main__":

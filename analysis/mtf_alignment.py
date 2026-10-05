@@ -14,8 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from analysis.mtf_technical import analyze_timeframes, safe_float
-from data.multi_timeframe import MultiTimeframeDataEngine
+from analysis.mtf_technical import safe_float
 from core.config import CONFIG
 
 log = logging.getLogger("analysis.mtf_alignment")
@@ -174,10 +173,19 @@ def build_mtf_alignment(results):
 
 
 def analyze_symbol(symbol=CONFIG["general"]["default_symbol"]):
-    """Fetch, analyze, and align all configured timeframes for one symbol."""
-    data = MultiTimeframeDataEngine().get_all_timeframes(symbol=symbol)
-    results = analyze_timeframes(data, TIMEFRAMES)
-    return build_mtf_alignment(results)
+    """Fetch, analyze, and align all configured timeframes for one symbol.
+
+    The alignment is read off the plan the one decision path produces, rather
+    than built here from the same results: this is a REPORT on the decision, and
+    a report that recomputes what it is reporting on can disagree with it.
+    Imported inside the function because `core.decide` imports this module.
+    Returns None when no moment can be judged, which the caller must say out
+    loud rather than print an alignment of nothing.
+    """
+    from core.decide import for_symbol
+
+    plan = for_symbol(symbol)
+    return None if plan is None else plan["mtf"]
 
 
 def print_alignment(symbol, alignment):
@@ -207,7 +215,11 @@ def print_alignment(symbol, alignment):
 
 def main():
     symbol = CONFIG["general"]["default_symbol"]
-    print_alignment(symbol, analyze_symbol(symbol))
+    alignment = analyze_symbol(symbol)
+    if alignment is None:
+        log.info(f"{symbol.upper()}: no alignment -- a timeframe had no complete bar.")
+        return
+    print_alignment(symbol, alignment)
 
 
 if __name__ == "__main__":
