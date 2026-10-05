@@ -119,6 +119,22 @@ retry_wait_seconds = 60
 partial_session_ratio = 0.8         # an intraday session with fewer bars than this share is "partial"
 report_dir = "data/store/reports"
 
+[history.universe]
+# WHERE THIS UNIVERSE CAME FROM, because a universe with no provenance is a
+# look-ahead nobody can see. These names were chosen on the date below for being
+# large and liquid THEN -- which is to say, now -- so every name that was large
+# in 2021 and has since collapsed, been acquired or left its index is absent.
+# See analysis/survivorship.py and docs/survivorship.md.
+chosen_on = "2026-09-28"
+# Index products carry NO survivorship bias: the fund holds whatever the index
+# holds, so its price series already includes every member that ever left. This
+# is the control the universe happens to contain, and the only way to bound the
+# bias without a vendor that serves delisted history -- which Alpaca does not.
+index_products = [
+  "SPY", "QQQ", "IWM", "DIA",
+  "XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP", "XLRE", "XLU", "XLV", "XLY",
+]
+
 [validation]
 # Sessions the data vendor simply does not have. A gap listed here is reported as
 # a warning instead of failing, because retrying cannot conjure bars that were
@@ -833,7 +849,9 @@ trading_days_per_year = 252         # the convention these ratios are annualised
 # The index a result is read against. SPY rather than the 31 names we traded,
 # because an index carries its own real composition changes while a basket of
 # today's mega-caps is survivorship-biased upwards -- see analysis/benchmarks.py
-# and the "survivorship-bias prevention" task that follows.
+# and docs/survivorship.md, where that bias was bounded (it is not what holds
+# this result up) because removing it needs a vendor that serves delisted
+# history, which Alpaca does not.
 market = "SPY"
 
 [backtest.monte_carlo]

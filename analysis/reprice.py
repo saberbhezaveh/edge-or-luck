@@ -22,8 +22,6 @@ import logging
 import sys
 from pathlib import Path
 
-from statistics import NormalDist
-
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -32,16 +30,13 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from analysis.costs import (UnknownSpread, in_r, measured_spread,      # noqa: E402
                             measured_table, round_trip)
+from analysis.robustness import CONFIDENCE                             # noqa: E402
 from analysis.sweep_report import cluster_test, load                   # noqa: E402
 from core.config import CONFIG                                         # noqa: E402
 
 log = logging.getLogger("analysis.reprice")
 
 BACKTEST = CONFIG["backtest"]
-TWO_SIDED = 2
-# The same alpha the overfitting guards are set for, so an interval printed
-# here and a bar cleared there mean the same thing.
-CONFIDENCE = NormalDist().inv_cdf(1 - CONFIG["robustness"]["alpha"] / TWO_SIDED)
 DEAREST = 10          # how many names to name in one line of log
 
 

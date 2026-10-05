@@ -118,6 +118,12 @@ def record_trial(what, combinations, best=None, note="", at=None):
              f"{total_trials()} tried in total so far")
 
 
+# The two-sided critical value the configured alpha implies, so an interval
+# printed anywhere in the project and a bar cleared here mean the same thing.
+# It lives beside alpha rather than being written as 1.96 in four files.
+CONFIDENCE = NORMAL.inv_cdf(1 - RULES["alpha"] / SIDES)
+
+
 def sidak_threshold(trials_run, alpha=None):
     """The |t| one result must clear so that k looks together keep error rate `alpha`.
 

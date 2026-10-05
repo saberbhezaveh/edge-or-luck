@@ -27,8 +27,6 @@ import logging
 import sys
 import time
 from pathlib import Path
-from statistics import NormalDist
-
 import numpy as np
 import pandas as pd
 
@@ -37,7 +35,8 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from analysis.reprice import markets, priced                      # noqa: E402
-from analysis.robustness import sidak_threshold, total_trials     # noqa: E402
+from analysis.robustness import (CONFIDENCE, sidak_threshold,     # noqa: E402
+                                 total_trials)
 from analysis.sweep_report import cluster_test, load              # noqa: E402
 from core.config import CONFIG                                    # noqa: E402
 
@@ -46,8 +45,6 @@ log = logging.getLogger("analysis.walk_forward")
 # Pre-registered in docs/walk-forward.md and frozen by that commit. In config
 # they could change without one, which is the whole point of freezing them.
 GEOMETRY = ((126, 126), (252, 252))          # (train days, test days), stepping by test
-TWO_SIDED = 2
-CONFIDENCE = NormalDist().inv_cdf(1 - CONFIG["robustness"]["alpha"] / TWO_SIDED)
 
 
 def folds(days, train, test):
