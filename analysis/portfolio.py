@@ -430,18 +430,130 @@ def summarise(book, taken, refusals, offered):
             "curve": curve}
 
 
-def _report(book, taken, refusals, offered, benchmarks=None, stress=None):
-    numbers = summarise(book, taken, refusals, offered)
+def seal():
+    """Whether the holdout is still sealed, and what it holds.
+
+    In the report because a result read without it is a result read without
+    knowing whether it was allowed to be measured at all.
+    """
+    from analysis import out_of_sample
+
+    used = out_of_sample.openings()
+    return {"starts": CONFIG["backtest"]["out_of_sample"]["starts"],
+            "symbols": sorted(out_of_sample.sealed_symbols()),
+            "openings": len(used), "intact": not used,
+            "why": CONFIG["backtest"]["out_of_sample"]["why"]}
+
+
+def searching():
+    """How high the bar is, because it rises with everything ever looked at."""
+    from analysis.robustness import expected_best_t, sidak_threshold, total_trials
+
+    tried = total_trials()
+    return {"trials": tried, "bar": sidak_threshold(tried),
+            "luck_floor": expected_best_t(tried)}
+
+
+def assemble(equity=None, frames=None, daily=None, liquidity=True, log_progress=True):
+    """Every number the report needs, computed once, in one structure.
+
+    `frames` and `daily` can be supplied instead of loaded -- the same
+    inputs-supplied-not-fetched pattern the gate itself is run with here, and
+    what lets an offline check run this inside one short-lived shell.
+
+    Returns None, with the reason logged, when there is nothing to report on.
+    """
+    from analysis import metrics, monte_carlo
+
+    equity = PORTFOLIO["starting_equity"] if equity is None else equity
+    if kill_switch.state():
+        log.error("the kill switch is engaged, so the gate would refuse every trade and "
+                  "this simulation would measure the switch. Clear it first.")
+        return None
+    frame = load()
+    if frame is None:
+        log.error("no sweep on disk; run analysis/backtest_sweep.py first")
+        return None
+    if "market_at_order" not in frame.columns:
+        frame = markets(frame)
+    # Signals that never filled are still decisions: they occupy the one-order-
+    # per-name budget while they rest, so they belong in the simulation. They
+    # cost nothing, because nothing traded.
+    offered = with_costs(frame, priced(frame))
+    symbols = sorted(offered["symbol"].unique())
+
+    if frames is None:
+        from analysis.structure_search import bars_for
+
+        if log_progress:
+            log.info(f"loading bars for {len(symbols)} symbols to mark positions…")
+        frames = bars_for(symbols)
+    if daily is None:
+        daily = daily_bars(symbols)
+
+    book, taken, refusals = simulate(offered, prices_from(frames),
+                                     liquidity_from(daily) if liquidity else None,
+                                     equity=equity)
+    numbers = summarise(book, taken, refusals, len(offered))
     if numbers is None:
         log.error("nothing was simulated")
-        return 1
+        return None
+    closed = pd.DataFrame(book.closed)
+
+    ratios, missing_rate = None, None
+    try:
+        ratios = metrics.report(numbers["curve"], closed,
+                               exposure_pct=numbers["mean_exposure_pct"])
+    except metrics.MissingRate as why:
+        missing_rate = str(why)
+        log.warning(f"no ratios: {why}")
+
+    return {"equity": equity, "symbols": symbols, "numbers": numbers, "closed": closed,
+            "taken": taken, "refusals": refusals, "offered": len(offered),
+            "metrics": ratios, "missing_rate": missing_rate,
+            "benchmarks": against_doing_nothing(book, daily, symbols, equity),
+            "stress": under_stress(book, daily, equity),
+            "monte_carlo": monte_carlo.report(closed, equity=numbers["start"]),
+            "withheld": dict(WITHHELD), "seal": seal(), "searching": searching(),
+            "generated_at": pd.Timestamp.now(tz="UTC")}
+
+
+def daily_bars(symbols):
+    """Daily bars for the traded names and the benchmark index, from the cache.
+
+    Needed either way: the liquidity rules read a normal day's turnover, and the
+    benchmarks are built from the same closes.
+    """
+    from data.bar_cache import BarCache, CacheKey
+
+    cache, bars = BarCache(), {}
+    for symbol in sorted(set(symbols) | {CONFIG["backtest"]["benchmarks"]["market"]}):
+        frame, _ = cache.load(CacheKey(symbol, "1D", CONFIG["backtest"]["sweep_feed"],
+                                       CONFIG["backtest"]["sweep_adjustment"]))
+        if frame is not None and not frame.empty:
+            bars[symbol] = frame
+    return bars
+
+
+def _report(result):
+    """The console report, rendered from `assemble`'s structure.
+
+    Both this and reports/backtest_report.py render the SAME structure. Neither
+    computes a number of its own, so the HTML cannot disagree with the terminal.
+    """
+    from analysis import benchmarks as against
+    from analysis import metrics
+    from analysis import monte_carlo
+    from analysis import stress as under
+
+    numbers, refusals = result["numbers"], result["refusals"]
     log.info("")
     log.info("=" * 92)
     log.info("WHAT THE GATE LET THROUGH")
     log.info("=" * 92)
-    log.info(f"  signals offered to the gate : {numbers['offered']:>8,}")
+    log.info(f"  signals offered to the gate : {result['offered']:>8,}")
     log.info(f"  approved                    : {numbers['approved']:>8,}  "
-             f"({PERCENT * numbers['approved'] / max(numbers['offered'], 1):.1f}%)")
+             f"({PERCENT * numbers['approved'] / max(result['offered'], 1):.1f}%)")
     log.info(f"  refused                     : {numbers['refused']:>8,}")
     if len(refusals):
         for rule, count in refusals["rule"].value_counts().items():
@@ -455,7 +567,7 @@ def _report(book, taken, refusals, offered, benchmarks=None, stress=None):
     log.info(f"  total return {numbers['return_pct']:+.1f}%   "
              f"CAGR {numbers['cagr_pct']:+.1f}%   "
              f"max drawdown {numbers['max_drawdown_pct']:.1f}%")
-    log.info(f"  positions held at once: busiest day {numbers['median_positions']:.0f} on "
+    log.info(f"  positions held at once: {numbers['median_positions']:.0f} on "
              f"the median session, {numbers['busiest']} at the peak; "
              f"{numbers['idle_days']:,} sessions held nothing at all")
     log.info(f"  invested: {numbers['mean_exposure_pct']:.1f}% of equity on average through "
@@ -464,70 +576,81 @@ def _report(book, taken, refusals, offered, benchmarks=None, stress=None):
     log.info(f"  median position: ${numbers['median_notional']:,.0f} "
              f"({PERCENT * numbers['median_notional'] / numbers['start']:.1f}% of the "
              f"starting account)")
-    closed = pd.DataFrame(book.closed)
+    closed = result["closed"]
     if len(closed):
         won = (closed["profit"] > 0).mean()
         log.info(f"  {len(closed):,} positions closed, {PERCENT * won:.1f}% profitable, "
                  f"total cost paid ${closed['cost'].sum():,.0f}")
     log.info("")
     log.info("  year by year:")
-    curve = numbers["curve"].copy()
-    curve["year"] = [d.year for d in curve["date"]]
-    for year, part in curve.groupby("year"):
-        first, last = part["equity"].iloc[0], part["equity"].iloc[-1]
-        log.info(f"    {year}  ${first:>10,.0f} -> ${last:>10,.0f}  "
-                 f"{PERCENT * (last / first - 1):+6.1f}%")
+    for year in by_year(numbers["curve"]):
+        log.info(f"    {year['year']}  ${year['start']:>10,.0f} -> ${year['end']:>10,.0f}  "
+                 f"{year['return_pct']:+6.1f}%")
     log.info("")
     log.info("=" * 92)
     log.info("THE STANDARD RATIOS")
     log.info("=" * 92)
-    from analysis import metrics
-
-    try:
-        for line in metrics.lines(metrics.report(
-                numbers["curve"], pd.DataFrame(book.closed),
-                exposure_pct=numbers["mean_exposure_pct"])):
+    if result["metrics"]:
+        for line in metrics.lines(result["metrics"]):
             log.info("  " + line)
-    except metrics.MissingRate as why:
-        log.warning(f"  no ratios: {why}")
+    else:
+        log.warning(f"  no ratios: {result['missing_rate']}")
         log.warning("  They are NOT computed against a risk-free of zero instead. Over this "
                     "period that shortcut is worth about three percentage points a year, "
                     "which is more than the whole return being measured.")
-    if stress:
+    if result["stress"]:
         log.info("")
         log.info("=" * 92)
         log.info("THE WORST STRETCHES THE DATA ACTUALLY CONTAINS, picked by rule")
         log.info("=" * 92)
-        for line in stress:
+        for line in under.lines(result["stress"], result["equity"]):
             log.info("  " + line)
-    from analysis import monte_carlo
-
-    resampled = monte_carlo.report(pd.DataFrame(book.closed), equity=numbers["start"])
-    if resampled:
+    if result["monte_carlo"]:
         log.info("")
         log.info("=" * 92)
         log.info("THE SAME TRADES IN A DIFFERENT ORDER")
         log.info("=" * 92)
-        for line in monte_carlo.lines(resampled, observed=numbers["max_drawdown_pct"]):
+        for line in monte_carlo.lines(result["monte_carlo"],
+                                      observed=numbers["max_drawdown_pct"]):
             log.info("  " + line)
         log.info("  Resampling the trades we had cannot change their mean, so none of this "
                  "says anything about whether there is an edge.")
-    if benchmarks:
+    if result["benchmarks"]:
         log.info("")
         log.info("=" * 92)
         log.info("AGAINST DOING NOTHING CLEVER, over exactly the same days")
         log.info("=" * 92)
-        for line in benchmarks:
+        for line in against.lines(result["benchmarks"]["rows"]):
             log.info("  " + line)
     log.info("")
     log.info("RULES NOT APPLIED, because the inputs they need are not on disk")
-    for rule, why in WITHHELD.items():
+    for rule, why in result["withheld"].items():
         log.info(f"  - {rule}: {why}")
     log.info("  Plus one ASSUMED: every short is taken to be easy to borrow. Left to the gate "
              "it refused all 31% of them for want of a broker it could not ask, which would "
              "have made this long-only without saying so.")
     log.info("  Everything above is therefore an UPPER bound on what the gate would allow.")
+    sealed, hunt = result["seal"], result["searching"]
+    log.info(f"  Holdout from {sealed['starts']} plus {len(sealed['symbols'])} symbols: "
+             f"{sealed['openings']} openings — "
+             f"{'INTACT' if sealed['intact'] else 'SPENT'}")
+    log.info(f"  {hunt['trials']:,} searches have been run against this data in all, so a "
+             f"claim needs |t| >= {hunt['bar']:.2f} and luck alone supplies "
+             f"{hunt['luck_floor']:.2f}")
     return 0
+
+
+def by_year(curve):
+    """One row per calendar year. Shared so the HTML and the console agree."""
+    frame = curve.copy()
+    frame["year"] = [date.year for date in frame["date"]]
+    rows = []
+    for year, part in frame.groupby("year"):
+        first, last = float(part["equity"].iloc[0]), float(part["equity"].iloc[-1])
+        rows.append({"year": int(year), "start": first, "end": last,
+                     "return_pct": PERCENT * (last / first - 1),
+                     "sessions": len(part)})
+    return rows
 
 
 def main():
@@ -539,51 +662,17 @@ def main():
     arguments = parser.parse_args()
     setup_logging()
 
-    engaged = kill_switch.state()
-    if engaged:
-        log.error("the kill switch is engaged, so the gate would refuse every trade and "
-                  "this simulation would measure the switch. Clear it first.")
-        return 1
-
-    frame = load()
-    if frame is None:
-        log.error("no sweep on disk; run analysis/backtest_sweep.py first")
-        return 1
-    if "market_at_order" not in frame.columns:
-        frame = markets(frame)
-    # Signals that never filled are still decisions: they occupy the one-order-
-    # per-name budget while they rest, so they belong in the simulation. They
-    # cost nothing, because nothing traded.
-    offered = with_costs(frame, priced(frame))
-
-    from analysis.structure_search import bars_for
-
-    symbols = sorted(offered["symbol"].unique())
-    log.info(f"loading bars for {len(symbols)} symbols to mark positions…")
-    frames = bars_for(symbols)
-    price = prices_from(frames)
-
-    # Daily bars are needed either way: the liquidity rules read a normal day's
-    # turnover, and the benchmarks are built from the same closes.
-    from data.bar_cache import BarCache, CacheKey
-
-    cache, daily = BarCache(), {}
-    for symbol in sorted(set(symbols) | {CONFIG["backtest"]["benchmarks"]["market"]}):
-        bars, _ = cache.load(CacheKey(symbol, "1D", CONFIG["backtest"]["sweep_feed"],
-                                      CONFIG["backtest"]["sweep_adjustment"]))
-        if bars is not None and not bars.empty:
-            daily[symbol] = bars
-    liquidity = None if arguments.no_liquidity else liquidity_from(daily)
-
-    log.info(f"{len(offered):,} decisions, {arguments.equity:,.0f} starting equity")
-    book, taken, refusals = simulate(offered, price, liquidity, equity=arguments.equity)
-    return _report(book, taken, refusals, len(offered),
-                   benchmarks=against_doing_nothing(book, daily, symbols, arguments.equity),
-                   stress=under_stress(book, daily, arguments.equity))
+    result = assemble(equity=arguments.equity, liquidity=not arguments.no_liquidity)
+    return 1 if result is None else _report(result)
 
 
 def under_stress(book, daily, equity):
-    """The stress windows, or None when the index or VIX cannot be read."""
+    """The stress windows as ROWS, or None when the index or VIX cannot be read.
+
+    Rows, not printed lines: the console report and the HTML report both render
+    these, and two renderers reading one structure cannot disagree about a
+    number the way two that each compute it can.
+    """
     from analysis import stress as under
     from core.config import project_path
     from data.fred import read_cache
@@ -594,15 +683,15 @@ def under_stress(book, daily, equity):
     market = daily.get(CONFIG["backtest"]["stress"]["market"])
     vix = read_cache(project_path(CONFIG["regime"]["vix"]["cache_file"]))
     rows = under.report(pd.DataFrame(book.closed), curve, market, vix, equity)
-    return under.lines(rows, equity) if rows else None
+    return rows or None
 
 
 def against_doing_nothing(book, daily, symbols, equity):
-    """The four benchmarks, scored by the same code as the account.
+    """The four benchmarks, scored by the same code as the account: rows AND curves.
 
-    Returns the printable lines, or None when the rate is missing -- a
-    comparison with no risk-free is not one, and a silent zero would make cash
-    look like it returned nothing for four years when it returned 17.7%.
+    Returns None when the rate is missing -- a comparison with no risk-free is
+    not one, and a silent zero would make cash look like it returned nothing for
+    four years when it returned 17.7%.
     """
     from analysis import benchmarks, metrics
 
@@ -620,16 +709,21 @@ def against_doing_nothing(book, daily, symbols, equity):
     held = benchmarks.cost_of_holding(market, float(index[0]), pd.Timestamp(dates.iloc[0])) \
         if index is not None else 0.0
     exposure = float(curve["exposure"].mean())
-    rows = benchmarks.table(curve, {
+    curves = {
         f"{market}, bought and held": benchmarks.hold(index, dates, equity, held),
         f"the {len(symbols)} names, equal-weighted": benchmarks.equal_weight(
             {name: bars for name, bars in daily.items() if name in set(symbols)}, dates, equity),
         "Treasury bills": benchmarks.bills(dates, equity, rate),
         f"{market} at OUR exposure, rest in bills": benchmarks.at_our_exposure(
             index, dates, equity, rate, exposure),
-    }, pd.DataFrame(book.closed), rate,
-        PERCENT * book.exposure() / max(float(curve["equity"].mean()), 1))
-    return benchmarks.lines(rows)
+    }
+    rows = benchmarks.table(curve, curves, pd.DataFrame(book.closed), rate,
+                            PERCENT * book.exposure() / max(float(curve["equity"].mean()), 1))
+    # The curves come back beside the rows so a chart can draw the comparison the
+    # table states. A report that tabulates +66.5% against -2.5% without drawing
+    # it is asking the reader to picture it.
+    return {"rows": rows, "curves": {name: frame for name, frame in curves.items()
+                                     if frame is not None and len(frame)}}
 
 
 if __name__ == "__main__":

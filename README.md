@@ -265,6 +265,9 @@ trading-ai/
 │   ├── signal.py              the BrainSignal contract every brain answers in
 │   ├── timestamps.py          one definition of a UTC timestamp, for every layer
 │   └── logging_setup.py       console + daily UTC log file for every run
+├── reports/
+│   ├── backtest_report.py     one command, one self-contained HTML report
+│   └── charts.py              inline SVG; no CDN, no fonts, no fetch
 ├── docs/                      design decisions
 ├── tests/                     pytest suite and offline fixtures
 ├── logs/                      runtime output (git-ignored)
