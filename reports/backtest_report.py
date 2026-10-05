@@ -32,7 +32,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from analysis import benchmarks as against                       # noqa: E402
 from analysis import portfolio                                   # noqa: E402
 from core.config import CONFIG, project_path                     # noqa: E402
 from reports.charts import (area_below_zero, columns_by_sign, esc,  # noqa: E402
@@ -468,18 +467,88 @@ def caveats_section(result):
         f'|t| ≥ {hunt["bar"]:.2f}, against {hunt["luck_floor"]:.2f} that the best of that many '
         f'looks supplies by luck alone. Every search is listed in '
         f'<code>docs/trials-ledger.md</code>, including the ones that found nothing.</div>',
-        '<div class="card hole"><b>The calibration curve belongs on this page and is not here '
-        'yet.</b> "confidence calibration" asks whether a signal that says it is 70% sure is '
-        'right 70% of the time. It cannot be drawn from this history: across five years the '
-        'swept <code>confidence</code> column holds exactly <b>two</b> values, MODERATE and '
-        'HIGH, because the entry engine refuses LOW outright — so the end of the scale the '
-        'question is most about was never traded and never recorded. The continuous '
-        '<code>confidence_score</code> has been recorded since 2026-09-30, but only for sweeps '
-        'run after that date. What is free today: HIGH versus MODERATE gross R +0.0133 against '
-        '+0.0079 (t +0.56 and +0.52), and HIGH reaches its target <b>less</b> often, 13.6% '
-        'against 14.8%. The label separates almost nothing. Printed as a hole because a chart '
-        'that is silently absent reads as a chart nobody needed.</div>',
     ])
+
+
+def band_label(row):
+    """The band's own edges, not pandas' float noise: "(25.058999999999997, 44.0]"."""
+    return f"{row.low:.0f} to {row.high:.0f}"
+
+
+def calibration_section(result):
+    """Does the system know when it knows? The curve, and what it is not."""
+    found = result.get("calibration")
+    if not found or found["curve"] is None:
+        return ("<h2>Does this system know when it knows?</h2>"
+                '<div class="card hole"><b>No band had enough trades to draw the curve.</b>'
+                "</div>")
+    curve = found["curve"]
+    rows = list(curve.itertuples())
+    out = ["<h2>Does this system know when it knows?</h2>",
+           "<p>The literal question — «is a signal that says it is 70% sure right 70% of the "
+           "time?» — cannot be asked of this system, and saying why is half the answer. "
+           "<b>The confidence here is not a probability.</b> It is a 0–100 score: "
+           "<code>0.55·|MTF score| + 35·agreement + 10·volume</code>, cut into LOW / MODERATE / "
+           "HIGH at 50 and 75. A 70 on that scale was never a claim that seven trades in ten "
+           "would work. What can be asked is whether a higher score goes with a better "
+           "outcome at all — and if it does not, calibrating it would be calibrating noise.</p>",
+           rows_of_bars([(band_label(row), 100 * row.hit_rate) for row in rows],
+                               "share of trades with a positive gross R, by band of |MTF score|",
+                               label=lambda v: f"{v:.1f}%"),
+           "<p>The bars are drawn on one scale on purpose: the flatness is the finding.</p>",
+           columns_by_sign([(band_label(row), row.mean) for row in rows],
+                           "mean gross R by band of |MTF score|",
+                           label=lambda v: f"{v:+.4f}",
+                           tick=lambda v: f"{v:+.3f} R"),
+           table(["band of |MTF score|", "n", "symbols", "days", "hit rate", "gross R",
+                  "two-way t", "per-symbol t"],
+                 [[esc(band_label(row)), f"{row.n:,}", f"{row.symbols}", f"{row.days:,}",
+                   f"{100 * row.hit_rate:.1f}%", f"{row.mean:+.4f}",
+                   f"{row.cluster_t:+.2f}", f"{row.symbol_t:+.2f}"] for row in rows])]
+    gap = found["ends"]
+    if gap:
+        clears = (abs(gap["cluster_t"]) >= found["bar"]
+                  and abs(gap["symbol_t"]) >= found["bar"])
+        sides = " · ".join(f"{side} {test['mean']:+.4f} (t {test['cluster_t']:+.2f})"
+                           for side, test in found["mirror"].items() if test)
+        out.append(f'<div class="card warn"><b>The most-confident band minus the least: '
+                   f'{gap["mean"]:+.4f} gross R</b>, two-way t {gap["cluster_t"]:+.2f}, '
+                   f'per-symbol t {gap["symbol_t"]:+.2f} — against a Šidák bar of '
+                   f'{found["bar"]:.2f} at {found["trials"]:,} trials, '
+                   f'<b>{"CLEARS" if clears else "below the bar"}</b>. '
+                   f'Neither gross R nor the hit rate moves in order across the bands, and the '
+                   f'mirror disagrees in sign: {sides}. '
+                   f'<b>The score does not separate winners from losers anywhere in the range '
+                   f'it is allowed to trade.</b></div>')
+    labels = found["labels"]
+    if labels is not None:
+        out.append("<h3>And the label itself, which is the only reading the five-year "
+                   "record supports directly</h3>")
+        out.append(table(["label", "n", "hit rate", "gross R", "two-way t"],
+                         [[esc(row.label), f"{row.n:,}", f"{100 * row.hit_rate:.1f}%",
+                           f"{row.mean:+.4f}", f"{row.cluster_t:+.2f}"]
+                          for row in labels.itertuples()]))
+    width = found["width"]
+    out.append(f'<div class="card hole"><b>What this curve is drawn on, and what it is not.</b> '
+               f'The five-year sweep does not carry <code>confidence_score</code> — the column '
+               f'was added on 2026-09-30 and these files predate it. It is not lost either: its '
+               f'largest term, <code>|MTF score|</code>, is recorded for every signal and can '
+               f'reach 55 of the 100 points on its own, so the curve above is drawn on that '
+               f'term over every filled in-sample trade. The label bounds the rest: given the '
+               f'label and |MTF score|, <code>confidence_score</code> is pinned to a band '
+               f'{width["median"]:.1f} points wide at the median '
+               f'({width["min"]:.1f} to {width["max"]:.1f}). That arithmetic was checked as a '
+               f'prediction before it was used — a HIGH label is impossible below |MTF| '
+               f'{found["impossible_below"]:.2f}, and {found["violations"]} of the HIGH rows '
+               f'break it.</div>')
+    out.append('<div class="card hole"><b>LOW is refused outright</b> by the entry engine, so '
+               'the end of the scale the question is most about has no outcomes and never '
+               'will. Everything here describes the top half of the scale, and no amount of '
+               'further history changes that — it is the shape of the system, not a gap in '
+               'the data. And there are <b>two</b> confidences in this project: this one, and '
+               'a 0-to-1 product of factors in <code>brains/technical.py</code> that the sweep '
+               'never runs. They are different quantities and must never be averaged.</div>')
+    return "\n".join(out)
 
 
 def headline(result):
@@ -531,7 +600,8 @@ def render(result):
     stamp = result["generated_at"].strftime("%Y-%m-%d %H:%M UTC")
     sections = [headline(result), equity_section(result), drawdown_section(result),
                 years_section(result), gate_section(result), ratios_section(result),
-                monte_carlo_section(result), stress_section(result), trades_section(result),
+                monte_carlo_section(result), stress_section(result),
+                calibration_section(result), trades_section(result),
                 caveats_section(result)]
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">

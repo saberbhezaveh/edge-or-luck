@@ -211,7 +211,7 @@ def rows_of_bars(rows, title, label=lambda v: f"{v:,.0f}"):
     return "\n".join(out)
 
 
-def columns_by_sign(rows, title, label=lambda v: f"{v:+.1f}%"):
+def columns_by_sign(rows, title, label=lambda v: f"{v:+.1f}%", tick=None):
     """Polarity: up in the diverging blue, down in its red, zero a neutral rule."""
     if not rows:
         return ""
@@ -227,12 +227,16 @@ def columns_by_sign(rows, title, label=lambda v: f"{v:+.1f}%"):
     # Decimals from the STEP, not a fixed 0: a step of 0.5 printed two different
     # gridlines as "+0%" and "-0%", which is an axis that cannot be read.
     places = 0 if step >= 1 else (1 if step >= 0.1 else 2)
+    # The axis has to carry the chart's OWN unit. Percent was hard-coded here and
+    # labelled a column of R multiples "+0.03%", which is a chart lying about what
+    # it is measuring -- the quietest kind of wrong.
+    tick = tick or (lambda v: f"{v:+.{places}f}%")
     value = low
     while value <= high + step / 2:
         y = top_pad + plot_h * (1 - (value - low) / (high - low))
         out.append(f'<line class="grid" x1="{left}" y1="{y:.1f}" x2="{width - 24}" y2="{y:.1f}"/>')
         out.append(f'<text class="tick" x="{left - 8}" y="{y + 4:.1f}" text-anchor="end">'
-                   f'{esc(f"{value:+.{places}f}%")}</text>')
+                   f'{esc(tick(value))}</text>')
         value += step
     for index, (name, amount) in enumerate(rows):
         centre = left + slot * (index + 0.5)

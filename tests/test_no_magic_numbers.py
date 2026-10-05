@@ -58,6 +58,12 @@ DEFINITIONAL = {
     ("analysis/walk_forward.py", 252): "the pre-registered window geometry, frozen in docs/walk-forward.md; in config it could change without a commit, which is the whole guard",
     ("analysis/reprice.py", 10): "how many names to name in one line of log",
     ("analysis/reprice.py", 0.9): "the ninetieth percentile, a description of a tail and not a threshold",
+    ("analysis/calibration.py", 2): "two bands are the fewest a difference can be taken between",
+    ("analysis/calibration.py", 0.01): "mtf_score is recorded to two places, so a reconstruction "
+                                       "checked against it allows one unit in the last place",
+    ("analysis/calibration.py", 10): "the claims this measurement adds to the ledger: five "
+                                    "band means, the gap between the ends, that gap on each "
+                                    "mirror side, and the two label means",
     ("analysis/survivorship.py", 5): "the comparisons this bound adds to the ledger: "
                                      "two half-means, the gap, and the gap on each mirror side",
     ("analysis/costs.py", 6): "decimal places a US equity price is quoted in; Rule 612's finest increment is $0.0001, so six is exact and then some",

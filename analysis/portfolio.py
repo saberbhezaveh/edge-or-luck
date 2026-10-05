@@ -463,7 +463,7 @@ def assemble(equity=None, frames=None, daily=None, liquidity=True, log_progress=
 
     Returns None, with the reason logged, when there is nothing to report on.
     """
-    from analysis import metrics, monte_carlo
+    from analysis import calibration, metrics, monte_carlo
 
     equity = PORTFOLIO["starting_equity"] if equity is None else equity
     if kill_switch.state():
@@ -514,6 +514,10 @@ def assemble(equity=None, frames=None, daily=None, liquidity=True, log_progress=
             "benchmarks": against_doing_nothing(book, daily, symbols, equity),
             "stress": under_stress(book, daily, equity),
             "monte_carlo": monte_carlo.report(closed, equity=numbers["start"]),
+            # Measured on the sweep rather than on the costed frame: confidence is
+            # asked about GROSS R, since cost is a property of the stop width and
+            # the symbol and not of how sure the system was.
+            "calibration": calibration.measure(frame),
             "withheld": dict(WITHHELD), "seal": seal(), "searching": searching(),
             "generated_at": pd.Timestamp.now(tz="UTC")}
 

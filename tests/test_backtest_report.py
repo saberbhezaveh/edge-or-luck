@@ -106,8 +106,6 @@ def test_every_closed_position_reaches_the_table(result):
     "INTACT",                         # the seal
     "searches have been run",         # the rising bar
     "trials-ledger",                  # where they are all listed
-    "calibration curve",              # the hole this report is supposed to fill
-    "MODERATE and HIGH",              # ... and why it cannot be filled yet
 ])
 def test_the_page_carries_what_the_numbers_do_not_prove(result, must_say):
     assert must_say in report.render(result)
@@ -217,3 +215,34 @@ def test_by_year_is_shared_rather_than_recomputed(result):
     page = report.render(result)
     for row in rows:
         assert str(row["year"]) in page
+
+
+# ------------------------------------------------- the calibration curve, and its language
+
+def test_a_report_with_no_calibration_says_so_rather_than_drawing_nothing(result):
+    page = report.render(result)
+    assert "know when it knows" in page
+    assert "No band had enough trades" in page
+
+
+def test_the_calibration_curve_carries_the_counts_and_refuses_to_be_misread(result):
+    from analysis import calibration
+    from tests.test_calibration import ladder
+
+    result["calibration"] = calibration.measure(ladder())
+    page = report.render(result)
+    assert "not a probability" in page                 # what kind of curve it is
+    assert "LOW is refused outright" in page           # the end never traded
+    assert "brains/technical.py" in page               # the other confidence
+    assert "must never be averaged" in page
+    assert "symbols" in page and "days" in page        # the per-band counts
+    assert "60" in page                                # ... and a real bucket count
+
+
+def test_the_band_labels_are_readable_rather_than_pandas_float_noise(result):
+    from analysis import calibration
+    from tests.test_calibration import ladder
+
+    result["calibration"] = calibration.measure(ladder())
+    page = report.render(result)
+    assert "0000000" not in page                       # "(25.058999999999997, 44.0]"
