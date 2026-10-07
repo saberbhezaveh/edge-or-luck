@@ -970,3 +970,36 @@ file_prefix = "trading-ai"
 file_level = "DEBUG"                # everything, with UTC time, level, run id and module
 console_level = "INFO"              # terminal shows the plain report lines
 quiet_libraries = ["urllib3", "alpaca", "requests", "websockets", "asyncio"]
+
+[power]
+# Phase 8 task 1: what size of effect would clear our own bar (analysis/power.py,
+# docs/what-would-be-enough.md). Every number here shapes a MEASUREMENT, not a
+# trading decision -- but it is here rather than in the code because changing any
+# of them changes a published number, and a published number whose inputs live in
+# a source file is a number nobody can check.
+min_session_bars = 60               # a 5Min RTH session holds 78; fewer is a partial day
+# The clocks the candidates are defined by. 10:00 closes the first half hour,
+# 15:00 opens the last hour, 15:30 the last half hour. They are candidate
+# definitions, not tuning dials: moving one tests a different hypothesis.
+first_window_ends = "10:00"
+last_hour_starts = "15:00"
+last_half_hour_starts = "15:30"
+forward_sessions = 20               # the daily-horizon outcome, in sessions
+range_lookback = 14                 # sessions in the mean range that normalises a move
+volume_lookback = 20                # sessions in the mean dollar volume a day is compared to
+volume_multiple = 1.5               # "high volume" for the conditional-reversal candidate
+# How many CLAIMS a full test of one candidate makes. The ledger counts looks, and
+# a candidate is never one look: a direction, a mirror, two halves, a few cuts.
+# Ten is the number the last four phases actually came in at (survivorship 5,
+# calibration 10, walk-forward 10), so it is measured behaviour, not a guess.
+claims_per_candidate = 10
+# An event study is a surface, not a statistic: horizons crossed with surprise
+# buckets. Sixty is what a conventional PEAD table (6 horizons x 10 deciles) costs.
+claims_per_event_study = 60
+bootstrap_draws = 4000              # Rademacher draws in the wild cluster bootstrap
+bootstrap_seed = 20261007           # fixed: a bootstrap that moves between runs proves nothing
+# The SIMULATED earnings calendar: four reports a year, one per season per name.
+# No announcement dates are cached, so this carries the SHAPE of a calendar over
+# the real return covariance and says nothing about PEAD itself.
+earnings_seasons = ["01-15", "04-15", "07-15", "10-15"]
+season_spread_days = 30             # the window each name's date is placed inside

@@ -207,6 +207,36 @@ def sensitivity(scores, tolerance=None, at=None):
     }
 
 
+def required_effect(error, trials_run=None, alpha=None):
+    """The smallest effect worth coding, given this error and how much was looked at.
+
+    `verdict` answers "is this number real" after the fact. This answers the same
+    question before it, which is the cheaper order: an effect below
+    `sidak_threshold(k) * SE` cannot clear the bar however the test comes out, so
+    the hypothesis is dead on paper and costs nothing to kill there.
+
+    `error` is the standard error the candidate's own test would have, which is a
+    property of the data's correlation structure and NOT of the effect -- so it
+    can be measured before the effect is known, and `analysis/power.py` does.
+    """
+    if error is None or not error > 0:
+        return float("nan")
+    return sidak_threshold(total_trials() if trials_run is None else trials_run, alpha) * error
+
+
+def effective_n(spread, error):
+    """How many independent observations an error is worth: (sd / SE)^2.
+
+    Useful as a sanity check with a number beside it rather than a feeling. It can
+    legitimately exceed the row count when within-cluster correlation is negative,
+    so a surprising value is a prompt to bootstrap, not proof of a bug -- that
+    distinction cost an hour on 2026-10-07.
+    """
+    if not error or not error > 0 or spread is None:
+        return float("nan")
+    return (spread / error) ** 2
+
+
 def verdict(statistic, trials_run=None, alpha=None):
     """Everything a single number needs said about it, given how much was looked at."""
     trials_run = total_trials() if trials_run is None else trials_run
