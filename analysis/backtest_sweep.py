@@ -46,11 +46,13 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import pandas as pd                                          # noqa: E402
 
-from analysis.backtester import simulate_trade               # noqa: E402
-from core.decide import decide, results_at                    # noqa: E402
+from analysis import costs                                    # noqa: E402
+from analysis.backtester import measured_cost, simulate_trade  # noqa: E402
+from core.decide import DAILY, decide, results_at              # noqa: E402
 from core.config import CONFIG, project_path                  # noqa: E402
 from data.bar_cache import BarCache, CacheKey                 # noqa: E402
-from data.multi_timeframe import BAR_MINUTES, MultiTimeframeDataEngine  # noqa: E402
+from data.multi_timeframe import (BAR_MINUTES, MultiTimeframeDataEngine,  # noqa: E402
+                                  bar_completed_at)
 
 log = logging.getLogger("analysis.backtest_sweep")
 
@@ -69,13 +71,70 @@ MAX_CLOCK_GAP_BARS = BACKTEST["max_clock_gap_bars"]
 # still says so in the same shape as one that did -- a column-less file is a
 # file nothing can be concatenated with, and it cannot be told apart from a
 # symbol we never managed to sweep.
-SIGNAL_COLUMNS = ("symbol", "setup", "mtf_score", "confidence", "confidence_score",
-                  "market_at_order", "entry_timestamp",
+SIGNAL_COLUMNS = ("symbol", "resolution", "setup", "mtf_score", "confidence",
+                  "confidence_score", "market_at_order", "entry_timestamp",
                   "direction", "signal_entry", "stop_loss", "target_2",
                   "max_favorable_pct", "max_adverse_pct", "fill_timestamp",
                   "exit_timestamp", "entry", "exit", "outcome", "bars_held",
                   "gross_pnl_per_share", "estimated_costs_per_share",
                   "net_pnl_per_share", "r_multiple")
+
+INTRADAY = "5Min"
+# What changes with the holding horizon, and NOTHING else changes. The decision
+# is `core.decide.decide` either way, on the same six timeframes; what a
+# resolution picks is (a) which frame the trade is resolved on, (b) how long a
+# holding limit is counted in, (c) when the decision is taken relative to the
+# signal bar, and (d) where each leg of the cost lands in the session.
+#
+# (d) is the part that cannot be left to the data: a 5Min stamp says where in
+# the session it is, a daily stamp is midnight and says nothing. A decision at
+# one session's close fills at the NEXT session's open -- the widest book of the
+# day at 2.79x -- and its exit lands wherever a stop, a target or the holding
+# limit puts it, which a daily bar cannot resolve, so the plain spread is the
+# honest reading for that leg.
+#
+# (c) differs between the two and is NOT being unified here: see
+# `decision_moment`.
+#
+# (e) the timeframe the entry, stop and targets are read off, because the stop
+# geometry has to travel with the horizon. Holding a 5Min-level plan for twenty
+# sessions resolved in ONE session at the median -- a 0.2% stop is inside the
+# first daily bar's range, so the horizon was nominal.
+RESOLUTIONS = {
+    INTRADAY: {"holding": "max_holding_bars", "folder": "sweep",
+               "entry_bucket": None, "exit_bucket": None, "levels": None},
+    DAILY: {"holding": "max_holding_sessions", "folder": "sweep_daily",
+            "entry_bucket": costs.FIRST, "exit_bucket": costs.REST, "levels": DAILY},
+}
+
+
+def resolution_dir(resolution):
+    """Each horizon's signals in their own folder, because mixing them averages
+    two different strategies into one number and nothing in the file says so."""
+    return project_path(BACKTEST["output_dir"]) / RESOLUTIONS[resolution]["folder"]
+
+
+def decision_moment(index, position, resolution):
+    """When the decision behind the signal bar at `position` is taken.
+
+    The two resolutions differ by design, and the difference is written here
+    rather than left implicit in two loops:
+
+    * **Intraday** decides at the signal bar's own OPEN stamp, so
+      `completed_bars` hands back history ending one bar EARLIER than the signal
+      bar. `simulate_trade` then fills from the bar after it. That is one bar of
+      slack more than `simulate_trade`'s docstring claims, and it is how every
+      number in phases 7 and 8 was produced. It is conservative -- it withholds
+      information we did have, never adds information we did not -- so it is
+      reported here and left alone. Changing it re-dates five years of results,
+      which is its own task, not a side effect of this one.
+    * **Daily** decides when the signal bar COMPLETES, which for a daily bar is
+      its session close, and fills at the next session's open. One session of
+      slack; two would be absurd.
+    """
+    if resolution == DAILY:
+        return bar_completed_at(index, DAILY)[position]
+    return index[position]
 
 
 def cached_timeframes(symbol, feed=None, adjustment=None, cache=None):
@@ -100,14 +159,14 @@ def cached_timeframes(symbol, feed=None, adjustment=None, cache=None):
     return data
 
 
-def signal_row(symbol, plan, trade):
+def signal_row(symbol, plan, trade, resolution=INTRADAY):
     """One row of a sweep: who, what the plan said, and what the market did.
 
     Separate from the loop so `SIGNAL_COLUMNS` can be checked against it rather
     than kept in step by hand.
     """
     return {
-        "symbol": symbol.upper(), "setup": plan.get("setup"),
+        "symbol": symbol.upper(), "resolution": resolution, "setup": plan.get("setup"),
         "mtf_score": plan["mtf"]["MTF_Alignment_Score"],
         "confidence": plan["mtf"]["confidence"],
         # The NUMBER behind the label, not just the label. Recorded because
@@ -122,41 +181,59 @@ def signal_row(symbol, plan, trade):
 
 
 def sweep_symbol(symbol, start=None, end=None, stride=None, warmup=None,
-                 max_holding_bars=None, limit=None):
-    """Every signal this symbol's history produces, filled or not."""
-    stride = stride or BACKTEST["sweep_stride"]
+                 max_holding_bars=None, limit=None, resolution=INTRADAY):
+    """Every signal this symbol's history produces, filled or not.
+
+    `resolution` is the holding horizon, and it is a parameter rather than a
+    second function because the decision must not fork: `decide` is called the
+    same way on the same six timeframes whichever horizon is being measured. A
+    daily-horizon backtest that went through its own copy of this loop would be
+    measuring a strategy nobody runs, which is the mistake `core/decide.py`
+    exists to have stopped.
+    """
+    if resolution not in RESOLUTIONS:
+        raise ValueError(f"unknown resolution {resolution!r}; known: {sorted(RESOLUTIONS)}")
+    rules = RESOLUTIONS[resolution]
+    stride = stride or BACKTEST["sweep_stride" if resolution == INTRADAY else "sweep_stride_daily"]
     warmup = warmup or BACKTEST["warmup_bars"]
-    max_holding_bars = max_holding_bars or BACKTEST["max_holding_bars"]
+    holding = max_holding_bars or BACKTEST[rules["holding"]]
     data = cached_timeframes(symbol)
     if data is None:
         log.warning(f"{symbol}: no complete cache, skipped")
         return None                     # not the same answer as "swept, found nothing"
 
-    bars = data["5Min"]
-    inside = bars.index
+    bars = data[resolution]
+    positions = range(len(bars.index))
     if start is not None:
-        inside = inside[inside >= pd.Timestamp(start, tz="UTC")]
+        positions = [p for p in positions if bars.index[p] >= pd.Timestamp(start, tz="UTC")]
     if end is not None:
-        inside = inside[inside <= pd.Timestamp(end, tz="UTC")]
-    points = [stamp for position, stamp in enumerate(inside) if position % stride == 0]
+        positions = [p for p in positions if bars.index[p] <= pd.Timestamp(end, tz="UTC")]
+    positions = [p for order, p in enumerate(positions) if order % stride == 0]
     if limit:
-        points = points[:limit]
+        positions = positions[:limit]
+
+    # Built once per symbol, not once per trade: the buckets are a property of
+    # the horizon, and a closure rebuilt in the loop was how the old flat rate
+    # went unnoticed for months.
+    cost = measured_cost(symbol, rules["entry_bucket"], rules["exit_bucket"])
 
     signals, busy_until = [], None
-    for at in points:
+    for position in positions:
+        at = decision_moment(bars.index, position, resolution)
+        if at is pd.NaT:
+            continue                       # a bar outside any session has no close
         if busy_until is not None and at <= busy_until:
             continue                       # one position at a time, as live
-        plan = decide(data, at, warmup)
+        plan = decide(data, at, warmup, level_timeframe=rules["levels"])
         if plan is None:
             continue
         if plan["action"] == "WAIT" or plan["risk_plan"] is None:
             continue
-        index = bars.index.get_loc(at)
-        trade = simulate_trade(bars, index, plan["action"], plan["risk_plan"],
-                               max_holding_bars, symbol=symbol)
+        trade = simulate_trade(bars, position, plan["action"], plan["risk_plan"],
+                               holding, symbol=symbol, cost=cost)
         if trade is None:
             continue
-        signals.append(signal_row(symbol, plan, trade))
+        signals.append(signal_row(symbol, plan, trade, resolution))
         busy_until = trade["exit_timestamp"]
     return signals
 
@@ -223,16 +300,19 @@ def aliasing(stride, bars_per_session=BARS_PER_SESSION, max_gap=MAX_CLOCK_GAP_BA
             f"lands on thirteen times of day, half an hour apart.")
 
 
-def estimate(symbol, stride, warmup, samples=BACKTEST["estimate_samples"]):
+def estimate(symbol, stride, warmup, samples=BACKTEST["estimate_samples"],
+             resolution=INTRADAY):
     """Seconds per evaluation, measured here rather than guessed."""
     data = cached_timeframes(symbol)
     if data is None:
         return None
-    points = list(data["5Min"].index[-samples * stride::stride])[:samples]
+    index = data[resolution].index
+    positions = list(range(len(index)))[-samples * stride::stride][:samples]
+    moments = [decision_moment(index, position, resolution) for position in positions]
     started = time.monotonic()
-    for at in points:
+    for at in [moment for moment in moments if moment is not pd.NaT]:
         results_at(data, at, warmup)
-    return (time.monotonic() - started) / max(1, len(points))
+    return (time.monotonic() - started) / max(1, len(moments))
 
 
 def main():
@@ -242,37 +322,55 @@ def main():
     parser.add_argument("--symbols", default=None, help="comma-separated; default every cached one")
     parser.add_argument("--start", default=None)
     parser.add_argument("--end", default=None)
-    parser.add_argument("--stride", type=int, default=BACKTEST["sweep_stride"],
-                        help="evaluate every Nth 5Min bar (12 = hourly)")
+    parser.add_argument("--resolution", default=INTRADAY, choices=sorted(RESOLUTIONS),
+                        help="the holding horizon: 5Min bars, or 1D sessions")
+    parser.add_argument("--stride", type=int, default=None,
+                        help="evaluate every Nth bar of the resolution (12 = hourly on 5Min)")
     parser.add_argument("--warmup", type=int, default=BACKTEST["warmup_bars"])
     parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 1) - 1))
     parser.add_argument("--limit", type=int, default=None, help="evaluations per symbol, for a trial")
     parser.add_argument("--out", default=None,
-                        help=f"where the per-symbol files go; default {SWEEP_DIR}. "
-                             "Point a trial run somewhere else so its short files are never "
-                             "mistaken for finished ones.")
+                        help="where the per-symbol files go; default is the folder for the "
+                             "chosen resolution. Point a trial run somewhere else so its short "
+                             "files are never mistaken for finished ones.")
     parser.add_argument("--estimate", action="store_true", help="measure and print the cost, run nothing")
     arguments = parser.parse_args()
     setup_logging()
+    resolution = arguments.resolution
+    rules = RESOLUTIONS[resolution]
+    if arguments.stride is None:
+        arguments.stride = BACKTEST["sweep_stride" if resolution == INTRADAY
+                                    else "sweep_stride_daily"]
+    default_destination = resolution_dir(resolution)
 
     folder = project_path(CONFIG["cache"]["dir"]) / f"{BACKTEST.get('sweep_feed', 'sip')}_" \
                                                     f"{BACKTEST.get('sweep_adjustment', 'all')}" / "5Min"
     symbols = ([s.strip().upper() for s in arguments.symbols.split(",")] if arguments.symbols
                else sorted(path.stem for path in folder.glob("*.parquet")))
 
+    spacing = (f"{arguments.stride * MINUTES_PER_BAR} minutes" if resolution == INTRADAY
+               else f"{arguments.stride} session{'' if arguments.stride == 1 else 's'}")
     log.info("=" * 70)
-    log.info(f"BACKTEST SWEEP | {len(symbols)} symbols | every {arguments.stride} bars "
-             f"({arguments.stride * MINUTES_PER_BAR} minutes)")
+    log.info(f"BACKTEST SWEEP | {resolution} | {len(symbols)} symbols | "
+             f"every {arguments.stride} bars ({spacing})")
+    log.info(f"holding limit {BACKTEST[rules['holding']]} {resolution} bars | "
+             f"cost legs entry={rules['entry_bucket'] or 'from the stamp'} "
+             f"exit={rules['exit_bucket'] or 'from the stamp'}")
     log.info("=" * 70)
 
-    aliased = aliasing(arguments.stride)
-    if aliased:
-        log.warning(f"SAMPLING: {aliased}")
-    per_evaluation = estimate(symbols[0], arguments.stride, arguments.warmup)
+    # Clock aliasing is a question about times of day, which only the intraday
+    # sweep samples. One evaluation per session cannot land on a few moments of
+    # the day because it lands on exactly one by construction: the close.
+    if resolution == INTRADAY:
+        aliased = aliasing(arguments.stride)
+        if aliased:
+            log.warning(f"SAMPLING: {aliased}")
+    per_evaluation = estimate(symbols[0], arguments.stride, arguments.warmup,
+                              resolution=resolution)
     if per_evaluation is None:
         log.error(f"no cached history for {symbols[0]}")
         return
-    sample = cached_timeframes(symbols[0])["5Min"]
+    sample = cached_timeframes(symbols[0])[resolution]
     points = len(sample.index[::arguments.stride])
     total = points * len(symbols) * per_evaluation
     log.info(f"Cost per evaluation : {per_evaluation:.2f} s (measured on {symbols[0]})")
@@ -286,12 +384,12 @@ def main():
 
     from concurrent.futures import ProcessPoolExecutor
 
-    destination = Path(arguments.out) if arguments.out else SWEEP_DIR
-    if arguments.limit and destination == SWEEP_DIR:
+    destination = Path(arguments.out) if arguments.out else default_destination
+    if arguments.limit and destination == default_destination:
         log.warning(f"--limit writes short files into {destination}; a later full run would skip "
                     f"those symbols. Pass --out to keep a trial separate.")
     options = {"start": arguments.start, "end": arguments.end, "stride": arguments.stride,
-               "warmup": arguments.warmup, "limit": arguments.limit}
+               "warmup": arguments.warmup, "limit": arguments.limit, "resolution": resolution}
     started, found = time.monotonic(), 0
     with ProcessPoolExecutor(max_workers=arguments.workers) as pool:
         for symbol, took, count in pool.map(_worker, [(s, options, destination) for s in symbols]):

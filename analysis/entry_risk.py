@@ -55,7 +55,30 @@ def _execution_confirmation(result, direction):
     return checks, sum(checks.values())
 
 
-def stop_rule_violations(levels, atr):
+def max_stop_pct(level_timeframe=None):
+    """The percentage cap for the timeframe the levels were read off.
+
+    A percentage of price is NOT horizon-neutral, and one number for all
+    horizons was a 5Min number wearing a general name. Measured: 5Min levels put
+    the stop 0.36% from the entry at the median, 1D levels 9.21% -- twenty-five
+    times, because the stop hides behind the 20-bar structure and twenty daily
+    bars reach much further than twenty 5Min ones. The single 3.0 refused 97% of
+    daily-level plans, so phase 8's daily horizon could not be measured at all
+    until this was split.
+
+    A timeframe with no entry of its own raises rather than borrowing one: the
+    whole lesson here is that borrowing another horizon's percentage is the bug.
+    """
+    table = ENTRY["max_stop_pct"]
+    timeframe = level_timeframe or ENTRY["level_timeframe"]
+    if timeframe not in table:
+        raise KeyError(f"no max_stop_pct measured for {timeframe!r} levels; "
+                       f"measured: {sorted(table)}. A percentage of price does not "
+                       f"carry across horizons -- measure it, do not borrow it.")
+    return table[timeframe]
+
+
+def stop_rule_violations(levels, atr, level_timeframe=None):
     """Why these levels are not a trade to take, if they are not.
 
     The complaint this answers: a stop placed at the structural level can land
@@ -65,10 +88,12 @@ def stop_rule_violations(levels, atr):
     """
     entry, risk = levels["entry"], levels["risk_per_share"]
     stop_pct = SCORE_SCALE * risk / entry
-    if stop_pct > ENTRY["max_stop_pct"]:
+    cap = max_stop_pct(level_timeframe)
+    if stop_pct > cap:
         yield ("stop_too_wide_pct",
                f"The stop is {stop_pct:.2f}% from the entry, above the "
-               f"{ENTRY['max_stop_pct']:.2f}% this system will take.")
+               f"{cap:.2f}% this system will take on {level_timeframe or ENTRY['level_timeframe']} "
+               f"levels.")
     if atr:
         stop_atr = risk / atr
         if stop_atr > ENTRY["max_stop_atr_multiple"]:
@@ -92,12 +117,25 @@ def data_as_of(results):
     return max(moments) if moments else None
 
 
-def build_entry_risk_plan(results, alignment=None):
+def build_entry_risk_plan(results, alignment=None, level_timeframe=None):
     """Return LONG, SHORT or WAIT plus a deterministic paper-trade plan.
 
     A trade requires: aligned HTF direction, an MTF score of at least [entry].min_mtf_score in that
     direction, no high conflict/reversal risk, moderate-or-better confidence,
     and at least three execution confirmations across 5Min and 1Min.
+
+    `level_timeframe` is which timeframe the entry, stop and targets are read
+    off, and it is a parameter because **the geometry has to travel with the
+    holding horizon.** MEASURED on 2026-10-08, holding a 5Min-level plan for up
+    to twenty sessions: the median hold was ONE session and the longest was two,
+    because a stop 0.2% away is inside the first daily bar's range. A longer
+    horizon with an intraday stop is not a longer horizon; it is the same trade
+    scored on coarser bars, and scored slightly worse, since a daily bar's low
+    triggers a stop the intraday path might have walked past.
+
+    Production passes nothing and gets `[entry].level_timeframe`. The
+    daily-horizon sweep passes "1D". Nothing else about the decision changes,
+    which is the point.
     """
     alignment = alignment or build_mtf_alignment(results)
     direction = None
@@ -140,7 +178,7 @@ def build_entry_risk_plan(results, alignment=None):
             )
 
     action = direction if direction and not reasons else "WAIT"
-    level_timeframe = ENTRY["level_timeframe"]
+    level_timeframe = level_timeframe or ENTRY["level_timeframe"]
     signal = results.get(level_timeframe)
 
     # What kind of trade this would be. The name decides the geometry, so it is
@@ -166,7 +204,7 @@ def build_entry_risk_plan(results, alignment=None):
     # say whether refusing was right.
     if action != "WAIT" and levels is not None:
         atr = _positive(signal["volatility"]["ATR14"]) if signal is not None else None
-        violations = list(stop_rule_violations(levels, atr))
+        violations = list(stop_rule_violations(levels, atr, level_timeframe))
         for code, text in violations:
             block(code, text)
         if violations:

@@ -32,18 +32,26 @@ DEFAULT_OUTPUT_DIR = project_path(BACKTEST["output_dir"])
 MAX_LOOKBACK_DAYS = BACKTEST["max_lookback_days"]  # Limited by the configured 1Min data history.
 
 
-def measured_cost(symbol):
+def measured_cost(symbol, entry_bucket=None, exit_bucket=None):
     """The cost of a round trip, per share, from the measured spread table.
 
     Returned as a function of the trade so `simulate_trade` can stay ignorant
     of how cost is worked out -- and so a test about FILLS can hand it
     `lambda **_: 0.0` and be about fills.
+
+    `entry_bucket` / `exit_bucket` say where in the session each leg lands, for
+    a caller whose bars cannot say. On 5Min bars the stamp tells and these stay
+    None. On DAILY bars the stamp is midnight and tells nothing, so the
+    daily-horizon sweep passes them: a decision at one session's close fills at
+    the NEXT session's OPEN, which is the widest book of the day, and leaving
+    that to be inferred priced it at the early-session multiple instead.
     """
     def cost(entry, exit_price, direction, outcome, fill_at, exit_at, market):
         return round_trip(
             entry, exit_price, direction, outcome, on=fill_at, market=market,
-            entry_spread=measured_spread(symbol, entry, fill_at),
-            exit_spread=measured_spread(symbol, exit_price, exit_at))["per_share"]
+            entry_spread=measured_spread(symbol, entry, fill_at, bucket=entry_bucket),
+            exit_spread=measured_spread(symbol, exit_price, exit_at, bucket=exit_bucket),
+        )["per_share"]
 
     return cost
 

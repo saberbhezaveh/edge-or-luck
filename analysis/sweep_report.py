@@ -70,6 +70,8 @@ SURVIVES = READING["surviving_t"]
 DUPLICATE_SHARE = READING["duplicate_share"]
 SPY_AVERAGE_DAYS = READING["spy_average_days"]
 FEWEST_FOR_A_SHAPE = 3    # two points are a line; a shape needs a third
+INTRADAY = "5Min"         # what every file written before the column existed holds
+SIDES = ("LONG", "SHORT")
 HALVES = 2                # earlier and later, the cheapest stability check there is
 
 
@@ -86,6 +88,20 @@ def load(folder=None, include_held_out=False):
     if not files:
         return None
     frame = pd.concat([pd.read_parquet(path) for path in files], ignore_index=True)
+    # Two holding horizons averaged into one number is the worst thing this
+    # module could do, and nothing in a row would say it happened: a 2-hour
+    # trade and a 20-session trade are different strategies with the same
+    # columns. Each horizon writes to its own folder, and this is the guard that
+    # catches a folder someone pointed at both. Files written before the column
+    # existed are all intraday, which is a fact about the project's history, not
+    # a default to be generous with.
+    frame["resolution"] = (frame["resolution"].fillna(INTRADAY) if "resolution" in frame
+                           else INTRADAY)
+    horizons = sorted(frame["resolution"].unique())
+    if len(horizons) > 1:
+        raise ValueError(f"{folder} holds more than one holding horizon ({horizons}); "
+                         f"averaging them would describe no strategy. Report each folder "
+                         f"on its own.")
     if not include_held_out:
         frame = in_sample(frame).reset_index(drop=True)
         if frame.empty:
@@ -275,6 +291,36 @@ def stability(frame, column, level):
             "late_n": second["n"], "late": second["cluster_mean"], "same_sign": bool(agree)}
 
 
+def mirror(frame, column, level, value="gross_r"):
+    """The same number on each side, because the first thing that looks like an
+    edge is market direction wearing a label.
+
+    This is not an extra cut to be counted as its own trial: it is the SAME
+    claim, read on each half of the book. A real effect improves LONG and SHORT
+    alike; beta improves one and damages the other. It killed the structural
+    wall at a 2-hour horizon (LONG +0.287 against SHORT -0.109 once the holding
+    was stretched to 390 bars), the high-VIX window and the confidence score,
+    which is three times from three different directions -- and at a DAILY
+    horizon it is the single most likely way for a result to be wrong, because
+    a longer hold is more market exposure and nothing else.
+    """
+    rows = frame[frame[column] == level] if level is not None else frame
+    out = {}
+    for side in SIDES:
+        side_rows = rows[rows["direction"] == side]
+        out[side] = cluster_test(side_rows, value=value) if len(side_rows) >= FEWEST_FOR_A_SHAPE \
+            else None
+    return out
+
+
+def reads_as_beta(pair):
+    """True when the two sides disagree in sign, which no real effect does."""
+    left, right = pair.get("LONG"), pair.get("SHORT")
+    if left is None or right is None:
+        return None
+    return (left["mean"] > 0) != (right["mean"] > 0)
+
+
 def findings(frame, named_tables, threshold=SURVIVES):
     """Every level that cleared the clustered bar, with its halves beside it."""
     found = []
@@ -365,9 +411,10 @@ def report(frame):
     """Every candidate, one clustered test each, and an honest tally at the end."""
     trades = frame[frame["filled"]].copy()
     log.info("=" * 96)
+    horizon = frame["resolution"].iloc[0] if "resolution" in frame and len(frame) else INTRADAY
     log.info(f"WHAT SEPARATES THE WINNERS FROM THE LOSERS?   "
              f"{len(frame):,} signals, {len(trades):,} trades, "
-             f"{frame['symbol'].nunique()} symbols")
+             f"{frame['symbol'].nunique()} symbols, held in {horizon} bars")
     log.info(f"{frame['entry_timestamp'].min():%Y-%m-%d} to {frame['entry_timestamp'].max():%Y-%m-%d}"
              f"  — IN SAMPLE ONLY; everything from {OUT_OF_SAMPLE['starts']} is sealed")
     log.info("=" * 96)
@@ -380,6 +427,14 @@ def report(frame):
              "and on a bad day most trades are bad together. The test below is two-way.")
     log.info(f"Baseline net   R  {trades['r_multiple'].mean():+.4f}   "
              f"mean cost {trades['cost_r'].mean():.4f} R — tested on GROSS, never net")
+    both = mirror(trades, None, None)
+    sides = "   ".join(f"{side} {both[side]['mean']:+.4f} (t {both[side]['cluster_t']:+.2f}, "
+                       f"{both[side]['n']:,})" if both[side] else f"{side} too thin"
+                       for side in SIDES)
+    beta = reads_as_beta(both)
+    log.info(f"Baseline mirror   {sides}"
+             + ("   <- THE SIDES DISAGREE IN SIGN: this reads as beta, not edge"
+                if beta else "   <- same sign on both sides" if beta is False else ""))
 
     trades["mtf_band"] = bands(trades, "mtf_score")
     trades["risk_band"] = bands(trades, "risk_pct")
@@ -453,17 +508,24 @@ def report(frame):
              f"(noise alone would give about {tally['expected_by_chance']:.1f})")
     log.info("=" * 96)
     log.info(f"{'where':>16} {'level':>20} {'trades':>7} {'gross R':>9} {'t 2way':>7} "
-             f"{'first half':>11} {'second half':>12}  verdict")
+             f"{'first half':>11} {'second half':>12} {'LONG':>8} {'SHORT':>8}  verdict")
     for item in sorted(survivors, key=lambda row: -abs(row["t"])):
         same = item.get("same_sign")
         verdict = "UNCONFIRMED, stable in both halves" if same else \
                   "DISCARD — changes sign between halves" if same is False else "too thin to split"
         if abs(item["t"]) < bar:
             verdict = f"BELOW THE {bar:.2f} BAR for {looked:,} looks — " + verdict
+        # The mirror on EVERY result, not as a separate cut. A level that only
+        # works on one side of the book is market direction, and the verdict
+        # says so before anybody reads the t.
+        pair = mirror(trades, item["column"], item["level"])
+        if reads_as_beta(pair):
+            verdict = "BETA — the two sides disagree in sign; " + verdict
+        shown = [f"{pair[side]['mean']:>+8.3f}" if pair[side] else f"{'thin':>8}" for side in SIDES]
         log.info(f"{item['column']:>16} {str(item['level']):>20} {item['n']:>7,} "
                  f"{item['gross_r']:>+9.3f} {item['t']:>+6.2f} "
-                 f"{item.get('early', float('nan')):>+11.3f} {item.get('late', float('nan')):>+12.3f}"
-                 f"  {verdict}")
+                 f"{item.get('early', float('nan')):>+11.3f} {item.get('late', float('nan')):>+12.3f} "
+                 f"{shown[0]} {shown[1]}  {verdict}")
     log.info("")
     log.info("Nothing above is a result. A level that held its sign across both halves is a "
              "HYPOTHESIS, to be tested once on data this analysis never saw — the out-of-sample "
@@ -476,7 +538,9 @@ def main():
     from core.logging_setup import setup_logging
 
     parser = argparse.ArgumentParser(description="What separates winning trades from losing ones.")
-    parser.add_argument("--folder", default=None, help=f"sweep output; default {SWEEP_DIR}")
+    parser.add_argument("--folder", default=None,
+                        help=f"sweep output; default {SWEEP_DIR}. The daily-horizon sweep "
+                             f"writes to its own folder and must be reported on its own.")
     arguments = parser.parse_args()
     setup_logging()
 

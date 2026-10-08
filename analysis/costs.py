@@ -34,9 +34,13 @@ differently and are known with very different confidence.
 Nothing in this module reaches the network and nothing in it is fitted. It is
 the arithmetic; the numbers it is given come from measurement.
 """
+import logging
+
 import pandas as pd
 
 from core.config import CONFIG, project_path
+
+log = logging.getLogger("analysis.costs")
 
 COSTS = CONFIG["backtest"]["costs"]
 REGULATORY = COSTS["regulatory"]
@@ -172,19 +176,41 @@ def implausible(spread, price, on=None):
 # to 09:55 at 1.78, and 10:00 is already back to 0.81. The last bar is 1.02 --
 # there is no closing effect to match the opening one.
 FIRST_BAR, EARLY_UNTIL, REST = "09:30", "10:00", "rest"
+FIRST, EARLY = "first", "early"          # the bucket names, so they exist once
+BUCKETS = (FIRST, EARLY, REST)
 EXCHANGE_TIME = "America/New_York"
+SESSION_OPEN = CONFIG["session"]["rth_start"]
+SESSION_CLOSE = CONFIG["session"]["rth_end"]
 
 
 def opening_bucket(bar_open):
-    """Which part of the session a bar belongs to, as far as the book's width goes."""
+    """Which part of the session a bar belongs to, as far as the book's width goes.
+
+    A stamp OUTSIDE the session is not a moment in one, and the first version of
+    this answered anyway: a daily bar is stamped at midnight Eastern, and
+    "00:00" < "10:00", so every daily-horizon leg would have been priced as an
+    early-session trade at 1.78 times the plain spread. Silently, and in the
+    direction that looks like diligence. That is the stamp-versus-date family
+    again, which has now cost this project four bugs.
+
+    So a stamp that is not inside regular hours falls back to REST and SAYS SO,
+    and the caller that knows where its legs really land passes `bucket=` to
+    `measured_spread` instead of hoping a timestamp can tell. A daily bar cannot
+    tell: it spans the whole session.
+    """
     if bar_open is None:
         return REST
     when = pd.Timestamp(bar_open)
     when = when.tz_localize("UTC") if when.tzinfo is None else when
     clock = when.tz_convert(EXCHANGE_TIME).strftime("%H:%M")
+    if not SESSION_OPEN <= clock <= SESSION_CLOSE:
+        log.warning(f"{when} is outside {SESSION_OPEN}-{SESSION_CLOSE} Eastern, so it has no "
+                    f"place in the session; pricing it at the plain spread. Pass bucket= "
+                    f"if this leg lands somewhere known.")
+        return REST
     if clock == FIRST_BAR:
-        return "first"
-    return "early" if clock < EARLY_UNTIL else REST
+        return FIRST
+    return EARLY if clock < EARLY_UNTIL else REST
 
 
 def measured_table(path=None):
@@ -203,7 +229,7 @@ def measured_table(path=None):
     return _TABLE
 
 
-def measured_spread(symbol, price, on=None, table=None):
+def measured_spread(symbol, price, on=None, table=None, bucket=None):
     """What this name was measured to quote at this price and time, in dollars.
 
     The rate is per symbol and in basis points, with the TICK FLOOR under it,
@@ -216,12 +242,18 @@ def measured_spread(symbol, price, on=None, table=None):
     measurement has to be measured again, not guessed at from its neighbours --
     the measured spreads run from 0.22 bps for SPY to 6.35 for LIN, so a
     neighbour is worth nothing.
+
+    `bucket` overrides where in the session this leg lands, for a caller whose
+    bars cannot say: a daily bar spans the whole session, so its stamp names no
+    moment in it. An unknown bucket raises rather than quietly costing nothing.
     """
     table = table or measured_table()
     entry = table["by_symbol"].get(str(symbol).upper())
     if entry is None:
         raise UnknownSpread(f"{symbol} was not in the measured sample")
-    multiple = table["opening"].get(opening_bucket(on), {}).get("multiple", 1)
+    if bucket is not None and bucket not in BUCKETS:
+        raise ValueError(f"unknown session bucket {bucket!r}; known: {BUCKETS}")
+    multiple = table["opening"].get(bucket or opening_bucket(on), {}).get("multiple", 1)
     rate = entry["bps"] * multiple / 10_000
     return max(tick_floor(price, on), rate * price)
 

@@ -326,8 +326,24 @@ target_2_r = 2.0
 # (2026-09-16 close, 20 plans with levels): the body runs 0.24%-2.21% of price
 # and 1.5-10.4 ATR, with one plan far outside it. These cut that tail without
 # touching the body. NOT validated against outcomes -- that is phase 7.
-max_stop_pct = 3.0                  # stop distance as a percentage of the entry price
-max_stop_atr_multiple = 8.0         # ... and in ATR14 of the level timeframe
+# PER LEVEL TIMEFRAME, and that is the whole point: a percentage of price means
+# different things at different horizons, so one number here was a 5Min number
+# wearing a general name. MEASURED 2026-10-08 over 204 level sets on AAPL, SPY,
+# TSLA and XLF across the in-sample range: with 5Min levels the stop runs
+# 0.11%-1.82% of price (median 0.36%); with 1D levels it runs 3.56%-32.68%
+# (median 9.21%) -- twenty-five times wider, because the stop hides behind the
+# 20-BAR STRUCTURE and twenty daily bars reach much further than twenty 5Min
+# bars. That is the rule working as written, not a bug.
+# The 3.0 refused 97% of daily-level plans, so the daily horizon could not be
+# measured at all until this was split. The 1D value cuts the same tail the 3.0
+# cuts -- the 95th percentile -- and is PROVISIONAL: 204 level sets on four
+# symbols is a shape, not a distribution.
+max_stop_pct = { "5Min" = 3.0, "1D" = 30.0 }
+# ... and in ATR14 of the level timeframe. This one is horizon-neutral BY
+# CONSTRUCTION, which is why it needs no split: it refused 1.0% of 5Min-level
+# plans and 4.9% of daily-level ones. The ATR cap is the principled guard; the
+# percentage is the crude second one.
+max_stop_atr_multiple = 8.0
 # A plan that risks more than it can win is not a plan. The ratio is the real
 # one these levels produce, not the multiple that was asked for.
 min_reward_risk = 1.0
@@ -713,6 +729,19 @@ bias_threshold = 30
 max_lookback_days = 10              # limited by 1Min history
 evaluation_stride = 3               # evaluate every 3rd 5Min bar
 max_holding_bars = 24
+# --- the daily holding horizon (phase 8 task 2) -----------------------------
+# `analysis/power.py` measured why this exists: the median absolute 2-hour move
+# is 37bps and the median 20-session move is 445bps, while the round trip is
+# paid per share either way. Cost eats 5.7% of the opportunity at the current
+# horizon and 0.47% at twenty sessions -- a factor of twelve. A weak but real
+# effect survives the daily horizon and is buried under cost at the 2-hour one.
+#
+# Twenty sessions is the horizon power.py PRICED, so it is not a dial: changing
+# it changes which required effect size every candidate was judged against.
+max_holding_sessions = 20
+# Every session. Not a sampling choice either -- a daily signal fires once a
+# session by definition, and the one moment it can be read at is the close.
+sweep_stride_daily = 1
 output_dir = "logs/backtests"
 # --- the multi-symbol sweep (analysis/backtest_sweep.py) ---------------------
 sweep_feed = "sip"                  # the long cache: SIP, fully adjusted
@@ -1003,3 +1032,4 @@ bootstrap_seed = 20261007           # fixed: a bootstrap that moves between runs
 # the real return covariance and says nothing about PEAD itself.
 earnings_seasons = ["01-15", "04-15", "07-15", "10-15"]
 season_spread_days = 30             # the window each name's date is placed inside
+

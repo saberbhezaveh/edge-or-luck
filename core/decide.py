@@ -99,7 +99,7 @@ def results_at(data, at=None, warmup=WARMUP_BARS, timeframes=TIMEFRAMES):
     return results
 
 
-def decide(data, at=None, warmup=WARMUP_BARS, timeframes=TIMEFRAMES):
+def decide(data, at=None, warmup=WARMUP_BARS, timeframes=TIMEFRAMES, level_timeframe=None):
     """The decision: bars in, plan out. None when the bars cannot support one.
 
     Every caller -- the backtester, the sweep, the universe scan, the live
@@ -110,11 +110,17 @@ def decide(data, at=None, warmup=WARMUP_BARS, timeframes=TIMEFRAMES):
     `timeframes` is here so a test can exercise this path on three frames
     instead of six. Production never passes it: a decision on a subset is not
     the decision this system was measured making.
+
+    `level_timeframe` is which timeframe the entry, stop and targets are read
+    off. It exists so phase 8's daily holding horizon can come through THIS
+    function rather than a copy of it: the holding horizon and the stop geometry
+    have to match, and a twenty-session hold on a 0.2% stop resolves inside the
+    first bar. Production passes nothing.
     """
     results = results_at(data, at, warmup, timeframes)
     if results is None:
         return None
-    return build_entry_risk_plan(results, build_mtf_alignment(results))
+    return build_entry_risk_plan(results, build_mtf_alignment(results), level_timeframe)
 
 
 def for_symbol(symbol, mode="live", at=None, warmup=WARMUP_BARS, engine=None):

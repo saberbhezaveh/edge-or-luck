@@ -19,6 +19,12 @@ from db.reports import not_taken, not_taken_summary
 
 ENTRY = CONFIG["entry"]
 USED = ["1D", "1H", "5Min"]
+# The percentage cap is PER LEVEL TIMEFRAME since 2026-10-08: a percentage of
+# price is not horizon-neutral, and the single 3.0 was a 5Min number wearing a
+# general name. `LEVELS` is the timeframe live trades on, which is what these
+# tests are about; `tests/test_daily_horizon.py` covers the daily one.
+LEVELS = ENTRY["level_timeframe"]
+CAP = ENTRY["max_stop_pct"][LEVELS]
 
 
 def plan_levels(entry=100.0, risk=1.0, reward_risk=2.0):
@@ -43,6 +49,12 @@ def db():
 
 
 def relax(monkeypatch, **changes):
+    """Override [entry] for one test. `max_stop_pct` is given as a plain number
+    here and wrapped into the per-timeframe table, so a test that cares about
+    the CAP does not have to care about the table."""
+    if "max_stop_pct" in changes:
+        changes["max_stop_pct"] = {**entry_risk.ENTRY["max_stop_pct"],
+                                   LEVELS: changes["max_stop_pct"]}
     monkeypatch.setattr(entry_risk, "ENTRY", {**entry_risk.ENTRY, **changes})
 
 
@@ -55,7 +67,7 @@ def test_a_normal_plan_breaks_no_rule():
 def test_a_stop_too_far_in_percent_is_named():
     violations = list(stop_rule_violations(plan_levels(entry=100.0, risk=5.0), 1.0))
     assert [code for code, _ in violations] == ["stop_too_wide_pct"]
-    assert "5.00%" in violations[0][1] and f"{ENTRY['max_stop_pct']:.2f}%" in violations[0][1]
+    assert "5.00%" in violations[0][1] and f"{CAP:.2f}%" in violations[0][1]
 
 
 def test_a_stop_too_far_in_atr_is_named():
@@ -77,7 +89,7 @@ def test_a_plan_that_risks_more_than_it_can_win_is_named():
 
 
 def test_exactly_at_the_bound_is_still_allowed():
-    assert codes(plan_levels(entry=100.0, risk=ENTRY["max_stop_pct"]), 1000.0) == []
+    assert codes(plan_levels(entry=100.0, risk=CAP), 1000.0) == []
     assert codes(plan_levels(reward_risk=ENTRY["min_reward_risk"]), 0.5) == []
 
 
