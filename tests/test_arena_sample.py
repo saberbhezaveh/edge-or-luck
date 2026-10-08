@@ -14,7 +14,7 @@ import pytest
 from data import arena_sample
 from data.arena_sample import (BANDS, banded, candidates, eligible, explains,
                                grid_legs, liquidity, payable, per_name,
-                               sessions_from, to_measure)
+                               sessions_from, to_measure, typed)
 
 MILLION = 1_000_000
 
@@ -106,6 +106,7 @@ def test_bands_straddle_our_own_floor():
 
 def test_a_few_names_per_band_not_a_basket():
     frame = pd.DataFrame({"symbol": [f"S{i}" for i in range(40)],
+                          "kind": ["stock"] * 40,
                           "dollar_volume": [1e9] * 20 + [1e7] * 20})
     chosen = to_measure(frame, per_band=3)
     assert len(chosen) == 6
@@ -117,7 +118,7 @@ def test_a_few_names_per_band_not_a_basket():
 def test_the_grid_draws_inside_the_session_and_never_after_the_bell():
     """A half day closes at 13:00, and the calendar is what knows that."""
     days = pd.date_range("2025-06-02", periods=10, freq="B", tz="UTC")
-    frame = pd.DataFrame({"symbol": ["SPY"], "price": [500.0],
+    frame = pd.DataFrame({"symbol": ["SPY"], "price": [500.0], "kind": ["fund"],
                           "dollar_volume": [1e10], "band": [500.0]})
     legs = grid_legs(frame, days, per_symbol=40, seed=3)
     assert len(legs) == 40
@@ -131,7 +132,7 @@ def test_the_moment_is_drawn_inside_the_bar_not_at_its_open():
     the first bar at 09:30:00, where the book has not refilled -- 17.4bps
     against 1.4 for the rest of the day."""
     days = pd.date_range("2025-06-02", periods=5, freq="B", tz="UTC")
-    frame = pd.DataFrame({"symbol": ["SPY"], "price": [500.0],
+    frame = pd.DataFrame({"symbol": ["SPY"], "price": [500.0], "kind": ["fund"],
                           "dollar_volume": [1e10], "band": [500.0]})
     legs = grid_legs(frame, days, per_symbol=30, seed=4)
     assert (legs["offset_seconds"] > 0).any()
@@ -141,7 +142,7 @@ def test_the_moment_is_drawn_inside_the_bar_not_at_its_open():
 
 def test_an_empty_frame_or_no_sessions_asks_for_nothing():
     days = pd.date_range("2025-06-02", periods=3, freq="B", tz="UTC")
-    frame = pd.DataFrame({"symbol": ["SPY"], "price": [500.0],
+    frame = pd.DataFrame({"symbol": ["SPY"], "price": [500.0], "kind": ["fund"],
                           "dollar_volume": [1e10], "band": [500.0]})
     assert grid_legs(frame.iloc[:0], days).empty
     assert grid_legs(frame, pd.DatetimeIndex([])).empty
@@ -244,16 +245,28 @@ def test_the_whole_pipeline_runs_against_a_fake_book(caplog):
     handed over. A command nobody has run is not a command, it is a hope."""
     import logging
 
-    assets = [asset(f"N{i:03d}") for i in range(120)]
+    # Half of them funds, by name, because the pooling of funds with stocks is
+    # the flaw this module exists to avoid and a frame of nothing but stocks
+    # cannot show that it does. Run 2's own frame was 331 funds of 600.
+    assets = [dict(asset(f"N{i:03d}"),
+                   name=(f"Nominal {i} ETF" if i % 2 else f"Nominal {i} Inc"))
+              for i in range(120)]
     drawn = candidates(assets, count=60, seed=11)
+    assert set(drawn["kind"]) == {"stock", "fund"}, "the frame has to hold both"
     prices = np.linspace(4.0, 400.0, len(drawn))
     volumes = np.geomspace(1e6, 2e9, len(drawn))
     bars = {row.symbol: daily(price=float(price), volume=float(volume / price), seed=i)
             for i, (row, price, volume) in enumerate(zip(drawn.itertuples(), prices, volumes))}
-    readings = banded(liquidity(bars))
+    # `typed`, not a bare `banded(liquidity(...))`: THIS LINE IS THE BUG RUN 2
+    # SHIPPED. `liquidity` builds its rows from the bar dict's keys, so the kind
+    # never crossed over, and this test passed because it asserted only that
+    # bands existed -- it rehearsed a pipeline `main()` did not run.
+    readings = typed(banded(liquidity(bars)), drawn)
     assert not readings.empty and readings["band"].nunique() >= 3
+    assert set(readings["kind"]) == {"stock", "fund"}
 
     wanted = to_measure(readings, per_band=2, seed=11)
+    assert set(wanted["kind"]) == {"stock", "fund"}
     days = pd.date_range("2025-06-02", periods=40, freq="B", tz="UTC")
     legs = grid_legs(wanted, days, per_symbol=6, seed=11)
     assert len(legs) == len(wanted) * 6
@@ -277,17 +290,25 @@ def test_the_whole_pipeline_runs_against_a_fake_book(caplog):
 
     verdict = payable(names)
     assert set(verdict["band"]) == set(names["band"])
+    # The split is a split: more verdict rows than bands, because each band is
+    # reported per instrument. Run 2 produced exactly one row per band.
+    assert set(verdict["kind"]) == {"stock", "fund"}
+    assert len(verdict) > names["band"].nunique()
     model = explains(names)
     with caplog.at_level(logging.INFO, logger="data.arena_sample"):
         arena_sample._report(names, verdict, model, drawn)
     assert "IS A THINNER ARENA PAYABLE?" in caplog.text
     assert "False BY ARITHMETIC" in caplog.text
     assert "[history].symbols is untouched" in caplog.text
+    # The name text beside the kind, because that text is all the classifier
+    # reads and a misclassification has to be visible rather than averaged.
+    assert "company / fund name" in caplog.text
+    assert "ETF" in caplog.text
 
 
 def test_a_quote_that_cannot_be_read_is_recorded_with_its_reason():
     """A sample that silently loses its hardest cases measures the easy ones."""
-    frame = pd.DataFrame({"symbol": ["THIN"], "price": [5.0],
+    frame = pd.DataFrame({"symbol": ["THIN"], "price": [5.0], "kind": ["stock"],
                           "dollar_volume": [1e6], "band": [0.0]})
     days = pd.date_range("2025-06-02", periods=5, freq="B", tz="UTC")
     legs = grid_legs(frame, days, per_symbol=3, seed=1)
@@ -385,3 +406,97 @@ def test_the_two_daily_thresholds_answer_two_questions():
     middling = payable(measured_names([edge / 2]))
     assert bool(middling["break_even_daily"].iloc[0])
     assert not bool(middling["payable_daily"].iloc[0])
+
+
+# --- the kind that never crossed over, which is run 2's whole story ----------
+
+def test_the_kind_crosses_from_the_frame_to_the_readings():
+    """RUN 2's BUG. Thirty-six names were measured and every one read "stock",
+    EFA and SQQQ among them, because `liquidity` builds its rows from the bar
+    dict's KEYS and so dropped the column `eligible` had worked out. The split
+    the whole re-run existed for was not a split."""
+    drawn = pd.DataFrame({"symbol": ["EFA", "COST", "TEN.PRA"],
+                          "kind": ["fund", "stock", "preferred"],
+                          "name": ["iShares MSCI EAFE ETF", "Costco", "Tenneco Pfd"]})
+    bars = {"EFA": daily(90.0, 5e6, seed=1), "COST": daily(900.0, 2e6, seed=2),
+            "TEN.PRA": daily(20.0, 1e4, seed=3)}
+    readings = typed(banded(liquidity(bars)), drawn)
+    assert dict(zip(readings["symbol"], readings["kind"])) == \
+        {"EFA": "fund", "COST": "stock", "TEN.PRA": "preferred"}
+    assert "iShares" in readings.set_index("symbol").loc["EFA", "name"]
+
+
+def test_a_name_with_no_kind_raises_rather_than_reading_as_a_stock():
+    """The default is what hid the bug for a whole run and a whole download, so
+    the absence is an exception now."""
+    drawn = pd.DataFrame({"symbol": ["COST"], "kind": ["stock"], "name": ["Costco"]})
+    bars = {"COST": daily(900.0, 2e6, seed=2), "SURPRISE": daily(10.0, 1e6, seed=4)}
+    with pytest.raises(ValueError, match="SURPRISE"):
+        typed(banded(liquidity(bars)), drawn)
+    with pytest.raises(ValueError, match="no instrument kind"):
+        typed(banded(liquidity(bars)), drawn.drop(columns=["kind"]))
+
+
+def test_the_sampler_refuses_a_band_only_draw():
+    """`to_measure` fell back to grouping on band alone and said nothing. That
+    fallback IS the pooling flaw, so it raises instead."""
+    frame = pd.DataFrame({"symbol": ["A", "B"], "dollar_volume": [1e9, 1e7]})
+    with pytest.raises(ValueError, match="band-only draw"):
+        to_measure(frame, per_band=2)
+
+
+def test_the_draw_is_per_band_and_per_kind():
+    """Six per band pooled is not six per band per kind: with funds three in
+    five of the frame, a band-only draw of six comes back mostly funds, which
+    is how the first run's thin bands happened."""
+    frame = pd.DataFrame({
+        "symbol": [f"S{i}" for i in range(40)],
+        "kind": (["fund"] * 15 + ["stock"] * 5) * 2,
+        "dollar_volume": [1e9] * 20 + [1e7] * 20})
+    chosen = to_measure(frame, per_band=3)
+    counts = chosen.groupby(["band", "kind"]).size().to_dict()
+    # $1,000M a day bands at 500; $10M a day bands at 5.
+    assert counts == {(500.0, "fund"): 3, (500.0, "stock"): 3,
+                      (5.0, "fund"): 3, (5.0, "stock"): 3}
+
+
+def test_a_quote_without_its_kind_is_never_asked_for():
+    frame = pd.DataFrame({"symbol": ["SPY"], "price": [500.0],
+                          "dollar_volume": [1e10], "band": [500.0]})
+    days = pd.date_range("2025-06-02", periods=5, freq="B", tz="UTC")
+    with pytest.raises(ValueError, match="instrument kind"):
+        grid_legs(frame, days, per_symbol=2, seed=1)
+
+
+def test_measured_quotes_without_a_kind_cannot_be_turned_into_names():
+    frame = pd.DataFrame({"symbol": ["A"], "bps": [5.0], "mid": [100.0],
+                          "band": [500.0], "dollar_volume": [1e9],
+                          "ticks_wide": [1.0]})
+    with pytest.raises(ValueError, match="no instrument kind"):
+        per_name(frame)
+
+
+def test_a_single_kind_result_says_so_out_loud(caplog, tmp_path):
+    """Run 2's output read exactly like this and nothing in it said so; I caught
+    it by recognising two tickers by eye, which is not a guard."""
+    import argparse, logging
+
+    names = measured_names([5.0, 6.0, 7.0], mids=[50.0, 100.0, 200.0],
+                           volumes=[1e9, 5e8, 2e8])
+    arguments = argparse.Namespace(out=str(tmp_path / "x.parquet"))
+    with caplog.at_level(logging.WARNING, logger="data.arena_sample"):
+        arena_sample._finish(names, pd.DataFrame(), arguments, taken=False)
+    assert "the split is NOT a split" in caplog.text
+
+
+def test_a_proshares_product_is_not_a_stock():
+    """SQQQ and XPP sat in run 2's table labelled "stock". Their names carry no
+    "etf" anywhere, so the issuer is the only thing left to read. PROVISIONAL,
+    like the rest of the classifier -- which is why the name text is printed."""
+    from data.arena_sample import kind_of
+    assert kind_of("SQQQ", "ProShares UltraPro Short QQQ") == "fund"
+    assert kind_of("XPP", "ProShares Ultra FTSE China 50") == "fund"
+    assert kind_of("TQQQ", "ProShares UltraPro QQQ") == "fund"
+    # And the words chosen have no operating-company namesake: SCHW is a bank,
+    # so "schwab" is deliberately not one of them.
+    assert kind_of("SCHW", "Charles Schwab Corporation") == "stock"

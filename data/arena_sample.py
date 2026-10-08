@@ -92,7 +92,13 @@ TICKER_LENGTH = 5
 # reporting every band split by kind: a misclassified name is then visible
 # rather than averaged into a number that describes neither instrument.
 FUND_WORDS = ("etf", " fund", "index fund", "trust", "portfolio", " shares",
-              "etn", "index tr", "ishares", "spdr", "invesco", "vanguard")
+              "etn", "index tr", "ishares", "spdr", "invesco", "vanguard",
+              # Issuer names that appear with no "etf" anywhere after them:
+              # "ProShares UltraPro Short QQQ" is a fund and reads as a stock
+              # without this line. Only issuers with no operating-company
+              # namesake are listed -- "schwab" is deliberately absent, because
+              # SCHW is a bank.
+              "proshares", "direxion", "wisdomtree", "xtrackers", "global x")
 PREFERRED_WORDS = ("preferred", "pfd", "depositary")
 
 
@@ -223,6 +229,32 @@ def banded(frame, bands=BANDS):
     return frame.assign(band=[band_of(value) for value in frame["dollar_volume"]])
 
 
+def typed(readings, drawn):
+    """Carry each name's instrument kind across from the sampling frame.
+
+    THE BUG THIS EXISTS TO MAKE IMPOSSIBLE. Run 2's whole purpose was to split
+    the bands by instrument, and it reported thirty-six names of which every
+    single one read "stock" -- EFA and SQQQ among them -- because `liquidity`
+    builds its rows from the bar dict's KEYS and so dropped the `kind` column
+    `eligible` had already worked out. Nothing raised: `to_measure` fell back to
+    a band-only draw and `grid_legs` defaulted the label to STOCK, so the run
+    shipped the exact pooling flaw it was built to remove, wearing the word
+    "stock". A missing kind is an exception from here on, never a default.
+    """
+    if readings is None or readings.empty:
+        return readings
+    if drawn is None or "kind" not in drawn:
+        raise ValueError("the sampling frame carries no instrument kind to join")
+    columns = [column for column in ("symbol", "kind", "name") if column in drawn]
+    joined = readings.merge(drawn[columns].drop_duplicates("symbol"),
+                            on="symbol", how="left")
+    unknown = joined["kind"].isna()
+    if unknown.any():
+        raise ValueError("no instrument kind for "
+                         f"{sorted(joined.loc[unknown, 'symbol'])[:5]}")
+    return joined
+
+
 def to_measure(frame, per_band=None, seed=None):
     """A few names per band, drawn at random inside the band rather than picked.
 
@@ -238,14 +270,18 @@ def to_measure(frame, per_band=None, seed=None):
     # its own sample: the thinnest bands came back mostly funds, whose spreads
     # arbitrage holds tight, and the band median then described neither a fund
     # nor a stock.
-    keys = ["band", "kind"] if "kind" in frame else ["band"]
+    if "kind" not in frame:
+        raise ValueError("the draw is per band AND per kind; a frame with no "
+                         "instrument kind gets a band-only draw, which is what "
+                         "run 2 shipped")
+    keys = ["band", "kind"]
     chosen = []
     for key, part in banded(frame).groupby(keys):
         band = _key_values(key)[0]
         take = min(per_band, len(part))
         chosen.append(part.sample(n=take, random_state=seed + int(band)))
-    return pd.concat(chosen).sort_values(["band", "kind" if "kind" in frame else "symbol",
-                                          "symbol"], ascending=[False, True, True]) \
+    return pd.concat(chosen).sort_values(["band", "kind", "symbol"],
+                                         ascending=[False, True, True]) \
         .reset_index(drop=True)
 
 
@@ -278,6 +314,9 @@ def grid_legs(frame, session_days, per_symbol=None, seed=None, bar_minutes=MINUT
     days = pd.DatetimeIndex(session_days)
     if frame.empty or len(days) == 0:
         return pd.DataFrame()
+    if "kind" not in frame:
+        raise ValueError("every quote carries its own instrument kind; defaulting "
+                         "it is how run 2 stamped thirty-six names 'stock'")
     opens, closes = _session_bounds_utc(days)
     usable = [(open_at, close_at) for open_at, close_at in zip(opens, closes)
               if not pd.isna(open_at) and not pd.isna(close_at)]
@@ -301,7 +340,7 @@ def grid_legs(frame, session_days, per_symbol=None, seed=None, bar_minutes=MINUT
                          "price": float(name.price),
                          "direction": "NONE", "outcome": "NONE",
                          "band": float(getattr(name, "band", float("nan"))),
-                         "kind": str(getattr(name, "kind", STOCK)),
+                         "kind": str(name.kind),
                          "dollar_volume": float(name.dollar_volume)})
     return pd.DataFrame(rows)
 
@@ -310,6 +349,9 @@ def per_name(good):
     """Each measured name's own round trip, and how far above its tick it sits."""
     if good is None or good.empty:
         return pd.DataFrame()
+    if "kind" not in good:
+        raise ValueError("these measured quotes carry no instrument kind, so no "
+                         "band of them can be split by one")
     rows = []
     for symbol, part in good.groupby("symbol"):
         median_bps = float(part["bps"].median())
@@ -317,7 +359,7 @@ def per_name(good):
         floor = BASIS_POINTS * tick_floor(mid) / mid if mid > 0 else float("nan")
         rows.append({"symbol": symbol, "quotes": len(part),
                      "band": float(part["band"].iloc[0]),
-                     "kind": (str(part["kind"].iloc[0]) if "kind" in part else STOCK),
+                     "kind": str(part["kind"].iloc[0]),
                      "dollar_volume": float(part["dollar_volume"].iloc[0]),
                      "mid": mid, "round_trip_bps": median_bps,
                      "tick_floor_bps": floor,
@@ -422,10 +464,20 @@ def _report(names, verdict, model, drawn=None):
                  f"send an order for, so their spreads describe an arena not on offer. The fund "
                  f"classifier reads the NAME and is PROVISIONAL, which is why every band is "
                  f"split by kind below rather than trusted to it.")
-    log.info(f"{'name':8} {'kind':>10} {'band $M/day':>12} {'$M/day':>9} {'mid':>9} "
-             f"{'round trip':>11} {'tick floor':>11} {'x floor':>8} {'ticks':>6} {'quotes':>7}")
+    # The name TEXT beside the kind, because the classifier reads that text and
+    # is provisional: printing both is what makes a misclassification visible
+    # instead of averaged. It is also how run 2's bug was finally caught -- by
+    # recognising "EFA" and "SQQQ" in a column that said "stock".
+    described = {}
+    if drawn is not None and not drawn.empty and "name" in drawn:
+        described = dict(zip(drawn["symbol"], drawn["name"]))
+    log.info(f"{'symbol':8} {'kind':>10} {'company / fund name':34} {'band $M/day':>12} "
+             f"{'$M/day':>9} {'mid':>9} {'round trip':>11} {'tick floor':>11} "
+             f"{'x floor':>8} {'ticks':>6} {'quotes':>7}")
     for row in names.itertuples():
-        log.info(f"{row.symbol:8} {getattr(row, 'kind', '?'):>10} {row.band:>12,.0f} "
+        text = str(described.get(row.symbol, ""))[:34]
+        log.info(f"{row.symbol:8} {getattr(row, 'kind', '?'):>10} {text:34} "
+                 f"{row.band:>12,.0f} "
                  f"{row.dollar_volume / MILLION:>9,.0f} {row.mid:>9.2f} "
                  f"{row.round_trip_bps:>10.2f}b {row.tick_floor_bps:>10.2f}b "
                  f"{row.above_the_floor:>8.2f} {row.ticks_wide:>6.1f} {row.quotes:>7}")
@@ -511,13 +563,15 @@ def main():
         log.info(f"{len(errors):,} of {len(drawn):,} names returned no daily bars; "
                  f"they are absent from the bands rather than assumed about. "
                  f"First few: {sorted(errors)[:5]}")
-    readings = banded(liquidity(bars))
+    readings = typed(banded(liquidity(bars)), drawn)
     if readings.empty:
         log.error("no daily bars came back, so no name could be banded")
         return 1
     log.info(f"{len(readings):,} names with usable daily bars; band counts: "
              + ", ".join(f"${int(band)}M+: {count}" for band, count
                          in readings["band"].value_counts().sort_index(ascending=False).items()))
+    log.info("composition of the banded names, which is what the draw samples from: "
+             f"{readings['kind'].value_counts().to_dict()}")
 
     wanted = to_measure(readings, arguments.names_per_band, arguments.seed)
     from data.bar_cache import BarCache, CacheKey
@@ -556,6 +610,14 @@ def _finish(names, measured, arguments, taken, drawn=None):
     if names.empty:
         log.error("no name could be measured; nothing is concluded")
         return 1
+    kinds = sorted(set(names["kind"]))
+    if len(kinds) == 1 and len(names) > 1:
+        # Run 2's output read exactly like this and I did not notice until I
+        # recognised EFA and SQQQ by eye. A split that is not a split now says so.
+        log.warning(f"every one of the {len(names)} measured names reads "
+                    f"'{kinds[0]}'. If this is a --read of a measurement taken "
+                    f"before the kind merge was fixed, the split is NOT a split "
+                    f"and the band medians pool instruments again.")
     verdict = payable(names)
     model = explains(names)
     _report(names, verdict, model, drawn)
