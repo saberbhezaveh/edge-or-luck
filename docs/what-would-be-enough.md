@@ -46,7 +46,7 @@ otherwise.
 | 3 | gap fade (overnight gap → session) | symbol-session | 32,930 | 1,063 / 31 | 0.0264 | **0.100** | 146bp | 14.6bp | 3.37bp | 4.3× | **testable — best of the four** |
 | 4 | conditional reversal (big move + volume → next session) | symbol-session | 2,500 | 727 / 31 | 0.0470 | **0.179** | 234bp | 41.7bp | 3.37bp | 12.4× | **dead on paper** |
 | 5 | PEAD | event | 288 | 16 **symbols** | 37.5bp | **143–212bp** of abnormal return | 859bp | — | ~3bp | — | **dead on paper** |
-| 6 | the daily-horizon lever (close → 20 sessions) | symbol-session | 32,310 | 1,043 / 31 | 0.0157 | **0.060** | 807bp | 48.1bp | 1.78bp | **27.0×** | testable, and the cheapest thing here |
+| 6 | the daily-horizon lever (close → 20 sessions) | symbol-session | 32,310 | 1,043 / 31 | 0.0157 | **0.060** | 807bp | 48.2bp | 3.37bp | **14.3×** | testable, and the cheapest thing here |
 
 ## There is no single required correlation, and three of us were wrong about it
 
@@ -92,8 +92,19 @@ bucket. Only its **entry** is in the first bar; the exit is not. Measured, it
 pays **1.89×** the pooled round trip, not 2.79×.
 
 **Task 2 is confirmed quantitatively.** The daily-horizon row has both the lowest
-requirement (0.060) and the largest margin (27×). Nothing in the phase is
+requirement (0.060) and the largest margin (14.3×). Nothing in the phase is
 cheaper on either bar, which is why it is task 2 and not task 5.
+
+**Corrected 2026-10-08, when task 2 implemented it.** This row was first priced
+rest/rest at 1.78bp, giving a margin of 27.0×. The backtester then implemented the
+signal and a decision at one session's close fills at the **next session's open** --
+the widest book of the day -- so the honest round trip is first/rest at 3.37bp and the
+margin is 14.3×. Two answers to one question is worse than either, so the table
+follows the implementation. It is still the largest margin in the phase by a distance,
+and measured in R rather than basis points the gain is bigger than this row shows:
+cost per trade falls from 0.0537 R at the two-hour horizon to 0.0031 R at the daily
+one, a factor of 17, because the daily stop is twenty-five times wider. See
+`docs/daily-horizon.md`.
 
 **Two of five candidates die here, for free.** That is what task 1 is for, and
 the stopping rule in task 6 should be written knowing it.

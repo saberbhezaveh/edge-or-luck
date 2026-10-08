@@ -275,7 +275,13 @@ CANDIDATES = (
     ("2 end of day", "open_to_last_hour", "last_hour", "rest", "rest"),
     ("3 gap fade", "gap", "session", "first", "rest"),
     ("4 conditional reversal", "close_to_close", "next_session", "first", "rest"),
-    ("6 daily horizon lever", "close_to_close", "forward", "rest", "rest"),
+    # first/rest, not rest/rest. This row priced the SIGNAL when it was written
+    # and the backtester then IMPLEMENTED it: a decision at one session's close
+    # fills at the NEXT session's open, which is the widest book of the day. Two
+    # answers to one question is worse than either, so this follows the
+    # implementation. The margin falls from 27.0x to about 14x and stays the
+    # largest in the phase by a distance.
+    ("6 daily horizon lever", "close_to_close", "forward", "first", "rest"),
 )
 
 
