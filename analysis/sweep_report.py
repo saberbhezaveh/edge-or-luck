@@ -340,8 +340,17 @@ def findings(frame, named_tables, threshold=SURVIVES):
 
 
 def counted(tables):
-    """How many comparisons were made, and how many the noise alone would supply."""
-    comparisons = sum(len(table) for table in tables if table is not None)
+    """How many comparisons were made, and how many the noise alone would supply.
+
+    A table with ONE surviving level is not a comparison: there is nothing to
+    compare it with, and the number it prints is a description of the whole
+    sample under another name. Counting it raised the bar for every other look
+    and bought nothing -- which is how the daily sweep's `hour` cut, where every
+    daily bar is stamped at midnight and so every trade sits in hour 0, charged
+    the family a trial for a restatement of the baseline.
+    """
+    comparisons = sum(len(table) for table in tables
+                      if table is not None and len(table) > 1)
     return {"comparisons": comparisons,
             "expected_by_chance": comparisons * NOISE_LEVEL,
             "level": NOISE_LEVEL}
@@ -453,14 +462,23 @@ def report(frame):
         ("setup", "the strategy that fired", ""),
         ("direction", "LONG against SHORT", ""),
         ("confidence", "what the engine claimed about itself", ""),
-        ("hour", "time of day, ET", ""),
         ("mtf_band", "multi-timeframe score, in five bands", "higher should be better"),
         ("abs_mtf_band", "conviction regardless of side", "stronger should be better"),
         ("risk_band", "stop width as % of price", "beware: this drives cost, hence gross only"),
         ("signal", "do the timeframes agree at all", f"|MTF| under {WEAK_SIGNAL} is the lowest measured band"),
         ("setup_signal", "setup crossed with agreement", "does the effect live in one cell?"),
-        ("hour_signal", "hour crossed with agreement", "does the effect live in one cell?"),
     ]
+    # Time of day is a question only an intraday horizon can be asked. Every
+    # daily bar is stamped at midnight, so `hour` holds one level there and the
+    # cut restates the baseline under another name -- printed as nothing, counted
+    # as a trial, and raising the bar for every other look.
+    if horizon == INTRADAY:
+        candidates.insert(3, ("hour", "time of day, ET", ""))
+        candidates.append(("hour_signal", "hour crossed with agreement",
+                           "does the effect live in one cell?"))
+    else:
+        log.info(f"Time of day is not asked at a {horizon} horizon: every bar is stamped at "
+                 f"its session date, so the cut would hold one level and restate the baseline.")
     if regime is not None:
         candidates.append(("spy_trend", "SPY against its long average", "a declared proxy"))
 

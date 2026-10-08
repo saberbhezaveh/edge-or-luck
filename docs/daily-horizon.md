@@ -138,3 +138,36 @@ information we did have and never adds information we did not, so it is conserva
 changing it re-dates five years of results, which is a task of its own, not a side
 effect of this one. `tests/test_daily_horizon.py` pins both conventions so neither
 drifts.
+
+## The predictions, answered on a smoke slice
+
+**Not the evidence run.** Five symbols (SPY, AAPL, NVDA, XLF, JPM) at a stride of
+twenty sessions, 113 in-sample signals and 90 trades, run only to prove the report
+and the mirror render. At that size every t is meaningless and nothing below is a
+result. It is recorded in the ledger as **5 claims (trials 319–323)** because the R
+numbers were seen, and all four predictions came out as written:
+
+| | prediction | measured | verdict |
+|---|---|---|---|
+| **P1** | horizon exits outnumber stop-or-target exits | **74 against 16**, median hold 18.5 of 20 sessions | **held** |
+| **P2** | the mirror DISAGREES IN SIGN — beta, not edge | **LONG +0.0582** (t +0.64, n=71) against **SHORT −0.3086** (t −1.23, n=19) | **held** |
+| **P3** | \|baseline gross R\| < 0.10 | **−0.0192**, two-way t **−0.22** | **held** |
+| **P4** | cost in R falls by at least 10× | **0.0537 R → 0.00313 R, a factor of 17** | **held** |
+
+Nothing cleared the bar: 0 of 2 comparisons, against a Šidák floor of 3.78 at 323
+trials. **P2 is the one that matters and it says the right thing**: the arena is now
+twenty times cheaper and the signal is still beta. That is the expected outcome of a
+task that changed only the arena, and it is the mirror doing the job it was added for
+— on the baseline, before any cut, printed without being asked.
+
+One cut was removed as a result. Time of day holds a single level at a daily horizon,
+because every daily bar is stamped at its session date, so the cut printed a
+restatement of the baseline **and charged the family a trial for it**. `counted` now
+ignores any table with one surviving level: a comparison needs two things to compare.
+The smoke slice went from 9 comparisons to 2.
+
+## What is still to run
+
+The real sweep: 31 symbols, every session, 1,064 sessions each. About two seconds an
+evaluation, so roughly **18 core-hours, or two to three hours on eight workers**. It
+has not been run. `--estimate` prints the measurement before committing to it.

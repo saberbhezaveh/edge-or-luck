@@ -234,3 +234,40 @@ def test_the_level_timeframe_travels_through_decide_rather_than_around_it():
     from analysis.entry_risk import build_entry_risk_plan
     assert "level_timeframe" in inspect.signature(decide).parameters
     assert "level_timeframe" in inspect.signature(build_entry_risk_plan).parameters
+
+
+# --- a comparison needs two things to compare ---------------------------------
+
+def test_a_single_level_table_is_not_a_comparison():
+    """It charged the family a trial for a restatement of the baseline: the daily
+    sweep's `hour` cut holds one level, because every daily bar is stamped at its
+    session date, and counting it raised the bar for every other look."""
+    from analysis.sweep_report import counted
+    one = pd.DataFrame({"gross_r": [0.1]}, index=["only"])
+    two = pd.DataFrame({"gross_r": [0.1, -0.1]}, index=["a", "b"])
+    assert counted([one])["comparisons"] == 0
+    assert counted([two])["comparisons"] == 2
+    assert counted([one, two, None])["comparisons"] == 2
+
+
+def test_time_of_day_is_not_asked_at_a_daily_horizon(caplog):
+    """Pinned because the degenerate cut was invisible: it printed a number."""
+    import logging as _logging
+
+    from analysis.sweep_report import report
+    rows = []
+    for i in range(80):
+        rows.append({
+            "symbol": f"S{i % 4}", "resolution": DAILY, "filled": True,
+            "direction": "LONG" if i % 2 else "SHORT", "setup": "breakout",
+            "confidence": "HIGH", "outcome": "TIME_EXIT", "bars_held": 20,
+            "mtf_score": 40.0 + i % 7, "risk_pct": 9.0, "gross_r": 0.01 * (-1) ** i,
+            "r_multiple": 0.01 * (-1) ** i, "cost_r": 0.003,
+            "hour": 0, "date": pd.Timestamp("2024-01-02").date() + pd.Timedelta(days=i),
+            "entry_timestamp": pd.Timestamp("2024-01-02 05:00", tz="UTC") + pd.Timedelta(days=i),
+        })
+    frame = pd.DataFrame(rows)
+    with caplog.at_level(_logging.INFO, logger="analysis.sweep_report"):
+        report(frame)
+    assert "Time of day is not asked at a 1D horizon" in caplog.text
+    assert "time of day, ET" not in caplog.text
