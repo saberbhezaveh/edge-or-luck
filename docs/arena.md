@@ -124,3 +124,60 @@ arithmetic above is that the answer is **no at two hours and conditional at a da
 makes this a question about the *price* screen rather than about the *volume* screen.
 
 Nothing here changes the live universe. `[history].symbols` is not touched by this task.
+
+## Runs 1 and 2, and why neither of them answers the question
+
+Written after run 2 and before run 3, so the record is not assembled once the answer is
+known.
+
+**Run 1 (24 names) measured its own sampling flaw.** Alpaca's `us_equity` class holds ETFs,
+warrants, rights, units and preferreds, and the filter kept every one of them, so the two
+thinnest bands came back mostly funds. That matters because of one asymmetry: **a thin
+fund's spread is held tight by arbitrage against its basket, and a thin stock's is held
+tight by nothing.** Split by hand, the names under $20M a day gave 51.70 bps for stocks
+against 14.67 for funds — three and a half times — so the pooled band median described
+neither instrument. P4 failed (the $500M band came back worse than the $200M one, because
+the tick floor binds on cheap high-volume names) and P5 failed as stated, with volume
+carrying −0.548 standardised against price's −0.179.
+
+**Run 2 (36 names) was built to fix exactly that, and did not.** The frame was typed
+correctly — 331 funds, 227 stocks, 42 preferreds of 600 candidates — and then every one of
+the 36 measured names came back labelled `stock`, EFA, SQQQ, XPP, VLUE, CGMU, BSCV, FLKR
+and IMTB among them. `liquidity()` builds its rows from the bar dict's keys, so the `kind`
+column never crossed into the readings, and `main()` never joined it back. Nothing raised,
+because three separate places had a default ready: `to_measure` grouped on band alone,
+`grid_legs` wrote `getattr(name, "kind", STOCK)`, and `per_name` read `if "kind" in part`.
+
+Each of those turned an absent fact into a plausible word, which is the lesson worth more
+than the run: **the missing merge was survivable.** The sample is wrong as well as the
+labels, so this is not a relabelling job — six names per band pooled is not six per band
+per kind, and with funds three in five of the frame a pooled draw comes back mostly funds
+again. Run 2's band medians (500M 5.88 bps, 200M 15.11, 50M 9.41, 20M 5.27, 5M 22.48,
+0M 76.14) are **run 1's pooling flaw wearing the word "stock"**, and no verdict is taken
+from them.
+
+Fixed in `58aedaf`: `typed()` joins the kind and raises for any name it cannot type, all
+three defaults are gone, a single-kind result now warns loudly, and the report prints each
+name's text beside its kind so a misclassification is visible rather than averaged.
+
+**What survives both runs, because it is a property of price and not of instrument type:**
+
+- The tick floor binds *exactly* — within 3% — on 9 of run 2's 36 names: EFA, SQQQ, KDP,
+  MAT, CGMU, GNTX, SHC, KOS, BSCV. These names are not paying for depth. They are paying
+  for the smallest increment the exchange allows.
+- **KOS at $2.26 quotes 44.15 bps from the penny alone**, against the 48.4 bps break-even
+  where cost equals task 1's whole required edge. Nothing about that name's book is thin;
+  it is simply cheap.
+- The thinnest names do not reliably *have* a quote at a random moment: AVLN returned 7
+  usable quotes of 20 asked for, PLUT 6, HTCR 11, SMTI 17. A name that cannot be quoted at
+  a uniformly drawn moment inside the session cannot be traded at one either, and that is a
+  cost the spread does not show.
+- P5 failed again as stated, label-free: volume −0.678 standardised against price −0.155.
+  The framing was the wrong shape, and that is my fault rather than the data's — **price
+  sets a floor and volume drives how far above it the book sits.** Asking which "explains
+  more" forces a comparison between a floor and a driver. Run 3 reports both, and the
+  question it answers is the one the config actually turns on: *where is the boundary*, in
+  dollars of volume and in dollars of price, per horizon.
+
+Trials: run 1 counted 2, run 2 counted 1 (P5 alone, the only label-free claim in it).
+Cumulative 334, Šidák bar 3.79.
