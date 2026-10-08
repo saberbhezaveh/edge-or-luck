@@ -1045,10 +1045,17 @@ season_spread_days = 30             # the window each name's date is placed insi
 # Phase 8 task 4 (data/arena_sample.py, docs/arena.md): is a thinner universe
 # payable? Every number here shapes a MEASUREMENT, not a trading decision, and
 # none of them is a dial -- changing one changes a published figure.
-candidates = 240                    # tradable names drawn at random from the broker's list
+# Raised from 240 after the first run: 240 gave only 7 names in the top band and
+# left the thinnest STOCK median resting on four names, which is a shape and not a
+# distribution. The daily-bar fetch is batched, so a wider frame costs a few
+# requests and no quotes.
+candidates = 600                    # tradable names drawn at random from the broker's list
 seed = 11                           # fixed: a later, larger draw must be a SUPERSET of this one
 per_symbol_quotes = 20              # quotes per measured name; 6 bands x 4 names x 20 = 480
-names_per_band = 4                  # measured per band -- a curve against size, not a basket
+# Per band AND per kind since the first run, so a stock median is never a fund
+# median in disguise: 6 bands x 2 kinds x 6 names x 20 quotes is about 1,400
+# quotes, which took 86 seconds for 480.
+names_per_band = 6
 history_sessions = 252              # sessions of daily bars behind the volume and ATR readings
 # The bands straddle our own floor: the thinnest of our 31 names trades $212M a
 # day, so the first two describe where we already are and the rest where we

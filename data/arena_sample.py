@@ -78,12 +78,62 @@ CALENDAR_MARGIN = 1.15          # headroom so a holiday-heavy window still fills
 OUT_DIR = "logs/backtests"
 
 
+STOCK, FUND, PREFERRED = "stock", "fund", "preferred"
+NOT_TRADED = ("warrant", "right", "unit")
+# Suffixes the exchanges publish, so these are facts about ticker SYNTAX: a
+# five-letter Nasdaq symbol ending W is a warrant, R a right, U a unit, and the
+# NYSE spells the same things after a dot.
+DOTTED = {".WS": "warrant", ".RT": "right", ".U": "unit"}
+FIFTH_LETTER = {"W": "warrant", "R": "right", "U": "unit"}
+TICKER_LENGTH = 5
+# A fund, on the other hand, can only be recognised from its NAME, which is a
+# guard tied to a phrasing and therefore the kind this project has learned
+# needs re-fixing. It is PROVISIONAL, and the damage it can do is bounded by
+# reporting every band split by kind: a misclassified name is then visible
+# rather than averaged into a number that describes neither instrument.
+FUND_WORDS = ("etf", " fund", "index fund", "trust", "portfolio", " shares",
+              "etn", "index tr", "ishares", "spdr", "invesco", "vanguard")
+PREFERRED_WORDS = ("preferred", "pfd", "depositary")
+
+
+def kind_of(symbol, name=""):
+    """Which instrument this is: stock, fund, preferred, or one we never trade.
+
+    The reason it matters, measured on 2026-10-08 and the whole point of the
+    re-run: a thin ETF's spread is held tight by arbitrage against its basket
+    and a thin stock's is not. Over names under $20M a day the fund median came
+    back at 14.67bps against the stock median's 51.70 -- three and a half times
+    -- so averaging them produced a band figure that described neither.
+    """
+    symbol, text = str(symbol).upper(), str(name or "").lower()
+    for suffix, kind in DOTTED.items():
+        if symbol.endswith(suffix):
+            return kind
+    if "." in symbol and symbol.split(".")[-1].startswith("PR"):
+        return PREFERRED
+    if any(word in text for word in PREFERRED_WORDS):
+        return PREFERRED
+    if any(word in text for word in FUND_WORDS):
+        return FUND
+    if len(symbol) == TICKER_LENGTH and symbol.isalpha():
+        kind = FIFTH_LETTER.get(symbol[-1])
+        if kind:
+            return kind
+    return STOCK
+
+
 def eligible(assets):
-    """The broker's tradable US common stocks, from rows it already returned.
+    """The broker's tradable US equities, typed, from rows it already returned.
 
     Takes rows rather than fetching them so the filter is testable. A row whose
-    class or exchange cannot be read is DROPPED rather than kept on a guess: a
+    class or status cannot be read is DROPPED rather than kept on a guess: a
     sample is allowed to be smaller than hoped and not allowed to be wrong.
+
+    Warrants, rights and units are dropped too, for a different reason: they are
+    not instruments this system would ever send an order for, so their spreads
+    describe an arena that is not on offer. Funds and preferreds ARE kept --
+    our own universe is fifteen index products beside sixteen single names --
+    and they are kept SEPARATELY, never pooled with the stocks.
     """
     rows = []
     for asset in assets:
@@ -96,7 +146,11 @@ def eligible(assets):
             continue
         if "us_equity" not in str(get("asset_class") or "").lower():
             continue
-        rows.append({"symbol": symbol,
+        kind = kind_of(symbol, get("name"))
+        if kind in NOT_TRADED:
+            continue
+        rows.append({"symbol": symbol, "kind": kind,
+                     "name": str(get("name") or ""),
                      "exchange": str(get("exchange") or ""),
                      "shortable": bool(get("shortable")),
                      "marginable": bool(get("marginable"))})
@@ -144,6 +198,18 @@ def liquidity(daily_bars, sessions=None):
     return pd.DataFrame(rows)
 
 
+def _key_values(key):
+    """A groupby key as a tuple, whatever shape the library hands back.
+
+    `groupby(["band"])` yields ONE-element tuples in current pandas and bare
+    scalars in older ones, so `isinstance(key, tuple)` is not the question it
+    looks like -- it was True for a single key and `key[1]` raised IndexError
+    from inside a loop that read fine. The fact is how many keys were asked
+    for, and this reads that instead of guessing from the shape.
+    """
+    return key if isinstance(key, tuple) else (key,)
+
+
 def banded(frame, bands=BANDS):
     """Each name's dollar-volume band, as a lower bound in millions."""
     if frame.empty:
@@ -168,11 +234,18 @@ def to_measure(frame, per_band=None, seed=None):
     seed = ARENA["seed"] if seed is None else seed
     if frame.empty:
         return frame
+    # Per band AND per kind. Pooling them was the flaw the first run exposed in
+    # its own sample: the thinnest bands came back mostly funds, whose spreads
+    # arbitrage holds tight, and the band median then described neither a fund
+    # nor a stock.
+    keys = ["band", "kind"] if "kind" in frame else ["band"]
     chosen = []
-    for band, part in banded(frame).groupby("band"):
+    for key, part in banded(frame).groupby(keys):
+        band = _key_values(key)[0]
         take = min(per_band, len(part))
         chosen.append(part.sample(n=take, random_state=seed + int(band)))
-    return pd.concat(chosen).sort_values(["band", "symbol"], ascending=[False, True]) \
+    return pd.concat(chosen).sort_values(["band", "kind" if "kind" in frame else "symbol",
+                                          "symbol"], ascending=[False, True, True]) \
         .reset_index(drop=True)
 
 
@@ -228,6 +301,7 @@ def grid_legs(frame, session_days, per_symbol=None, seed=None, bar_minutes=MINUT
                          "price": float(name.price),
                          "direction": "NONE", "outcome": "NONE",
                          "band": float(getattr(name, "band", float("nan"))),
+                         "kind": str(getattr(name, "kind", STOCK)),
                          "dollar_volume": float(name.dollar_volume)})
     return pd.DataFrame(rows)
 
@@ -243,6 +317,7 @@ def per_name(good):
         floor = BASIS_POINTS * tick_floor(mid) / mid if mid > 0 else float("nan")
         rows.append({"symbol": symbol, "quotes": len(part),
                      "band": float(part["band"].iloc[0]),
+                     "kind": (str(part["kind"].iloc[0]) if "kind" in part else STOCK),
                      "dollar_volume": float(part["dollar_volume"].iloc[0]),
                      "mid": mid, "round_trip_bps": median_bps,
                      "tick_floor_bps": floor,
@@ -263,19 +338,29 @@ def payable(names):
     if names is None or names.empty:
         return pd.DataFrame()
     budget = ARENA["required_edge_bps"] * ARENA["affordable_share"]
+    keys = ["band", "kind"] if "kind" in names else ["band"]
     rows = []
-    for band, part in names.groupby("band"):
+    for key, part in names.groupby(keys):
+        values = _key_values(key)
         median_bps = float(part["round_trip_bps"].median())
         rows.append({
-            "band": float(band), "names": len(part),
+            "band": float(values[0]),
+            "kind": (values[1] if len(values) > 1 else STOCK),
+            "names": len(part),
             "round_trip_bps": median_bps,
             "cost_r_intraday": median_bps / ARENA["intraday_stop_bps"],
             "cost_r_daily": median_bps / ARENA["daily_stop_bps"],
             "share_of_edge": median_bps / ARENA["required_edge_bps"],
             "payable_intraday": False,          # settled by arithmetic; see below
+            # Two thresholds, because they answer two questions: BREAK-EVEN is
+            # where cost equals the whole required edge, which is the same as
+            # having no edge; AFFORDABLE is a tenth of it, which is the most a
+            # cost should be allowed to take.
+            "break_even_daily": bool(median_bps <= ARENA["required_edge_bps"]),
             "payable_daily": bool(median_bps <= budget),
         })
-    table = pd.DataFrame(rows).sort_values("band", ascending=False).reset_index(drop=True)
+    table = pd.DataFrame(rows).sort_values(["band", "kind"], ascending=[False, True]) \
+        .reset_index(drop=True)
     # Not a measurement and not a judgement call: on a 36bps stop even the
     # tightest name we have ever measured costs 0.049 R, and the whole gross R
     # interval this project has produced is [-0.019, +0.037]. No band can be
@@ -330,23 +415,37 @@ def _report(names, verdict, model, drawn=None):
              f"(task 1's whole required edge); affordable is a tenth of it, {budget:.1f}bps.")
     log.info("")
     if drawn is not None and not drawn.empty:
-        log.info(f"frame: {len(drawn):,} tradable US common stocks drawn at random, seed "
-                 f"{ARENA['seed']} — no name chosen by hand")
-    log.info(f"{'name':8} {'band $M/day':>12} {'$M/day':>9} {'mid':>9} {'round trip':>11} "
-             f"{'tick floor':>11} {'x floor':>8} {'ticks':>6} {'quotes':>7}")
+        mix = drawn["kind"].value_counts().to_dict() if "kind" in drawn else {}
+        log.info(f"frame: {len(drawn):,} tradable US equities drawn at random, seed "
+                 f"{ARENA['seed']} — no name chosen by hand; composition {mix}")
+        log.info(f"warrants, rights and units were dropped: not instruments this system would "
+                 f"send an order for, so their spreads describe an arena not on offer. The fund "
+                 f"classifier reads the NAME and is PROVISIONAL, which is why every band is "
+                 f"split by kind below rather than trusted to it.")
+    log.info(f"{'name':8} {'kind':>10} {'band $M/day':>12} {'$M/day':>9} {'mid':>9} "
+             f"{'round trip':>11} {'tick floor':>11} {'x floor':>8} {'ticks':>6} {'quotes':>7}")
     for row in names.itertuples():
-        log.info(f"{row.symbol:8} {row.band:>12,.0f} {row.dollar_volume / MILLION:>9,.0f} "
-                 f"{row.mid:>9.2f} {row.round_trip_bps:>10.2f}b {row.tick_floor_bps:>10.2f}b "
+        log.info(f"{row.symbol:8} {getattr(row, 'kind', '?'):>10} {row.band:>12,.0f} "
+                 f"{row.dollar_volume / MILLION:>9,.0f} {row.mid:>9.2f} "
+                 f"{row.round_trip_bps:>10.2f}b {row.tick_floor_bps:>10.2f}b "
                  f"{row.above_the_floor:>8.2f} {row.ticks_wide:>6.1f} {row.quotes:>7}")
     log.info("")
-    log.info(f"{'band $M/day':>12} {'names':>6} {'round trip':>11} {'cost R, 2h stop':>16} "
-             f"{'cost R, 1D stop':>16} {'share of edge':>14}  verdict")
+    log.info("SPLIT BY INSTRUMENT, because pooling them was the flaw the first run found in "
+             "its own sample: a thin FUND's spread is held tight by arbitrage against its "
+             "basket and a thin STOCK's is not.")
+    log.info(f"{'band $M/day':>12} {'kind':>10} {'names':>6} {'round trip':>11} "
+             f"{'cost R, 2h':>11} {'cost R, 1D':>11} {'of the edge':>12}  verdict")
     for row in verdict.itertuples():
-        verdicts = ("NOT payable at 2h" if not row.payable_intraday else "payable at 2h")
-        verdicts += " · " + ("payable at 1D" if row.payable_daily else "NOT payable at 1D")
-        log.info(f"{row.band:>12,.0f} {row.names:>6} {row.round_trip_bps:>10.2f}b "
-                 f"{row.cost_r_intraday:>16.3f} {row.cost_r_daily:>16.4f} "
-                 f"{100 * row.share_of_edge:>13.1f}%  {verdicts}")
+        verdicts = "NOT payable at 2h · "
+        if not row.break_even_daily:
+            verdicts += "NOT payable at 1D either — cost exceeds the WHOLE required edge"
+        elif not row.payable_daily:
+            verdicts += "breaks even at 1D but is not affordable (over a tenth of the edge)"
+        else:
+            verdicts += "affordable at 1D"
+        log.info(f"{row.band:>12,.0f} {getattr(row, 'kind', '?'):>10} {row.names:>6} "
+                 f"{row.round_trip_bps:>10.2f}b {row.cost_r_intraday:>11.3f} "
+                 f"{row.cost_r_daily:>11.4f} {100 * row.share_of_edge:>11.1f}%  {verdicts}")
     log.info("")
     log.info("The 2h column is False BY ARITHMETIC, not by measurement: on a 36bps stop even "
              "the tightest name we have ever measured costs 0.049 R, and the whole gross R "
@@ -461,7 +560,7 @@ def _finish(names, measured, arguments, taken, drawn=None):
     model = explains(names)
     _report(names, verdict, model, drawn)
     if taken:
-        stamp = pd.Timestamp.utcnow().strftime("%Y%m%dT%H%M%SZ")
+        stamp = pd.Timestamp.now("UTC").strftime("%Y%m%dT%H%M%SZ")
         where = Path(arguments.out) if arguments.out else \
             project_path(OUT_DIR) / f"arena_sample_{stamp}.parquet"
         where.parent.mkdir(parents=True, exist_ok=True)

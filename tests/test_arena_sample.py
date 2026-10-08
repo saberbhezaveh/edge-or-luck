@@ -157,12 +157,13 @@ def test_sessions_are_taken_from_a_real_index_rather_than_invented():
 
 # --- the verdict --------------------------------------------------------------
 
-def measured_names(round_trips, mids=None, volumes=None):
+def measured_names(round_trips, mids=None, volumes=None, kinds=None):
     mids = mids or [100.0] * len(round_trips)
     volumes = volumes or [1e9] * len(round_trips)
+    kinds = kinds or ["stock"] * len(round_trips)
     return pd.DataFrame({
         "symbol": [f"S{i}" for i in range(len(round_trips))],
-        "quotes": 20, "band": [500.0] * len(round_trips),
+        "quotes": 20, "band": [500.0] * len(round_trips), "kind": kinds,
         "dollar_volume": volumes, "mid": mids,
         "round_trip_bps": round_trips,
         "tick_floor_bps": [10_000 * 0.01 / mid for mid in mids],
@@ -310,3 +311,77 @@ def test_the_brokers_own_enum_reads_as_active():
         status, asset_class = AssetStatus.ACTIVE, AssetClass.US_EQUITY
         exchange, shortable, marginable = "NYSE", True, True
     assert list(eligible([Row()])["symbol"]) == ["ENUM"]
+
+
+# --- the instrument kinds, which the first run showed were being pooled -------
+
+def test_a_warrant_a_right_and_a_unit_are_dropped_not_measured():
+    """Not instruments this system would send an order for, so their spreads
+    describe an arena that is not on offer. Every one of these came up in the
+    first run's own frame."""
+    assets = [asset("NVA.WS"), asset("PLUN.RT"), asset("MOBXW"), asset("SCATU"),
+              asset("COST"), asset("BESS")]
+    for row, name in (("NVA.WS", "Nuvation Warrant"), ("PLUN.RT", "Plutonian Right"),
+                      ("MOBXW", "Mobix Warrant"), ("SCATU", "Scage Unit")):
+        pass
+    kept = eligible(assets)
+    assert set(kept["symbol"]) == {"COST", "BESS"}
+
+
+def test_a_fund_and_a_preferred_are_kept_but_typed():
+    """Our own universe is fifteen index products beside sixteen single names,
+    so funds belong in the arena -- separately, never pooled."""
+    assets = [dict(asset("ITB"), name="iShares U.S. Home Construction ETF"),
+              dict(asset("STRF"), name="Strategy Series A Perpetual Preferred Stock"),
+              dict(asset("COST"), name="Costco Wholesale Corporation")]
+    kept = eligible(assets).set_index("symbol")["kind"].to_dict()
+    assert kept == {"ITB": "fund", "STRF": "preferred", "COST": "stock"}
+
+
+def test_the_classifier_reads_every_shape_the_first_run_produced():
+    from data.arena_sample import kind_of
+    assert kind_of("COST", "Costco Wholesale Corporation") == "stock"
+    assert kind_of("DIVO", "Amplify CWP Enhanced Dividend Income ETF") == "fund"
+    assert kind_of("UTWY", "Innovator U.S. Equity Ultra Buffer ETF") == "fund"
+    assert kind_of("TEN.PRE", "Tenneco") == "preferred"
+    assert kind_of("CAIIW", "") == "warrant"
+    assert kind_of("PLUN.RT", "") == "right"
+    assert kind_of("SCATU", "") == "unit"
+    # Four letters ending in W is a name, not a warrant: the fifth-letter
+    # convention is about FIVE-letter symbols.
+    assert kind_of("SNOW", "Snowflake Inc") == "stock"
+
+
+def test_a_thin_fund_and_a_thin_stock_are_never_one_number():
+    """The flaw the first run found in its own sample: funds came back at
+    14.67bps under $20M a day against the stocks' 51.70, so a pooled band
+    median described neither instrument."""
+    frame = measured_names([52.0, 50.0, 14.0, 15.0],
+                           kinds=["stock", "stock", "fund", "fund"])
+    verdict = payable(frame)
+    assert len(verdict) == 2
+    by_kind = verdict.set_index("kind")["round_trip_bps"].to_dict()
+    assert by_kind["stock"] == pytest.approx(51.0)
+    assert by_kind["fund"] == pytest.approx(14.5)
+    assert not bool(verdict.set_index("kind").loc["stock", "break_even_daily"])
+    assert bool(verdict.set_index("kind").loc["fund", "break_even_daily"])
+
+
+def test_a_one_key_groupby_does_not_raise():
+    """`groupby(["band"])` yields ONE-element tuples in current pandas, so
+    `isinstance(key, tuple)` was True for a single key and key[1] raised."""
+    from data.arena_sample import _key_values
+    assert _key_values(("a",)) == ("a",)
+    assert _key_values("a") == ("a",)
+    assert _key_values(("a", "b")) == ("a", "b")
+    assert not payable(measured_names([5.0]).drop(columns=["kind"])).empty
+
+
+def test_the_two_daily_thresholds_answer_two_questions():
+    """Break-even is where cost equals the WHOLE required edge, which is the
+    same as having no edge. Affordable is a tenth of it."""
+    from core.config import CONFIG
+    edge = CONFIG["arena"]["required_edge_bps"]
+    middling = payable(measured_names([edge / 2]))
+    assert bool(middling["break_even_daily"].iloc[0])
+    assert not bool(middling["payable_daily"].iloc[0])
