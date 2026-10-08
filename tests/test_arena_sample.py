@@ -500,3 +500,59 @@ def test_a_proshares_product_is_not_a_stock():
     # And the words chosen have no operating-company namesake: SCHW is a bank,
     # so "schwab" is deliberately not one of them.
     assert kind_of("SCHW", "Charles Schwab Corporation") == "stock"
+
+
+# --- what run 3's printed name column caught ---------------------------------
+
+def test_an_american_depositary_share_is_a_stock_not_a_preferred():
+    """BHP, Sea Limited and Futu all sat in run 3's PREFERRED column, because
+    "depositary" is in PREFERRED_WORDS. An American Depositary share is the
+    common stock of a foreign company in a US wrapper. US "depositary shares"
+    really are the preferred usage, so the word stays and the American ones are
+    named first."""
+    from data.arena_sample import kind_of
+    assert kind_of("BHP", "BHP Group Limited American Depositary Shares") == "stock"
+    assert kind_of("SE", "Sea Limited American Depositary Shares") == "stock"
+    assert kind_of("FUTU", "Futu Holdings Limited American Depositary Shares") == "stock"
+    # And the US preferred usage is untouched.
+    assert kind_of("WHR.PRA", "Whirlpool Corporation Depositary Shares") == "preferred"
+
+
+def test_a_preferred_stock_etf_is_a_fund_not_a_preferred():
+    """Three of the twelve rows in run 3's preferred column were ETFs, because
+    PREFERRED_WORDS was tested before FUND_WORDS. An ETF's spread reported as a
+    preferred's is the pooling flaw again, one level down."""
+    from data.arena_sample import kind_of
+    assert kind_of("PGX", "Invesco Preferred ETF") == "fund"
+    assert kind_of("PFFD", "Global X U.S. Preferred ETF") == "fund"
+    assert kind_of("FPFD", "Fidelity Preferred Securities & Income ETF") == "fund"
+
+
+def test_ordinary_shares_are_not_a_fund():
+    """" shares" matched "Ordinary Shares" and put Logitech and SKK Holdings --
+    two operating companies -- in the fund column. A fund says ETF, Fund or
+    Trust somewhere, or names its issuer."""
+    from data.arena_sample import kind_of
+    assert kind_of("LOGI", "Logitech International S.A. Ordinary Shares") == "stock"
+    assert kind_of("SKK", "SKK Holdings Limited Class A Ordinary Shares") == "stock"
+    assert kind_of("COST", "Costco Wholesale Corporation Common Shares") == "stock"
+    # The issuers that DO need catching still are.
+    assert kind_of("SKDD", "GraniteShares ETF Trust GraniteShares 2x Long") == "fund"
+    assert kind_of("EFA", "iShares MSCI EAFE ETF") == "fund"
+
+
+def test_one_table_compares_a_spread_against_one_floor():
+    """Run 3 printed "2.0 ticks" and "1.00x floor" on the same row: `describe`
+    set ticks_wide from the DATED tick and `per_name` set the floor from the
+    undated penny. The stamp-versus-date family, and the sixth of them."""
+    from analysis.costs import tick_floor
+    when = pd.Timestamp("2026-11-03T15:00:00Z")      # a half-penny date
+    good = pd.DataFrame({"symbol": ["A"] * 3, "bps": [1.0, 1.0, 1.0],
+                         "mid": [100.0] * 3, "band": [500.0] * 3,
+                         "kind": ["stock"] * 3, "dollar_volume": [1e9] * 3,
+                         "ticks_wide": [2.0] * 3, "when": [when] * 3})
+    row = per_name(good).iloc[0]
+    assert row["tick_floor_bps"] == pytest.approx(10_000 * tick_floor(100.0, when) / 100.0)
+    assert row["tick_floor_bps"] == pytest.approx(0.5)      # a half-penny on $100
+    # And with no date at all it still answers, with the strict floor.
+    assert per_name(good.drop(columns=["when"])).iloc[0]["tick_floor_bps"] == pytest.approx(1.0)

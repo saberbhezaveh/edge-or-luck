@@ -181,3 +181,184 @@ name's text beside its kind so a misclassification is visible rather than averag
 
 Trials: run 1 counted 2, run 2 counted 1 (P5 alone, the only label-free claim in it).
 Cumulative 334, Šidák bar 3.79.
+
+## Run 3: the measurement, and the answer
+
+77 names, 1,540 quotes in 405 seconds, seed 11. 600 candidates drawn at random,
+572 with usable daily bars, composition of the banded frame `{'fund': 322,
+'stock': 217, 'preferred': 33}` — so the draw was per band **and** per kind, which is
+what runs 1 and 2 both failed to be. 1,401 of the 1,540 quotes were usable (9.0% were
+not; see the limits below, because that number is itself a finding).
+
+The frame is **not comparable name-for-name with run 2's**. Widening `FUND_WORDS` changed
+which rows `eligible()` keeps — a five-letter symbol ending in W/R/U whose name says
+"ProShares" is now a fund rather than a dropped warrant — and a seeded sample of a
+list whose length changed is a different sample. Run 2's draw was invalid anyway.
+
+### Eight names were relabelled after the run, and the printed name column is why
+
+The name text was printed beside each kind precisely so a provisional classifier could be
+caught, and it caught itself three ways:
+
+| names | the text | read as | is actually |
+|---|---|---|---|
+| BHP, SE, FUTU | "… **American Depositary** Shares" | preferred | **stock** — an ADR is a foreign company's common stock in a US wrapper, and `"depositary"` caught all three |
+| PGX, PFFD, FPFD | "Invesco **Preferred** ETF", etc. | preferred | **fund** — `PREFERRED_WORDS` was tested *before* `FUND_WORDS`, so every preferred-stock ETF read as preferred stock |
+| LOGI, SKK | "… Ordinary **Shares**" | fund | **stock** — `" shares"` matched "Ordinary Shares", and both are operating companies |
+
+The measurements are per name and the labels do not touch them, so this is a regrouping of
+the same 77 readings, not a re-measurement. It is **not** a one-way improvement: it widened
+the stock/fund gap at $50M (4.8× → 5.2×) and at $0M (8.2× → 12.9×) and **narrowed** it at
+$20M (2.5× → 2.2×). The cost is that the relabelled cells no longer hold six names each —
+they hold 5 to 8 — so the design is "the same 77 names, regrouped", not a balanced draw.
+All three faults are fixed in the classifier with tests.
+
+### The split is real, and it is the largest effect in this task
+
+Median round trip, basis points, relabelled:
+
+| band $M/day | fund | stock | stock ÷ fund |
+|---|---|---|---|
+| $500M+ | 1.56 | 6.10 | **3.9×** |
+| $200M+ | 0.71 | 5.34 | **7.6×** |
+| $50M+ | 2.47 | 12.89 | **5.2×** |
+| $20M+ | 9.07 | 20.08 | **2.2×** |
+| $5M+ | 9.05 | 45.23 | **5.0×** |
+| $0M+ | 12.59 | 162.27 | **12.9×** |
+
+**Six bands out of six, the same direction, 2.2× to 12.9×.** A thin fund's spread is held
+tight by arbitrage against its basket; a thin stock's is held tight by nothing. Pooling them
+was the first run's flaw and the second run's accident, and the size of the effect is why
+neither of those runs could answer anything.
+
+The five genuine preferreds — all under $3M a day — median **50.32 bps**, which is above
+break-even. Real preferred stock at that size is not payable either.
+
+### The verdict
+
+**At two hours: NO, everywhere, by arithmetic.** Not one band of one instrument comes near.
+The cheapest cell in the whole sample, funds at $200M+ a day, costs **0.020 R** on the 36 bps
+stop task 2 measured, against a total gross R interval for this project of [−0.019, +0.037].
+Every band *below* our own $20M floor costs more than 0.10 R in every instrument.
+
+**At a day: break-even is cleared down to $5M a day and fails at $0M.** Stocks at $5M a day
+cost 45.23 bps against the 48.4 bps break-even — 93.5% of the entire required edge, which is
+clearing the bar by having nothing left. At $0M, stocks cost 162.27 bps, **3.4× the whole
+required edge**.
+
+**Affordable — a tenth of the edge, 4.8 bps — is reached by no stock band at any volume.**
+Not at $20M, not at $50M, not at $500M+ a day. The best stock cell in the sample, $200M+/day,
+costs 5.34 bps, or 11.0% of everything the strategy would need to earn.
+
+**The boundary, named as the task required:**
+
+- **In dollars of daily volume:** for stocks, break-even is crossed between **$5M and $0M** a
+  day. Affordability is crossed **nowhere in the sample** — it is above $500M a day. For
+  funds, affordable down to **$50M** a day and break-even throughout.
+- **In dollars of share price,** on the penny increment in force: **$2.07** to clear
+  break-even on the tick alone, **$20.66** to keep the tick floor inside a tenth of the edge.
+  Our `[risk.liquidity].min_price = 5.0` admits names whose penny alone is 20 bps, 41% of the
+  required edge, before depth is asked about.
+
+**So: no. A thinner arena is not payable, at either horizon, and no strategy is written for
+one.** The sharpest form of the answer is not about thin names at all — it is that *even the
+most liquid single stocks in a 600-name random sample cost 11–13% of the entire required
+edge.* The cost problem is not at the thin end of the universe. It is everywhere, and the
+thin end is merely where it becomes arithmetic.
+
+### The predictions, scored
+
+**P1 — FAILED, in its second half.** The first half holds exactly: **0 of 77** spreads sit
+below their own floor, and 22 of 77 sit at it within 5%. The second half said "for most names
+under $20 the measured median sits within 20% of that floor", and it is **9 of 21 (43%)** —
+"most" needs more than half. Its own falsification clause names the right conclusion: *"cheap
+names quoting far wider than the floor … would mean depth matters more than the tick even at
+$5"*, and that is what the data says. PIII at $10.34 quotes **31.8×** its floor, SKK at $4.26
+**22.0×**, LEE at $8.10 **12.6×**.
+
+**P2 — FAILED as written, held as intended, and the gap between those two is my fault.** The
+headline said "no band *below our current universe*" and the falsification line said "any band
+under 0.10 R". Three cells come in under 0.10 R — funds at $500M (0.043), $200M (0.020) and
+$50M (0.069) a day — every one of them **at or above** our own $20M floor, so none of them is
+"below our current universe". Every band genuinely below it exceeds 0.10 R in every instrument.
+This is the **fourth task running** in which my prediction's wording was looser than my own
+code: P3 in `docs/resting.md` conflated two gaps in one sentence, P5 here compared a floor with
+a driver, run 2's framing survived a bug it should have caught, and now P2 falsifies itself on a
+clause its own headline contradicts. The pattern is not bad luck. It is that I write the
+sentence after I know what the code will do and before I know what the data will say, and that
+is exactly the moment to be most literal.
+
+**P3 — HELD.** The $20–50M band's median round trip is 12.89 bps for stocks and 2.47 for funds,
+and at $20M itself 20.08 and 9.07 — all under 48 bps. Break-even survives down to our own
+config floor. Affordability does not.
+
+**P4 — FAILED, again, in the same place.** Stocks invert once ($500M 6.10 → $200M 5.34), funds
+twice ($500M → $200M and $20M 9.07 → $5M 9.05). The reason is visible in the table: the top
+band holds expensive names whose books are many pennies wide — GS at $904 quotes 8.38 bps,
+MTD at $1,346 quotes 16.18 — while the $200M band happens to hold cheap tick-bound ones, TFC
+at 1.03× its floor and HL at 1.01×. Dollar volume at the top is driven by price × shares, and
+price pushes basis points down while a many-penny book pushes them up. Above about $200M a day
+the band ordering stops carrying information.
+
+**P5 — FAILED, decisively, and in the same direction for the third time.** Over 77 names,
+log dollar volume carries **−0.848** standardised against log price's **−0.146** — 5.8 times
+the weight. And the tick floor's own signature is absent: price's coefficient is **−0.113 per
+log unit**, nowhere near the −1 the prediction named. P5's falsification clause says what to
+conclude: *"`min_dollar_volume` is the right screen after all and `min_price` is a side issue."*
+
+### So the task's own thesis was wrong
+
+The section above this one says the honest reading "makes this a question about the *price*
+screen rather than about the *volume* screen". **Measured, it is the other way round.** Price
+sets a floor, it binds on 22 of 77 names, and for those names the cost is exactly tick ÷ price
+— but away from the floor depth dominates, and across the sample volume carries nearly six
+times the weight. `min_dollar_volume = 20M` is on the dominant axis and sits just above where
+the stock median goes 20 → 45 → 162. `min_price = 5.0` is still too low as arithmetic, and
+raising it toward $20 is a change that can only reduce cost — but it is a floor condition, not
+the thing that was driving the spread, and I predicted the reverse twice.
+
+### One fact about the outside world that this run corrected
+
+`[backtest.costs.tick].half_penny_from` said **2025-11-03**. Checked on the SEC's own pages on
+2026-10-08: the amended Rule 612 half-penny increment was adopted in September 2024 for the
+first business day of November 2025, and the SEC then granted temporary exemptive relief
+moving compliance to **the first business day of November 2026**. So the penny is still the
+increment, and this project believed otherwise for eleven months of simulated dates.
+
+What it cost, measured rather than estimated:
+
+- `describe()`'s `ticks_wide` divided every 2026 quote by half a penny, so **every "ticks"
+  figure printed for 2026 data was double**. EEM's "2.0 ticks" is one penny.
+- `per_name` was passing **no date** to `tick_floor` while `describe` passed one, so a single
+  printed table compared one spread against two different floors — the reason run 3's output
+  shows "2.0 ticks" and "1.00× floor" on the same row. That is the **sixth** bug in the
+  stamp-versus-date family.
+- Two tests asserted the bug outright, one of them with the comment *"a penny, in half-pennies,
+  in 2026"*.
+- On the headline net figure it is worth **+0.000072 R**: net R over the 17,734 swept fills
+  moves from −0.044437 to −0.044509. **No reported result changes.** 35.3% of those fills sit
+  at the tick floor, but only 3.5% fall in the window where the date mattered.
+- Correcting it newly rejects **0 of 8,049** stored quotes as implausible, so the change is free.
+- And `tick_floor`'s docstring claimed the undated penny was "the looser of the two, so an
+  unknown date cannot make a spread look impossible". That is backwards: `implausible` flags a
+  spread *below* the floor, so the penny is the **stricter** answer. Left strict, because no
+  caller relies on it, and recorded rather than quietly changed.
+
+When the half-penny does arrive in November 2026, the affordability price boundary halves from
+$20.66 to **$10.33** — but only for names the exchange designates, and designation goes to
+names whose average spread is already $0.015 or less, which is the opposite of a thin one.
+
+### What this does not establish
+
+- **Six names per cell, and five to eight after relabelling. This is a shape, not a
+  distribution.** The medians carry no standard error and none is claimed for them.
+- `required_edge_bps = 48.4` is derived from task 1, and `affordable_share = 0.1` is **a
+  choice I made**, not a measurement. The verdicts move if either moves.
+- The asset list is **today's**, so delisted names are absent and every spread here is
+  optimistic.
+- **19 of 77 names could not be quoted at every moment drawn** — 9.0% of quotes came back
+  unusable, and the losses are concentrated where the question lives: EFSCP 3 of 20, SKDD 4,
+  SPCQ 6, STDN 6, WHR.PRA 9, SKK 10, QBKV/PIII/LEE 11. A name that has no quote at a
+  uniformly drawn moment inside the session cannot be traded at one either. **That is a cost
+  the spread does not show, and this task does not measure it.**
+- Nothing here changes the live universe. `[history].symbols` is untouched.

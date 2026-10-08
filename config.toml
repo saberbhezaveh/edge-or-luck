@@ -814,16 +814,22 @@ taf_from = "2026-01-01"
 cat_per_share = 0.000003            # Consolidated Audit Trail, charged BOTH sides
 
 [backtest.costs.tick]
-# SEC Rule 612 as amended (Release 34-101070), compliance date the first
-# business day of November 2025. Before it every NMS stock at or above $1.00
-# quoted in whole pennies. After it, a stock whose time-weighted average quoted
+# SEC Rule 612 as amended (Release 34-101070). Before it every NMS stock at
+# $1.00 or above quotes in whole pennies. After it, a stock whose time-weighted average quoted
 # spread over the evaluation quarter was $0.015 or less quotes in half-pennies
 # and the rest still quote in pennies. Which bucket a given name was in on a
 # given day is set by its listing exchange and is not something we hold, so
 # these are used only as a FLOOR -- the tightest spread that could legally have
 # been quoted -- to catch a measured spread that is impossible. They are never
 # used to invent a spread.
-half_penny_from = "2025-11-03"      # first business day of November 2025
+# CHECKED ON THE SEC'S OWN PAGES, 2026-10-08, because this project asserts no
+# rule of the outside world it has not looked up. The amended Rule 612 half-penny
+# increment was adopted in September 2024 to apply from the first business day of
+# November 2025 -- and then the SEC granted temporary exemptive relief from that
+# date, moving compliance to THE FIRST BUSINESS DAY OF NOVEMBER 2026 (press
+# release 2025-130; the order is in the Federal Register of 2025-11-17). So as of
+# today the penny is still the increment, and the value here said otherwise.
+half_penny_from = "2026-11-02"      # first business day of November 2026
 penny = 0.01
 half_penny = 0.005
 sub_dollar = 0.0001                 # Rule 612 for stocks under $1.00

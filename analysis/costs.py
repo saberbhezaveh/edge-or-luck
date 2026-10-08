@@ -123,16 +123,25 @@ def _as_date(when):
 def tick_floor(price, on=None):
     """The tightest increment this price could legally have been quoted in.
 
-    Rule 612 as amended: half-pennies for the tightest names from the first
-    business day of November 2025, whole pennies before that and for everything
-    else. Which bucket a name was in is set by its listing exchange from a
-    quarterly measurement we do not hold, so this returns the FLOOR of what was
-    possible. It is a check on a measured spread, never a source of one: a
-    spread below the floor is a data error, a spread above it tells us nothing.
+    Rule 612 as amended: half-pennies for the tightest names, whole pennies
+    before that and for everything else. The DATE that switch happens on is a
+    fact about the outside world and lives in `[tick].half_penny_from`, which
+    was wrong until 2026-10-08 -- it held November 2025, the date as adopted,
+    and missed that the SEC then exempted the market from it until the first
+    business day of November 2026. Which bucket a name is in is set by its
+    listing exchange from a quarterly measurement we do not hold, so this
+    returns the FLOOR of what was possible. It is a check on a measured spread,
+    never a source of one: a spread below the floor is a data error, a spread
+    above it tells us nothing.
 
-    `on=None` means "no date given", which is answered with the penny floor --
-    the looser of the two, so an unknown date cannot make a spread look
-    impossible.
+    `on=None` is answered with the penny, and the comment here used to call that
+    "the looser of the two, so an unknown date cannot make a spread look
+    impossible". THAT IS BACKWARDS: `implausible` flags a spread BELOW the
+    floor, so the penny -- the larger increment -- is the STRICTER answer, and
+    an unknown date is the one case where a real half-penny quote could be
+    called nonsense. It is left strict rather than quietly loosened, because
+    nothing in this project relies on it: every caller that has a date passes
+    it. Revisit when the half-penny is actually in force.
     """
     if price < 1:
         return TICK["sub_dollar"]

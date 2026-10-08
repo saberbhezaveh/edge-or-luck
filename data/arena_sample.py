@@ -91,8 +91,17 @@ TICKER_LENGTH = 5
 # needs re-fixing. It is PROVISIONAL, and the damage it can do is bounded by
 # reporting every band split by kind: a misclassified name is then visible
 # rather than averaged into a number that describes neither instrument.
-FUND_WORDS = ("etf", " fund", "index fund", "trust", "portfolio", " shares",
+# " shares" is NOT one of them, and run 3 is why: it matched "Logitech
+# International S.A. Ordinary Shares" and "SKK Holdings Limited Class A Ordinary
+# Shares", two operating companies, and put them in the fund column. "Ordinary
+# Shares", "Common Shares" and "Class A Shares" are how an operating company is
+# named; a fund says ETF, Fund or Trust somewhere, or names its issuer.
+# KNOWN AND NOT FIXED: "trust" will catch a REIT named "... Realty Trust". No
+# such name appeared in run 3's 77, so there is no evidence to narrow it on, and
+# narrowing it on a guess is how the last three of these started.
+FUND_WORDS = ("etf", " fund", "index fund", "trust", "portfolio",
               "etn", "index tr", "ishares", "spdr", "invesco", "vanguard",
+              "graniteshares",
               # Issuer names that appear with no "etf" anywhere after them:
               # "ProShares UltraPro Short QQQ" is a fund and reads as a stock
               # without this line. Only issuers with no operating-company
@@ -100,6 +109,12 @@ FUND_WORDS = ("etf", " fund", "index fund", "trust", "portfolio", " shares",
               # SCHW is a bank.
               "proshares", "direxion", "wisdomtree", "xtrackers", "global x")
 PREFERRED_WORDS = ("preferred", "pfd", "depositary")
+# An AMERICAN DEPOSITARY share is the common stock of a foreign company wearing a
+# US wrapper, and "depositary" above caught every one of them: BHP, Sea Limited
+# and Futu all sat in run 3's preferred column. US "depositary shares" really are
+# the preferred-stock usage, so the word stays -- the American ones are named
+# first and separately.
+ADR_WORDS = ("american depositary",)
 
 
 def kind_of(symbol, name=""):
@@ -117,10 +132,17 @@ def kind_of(symbol, name=""):
             return kind
     if "." in symbol and symbol.split(".")[-1].startswith("PR"):
         return PREFERRED
-    if any(word in text for word in PREFERRED_WORDS):
-        return PREFERRED
+    if any(word in text for word in ADR_WORDS):
+        return STOCK
+    # FUND BEFORE PREFERRED, and run 3 is why: "Invesco Preferred ETF", "Global X
+    # U.S. Preferred ETF" and "Fidelity Preferred Securities & Income ETF" are
+    # funds, and with preferred tested first all three read as preferred stock.
+    # Three of the twelve rows in run 3's preferred column were preferred-stock
+    # ETFs, which is an ETF's spread reported as a preferred's.
     if any(word in text for word in FUND_WORDS):
         return FUND
+    if any(word in text for word in PREFERRED_WORDS):
+        return PREFERRED
     if len(symbol) == TICKER_LENGTH and symbol.isalpha():
         kind = FIFTH_LETTER.get(symbol[-1])
         if kind:
@@ -356,7 +378,14 @@ def per_name(good):
     for symbol, part in good.groupby("symbol"):
         median_bps = float(part["bps"].median())
         mid = float(part["mid"].median())
-        floor = BASIS_POINTS * tick_floor(mid) / mid if mid > 0 else float("nan")
+        # The DATE matters and this call used not to pass it, so one printed
+        # table compared a spread against two different floors: `describe` sets
+        # `ticks_wide` from the dated tick and this set `above_the_floor` from
+        # the undated penny, which is why every at-the-floor name in run 3 read
+        # "2.0 ticks" and "1.00x floor" at the same time. The stamp-versus-date
+        # family again, and the sixth of them.
+        when = pd.Timestamp(part["when"].min()) if "when" in part else None
+        floor = BASIS_POINTS * tick_floor(mid, when) / mid if mid > 0 else float("nan")
         rows.append({"symbol": symbol, "quotes": len(part),
                      "band": float(part["band"].iloc[0]),
                      "kind": str(part["kind"].iloc[0]),

@@ -211,4 +211,11 @@ def test_the_half_spread_is_what_a_leg_pays():
 def test_the_width_is_also_reported_in_ticks_of_the_day():
     good = describe(measure(legs_of(signals(1)), quote(spread=0.01),
                             sleep=lambda seconds: None))
-    assert good["ticks_wide"].iloc[0] == pytest.approx(2.0)   # a penny, in half-pennies, in 2026
+    # ONE tick, not two. This line read `2.0  # a penny, in half-pennies, in
+    # 2026` and was asserting the bug: the half-penny increment was adopted for
+    # November 2025 and then exempted by the SEC until the first business day of
+    # November 2026, so a 2026 quote is still measured in pennies. Checked on
+    # the SEC's own pages, 2026-10-08.
+    assert good["ticks_wide"].iloc[0] == pytest.approx(1.0)
+    from analysis.costs import tick_floor
+    assert tick_floor(100.0, good["when"].iloc[0]) == pytest.approx(0.01)

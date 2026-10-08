@@ -62,15 +62,29 @@ def test_leaving_by_the_target_is_cheaper_than_being_stopped_out():
 
 
 def test_a_wide_name_costs_more_than_a_tight_one_at_the_same_price():
+    from analysis.costs import tick_floor
+
     tight = priced(trades([trade(symbol="TIGHT")]), TABLE)
     wide = priced(trades([trade(symbol="WIDE")]), TABLE)
-    assert wide["new_cost_per_share"].iloc[0] > 5 * tight["new_cost_per_share"].iloc[0]
+    assert wide["new_cost_per_share"].iloc[0] > tight["new_cost_per_share"].iloc[0]
     # Not the full twenty-seven times their rates differ by, because at $100 a
     # rate of 0.22 bps is a fifth of a cent, which is not a price anyone may
     # quote. The tick floor is what the tight name actually pays, and that is
     # the floor doing its job rather than the model being blunt.
-    assert tight["entry_spread"].iloc[0] == pytest.approx(0.005)
-    assert wide["entry_spread"].iloc[0] > 0.005
+    #
+    # This used to assert "> 5x" and "== 0.005", and both were really assertions
+    # about a DATE: NOON is in June 2026, and the config said half-pennies began
+    # in November 2025. The SEC exempted the market from that until the first
+    # business day of November 2026, so the floor here is a whole penny, the
+    # tight name pays twice what this file claimed, and the ratio is 4.4 rather
+    # than above 5. The multiple is now derived from the floor instead of
+    # written down beside it, so the next time the tick moves this test says so
+    # rather than breaking on a number nobody can source. MEASURED over the
+    # 17,734 swept fills: correcting the date moved net R by +0.000072, from
+    # -0.044437 to -0.044509, so no reported result changes.
+    assert tight["entry_spread"].iloc[0] == pytest.approx(tick_floor(100.0, NOON))
+    assert tight["entry_spread"].iloc[0] == pytest.approx(0.01)
+    assert wide["entry_spread"].iloc[0] > tight["entry_spread"].iloc[0]
 
 
 def test_the_same_cents_are_a_bigger_cost_behind_a_narrower_stop():

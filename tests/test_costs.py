@@ -21,7 +21,12 @@ from analysis.costs import (AGGRESSIVE, BUY, PASSIVE, REST, SELL, COSTS, REGULAT
 PRICE = 209.0                       # the mean price in the swept universe
 STOP_DISTANCE = 0.62                # its median stop, in dollars
 PENNY = 0.01
-BEFORE, AFTER = "2025-06-02", "2026-06-01"      # either side of the tick change
+# Either side of the tick change -- which is NOT where this file used to put it.
+# AFTER was 2026-06-01, on the assumption that the half-penny arrived in November
+# 2025 as adopted; the SEC then exempted the market until the first business day
+# of November 2026, so 2026-06-01 is a PENNY date and this file was asserting the
+# half-penny was in force five months before it is.
+BEFORE, AFTER = "2025-06-02", "2026-11-03"      # either side of the tick change
 
 
 # ---------------------------------------------------------------- the commission that was not charged
@@ -139,14 +144,27 @@ def test_the_same_spread_is_a_bigger_cost_on_a_cheaper_share():
 
 # ---------------------------------------------------------------- the tick, which moved
 
-def test_the_tick_floor_halved_in_november_2025():
+def test_the_tick_floor_halves_in_november_2026_not_2025():
+    """CHECKED on the SEC's own pages, 2026-10-08. The half-penny was adopted to
+    start on the first business day of November 2025 and then exempted until the
+    first business day of November 2026, so a date in mid-2026 is a PENNY date.
+    This project had the adopted date and not the one in force."""
+    from core.config import CONFIG
+    assert CONFIG["backtest"]["costs"]["tick"]["half_penny_from"] == "2026-11-02"
     assert tick_floor(PRICE, BEFORE) == pytest.approx(PENNY)
+    assert tick_floor(PRICE, "2026-06-01") == pytest.approx(PENNY)
     assert tick_floor(PRICE, AFTER) == pytest.approx(PENNY / 2)
 
 
-def test_a_date_we_do_not_have_gets_the_looser_floor():
-    # An unknown date must not be able to make a real spread look impossible.
+def test_a_date_we_do_not_have_gets_the_STRICTER_floor():
+    """And the comment above this used to claim the opposite. `implausible`
+    flags a spread BELOW the floor, so the penny -- the LARGER increment -- is
+    the strict answer, not the lenient one. Left strict on purpose, because no
+    caller relies on it: whoever has a date passes it."""
     assert tick_floor(PRICE, None) == pytest.approx(PENNY)
+    assert tick_floor(PRICE, None) > tick_floor(PRICE, AFTER)
+    assert implausible(PENNY / 2, PRICE, None)              # strict, as documented
+    assert implausible(PENNY / 2, PRICE, AFTER) is None      # lenient when dated
 
 
 def test_a_sub_dollar_share_has_its_own_floor():
