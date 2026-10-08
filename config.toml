@@ -1040,3 +1040,28 @@ bootstrap_seed = 20261007           # fixed: a bootstrap that moves between runs
 earnings_seasons = ["01-15", "04-15", "07-15", "10-15"]
 season_spread_days = 30             # the window each name's date is placed inside
 
+
+[arena]
+# Phase 8 task 4 (data/arena_sample.py, docs/arena.md): is a thinner universe
+# payable? Every number here shapes a MEASUREMENT, not a trading decision, and
+# none of them is a dial -- changing one changes a published figure.
+candidates = 240                    # tradable names drawn at random from the broker's list
+seed = 11                           # fixed: a later, larger draw must be a SUPERSET of this one
+per_symbol_quotes = 20              # quotes per measured name; 6 bands x 4 names x 20 = 480
+names_per_band = 4                  # measured per band -- a curve against size, not a basket
+history_sessions = 252              # sessions of daily bars behind the volume and ATR readings
+# The bands straddle our own floor: the thinnest of our 31 names trades $212M a
+# day, so the first two describe where we already are and the rest where we
+# might go. In millions of dollars a day, as lower bounds.
+volume_bands = [500, 200, 50, 20, 5, 0]
+# The two stop geometries task 2 MEASURED, in basis points of price: a 5Min
+# level puts the stop 36bps from the entry at the median, a 1D level 921bps.
+# They are here rather than recomputed because this task quotes them and a
+# published number whose inputs live in a source file is uncheckable.
+intraday_stop_bps = 36.0
+daily_stop_bps = 921.0
+# Task 1's required edge for the daily lever: |r| 0.060 x 807bps of outcome
+# spread. The round trip that EQUALS it is the break-even, and a tenth of it is
+# the most a cost should be allowed to take.
+required_edge_bps = 48.4
+affordable_share = 0.1

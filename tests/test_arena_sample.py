@@ -1,0 +1,312 @@
+"""Is a thinner arena payable? The arithmetic, with no network anywhere near it.
+
+The test that matters most is `test_the_whole_pipeline_runs_against_a_fake_book`:
+this module's only untestable part is the quote call, so everything else is run
+end to end against a fake one before the command is handed over. The second most
+important is `test_no_name_is_ever_chosen_by_hand` -- a hand-picked basket of
+thin names would be the purest cherry-pick available in this project, so the
+draw has to be shown to be a draw.
+"""
+import numpy as np
+import pandas as pd
+import pytest
+
+from data import arena_sample
+from data.arena_sample import (BANDS, banded, candidates, eligible, explains,
+                               grid_legs, liquidity, payable, per_name,
+                               sessions_from, to_measure)
+
+MILLION = 1_000_000
+
+
+def asset(symbol, tradable=True, status="active", asset_class="us_equity"):
+    return {"symbol": symbol, "tradable": tradable, "status": status,
+            "asset_class": asset_class, "exchange": "NASDAQ",
+            "shortable": True, "marginable": True}
+
+
+def daily(price=100.0, volume=1e6, sessions=260, seed=0):
+    index = pd.date_range("2024-01-02", periods=sessions, freq="B", tz="UTC")
+    rng = np.random.default_rng(seed)
+    close = price * (1 + 0.01 * rng.standard_normal(sessions)).cumprod()
+    return pd.DataFrame({"open": close, "high": close * 1.01, "low": close * 0.99,
+                         "close": close, "volume": volume, "vwap": close,
+                         "trade_count": 100.0}, index=index)
+
+
+# --- nothing is chosen by hand ------------------------------------------------
+
+def test_no_name_is_ever_chosen_by_hand():
+    """The draw is a draw: a different seed gives a different sample."""
+    assets = [asset(f"S{i:03d}") for i in range(200)]
+    first = candidates(assets, count=20, seed=1)
+    second = candidates(assets, count=20, seed=2)
+    assert len(first) == len(second) == 20
+    assert set(first["symbol"]) != set(second["symbol"])
+
+
+def test_the_same_seed_gives_the_same_sample():
+    assets = [asset(f"S{i:03d}") for i in range(200)]
+    assert list(candidates(assets, 20, 7)["symbol"]) == list(candidates(assets, 20, 7)["symbol"])
+
+
+def test_asking_for_more_than_exists_returns_everything_rather_than_repeating():
+    assets = [asset(f"S{i}") for i in range(5)]
+    assert len(candidates(assets, count=50)) == 5
+
+
+def test_a_row_whose_class_cannot_be_read_is_dropped_not_kept():
+    """A sample may be smaller than hoped. It may not be wrong."""
+    assets = [asset("GOOD"), asset("UNTRADABLE", tradable=False),
+              asset("INACTIVE", status="inactive"), asset("CRYPTO", asset_class="crypto"),
+              {"symbol": "BLANK"}]
+    assert list(eligible(assets)["symbol"]) == ["GOOD"]
+
+
+def test_objects_work_as_well_as_dicts():
+    """The broker returns objects; the tests feed dicts. Both must read."""
+    class Row:
+        symbol, tradable, status, asset_class = "OBJ", True, "active", "us_equity"
+        exchange, shortable, marginable = "NYSE", True, False
+    assert list(eligible([Row()])["symbol"]) == ["OBJ"]
+
+
+# --- the readings -------------------------------------------------------------
+
+def test_dollar_volume_is_the_median_not_the_mean():
+    """One headline day must not make a thin name look liquid."""
+    bars = daily(price=100.0, volume=1e5, sessions=60)
+    bars.iloc[-1, bars.columns.get_loc("volume")] = 1e9
+    reading = liquidity({"THIN": bars})
+    assert reading["dollar_volume"].iloc[0] < 1e8
+
+
+def test_a_name_with_too_little_history_is_absent_rather_than_guessed_at():
+    assert liquidity({"NEW": daily(sessions=5)}).empty
+    assert liquidity({"NONE": None}).empty
+
+
+def test_the_tick_floor_is_read_off_the_price():
+    reading = liquidity({"CHEAP": daily(price=5.0, sessions=60),
+                         "DEAR": daily(price=500.0, sessions=60)})
+    floors = dict(zip(reading["symbol"], reading["tick_floor_bps"]))
+    assert floors["CHEAP"] > floors["DEAR"]
+    # A penny on a $5 share is 20bps whatever the depth. That is the whole point.
+    assert floors["CHEAP"] == pytest.approx(20.0, rel=0.25)
+
+
+def test_bands_straddle_our_own_floor():
+    """Our thinnest name trades $212M a day, so it must not land in the top band
+    alone -- the bands have to describe where we are AND where we might go."""
+    assert 500 in BANDS and 200 in BANDS and 20 in BANDS
+    frame = pd.DataFrame({"symbol": ["A", "B", "C", "D"],
+                          "dollar_volume": [9e8, 2.12e8, 3e7, 1e6]})
+    assert list(banded(frame)["band"]) == [500.0, 200.0, 20.0, 0.0]
+
+
+def test_a_few_names_per_band_not_a_basket():
+    frame = pd.DataFrame({"symbol": [f"S{i}" for i in range(40)],
+                          "dollar_volume": [1e9] * 20 + [1e7] * 20})
+    chosen = to_measure(frame, per_band=3)
+    assert len(chosen) == 6
+    assert chosen.groupby("band").size().unique().tolist() == [3]
+
+
+# --- the quote grid -----------------------------------------------------------
+
+def test_the_grid_draws_inside_the_session_and_never_after_the_bell():
+    """A half day closes at 13:00, and the calendar is what knows that."""
+    days = pd.date_range("2025-06-02", periods=10, freq="B", tz="UTC")
+    frame = pd.DataFrame({"symbol": ["SPY"], "price": [500.0],
+                          "dollar_volume": [1e10], "band": [500.0]})
+    legs = grid_legs(frame, days, per_symbol=40, seed=3)
+    assert len(legs) == 40
+    eastern = legs["when"].dt.tz_convert("America/New_York")
+    assert (eastern.dt.strftime("%H:%M") >= "09:30").all()
+    assert (eastern.dt.strftime("%H:%M") < "16:00").all()
+
+
+def test_the_moment_is_drawn_inside_the_bar_not_at_its_open():
+    """Phase 7 measured why: asking at the open stamp put every question about
+    the first bar at 09:30:00, where the book has not refilled -- 17.4bps
+    against 1.4 for the rest of the day."""
+    days = pd.date_range("2025-06-02", periods=5, freq="B", tz="UTC")
+    frame = pd.DataFrame({"symbol": ["SPY"], "price": [500.0],
+                          "dollar_volume": [1e10], "band": [500.0]})
+    legs = grid_legs(frame, days, per_symbol=30, seed=4)
+    assert (legs["offset_seconds"] > 0).any()
+    assert (legs["offset_seconds"] < 5 * 60).all()
+    assert (legs["when"] >= legs["bar_open"]).all()
+
+
+def test_an_empty_frame_or_no_sessions_asks_for_nothing():
+    days = pd.date_range("2025-06-02", periods=3, freq="B", tz="UTC")
+    frame = pd.DataFrame({"symbol": ["SPY"], "price": [500.0],
+                          "dollar_volume": [1e10], "band": [500.0]})
+    assert grid_legs(frame.iloc[:0], days).empty
+    assert grid_legs(frame, pd.DatetimeIndex([])).empty
+
+
+def test_sessions_are_taken_from_a_real_index_rather_than_invented():
+    index = pd.date_range("2025-01-02", periods=100, freq="B", tz="UTC")
+    drawn = sessions_from(index, 10, seed=5)
+    assert len(drawn) == 10
+    assert set(drawn).issubset(set(index))
+    assert list(drawn) == sorted(drawn)
+
+
+# --- the verdict --------------------------------------------------------------
+
+def measured_names(round_trips, mids=None, volumes=None):
+    mids = mids or [100.0] * len(round_trips)
+    volumes = volumes or [1e9] * len(round_trips)
+    return pd.DataFrame({
+        "symbol": [f"S{i}" for i in range(len(round_trips))],
+        "quotes": 20, "band": [500.0] * len(round_trips),
+        "dollar_volume": volumes, "mid": mids,
+        "round_trip_bps": round_trips,
+        "tick_floor_bps": [10_000 * 0.01 / mid for mid in mids],
+        "above_the_floor": 1.0, "ticks_wide": 1.0})
+
+
+def test_no_band_is_ever_payable_at_the_two_hour_horizon():
+    """Not a measurement and not a judgement: on a 36bps stop even the tightest
+    name ever measured costs 0.049 R, against a whole gross R interval of
+    [-0.019, +0.037]. The column is False by construction and says so."""
+    for round_trip in (0.2, 1.78, 5.0, 50.0):
+        verdict = payable(measured_names([round_trip]))
+        assert verdict["payable_intraday"].iloc[0] is False or \
+            not verdict["payable_intraday"].iloc[0]
+
+
+def test_a_cheap_enough_band_is_payable_at_the_daily_horizon():
+    """And the module must be able to say YES, or every NO means nothing."""
+    cheap = payable(measured_names([2.0]))
+    assert bool(cheap["payable_daily"].iloc[0]) is True
+    dear = payable(measured_names([60.0]))
+    assert bool(dear["payable_daily"].iloc[0]) is False
+
+
+def test_the_break_even_is_where_cost_equals_the_whole_required_edge():
+    from core.config import CONFIG
+    edge = CONFIG["arena"]["required_edge_bps"]
+    verdict = payable(measured_names([edge]))
+    assert verdict["share_of_edge"].iloc[0] == pytest.approx(1.0)
+    assert not bool(verdict["payable_daily"].iloc[0])
+
+
+def test_cost_in_r_is_far_worse_at_the_intraday_stop():
+    verdict = payable(measured_names([20.0]))
+    assert verdict["cost_r_intraday"].iloc[0] > 20 * verdict["cost_r_daily"].iloc[0]
+    assert verdict["cost_r_intraday"].iloc[0] == pytest.approx(0.556, abs=0.01)
+
+
+def test_an_empty_measurement_concludes_nothing():
+    assert payable(pd.DataFrame()).empty
+    assert per_name(pd.DataFrame()).empty
+    assert explains(pd.DataFrame()) is None
+
+
+# --- P5: which axis explains the spread ---------------------------------------
+
+def test_a_pure_tick_floor_shows_price_explaining_it():
+    """Built so the answer is known: the spread IS the tick floor, so it is
+    exactly one penny over the price and volume carries nothing."""
+    mids = [5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 400.0]
+    rng = np.random.default_rng(1)
+    frame = measured_names([10_000 * 0.01 / mid for mid in mids], mids=mids,
+                           volumes=list(rng.uniform(1e6, 1e10, len(mids))))
+    model = explains(frame)
+    assert model["price_explains_more"] is True
+    assert model["per_log_unit"]["log_price"] == pytest.approx(-1.0, abs=0.05)
+
+
+def test_a_spread_driven_by_volume_shows_volume_explaining_it():
+    """The mirror of the test above, so a True is not just what the code says."""
+    volumes = [1e6, 3e6, 1e7, 3e7, 1e8, 3e8, 1e9]
+    rng = np.random.default_rng(2)
+    frame = measured_names([1e9 / volume for volume in volumes],
+                           mids=list(rng.uniform(20, 400, len(volumes))),
+                           volumes=volumes)
+    assert explains(frame)["price_explains_more"] is False
+
+
+def test_too_few_names_to_fit_says_nothing():
+    assert explains(measured_names([1.0, 2.0])) is None
+
+
+# --- the whole thing, with the network faked ----------------------------------
+
+def test_the_whole_pipeline_runs_against_a_fake_book(caplog):
+    """The only part of this module that needs a network is the quote call, so
+    everything else is run end to end against a fake one BEFORE the command is
+    handed over. A command nobody has run is not a command, it is a hope."""
+    import logging
+
+    assets = [asset(f"N{i:03d}") for i in range(120)]
+    drawn = candidates(assets, count=60, seed=11)
+    prices = np.linspace(4.0, 400.0, len(drawn))
+    volumes = np.geomspace(1e6, 2e9, len(drawn))
+    bars = {row.symbol: daily(price=float(price), volume=float(volume / price), seed=i)
+            for i, (row, price, volume) in enumerate(zip(drawn.itertuples(), prices, volumes))}
+    readings = banded(liquidity(bars))
+    assert not readings.empty and readings["band"].nunique() >= 3
+
+    wanted = to_measure(readings, per_band=2, seed=11)
+    days = pd.date_range("2025-06-02", periods=40, freq="B", tz="UTC")
+    legs = grid_legs(wanted, days, per_symbol=6, seed=11)
+    assert len(legs) == len(wanted) * 6
+
+    mid_of = dict(zip(readings["symbol"], readings["price"]))
+
+    def fake_quote(symbol, when):
+        mid = float(mid_of[symbol])
+        spread = max(0.01, round(mid * 3e-4, 2))      # a penny floor, then a rate
+        return {"bid": mid - spread / 2, "ask": mid + spread / 2, "spread": spread,
+                "mid": mid, "bid_size": 100, "ask_size": 100, "as_of": when}
+
+    measured = arena_sample.measure(legs, fake_quote, report_every=10_000)
+    assert measured["why_missing"].isna().all(), measured["why_missing"].dropna().unique()
+
+    good = arena_sample.describe(measured)
+    names = per_name(good)
+    assert len(names) == len(wanted)
+    assert (names["round_trip_bps"] > 0).all()
+    assert (names["above_the_floor"] >= 1 - 1e-9).all(), "a spread below its own tick is a bug"
+
+    verdict = payable(names)
+    assert set(verdict["band"]) == set(names["band"])
+    model = explains(names)
+    with caplog.at_level(logging.INFO, logger="data.arena_sample"):
+        arena_sample._report(names, verdict, model, drawn)
+    assert "IS A THINNER ARENA PAYABLE?" in caplog.text
+    assert "False BY ARITHMETIC" in caplog.text
+    assert "[history].symbols is untouched" in caplog.text
+
+
+def test_a_quote_that_cannot_be_read_is_recorded_with_its_reason():
+    """A sample that silently loses its hardest cases measures the easy ones."""
+    frame = pd.DataFrame({"symbol": ["THIN"], "price": [5.0],
+                          "dollar_volume": [1e6], "band": [0.0]})
+    days = pd.date_range("2025-06-02", periods=5, freq="B", tz="UTC")
+    legs = grid_legs(frame, days, per_symbol=3, seed=1)
+
+    def refuses(symbol, when):
+        return None
+
+    measured = arena_sample.measure(legs, refuses, sleep=lambda seconds: None, attempts=1)
+    assert len(measured) == 3
+    assert measured["why_missing"].notna().all()
+    assert arena_sample.describe(measured) is None
+
+
+def test_the_brokers_own_enum_reads_as_active():
+    """The request is built with AssetClass/AssetStatus enums, so the rows come
+    back carrying them -- and `str(AssetStatus.ACTIVE)` is not "active"."""
+    from alpaca.trading.enums import AssetClass, AssetStatus
+
+    class Row:
+        symbol, tradable = "ENUM", True
+        status, asset_class = AssetStatus.ACTIVE, AssetClass.US_EQUITY
+        exchange, shortable, marginable = "NYSE", True, True
+    assert list(eligible([Row()])["symbol"]) == ["ENUM"]
