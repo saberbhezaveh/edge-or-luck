@@ -1025,6 +1025,13 @@ claims_per_candidate = 10
 # An event study is a surface, not a statistic: horizons crossed with surprise
 # buckets. Sixty is what a conventional PEAD table (6 horizons x 10 deciles) costs.
 claims_per_event_study = 60
+# Task 3 (analysis/resting.py) reports exactly eight numbers that carry a
+# standard error, and the count is the list rather than a round figure: the net
+# R of the three books (as filled, all passive, all crossing), the gross R of
+# each style, the passive-minus-aggressive gap, and that gap on each side of the
+# LONG/SHORT mirror. The fill rates and the ceiling arithmetic are not counted --
+# a fill rate has no standard error and a cost saving is deterministic.
+claims_per_resting_test = 8
 bootstrap_draws = 4000              # Rademacher draws in the wild cluster bootstrap
 bootstrap_seed = 20261007           # fixed: a bootstrap that moves between runs proves nothing
 # The SIMULATED earnings calendar: four reports a year, one per season per name.

@@ -99,3 +99,76 @@ wherever it costs nothing, and it cannot be the answer to G2.
 
 **No decision is taken on the optimistic end alone**, which is why both ends are reported
 side by side and the pessimistic one is the one quoted in any conclusion.
+
+## Measured
+
+17,734 in-sample filled trades, the same book costed three ways through
+`analysis.reprice.priced` — one costing path, three forced styles. Ledger 323 → **331**,
+Šidák bar **3.78**.
+
+| the book | net R | se | t | 95% |
+|---|---|---|---|---|
+| as filled (the mix that actually happened) | **−0.0444** | 0.0159 | −2.79 | [−0.0757, −0.0132] |
+| all passive, filled as the candle says | **−0.0266** | 0.0151 | −1.76 | [−0.0561, **+0.0030**] |
+| all passive, every one adversely selected | **−0.0585** | 0.0168 | −3.48 | [−0.0915, −0.0256] |
+
+**The lever is worth +0.0179 R: 40% of the 0.0444 R gap, 1.12 standard errors of it, and
+it does not flip the sign.**
+
+Note what the optimistic end *is*. −0.0266 at t −1.76 with an interval touching zero is
+exactly the number phase 7 published and then corrected as "an artefact of treating every
+entry as passive, which three in five are not". The optimistic end of this task and the
+mistake phase 7 found are the same number, which is the clearest statement of how much
+weight it can carry.
+
+### The predictions
+
+| | prediction | measured | |
+|---|---|---|---|
+| P1 | optimistic end still negative | **−0.0266** (interval touches zero) | **held** |
+| P2 | pessimistic end worse than the status quo | **−0.0585** against −0.0444 | **held** |
+| P3 | the gap between the two books ≤ 0.02 R, falsified above 0.03 | **0.0319** | **FAILED** |
+| P4 | non-fill under 5% across all 31 symbols | **2.12%** (worst name XLB, 5.8%) | **held** |
+| P5 | the gross gap keeps its sign on both mirror sides and stays below the bar | LONG +0.0306, SHORT +0.0320; gap t +1.38 against 3.78 | **held** |
+
+**P3 failed, and twice over.** The number: 0.0319 against a 0.03 falsification line. The
+reason: the 0.0244 R it was derived from is the difference between the cost of the
+*aggressive subset* and the cost of the *passive subset*, and those two subsets differ in
+symbol, price and risk. Pricing the **same** trades both ways applies the full differential
+to every row, which is larger. The drafting fault is worse than the arithmetic one: P3 as
+written conflated two different gaps in one sentence — the lever (optimistic minus current,
++0.0179, which did come in under 0.02) and the span between the two counterfactual books
+(0.0319). A prediction that names two quantities cannot be held to one threshold, and this
+one is scored against the criterion it actually stated.
+
+### The gross side, which is a description and not a selector
+
+| | gross R | two-way t |
+|---|---|---|
+| passive | **+0.0279** | +1.32 |
+| aggressive | **−0.0031** | −0.20 |
+| passive − aggressive | **+0.0310** | **+1.38** (per-symbol +1.70) against a bar of **3.78** |
+| mirror | LONG +0.0306 · SHORT +0.0320 | same sign on both sides |
+
+This reproduces phase 7 figure for figure from a different code path, which is the only
+independent check available on it. **The mechanism survives the mirror and the magnitude
+does not.** Consistent is not large.
+
+And the reason it cannot be selected on at whatever size: `entry_style` is derived against
+the open of the bar **after** the signal. The decidable alternative — a limit one tick
+inside the signal bar's close — fills **97.88%** of the time across all 31 symbols (2.12%
+never filled, worst name XLB at 5.8%, and 26.8% already marketable at the next open). An
+offset that costs almost no fills converts almost no crossings, and a wider one is a
+parameter capped by the +0.0179 R above whatever it costs in fills.
+
+### Verdict
+
+**Measured and insufficient.** Not dead on paper: the mechanism is real, the saving is
+deterministic, and it is free wherever the geometry already rests — so it belongs in the
+design as a preference. But it is 40% of a hole it cannot close, its pessimistic end is
+worse than doing nothing, and the gross difference that made it interesting is both below
+the bar and unavailable at decision time.
+
+One drafting bug of my own, caught by comparing the prose with the number beside it: the
+report's closing line read "a third of a hole" while the figure above it said 40%. It now
+prints the number it computed.
