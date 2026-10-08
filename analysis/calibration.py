@@ -137,9 +137,16 @@ def reliability(frame, column, value="gross_r", quantiles=QUANTILES, min_band=MI
     frame = frame[frame[value].notna()].copy()
     if frame.empty:
         return None
-    frame["band"] = bands(frame, column, quantiles)
-    if frame["band"] is None:
+    # The guard is on what `bands` RETURNED, not on the column after assigning
+    # it. The first version asked `if frame["band"] is None`, which is a Series
+    # and so is never None -- a guard written against the wrong object, which
+    # never fired and could not. It surfaced on 2026-10-08 when `bands` started
+    # refusing a degenerate column, and then `.cat` on a column of None raised
+    # from three frames away.
+    banded = bands(frame, column, quantiles)
+    if banded is None:
         return None
+    frame["band"] = banded
     rows = []
     for band, part in frame.groupby("band", observed=True):
         if len(part) < min_band:
@@ -179,10 +186,11 @@ def ends(frame, column, value="gross_r", quantiles=QUANTILES):
     than comparing two means by eye: an eye has no standard error.
     """
     frame = frame[frame[value].notna()].copy()
-    frame["band"] = bands(frame, column, quantiles)
-    if frame["band"] is None:
+    banded = bands(frame, column, quantiles)       # see `reliability`: guard the RETURN
+    if banded is None:
         return None
-    order = list(frame["band"].cat.categories)
+    frame["band"] = banded
+    order = list(banded.cat.categories)
     if len(order) < FEWEST_FOR_A_DIFFERENCE:
         return None
     frame["band"] = frame["band"].astype(str)

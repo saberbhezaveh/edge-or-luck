@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from analysis import sweep_report
 from analysis.sweep_report import (NOISE_LEVEL, bands, cluster_test, counted, findings,
                                    halves, load, monotone, overlapping, stability)
 
@@ -212,3 +213,42 @@ def test_no_measurable_spread_is_undefined_rather_than_certain():
     # Every row identical: the mean is what it is, but nothing says how sure.
     result = cluster_test(trades([(f"S{n}", 0.25, i) for n in range(6) for i in range(5)]))
     assert np.isnan(result["naive_t"]) and np.isnan(result["cluster_t"])
+
+
+# --- the guard is a fact about the data, not a library's choice of exception ---
+
+def test_a_non_numeric_column_never_reaches_qcut(monkeypatch):
+    """The failure of 2026-10-08, pinned at its cause.
+
+    `pd.qcut` on a string column raises TypeError under pandas 2 and pyarrow's
+    ArrowNotImplementedError under pandas 3, so `except (ValueError, TypeError)`
+    passed every offline run on pandas 2 and crashed the report on the Mac. The
+    fix is to check the dtype, and this test fails if anyone goes back to
+    catching -- whichever pandas they are on.
+    """
+    def explode(*arguments, **keywords):
+        raise RuntimeError("qcut must not be asked about a column it cannot cut")
+
+    monkeypatch.setattr(sweep_report.pd, "qcut", explode)
+    assert sweep_report.bands(pd.DataFrame({"words": list("abcdefghij")}), "words") is None
+
+
+def test_a_column_of_one_repeated_value_is_not_a_banding():
+    """It does not raise. It returns a category with ZERO categories and every
+    row NaN, which is a cut that compares nothing with nothing."""
+    assert sweep_report.bands(pd.DataFrame({"flat": [1.0] * 10}), "flat") is None
+
+
+def test_a_missing_column_is_not_a_banding():
+    assert sweep_report.bands(pd.DataFrame({"x": [1.0] * 10}), "absent") is None
+
+
+def test_a_timestamp_column_is_not_a_banding():
+    frame = pd.DataFrame({"when": pd.date_range("2024-01-02", periods=10, freq="B")})
+    assert sweep_report.bands(frame, "when") is None
+
+
+def test_a_numeric_column_still_bands_in_order():
+    banded = sweep_report.bands(pd.DataFrame({"n": range(20)}), "n")
+    assert banded is not None
+    assert banded.cat.ordered and banded.cat.categories.size == sweep_report.QUANTILES

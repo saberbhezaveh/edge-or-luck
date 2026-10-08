@@ -47,6 +47,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import numpy as np                                            # noqa: E402
 import pandas as pd                                           # noqa: E402
+from pandas.api.types import is_numeric_dtype                 # noqa: E402
 
 from analysis.backtest_sweep import SWEEP_DIR                 # noqa: E402
 from analysis.out_of_sample import in_sample                  # noqa: E402
@@ -223,11 +224,34 @@ def by_level(frame, column, value="gross_r", min_group=MIN_GROUP):
 
 
 def bands(frame, column, quantiles=QUANTILES):
-    """`column` cut into equal-count bands, as an ordered category."""
+    """`column` cut into equal-count bands, as an ordered category.
+
+    The DTYPE is checked rather than the exception caught, and that distinction
+    cost a real failure on 2026-10-08. `pd.qcut` on a string column raises
+    TypeError under pandas 2 and pyarrow's `ArrowNotImplementedError` under
+    pandas 3 -- which is neither TypeError nor ValueError. So the old guard,
+    written as `except (ValueError, TypeError)`, passed every offline run here
+    (pandas 2.3.3) and crashed on the Mac (pandas 3.0.5). The test that caught it
+    was right and had been right all along; the implementation was asking qcut a
+    question it cannot answer and trusting it to refuse in a particular dialect.
+
+    A guard tied to a FACT about the data does not need re-fixing when the
+    library changes; a guard tied to a library's choice of exception does. The
+    remaining `except` is for what a numeric column can genuinely refuse: one
+    whose values are all equal leaves a single bin edge after `duplicates="drop"`.
+    """
+    if column not in frame or not is_numeric_dtype(frame[column]):
+        return None
     try:
-        return pd.qcut(frame[column], quantiles, duplicates="drop")
+        cut = pd.qcut(frame[column], quantiles, duplicates="drop")
     except (ValueError, TypeError):
         return None
+    # A banding with fewer than two bands is not a banding, and this is how it
+    # arrives: a column whose values are all equal comes back as a category with
+    # ZERO categories and every row NaN. No exception, no complaint, and a cut
+    # that silently compares nothing with nothing. Same rule as `counted` -- a
+    # comparison needs two things to compare.
+    return cut if cut.cat.categories.size >= HALVES else None
 
 
 def monotone(table):

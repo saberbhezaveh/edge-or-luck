@@ -166,3 +166,27 @@ def test_an_empty_curve_is_said_rather_than_drawn_as_nothing():
     thin = signals([(30.0, "MODERATE", 0.1)] * 4)
     said = " ".join(calibration.lines(calibration.measure(thin)))
     assert "no band had enough trades" in said
+
+
+def test_a_column_that_cannot_be_banded_returns_nothing_rather_than_raising():
+    """The guard was written against the wrong object and could never fire.
+
+    `frame["band"] = bands(...)` followed by `if frame["band"] is None` asks
+    whether a Series is None, which it never is. It went unnoticed because
+    `bands` only refused columns this module never passes it -- until `bands`
+    started refusing a degenerate numeric one too, and `.cat` on a column of
+    None raised from three frames away. Both call sites now guard the RETURN.
+    """
+    frame = signals([(30.0, "MODERATE", 0.1)] * 8)
+    frame["words"] = list("abcdefgh")
+    assert calibration.reliability(frame, "words") is None
+    assert calibration.ends(frame, "words") is None
+    assert calibration.mirror(frame, "words") == {"LONG": None, "SHORT": None}
+
+
+def test_a_flat_score_column_is_refused_by_both_call_sites():
+    """Every row carrying the same score cannot be cut into bands either."""
+    frame = signals([(30.0, "MODERATE", 0.1)] * 8)
+    frame["flat"] = 1.0
+    assert calibration.reliability(frame, "flat") is None
+    assert calibration.ends(frame, "flat") is None
