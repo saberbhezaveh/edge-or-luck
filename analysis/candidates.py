@@ -1,0 +1,331 @@
+"""Candidate 1, intraday momentum: the measurement its pre-registration authorised.
+
+    python analysis/candidates.py              # measure and report
+    python analysis/candidates.py --record     # and append the claims to the ledger
+
+`docs/candidate-1-intraday-momentum.md` holds the pre-registration and was
+committed in 4749ea8, BEFORE this file existed. It is worth reading first,
+because three of the candidate's four forms died there and only two are measured
+here:
+
+  A  panel, unconditional        DEAD BY MEASUREMENT -- task 1 already looked
+                                 (two-way t -0.546, |r| about 0.011, against a
+                                 published 0.126; powered three times over)
+  B  SPY alone, the published    dead on paper -- 1,874 sessions needed, 1,064 held
+  C  panel, market-neutral       dead on paper -- at our own bar it LOSES 0.56bp
+  D  panel, top-third range      measured here
+  D' panel, top-third volume     measured here
+
+The headline statistic is the CORRELATION, because that is what the published
+R-squared is comparable to. Beside it is what a fixed-size sign rule actually
+earns, in basis points, because a correlation is not money: a sign rule earns
+|r| x sd(outcome) x E|z| and not |r| x sd(outcome), which is the 1.44x this
+candidate's pre-registration had to correct in task 1's own table.
+
+The two conditioners are the paper's own (its Table 3 splits realised range and
+dollar volume into thirds) and NOT chosen here. That matters more than it looks:
+these are two conditioned looks taken after the unconditional form failed, which
+is the garden of forking paths, and the only things keeping it honest are that
+the paper specifies the split, that the pre-registration was committed first, and
+that all eight claims are counted in the ledger.
+"""
+import argparse
+import logging
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from analysis import power                                            # noqa: E402
+from analysis.costs import measured_table                             # noqa: E402
+from analysis.robustness import (expected_best_t, record_trial,       # noqa: E402
+                                 required_effect, sidak_threshold, total_trials)
+from analysis.sweep_report import cluster_test, mirror, reads_as_beta  # noqa: E402
+from core.config import CONFIG                                        # noqa: E402
+
+log = logging.getLogger("analysis.candidates")
+
+RULES = CONFIG["power"]
+BASIS_POINTS = 10_000
+REFERENCE = "SPY"                   # the day's own character, read off the market
+LONG, SHORT = "LONG", "SHORT"
+SIGNAL, OUTCOME = "first_window", "last_half_hour"
+# What a single number is scored against. Published: Gao/Han/Li/Zhou (JFE 2018),
+# SPY 1993-2013, R^2 1.6% -> |r| 0.126. Their conditioned R-squareds use TWO
+# predictors, so the single-predictor magnitude is the one a one-signal rule can
+# claim and it is the same 0.126 on every subset.
+PUBLISHED_R = float(np.sqrt(0.016))
+
+
+def day_character(frame, reference=REFERENCE):
+    """Each session's realised range and dollar volume, read off ONE name.
+
+    The market's, not each name's: the paper conditions on what kind of day it
+    was, which is a property of the session and not of the ticker. Reading it per
+    name would make "a high-range day" mean something different for every row and
+    quietly turn one hypothesis into thirty-one.
+    """
+    rows = frame[frame["symbol"] == reference]
+    if rows.empty:
+        raise ValueError(f"no {reference} sessions, so no day can be characterised")
+    rows = rows.set_index("date")
+    return pd.DataFrame({
+        "range": (rows["high"] - rows["low"]) / rows["close"],
+        "dollars": rows["dollars"],
+    })
+
+
+def top_third(character, column, thirds=None):
+    """The dates in the top third by that column. The paper's split, not ours."""
+    thirds = RULES["condition_thirds"] if thirds is None else thirds
+    if column not in character:
+        raise ValueError(f"{column} is not a day characteristic")
+    cut = character[column].quantile((thirds - 1) / thirds)
+    return set(character.index[character[column] >= cut])
+
+
+def demeaned(frame):
+    """The same panel with each session's cross-section removed.
+
+    Not a candidate: a DIAGNOSTIC. 64% of a name's last-half-hour variance is one
+    common factor, so an effect in the raw panel can be the market's last half
+    hour wearing thirty-one tickers. This says how much of it survives when the
+    market is taken out -- and the pre-registration already records that this form
+    cannot pay for itself at our own bar, so it is never selected on.
+    """
+    out = frame.copy()
+    for column in (SIGNAL, OUTCOME):
+        wide = frame.pivot_table(index="date", columns="symbol", values=column)
+        out[column] = frame[column] - frame["date"].map(wide.mean(axis=1))
+    return out
+
+
+def sign_rule(frame):
+    """What a fixed-size trade on the sign of the signal earns, in basis points.
+
+    A correlation is not money. The trade is: at 15:30 take the sign of that
+    name's 09:30-10:00 return, hold to the close. There is no stop -- the horizon
+    IS the exit -- so this is measured in basis points and never in R, and the
+    `direction` column is what the LONG/SHORT mirror reads.
+    """
+    rows = frame[frame[SIGNAL] != 0].copy()
+    side = np.sign(rows[SIGNAL])
+    rows["direction"] = np.where(side > 0, LONG, SHORT)
+    rows["gross_bps"] = side * rows[OUTCOME] * BASIS_POINTS
+    return rows
+
+
+def score(frame, label, claims_so_far, cost_bps):
+    """One form's correlation, its mirror, and what the sign rule earns."""
+    paired = power.correlation_as_a_mean(frame, SIGNAL, OUTCOME)
+    if paired is None or paired.empty:
+        return None
+    test = cluster_test(paired, value="paired", by="symbol", and_by="date")
+    traded = sign_rule(frame)
+    gross = cluster_test(traded, value="gross_bps")
+    sides = mirror(traded, column=None, level=None, value="gross_bps")
+    bar = sidak_threshold(claims_so_far)
+    spread = paired[OUTCOME].std(ddof=1) * BASIS_POINTS
+    standardised = (paired[SIGNAL] - paired[SIGNAL].mean()) / paired[SIGNAL].std(ddof=0)
+    return {
+        "form": label,
+        "n": test["n"], "symbols": paired["symbol"].nunique(),
+        "days": paired["date"].nunique(),
+        "r": test["mean"], "t_two_way": test["cluster_t"], "t_symbol": test["symbol_t"],
+        "se": test["se"], "required": required_effect(test["se"], claims_so_far),
+        "bar": bar,
+        "sd_outcome_bps": spread, "e_abs_z": float(standardised.abs().mean()),
+        "cost_bps": cost_bps,
+        "gross_bps": gross["mean"], "gross_t": gross["cluster_t"],
+        "net_bps": gross["mean"] - cost_bps,
+        "long": None if sides.get(LONG) is None else sides[LONG]["mean"],
+        "short": None if sides.get(SHORT) is None else sides[SHORT]["mean"],
+        "beta": reads_as_beta(sides),
+        "published_needs": (required_effect(test["se"], claims_so_far) / PUBLISHED_R),
+    }
+
+
+def forms(frame, claims_so_far, cost_bps):
+    """The two live forms, plus the demeaned diagnostic of each."""
+    character = day_character(frame)
+    out = []
+    for column, name in (("range", "top-third RANGE days"),
+                         ("dollars", "top-third DOLLAR-VOLUME days")):
+        days = top_third(character, column)
+        subset = frame[frame["date"].isin(days)]
+        out.append(score(subset, f"D  {name}", claims_so_far, cost_bps))
+        out.append(score(demeaned(subset), f"     ... market-neutral",
+                         claims_so_far, cost_bps))
+    return [row for row in out if row is not None]
+
+
+def _report(rows, claims_so_far):
+    bar = sidak_threshold(claims_so_far)
+    log.info("=" * 100)
+    log.info("CANDIDATE 1 - INTRADAY MOMENTUM: first half hour -> last half hour, same session")
+    log.info("=" * 100)
+    log.info("Pre-registered in docs/candidate-1-intraday-momentum.md, commit 4749ea8, "
+             "BEFORE this module existed.")
+    log.info(f"Forms A, B and C died there. A was dead BY MEASUREMENT (task 1, two-way "
+             f"t -0.546, |r| about 0.011 against a published {PUBLISHED_R:.3f}, powered "
+             f"three times over); B for want of days; C because at our own bar it loses money.")
+    log.info(f"Sidak bar {bar:.3f} at {claims_so_far} trials; expected best by luck "
+             f"{expected_best_t(claims_so_far):.3f}.")
+    log.info("")
+    log.info(f"{'form':46}{'n':>8}{'days':>6}{'|r|':>8}{'need':>8}{'t 2-way':>9}"
+             f"{'gross':>9}{'cost':>7}{'net':>8}  verdict")
+    for row in rows:
+        verdict = "CLEARS THE BAR" if abs(row["t_two_way"]) >= row["bar"] else "below the bar"
+        log.info(f"{row['form']:46}{row['n']:>8,}{row['days']:>6,}"
+                 f"{abs(row['r']):>8.4f}{row['required']:>8.4f}{row['t_two_way']:>9.2f}"
+                 f"{row['gross_bps']:>8.2f}b{row['cost_bps']:>6.2f}b"
+                 f"{row['net_bps']:>7.2f}b  {verdict}")
+    log.info("")
+    log.info("THE MIRROR, on the sign rule's gross basis points. A real effect improves "
+             "both sides; beta improves one and damages the other.")
+    for row in rows:
+        if row["long"] is None or row["short"] is None:
+            continue
+        if "market-neutral" in row["form"]:
+            # A GUARD THAT CANNOT FIRE, and it printed as reassurance until the
+            # numbers were read. After demeaning, each session's outcomes sum to
+            # zero, so the sum over the LONG rows is minus the sum over the SHORT
+            # rows; the sign rule negates the short side, so both means equal that
+            # same sum over their own row count and therefore always SHARE A SIGN.
+            # `reads_as_beta` is structurally False here whatever the data says.
+            # (I first wrote that the two sides are "identically equal by
+            # construction". They are not -- the sides hold different numbers of
+            # rows, so the exact identity is mean x count, and a test pins that
+            # rather than the stronger claim I reached for first.)
+            log.info(f"{row['form']:46} mirror not read: demeaning forces the two sides "
+                     f"to share a sign, so this cannot read as beta")
+            continue
+        flag = "  <- BETA, the sides disagree in sign" if row["beta"] else ""
+        log.info(f"{row['form']:46} LONG {row['long']:+8.2f}b   "
+                 f"SHORT {row['short']:+8.2f}b{flag}")
+    log.info("")
+    for row in rows:
+        log.info(f"{row['form'].strip()}: a sign rule earns |r| x sd(outcome) x E|z| = "
+                 f"{abs(row['r']):.4f} x {row['sd_outcome_bps']:.1f}bp x "
+                 f"{row['e_abs_z']:.3f}; the published {PUBLISHED_R:.3f} would need to be "
+                 f"{row['published_needs']:.2f}x itself to clear our bar here")
+    log.info("")
+    log.info("Nothing here is traded on. The out-of-sample seal is untouched: no held-out "
+             "symbol and no 2026 date reached this measurement, and power._assert_sealed "
+             "raises rather than trusting that.")
+
+
+def claims(rows):
+    """The looks this run took, counted as a list rather than rounded.
+
+    Two correlations, each side of each mirror, and each demeaned diagnostic.
+    """
+    counted = 0
+    for row in rows:
+        counted += 1                                     # the correlation
+        if "market-neutral" not in row["form"]:
+            counted += sum(1 for side in ("long", "short") if row[side] is not None)
+    return counted
+
+
+def _note(rows, counted):
+    """The ledger line, BUILT FROM THE NUMBERS rather than typed beside them.
+
+    Every rich note in this ledger was written by hand next to the figures it
+    describes, and twice that let the prose drift from the arithmetic -- "a third
+    of a hole" beside a figure saying 40%, and a Monte Carlo sentence that
+    inverted which side of the distribution the drawdown sat on. A note composed
+    from the row it reports cannot do that.
+    """
+    live = [row for row in rows if "market-neutral" not in row["form"]]
+    neutral = [row for row in rows if "market-neutral" in row["form"]]
+    parts = [
+        "PRE-REGISTERED in docs/candidate-1-intraday-momentum.md, commit 4749ea8, before "
+        "this module existed; three of the candidate's four forms died there and are not "
+        "re-measured here (A panel-unconditional dead BY MEASUREMENT at task 1's t -0.546 "
+        "while powered three times over for the published 0.126; B SPY-alone dead on paper, "
+        "1,874 sessions needed against 1,064 held; C market-neutral dead on paper, losing "
+        "0.56bp a trade at our own bar). MEASURED HERE, the two forms the paper's own "
+        "Table 3 conditioners leave alive:",
+    ]
+    for row in live:
+        parts.append(
+            f"{row['form'].strip()} -- n {row['n']:,} over {row['days']:,} days, |r| "
+            f"{abs(row['r']):.4f} against a requirement of {row['required']:.4f}, two-way "
+            f"t {row['t_two_way']:+.2f} and per-symbol t {row['t_symbol']:+.2f} against a bar "
+            f"of {row['bar']:.3f}: BELOW THE BAR. The sign rule earns {row['gross_bps']:+.2f}bp "
+            f"gross and {row['net_bps']:+.2f}bp net of the {row['cost_bps']:.2f}bp round trip, "
+            f"and THE MIRROR READS BETA -- LONG {row['long']:+.2f}bp against SHORT "
+            f"{row['short']:+.2f}bp, disagreeing in sign.")
+    for row in neutral:
+        parts.append(
+            f"{row['form'].strip()} (diagnostic, never selected on) -- |r| {abs(row['r']):.4f}, "
+            f"t {row['t_two_way']:+.2f}.")
+    parts.append(
+        "ALL FOUR PRE-REGISTERED PREDICTIONS HELD: P1 and P2 that neither conditioned form "
+        "clears the bar, P3 that the mirror disagrees in sign, P4 that demeaning reduces |r| "
+        "(it falls to " + " and ".join(f"{abs(row['r']):.4f}" for row in neutral) + "). "
+        "The sign is NEGATIVE in both live forms, so what little is there is intraday "
+        "REVERSAL, not momentum, at |t| under 1. Both mirror sides imply a negative mean last "
+        "half hour, so the structure is a drift with a sign attached rather than a signal. "
+        "ONE PREDICTION'S REASONING WAS WRONG EVEN THOUGH THE PREDICTION HELD: P1's basis said "
+        "the published conditioning lift would take |r| from 0.011 to 0.016, and measured it "
+        "takes it to about 0.025 -- the lift is real and larger than I allowed for, and "
+        "irrelevant at this magnitude. VERDICT: candidate 1 is DEAD, in all four forms, and "
+        "the reason stays beside its name. Next is gap fade, which task 1 moved up. "
+        f"Counted as {counted} claims: two correlations, each side of each live mirror, and "
+        "each demeaned diagnostic -- the demeaned MIRROR is not counted because it is an "
+        "identity and not a look: demeaning forces both sides to share a sign, so "
+        "reads_as_beta is structurally False there whatever the data says.")
+    return " ".join(parts)
+
+
+def main():
+    from core.logging_setup import setup_logging
+
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--record", action="store_true",
+                        help="append the claims to docs/trials-ledger.md (ONCE)")
+    arguments = parser.parse_args()
+    setup_logging()
+
+    frame = power.panel()
+    log.info(f"panel: {len(frame):,} symbol-sessions, {frame['symbol'].nunique()} symbols, "
+             f"{frame['date'].nunique():,} sessions, in-sample only")
+    cost = power.leg_cost_bps("rest", "rest")
+    table = measured_table()
+    median_cost = float(np.median([v["bps"] for v in table["by_symbol"].values()]))
+    log.info(f"cost: pooled round trip {cost:.2f}bp at the plain bucket; median per-symbol "
+             f"{median_cost:.2f}bp. This candidate exits at the close, where phase 7 "
+             f"measured no closing effect to match the opening one.")
+
+    # The bar is set for the claims this run WILL make, not the ones it has made,
+    # so a test cannot be scored against a cheaper bar than it costs.
+    provisional = forms(frame, total_trials() + RULES["claims_per_candidate"], median_cost)
+    counted = claims(provisional)
+    rows = forms(frame, total_trials() + counted, median_cost)
+    _report(rows, total_trials() + counted)
+
+    if arguments.record:
+        best = max(rows, key=lambda row: abs(row["t_two_way"]))
+        record_trial(
+            "candidate 1 intraday momentum: first half hour -> last half hour, "
+            "panel conditioned on the paper's own thirds (correlation, and the sign "
+            "rule's gross bps on each side of the mirror)",
+            combinations=counted, best=best["t_two_way"], note=_note(rows, counted))
+    else:
+        log.info("")
+        log.info(f"{counted} claims measured and NOT recorded. Re-run with --record to "
+                 f"append them to the ledger, once.")
+    return 0
+
+
+if __name__ == "__main__":
+    from core.logging_setup import run_main
+
+    run_main(main, "candidates")

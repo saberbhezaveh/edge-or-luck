@@ -42,6 +42,15 @@ DEFINITIONAL = {
     ("analysis/backtester.py", 4): "decimal places a cost is kept to; a cent is coarser than the cost",
     ("analysis/costs.py", 10_000): "basis points per unit",
     ("analysis/power.py", 10_000): "basis points per unit",
+    ("analysis/candidates.py", 10_000): "basis points per unit",
+    # The same argument walk_forward's 126/252 are here for: this is a PUBLISHED
+    # magnitude (Gao/Han/Li/Zhou, JFE 2018, SPY R-squared 1.6%) frozen in
+    # docs/candidate-1-intraday-momentum.md and committed before the code. In
+    # config it could change without a commit, which is the whole guard -- a
+    # pre-registered number that can be edited silently is not pre-registered.
+    ("analysis/candidates.py", 0.016): "the published R-squared this candidate is "
+                                       "scored against, frozen in "
+                                       "docs/candidate-1-intraday-momentum.md",
     ("analysis/power.py", 60): "minutes per hour, in the clock arithmetic",
     ("analysis/power.py", 2): "the mid is half a spread from each side",
     ("analysis/power.py", 3): "fewest points a correlation can be measured from",

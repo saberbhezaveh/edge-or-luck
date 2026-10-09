@@ -188,3 +188,78 @@ candidate was always going to be tested for completeness rather than hope.
   At 1.76bp against a gross of a few basis points, a 20% error in the spread table moves
   the net by more than a third. Task 1 said this in one line and it is the reason this
   candidate was conditional on task 2 in the first place.
+
+---
+
+# Result: candidate 1 is dead, in all four forms
+
+Measured by `analysis/candidates.py`, written after this document was committed in
+`4749ea8`. Ledger 337 → **345**, Šidák bar **3.793**, expected best by luck 2.939.
+
+| form | n | days | \|r\| | need | two-way t | gross | net | |
+|---|---|---|---|---|---|---|---|---|
+| **D** top-third RANGE days | 10,990 | 355 | **0.0252** | 0.1195 | **−0.80** | −1.03bp | −2.79bp | below the bar |
+| … market-neutral | 10,990 | 355 | 0.0080 | 0.1083 | +0.28 | +0.17bp | −1.59bp | below the bar |
+| **D'** top-third VOLUME days | 10,990 | 355 | **0.0246** | 0.1323 | **−0.71** | −0.61bp | −2.37bp | below the bar |
+| … market-neutral | 10,990 | 355 | 0.0021 | 0.1007 | −0.08 | +0.25bp | −1.51bp | below the bar |
+
+**All four predictions held.** P1 and P2: neither conditioned form clears 3.793 — they
+come in at 0.80 and 0.71, which is below even the 2.939 an empty search of 345 looks
+returns by luck. P3: the mirror disagrees in sign on both, **LONG −3.46bp against SHORT
++1.52bp** on high-range days and −2.35 against +1.18 on high-volume days. P4: demeaning
+cuts |r| from 0.0252 to 0.0080 and from 0.0246 to 0.0021.
+
+**The sign is negative in both live forms.** What little is there is intraday *reversal*,
+not momentum — and at |t| under 1 it is nothing at all. And the mirror says what the
+structure really is: both sides imply a **negative mean last half hour** (−3.46bp after
+an up first half hour, −1.52bp after a down one), so this is a drift with a sign attached
+rather than a signal. The published effect is positive momentum; our sample shows a
+negative drift.
+
+**Form D was powered to see the published magnitude and did not.** Its requirement is
+0.1195 against a published 0.126, so the published effect would have cleared our bar
+here by 5% — and the measured |r| is 0.0252, five times too small. D' needed 0.1323,
+marginally more than 0.126, so D' alone would have been under-powered; D was not.
+
+**One prediction's reasoning was wrong even though the prediction held.** P1's stated
+basis was that the published conditioning lift (1.44× in |r|) would take our
+unconditional 0.011 to about 0.016. Measured, conditioning takes it to **0.025** — a
+lift of 2.3×, *larger* than the paper's own and larger than I allowed for. The lift is
+real; it is simply irrelevant at this magnitude. Reported because the prediction being
+right for a partly wrong reason is the kind of thing that otherwise goes unnoticed.
+
+**And one claim of mine was too strong, caught by a test I wrote to pin it.** I first
+wrote that on a demeaned panel the two mirror sides are "identically equal by
+construction". They are not: the two sides hold different numbers of rows, so the exact
+identity is *mean × count*, and the sides come out 3% apart in the test fixture. What is
+true — and what the report now says — is that demeaning forces both sides to **share a
+sign**, so `reads_as_beta` is structurally `False` there whatever the data says. It is a
+guard that cannot fire, and the first draft of the report printed it beside the real
+mirror where its agreement read as reassurance.
+
+**Two of the project's own guards caught this module**, as they caught task 1's first
+draft: `tests/test_no_magic_numbers.py` on `BASIS_POINTS` and on the published 0.016.
+The 0.016 was *not* moved to config, on walk-forward's precedent — a pre-registered
+number that can be edited without a commit is not pre-registered, so it sits in
+`DEFINITIONAL` with that reason while `condition_thirds = 3`, which is a real
+definition of the published split, went into `[power]`.
+
+## What is dead, and why, written beside its name
+
+- **A, panel unconditional** — dead by measurement. Powered three times over for the
+  published magnitude; observed |r| ≈ 0.011, twelve times too small, negative.
+- **B, SPY alone (the published form)** — dead on paper for want of days: 1,874 sessions
+  needed against 1,064 held. The route out is named and priced (SIP 5Min reaches 2016)
+  and **declined**, because it buys a 0.58%-a-year strategy at our 10% position cap.
+- **C, market-neutral** — dead on paper: at our own statistical bar it loses 0.56bp a
+  trade, because demeaning cuts sd(outcome) 35.4 → 23.2bp while the cost stays 1.76bp.
+- **D and D', the paper's conditioned forms** — measured, |t| 0.80 and 0.71, below the
+  bar and below luck, with the mirror reading beta on both.
+
+**Nothing was applied anywhere.** The out-of-sample seal is untouched: no held-out symbol
+and no 2026 date reached any of this, and `power._assert_sealed` raises rather than
+trusting that. `[history].symbols` is unchanged.
+
+**Next is gap fade**, which task 1 moved up a place: required |r| **0.100** against
+end-of-day's 0.142, and a cost floor of **1.89×** the pooled round trip rather than the
+2.79× the plan claimed, because only its entry sits in the first bar.

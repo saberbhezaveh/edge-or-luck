@@ -1017,6 +1017,11 @@ min_session_bars = 60               # a 5Min RTH session holds 78; fewer is a pa
 # 15:00 opens the last hour, 15:30 the last half hour. They are candidate
 # definitions, not tuning dials: moving one tests a different hypothesis.
 first_window_ends = "10:00"
+# The paper this candidate comes from (Gao/Han/Li/Zhou, JFE 2018, Table 3) splits
+# its conditioning variables into THIRDS, so the split is theirs and not ours.
+# It is a definition of the published hypothesis, not a dial: changing it tests
+# something the paper did not claim.
+condition_thirds = 3
 last_hour_starts = "15:00"
 last_half_hour_starts = "15:30"
 forward_sessions = 20               # the daily-horizon outcome, in sessions
