@@ -174,7 +174,23 @@ than the most generous one.
 
 ---
 
-# Result: candidate 2 is UNPROVABLE, and that is not the same as dead
+# Result: no evidence, with a power gap recorded
+
+**Corrected 2026-10-09, by the stopping rule this candidate forced into existence.**
+This section first read *"candidate 2 is UNPROVABLE, and that is not the same as dead"*
+and treated that as a third verdict beside alive and dead. **It is not a verdict at
+all.** There are two independent axes, and `docs/stopping-rule.md` separates them:
+
+- **Evidence** — what the data says. Candidate 2's state is **`nothing`**: its best \|t\|
+  of 1.39 is below **2.946**, which is what the luckiest of 353 looks scores when nothing
+  at all is there.
+- **A power gap** — a property of the **sample**, true whether or not any effect exists.
+  Candidate 2 has one; candidate 1 has none anywhere.
+
+Calling the gap a verdict turns *"our test was too weak to settle a range we care about"*
+into *"there is probably something there"*, and those are different sentences. The
+original wording is left below the fold rather than rewritten away, because it is the
+mistake this candidate taught.
 
 Measured by `analysis/candidates.py --candidate 2`, written after this document was
 committed in `dbbb98b`. Ledger 345 → **353**, Šidák bar **3.799**, expected best by luck
@@ -216,10 +232,21 @@ That would be, by a distance, the largest thing this project has found. **And it
 needs **7,833 sessions — thirty-one years — against the 1,045 held.** Five years of SIP
 history reaches about 2,400. There is no route.
 
-**So the verdict is `UNPROVABLE`, recorded as its own category:** big enough to matter,
-too small to prove, with the sign and the mirror both pointing the right way. This is the
-most dangerous state the project has been in, and it is dangerous precisely *because* the
-numbers are attractive. The bar was written down first for this exact moment.
+**So: no evidence, and a power gap on record.** Big enough to matter if it were there,
+too small to prove either way, with the sign and the mirror both pointing the right way.
+This is the most dangerous state the project has been in, and it is dangerous precisely
+*because* the numbers are attractive. The bar was written down first for this exact moment.
+
+*(This paragraph originally read "the verdict is `UNPROVABLE`, recorded as its own
+category". Withdrawn the same day — see the correction at the top of this section.)*
+
+**And the stopping rule found one more thing, which is easy to misread the other way.**
+Form A's power gap is **closable** — it runs from \|r\| 0.0893 (worth the benchmark) to
+0.1002 (provable), and 1,339 sessions would close it against 2,608 obtainable. **That does
+not mean more history would validate gap fade.** The observed \|r\| is 0.0372, **0.42× the
+economic threshold**, so a closed gap would still leave this estimate not worth having.
+The gap is narrow because the two bars nearly touch, not because the effect is nearly
+provable.
 
 **Nothing is traded on it.** Three things keep that honest rather than reluctant:
 
