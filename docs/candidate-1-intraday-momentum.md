@@ -55,8 +55,15 @@ fat-tailed. So the worth column overstates a fixed-size trade by **1.44×**.
 | | SPY on either subset | 355 | 0.063–0.076 | **0.241–0.287** | — | 0.22bp | — | **dead on paper** |
 
 Position sizing follows the Risk Engine's own caps, not a number invented here:
-`max_position_pct = 0.10` and `max_portfolio_exposure_pct = 0.50`, so ten positions at a
-time, and `max_trades_per_day = 4` where the capped column says so.
+`max_position_pct = 0.10` and `max_portfolio_exposure_pct = 0.50`, so **five** positions
+at a time, and `max_trades_per_day = 4` where the capped column says so.
+
+*(Corrected 2026-10-09: this paragraph first said "ten positions", which is 50% divided
+by the 4.87% MEDIAN position phase 7 measured, while the table beside it was computed at
+the 10% cap — 50/10 = five. Two sizing conventions in one passage, and the prose carried
+the one the numbers did not. It changes nothing in this candidate's verdict, which turned
+on |t| 0.80, but it is the same prose-against-number slip for the fifth time and it is
+recorded rather than quietly edited.)*
 
 ## Three of the four forms die before any code
 
