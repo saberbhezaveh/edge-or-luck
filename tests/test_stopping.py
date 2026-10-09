@@ -150,3 +150,44 @@ def test_nothing_alive_means_stop():
     stop, why = should_stop(dead)
     assert stop is True
     assert "nothing to continue on" in why
+
+
+# --- the binding bar, which I had backwards --------------------------------
+
+def test_the_binding_bar_is_the_harder_of_the_two_whichever_it_is():
+    """I labelled "no power gap" as comfortable and "a gap" as the problem, then
+    called the no-gap forms dead on paper and the gapped ones alive. BOTH cases
+    contain effects that are provable and worth having -- everything at or above
+    this bar. The gap says only which bar binds and whether there is a blind spot
+    under it."""
+    assert stopping.binding_bar(0.1423, 0.1836) == pytest.approx(0.1836)
+    assert stopping.binding_bar(0.2256, 0.1247) == pytest.approx(0.2256)
+    assert stopping.binding_bar(None, 0.1) is None
+
+
+def test_dead_on_paper_compares_the_binding_bar_with_what_anyone_has_measured():
+    """Candidate 3, every form: the smallest worthwhile provable effect is 1.75x
+    to 2.8x the nearest published effect in its family."""
+    verdict = stopping.dead_on_paper(0.1423, 0.1836, published_r=0.1049)
+    assert verdict["dead"] is True
+    assert verdict["times_published"] == pytest.approx(1.75, abs=0.01)
+    # And a candidate whose bar sits under the published magnitude is not dead.
+    assert stopping.dead_on_paper(0.1195, 0.0800, published_r=0.1265)["dead"] is False
+
+
+def test_no_published_anchor_is_not_the_same_as_dead():
+    """Candidate 2 had no comparable published magnitude and was tested anyway:
+    an unanchored hypothesis is unjudged, not refuted."""
+    assert stopping.dead_on_paper(0.1002, 0.0893, published_r=None) is None
+
+
+def test_the_binding_bar_changes_no_verdict_already_reached():
+    """Added AFTER candidates 1 and 2 were judged, so it has to be shown not to
+    move them. It is a definition over two numbers that were already there, and
+    the evidence axis does not consult it at all."""
+    for one in (row(t_two_way=0.80, t_symbol=0.5, net_bps=-2.79, required=0.1197),
+                row(t_two_way=-1.39, t_symbol=-1.0, net_bps=3.02, required=0.1525)):
+        before = evidence(one["t_two_way"], one["t_symbol"], one["beta"] is False,
+                          one["net_bps"], TRIALS)
+        assert before == NOTHING
+        assert state(one, TRIALS)["evidence"] == NOTHING

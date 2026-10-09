@@ -124,6 +124,43 @@ def power_gap(required_r, economic_r, days_held, obtainable=None):
     }
 
 
+def binding_bar(required_r, economic_r):
+    """The smallest effect that is BOTH provable and worth the benchmark.
+
+    Which is `max` of the two bars, and the reason this exists is that I got it
+    backwards while reading candidate 3's output. I had labelled "no power gap"
+    as the comfortable case and "a gap" as the problem, and then wrote a throwaway
+    line calling the no-gap forms "dead on paper" and the gapped ones alive. BOTH
+    cases contain effects that are provable and worth having -- everything at or
+    above this bar. What the gap tells you is only WHICH bar binds and whether
+    there is a blind spot beneath it. The question of whether a candidate can win
+    at all is a different one, and it is this bar against what anyone has ever
+    measured for that kind of quantity.
+    """
+    if required_r is None or economic_r is None:
+        return None
+    return max(required_r, economic_r)
+
+
+def dead_on_paper(required_r, economic_r, published_r):
+    """Is the smallest worthwhile, provable effect larger than any ever published?
+
+    `published_r` is the largest magnitude the literature reports for a comparable
+    quantity, and the comparability is the caller's problem to declare -- an
+    approximate anchor across different predictor windows is still worth more than
+    no anchor, provided the approximation is written down beside it.
+
+    None when there is no published anchor at all, which is NOT the same as alive:
+    candidate 2 had no anchor and was tested anyway, on the grounds that an
+    unanchored hypothesis is unjudged rather than refuted.
+    """
+    bar = binding_bar(required_r, economic_r)
+    if bar is None or not published_r:
+        return None
+    return {"binding_bar": bar, "published": published_r,
+            "times_published": bar / published_r, "dead": bar > published_r}
+
+
 def state(row, trials=None):
     """One measured form, classified on both axes."""
     per_r = (row.get("sd_outcome_bps") or 0) * (row.get("e_abs_z") or 0)
