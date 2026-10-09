@@ -171,3 +171,107 @@ than the most generous one.
 - The economics assume a fixed-size position at the Risk Engine's cap and no compounding,
   and — as with candidate 1 — **a horizon trade has no stop, so `risk_per_trade_pct`
   cannot size it.** That gap is still open.
+
+---
+
+# Result: candidate 2 is UNPROVABLE, and that is not the same as dead
+
+Measured by `analysis/candidates.py --candidate 2`, written after this document was
+committed in `dbbb98b`. Ledger 345 → **353**, Šidák bar **3.799**, expected best by luck
+2.946. Candidate 1's numbers reproduce unchanged through the same code path, which is the
+only independent check available on the refactor.
+
+| form | n | days | r | need | two-way t | gross | cost | net | |
+|---|---|---|---|---|---|---|---|---|---|
+| **A** panel, raw *(correlation already counted in trial 315)* | 32,930 | 1,063 | **−0.0372** | 0.1002 | **−1.41** | +2.16bp | 3.33bp | −1.17bp | below the bar |
+| **C** panel, market-neutral | 32,930 | 1,063 | **−0.0148** | 0.0711 | **−0.79** | +0.49bp | 3.33bp | −2.84bp | below the bar |
+| **D** top third by \|gap\|, within each name | 10,995 | 1,045 | **−0.0557** | 0.1525 | **−1.39** | **+6.35bp** | 3.33bp | **+3.02bp** | below the bar |
+
+**The sign came back negative in all three forms** — the pre-registered fade direction.
+Form A reproduces task 1's t −1.410 exactly from a different code path.
+
+**All four predictions held.** P1: form C's \|t\| is 0.79, below 3.799. P2: demeaning cut
+\|r\| from 0.0372 to **0.0148**, so such gap fade as exists here is **substantially a
+market-level effect** — the prediction whose falsification would have been the real
+result, and it was not falsified. P3: form A's mirror disagrees in sign, **LONG +6.03bp
+against SHORT −1.17bp**. P4: the conditioned form's \|t\| is 1.39, below the bar.
+
+## The part that has to be reported carefully, because it is the best thing yet
+
+**Form D is the first result in this project where the mirror does not say beta and the
+net is positive after measured costs.** LONG **+9.13bp**, SHORT **+3.77bp** — both
+positive, and the mirror flag does not fire. Read through the sign rule, that decomposes
+into a genuine two-sided reversal rather than a drift: on a name's biggest **down**-gap
+sessions the session then rises **9.13bp**, and on its biggest **up**-gap sessions the
+session falls **3.77bp**. Both sides reverse, and the down side reverses harder, which is
+the shape an overreaction story predicts.
+
+And the economics are not trivial. At **+3.02bp net per trade**:
+
+- **+3.04% of equity a year** under `max_trades_per_day = 4`
+- **+3.81% a year** at the exposure cap of five positions
+
+That would be, by a distance, the largest thing this project has found. **And it is at
+\|t\| 1.39 against a bar of 3.799, which is noise.** To prove \|r\| 0.0557 at our own bar
+needs **7,833 sessions — thirty-one years — against the 1,045 held.** Five years of SIP
+history reaches about 2,400. There is no route.
+
+**So the verdict is `UNPROVABLE`, recorded as its own category:** big enough to matter,
+too small to prove, with the sign and the mirror both pointing the right way. This is the
+most dangerous state the project has been in, and it is dangerous precisely *because* the
+numbers are attractive. The bar was written down first for this exact moment.
+
+**Nothing is traded on it.** Three things keep that honest rather than reluctant:
+
+1. **\|t\| 1.39 is below 2.946, the score an empty search of 353 looks returns from luck
+   alone.** Form D is not merely short of the bar; it is short of what nothing at all
+   would have produced.
+2. **The conditioner is mine, not a paper's.** Candidate 1 established that conditioning
+   lifts the estimate (2.3× there, and 1.5× here: 0.0372 → 0.0557). A lift I selected
+   myself, after seeing the unconditional result, is the garden of forking paths — and the
+   lift here is roughly the size conditioning produces on a candidate that turned out to
+   be nothing.
+3. **Conditioning cut the sample, so the requirement rose faster than the estimate did.**
+   \|r\| went up 1.5× and the requirement went up from 0.1002 to 0.1525, also 1.5×. The
+   conditioned form is **no closer to its bar than the raw one**, which is the clearest
+   statement that the lift bought nothing.
+
+## What this changes for the phase
+
+**It changes task 6, which is next.** The stopping rule was going to be written for two
+outcomes — alive or dead. There is a third, and candidate 2 is sitting in it: an effect
+whose sign, mirror and economics all read right and whose statistics never will on any
+data obtainable. A stopping rule that does not name that case will be argued with the
+first time it appears, which is now.
+
+**The one route that is not closed:** form C's standard error is *lower* than form A's
+(0.0187 against 0.0264), because demeaning removes the day-clustering that binds every
+intraday candidate. A market-neutral cross-sectional effect is the one kind of hypothesis
+in this project where **more names buy power** — the opposite of the intraday candidates,
+where task 1 showed the day binds. That makes a wider universe (phase 16) a real route for
+this candidate specifically, where it was not for candidate 1. It is **not bought now**:
+form C's observed 0.0148 against its requirement of 0.0711 is a factor of 23 in data, and
+no plausible universe closes that.
+
+## Corrections and guards, this round
+
+- **The project's own magic-number guard fired twice more**, on a candidate number and a
+  list index written as literals. Rather than exempt them, both are now **looked up by
+  name** from `power.CANDIDATES` — whose numbering is `WAYS.md`'s (1, 2, 3, 4, 6) and *not*
+  task 5's running order, so a literal index could have pointed a plan at the wrong
+  hypothesis after a reorder with nothing saying so.
+- **One more of my own overclaims, caught by a test I wrote to pin it.** I asserted that a
+  global top third by \|gap\| would be "almost all" of an artificially loud name. One name
+  of twenty-one holds at most a twenty-first of the rows, so that was arithmetically
+  impossible; measured, the loud name takes 13.4% against a fair share of 4.8% — a real
+  three-fold over-representation, which is the point, stated at the size it actually is.
+  **That is the second time in two candidates that my prose reached past my arithmetic,
+  and it is now the project's most frequent single fault.**
+- **The claim count does not re-count form A's correlation**, which task 1 recorded as
+  trial 315. Its mirror is new and is what the count picks up. Form C's mirror *is*
+  counted though it is not read — demeaning forces both sides to share a sign, as candidate
+  1 established — because counting a look we cannot read raises our own bar, and that is
+  the safe direction to be wrong in.
+
+**Next is candidate 3, end of day**: required \|r\| 0.142, the highest of the unconditional
+candidates, and a low prior going in.

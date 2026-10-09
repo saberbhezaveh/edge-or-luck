@@ -180,3 +180,89 @@ def test_the_published_magnitude_is_the_single_predictor_one():
     the 3.3% figure is an upper bound a one-signal rule cannot claim. The module
     scores every subset against the single-predictor 1.6%."""
     assert candidates.PUBLISHED_R == pytest.approx(np.sqrt(0.016))
+
+
+# --- candidate 2: the fade, and the row-level conditioner --------------------
+
+def test_the_fade_takes_the_other_side_of_the_signal():
+    """Candidate 2's direction is PRE-REGISTERED as a fade, so the trade is
+    -sign(signal). Getting this backwards would turn a measured reversal into a
+    measured continuation and the report would never say so."""
+    frame = panel(effect=0.0, seed=8)
+    follow = sign_rule(frame, direction=candidates.FOLLOW)
+    fade = sign_rule(frame, direction=candidates.FADE)
+    assert (follow["gross_bps"] == -fade["gross_bps"]).all()
+    rose = fade["first_window"] > 0
+    assert (fade.loc[rose, "direction"] == "SHORT").all()
+    assert (fade.loc[~rose, "direction"] == "LONG").all()
+
+
+def test_a_negative_correlation_is_a_PROFITABLE_fade():
+    """The sign that matters, pinned: a fade of a signal that genuinely reverses
+    must come back with a NEGATIVE correlation and a POSITIVE gross."""
+    frame = panel(effect=-1.0, noise=0.0005, seed=9)
+    row = score(frame, "reversing", 353, 3.33, direction=candidates.FADE)
+    assert row["r"] < -0.5, row["r"]
+    assert row["gross_bps"] > 0, row["gross_bps"]
+    assert row["fade"] is True
+
+
+def test_the_row_conditioner_is_taken_within_each_name():
+    """|gap| differs systematically across names, so a global top third by it
+    selects the VOLATILE NAMES rather than the big-gap sessions -- a universe
+    filter wearing a conditioner's name. Within each symbol, every name keeps a
+    third of its own sessions."""
+    frame = panel(seed=12)
+    # One name made ten times as volatile as the rest.
+    loud = frame["symbol"] == "N00"
+    frame.loc[loud, "first_window"] = frame.loc[loud, "first_window"] * 10
+    chosen = candidates.top_third_rows(frame, "first_window")
+    per_name = chosen.groupby("symbol").size()
+    assert per_name.min() >= DAYS // 3, per_name.min()
+    assert per_name.max() <= DAYS // 3 + 2, per_name.max()
+    # A GLOBAL third would OVER-REPRESENT the loud name several times over. Not
+    # "almost all of it" -- one name of twenty-one holds at most 1/21 of the rows
+    # and 80 of 1,680 here, so that was arithmetically impossible and the first
+    # draft of this assertion said it anyway.
+    fair_share = 1 / frame["symbol"].nunique()
+    size = frame["first_window"].abs()
+    global_third = frame[size >= size.quantile(2 / 3)]
+    loud_share = (global_third["symbol"] == "N00").mean()
+    assert loud_share > 2 * fair_share, (loud_share, fair_share)
+    within = (chosen["symbol"] == "N00").mean()
+    assert within == pytest.approx(fair_share, rel=0.05)
+
+
+def test_an_unknown_row_conditioner_raises():
+    with pytest.raises(ValueError, match="not a column"):
+        candidates.top_third_rows(panel(), "phase_of_the_moon")
+
+
+def test_candidate_2_counts_eight_claims_and_not_the_one_task_1_already_took():
+    """Form A's correlation was recorded as trial 315. Counting it again is the
+    accounting a hopeful person would choose, so the count picks up its MIRROR
+    and not the correlation."""
+    frame = panel(effect=-0.2, seed=13)
+    frame["gap"] = frame["first_window"]
+    frame["session"] = frame["last_half_hour"]
+    rows = forms(frame, claims_so_far=353, cost_bps=3.33,
+                 candidate=candidates.CANDIDATE_2)
+    assert [row["form"][:1] for row in rows] == ["A", "C", "D"]
+    assert claims(rows) == 8
+    assert all(row["fade"] for row in rows)
+
+
+def test_both_candidates_run_the_same_code_path():
+    """One `score`, one `sign_rule`, one `demeaned`. A second copy of this
+    arithmetic for the second candidate is how two answers to one question get
+    published."""
+    assert set(candidates.PLANS) == set(candidates.ORDER)
+    for name, plan in candidates.PLANS.items():
+        assert plan["direction"] in (candidates.FOLLOW, candidates.FADE)
+        # Looked up by NAME, not by a position written down beside it: the
+        # numbering in power.CANDIDATES is WAYS.md's (1, 2, 3, 4, 6) and not
+        # task 5's running order, so a literal index could point a plan at the
+        # wrong hypothesis after a reorder and nothing would say so.
+        assert candidates.power.CANDIDATES[candidates._index_of(name)][0] == name
+    with pytest.raises(ValueError, match="not one of"):
+        candidates._index_of("99 a candidate that does not exist")

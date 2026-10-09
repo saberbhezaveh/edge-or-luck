@@ -60,6 +60,53 @@ SIGNAL, OUTCOME = "first_window", "last_half_hour"
 # predictors, so the single-predictor magnitude is the one a one-signal rule can
 # claim and it is the same 0.126 on every subset.
 PUBLISHED_R = float(np.sqrt(0.016))
+FOLLOW, FADE = 1, -1                # which way the trade takes the signal
+
+# Each candidate's own pre-registration decides all of this, and none of it is a
+# dial. `direction` is PRE-REGISTERED: candidate 2 is a FADE, so a negative
+# correlation is the hypothesis and a positive one is gap continuation, which is
+# a different hypothesis and is recorded as this one dying rather than claimed by
+# flipping a sign.
+# Task 5's order, by the candidates' own names in `power.CANDIDATES` -- whose
+# numbering is WAYS.md's (1, 2, 3, 4, 6) and NOT this task's running order, which
+# is why neither the position in that tuple nor the candidate's number is written
+# down here. Both are looked up, so reordering `power.CANDIDATES` cannot silently
+# point a plan at the wrong hypothesis.
+ORDER = ("1 intraday momentum", "3 gap fade")
+CANDIDATE_1, CANDIDATE_2 = ORDER
+
+
+def _index_of(name):
+    """Where that candidate sits in `power.CANDIDATES`, by its name."""
+    for position, row in enumerate(power.CANDIDATES):
+        if row[0] == name:
+            return position
+    raise ValueError(f"{name!r} is not one of power.CANDIDATES")
+
+
+PLANS = {
+    CANDIDATE_1: {
+        "direction": FOLLOW, "scored_against": PUBLISHED_R,
+        # Properties of the SESSION, read off the market, and the paper's own
+        # Table 3 conditioners rather than mine.
+        "day_cuts": (("range", "top-third RANGE days"),
+                     ("dollars", "top-third DOLLAR-VOLUME days")),
+        "row_cuts": (),
+        "neutral_of_cuts": True, "raw_form": False,
+        # task 1 recorded the unconditional correlation, so this candidate's live
+        # forms are the conditioned ones and the raw form is not re-reported.
+    },
+    CANDIDATE_2: {
+        "direction": FADE, "scored_against": None,
+        "day_cuts": (),
+        # A property of the ROW, not of the day: this name's own big-gap sessions.
+        # Taken WITHIN each symbol, because |gap| differs systematically across
+        # names -- a global top third by |gap| would select the volatile names and
+        # quietly turn a conditioner into a universe filter.
+        "row_cuts": (("gap", "top-third |GAP| sessions, within each name"),),
+        "neutral_of_cuts": False, "raw_form": True,
+    },
+}
 
 
 def day_character(frame, reference=REFERENCE):
@@ -89,7 +136,7 @@ def top_third(character, column, thirds=None):
     return set(character.index[character[column] >= cut])
 
 
-def demeaned(frame):
+def demeaned(frame, signal=SIGNAL, outcome=OUTCOME):
     """The same panel with each session's cross-section removed.
 
     Not a candidate: a DIAGNOSTIC. 64% of a name's last-half-hour variance is one
@@ -99,13 +146,29 @@ def demeaned(frame):
     cannot pay for itself at our own bar, so it is never selected on.
     """
     out = frame.copy()
-    for column in (SIGNAL, OUTCOME):
+    for column in (signal, outcome):
         wide = frame.pivot_table(index="date", columns="symbol", values=column)
         out[column] = frame[column] - frame["date"].map(wide.mean(axis=1))
     return out
 
 
-def sign_rule(frame):
+def top_third_rows(frame, column, by="symbol", thirds=None):
+    """Rows in the top third by |column|, measured WITHIN each group.
+
+    Within, not across: |gap| differs systematically between names, so a global
+    top third by it selects the volatile names rather than the big-gap sessions,
+    which is a universe filter wearing a conditioner's name.
+    """
+    thirds = RULES["condition_thirds"] if thirds is None else thirds
+    if column not in frame:
+        raise ValueError(f"{column} is not a column of this panel")
+    size = frame[column].abs()
+    cuts = size.groupby(frame[by]).transform(
+        lambda part: part.quantile((thirds - 1) / thirds))
+    return frame[size >= cuts]
+
+
+def sign_rule(frame, signal=SIGNAL, outcome=OUTCOME, direction=FOLLOW):
     """What a fixed-size trade on the sign of the signal earns, in basis points.
 
     A correlation is not money. The trade is: at 15:30 take the sign of that
@@ -113,25 +176,26 @@ def sign_rule(frame):
     IS the exit -- so this is measured in basis points and never in R, and the
     `direction` column is what the LONG/SHORT mirror reads.
     """
-    rows = frame[frame[SIGNAL] != 0].copy()
-    side = np.sign(rows[SIGNAL])
+    rows = frame[frame[signal] != 0].copy()
+    side = direction * np.sign(rows[signal])
     rows["direction"] = np.where(side > 0, LONG, SHORT)
-    rows["gross_bps"] = side * rows[OUTCOME] * BASIS_POINTS
+    rows["gross_bps"] = side * rows[outcome] * BASIS_POINTS
     return rows
 
 
-def score(frame, label, claims_so_far, cost_bps):
+def score(frame, label, claims_so_far, cost_bps, signal=SIGNAL, outcome=OUTCOME,
+          direction=FOLLOW):
     """One form's correlation, its mirror, and what the sign rule earns."""
-    paired = power.correlation_as_a_mean(frame, SIGNAL, OUTCOME)
+    paired = power.correlation_as_a_mean(frame, signal, outcome)
     if paired is None or paired.empty:
         return None
     test = cluster_test(paired, value="paired", by="symbol", and_by="date")
-    traded = sign_rule(frame)
+    traded = sign_rule(frame, signal, outcome, direction)
     gross = cluster_test(traded, value="gross_bps")
     sides = mirror(traded, column=None, level=None, value="gross_bps")
     bar = sidak_threshold(claims_so_far)
-    spread = paired[OUTCOME].std(ddof=1) * BASIS_POINTS
-    standardised = (paired[SIGNAL] - paired[SIGNAL].mean()) / paired[SIGNAL].std(ddof=0)
+    spread = paired[outcome].std(ddof=1) * BASIS_POINTS
+    standardised = (paired[signal] - paired[signal].mean()) / paired[signal].std(ddof=0)
     return {
         "form": label,
         "n": test["n"], "symbols": paired["symbol"].nunique(),
@@ -147,33 +211,75 @@ def score(frame, label, claims_so_far, cost_bps):
         "short": None if sides.get(SHORT) is None else sides[SHORT]["mean"],
         "beta": reads_as_beta(sides),
         "published_needs": (required_effect(test["se"], claims_so_far) / PUBLISHED_R),
+        "fade": direction == FADE,
     }
 
 
-def forms(frame, claims_so_far, cost_bps):
-    """The two live forms, plus the demeaned diagnostic of each."""
-    character = day_character(frame)
+def forms(frame, claims_so_far, cost_bps, candidate=CANDIDATE_1):
+    """Every form this candidate's pre-registration says to measure, in order."""
+    plan = PLANS[candidate]
+    _, signal, outcome, _, _ = power.CANDIDATES[_index_of(candidate)]
+    direction = plan["direction"]
+
+    def one(source, label):
+        return score(source, label, claims_so_far, cost_bps, signal, outcome, direction)
+
     out = []
-    for column, name in (("range", "top-third RANGE days"),
-                         ("dollars", "top-third DOLLAR-VOLUME days")):
-        days = top_third(character, column)
+    if plan["raw_form"]:
+        # Reported, NOT counted: task 1 already recorded this correlation, and
+        # counting the same look twice is the accounting a hopeful person would
+        # choose. Its MIRROR is new, and that is what the claim count picks up.
+        out.append(one(frame, "A  panel, all names (correlation already counted)"))
+        out.append(one(demeaned(frame, signal, outcome), "C  panel, market-neutral"))
+    for column, name in plan["day_cuts"]:
+        days = top_third(day_character(frame), column)
         subset = frame[frame["date"].isin(days)]
-        out.append(score(subset, f"D  {name}", claims_so_far, cost_bps))
-        out.append(score(demeaned(subset), f"     ... market-neutral",
-                         claims_so_far, cost_bps))
+        out.append(one(subset, f"D  {name}"))
+        if plan["neutral_of_cuts"]:
+            out.append(one(demeaned(subset, signal, outcome), "     ... market-neutral"))
+    for column, name in plan["row_cuts"]:
+        subset = top_third_rows(frame, column)
+        out.append(one(subset, f"D  {name}"))
+        if plan["neutral_of_cuts"]:
+            out.append(one(demeaned(subset, signal, outcome), "     ... market-neutral"))
     return [row for row in out if row is not None]
 
 
-def _report(rows, claims_so_far):
+HEADLINES = {
+    CANDIDATE_1: (
+        "CANDIDATE 1 - INTRADAY MOMENTUM: first half hour -> last half hour, same session",
+        "docs/candidate-1-intraday-momentum.md, commit 4749ea8",
+        [f"Forms A, B and C died there. A was dead BY MEASUREMENT (task 1, two-way "
+         f"t -0.546, |r| about 0.011 against a published {PUBLISHED_R:.3f}, powered three "
+         f"times over); B for want of days; C because at our own bar it loses money."]),
+    CANDIDATE_2: (
+        "CANDIDATE 2 - GAP FADE: does the overnight gap reverse over the session after it?",
+        "docs/candidate-2-gap-fade.md, commit dbbb98b",
+        ["THE SIGN IS PRE-REGISTERED: fade means a NEGATIVE correlation. A positive one is "
+         "gap continuation, a different hypothesis, recorded as this one dying rather than "
+         "claimed by flipping a sign. The gross column below already takes the fade side.",
+         "No published magnitude scores this candidate: the literature that looks "
+         "supportive (Lou/Polk/Skouras JFE 2019) asks about PRIOR-MONTH overnight returns "
+         "against NEXT-MONTH intraday ones, which is a different horizon and a different "
+         "sort. The only anchor is task 1's own in-sample t -1.410.",
+         "Form A's correlation was counted in task 1 (trial 315) and is reported here "
+         "without being counted again. Its MIRROR is new and is what the count picks up.",
+         "The bias this candidate has: the gap ENDS at the open and the session STARTS "
+         "there, so noise in that one price induces a spurious NEGATIVE correlation -- the "
+         "direction the hypothesis predicts. Bounded before the test at -0.00038, which is "
+         "0.38% of the requirement."]),
+}
+
+
+def _report(rows, claims_so_far, candidate=CANDIDATE_1):
     bar = sidak_threshold(claims_so_far)
+    title, where, notes = HEADLINES[candidate]
     log.info("=" * 100)
-    log.info("CANDIDATE 1 - INTRADAY MOMENTUM: first half hour -> last half hour, same session")
+    log.info(title)
     log.info("=" * 100)
-    log.info("Pre-registered in docs/candidate-1-intraday-momentum.md, commit 4749ea8, "
-             "BEFORE this module existed.")
-    log.info(f"Forms A, B and C died there. A was dead BY MEASUREMENT (task 1, two-way "
-             f"t -0.546, |r| about 0.011 against a published {PUBLISHED_R:.3f}, powered "
-             f"three times over); B for want of days; C because at our own bar it loses money.")
+    log.info(f"Pre-registered in {where}, BEFORE this measurement existed.")
+    for line in notes:
+        log.info(line)
     log.info(f"Sidak bar {bar:.3f} at {claims_so_far} trials; expected best by luck "
              f"{expected_best_t(claims_so_far):.3f}.")
     log.info("")
@@ -227,13 +333,14 @@ def claims(rows):
     """
     counted = 0
     for row in rows:
-        counted += 1                                     # the correlation
-        if "market-neutral" not in row["form"]:
+        if "already counted" not in row["form"]:
+            counted += 1                                 # the correlation
+        if "market-neutral" not in row["form"] or "C  " in row["form"]:
             counted += sum(1 for side in ("long", "short") if row[side] is not None)
     return counted
 
 
-def _note(rows, counted):
+def _note(rows, counted, candidate=CANDIDATE_1):
     """The ledger line, BUILT FROM THE NUMBERS rather than typed beside them.
 
     Every rich note in this ledger was written by hand next to the figures it
@@ -244,6 +351,8 @@ def _note(rows, counted):
     """
     live = [row for row in rows if "market-neutral" not in row["form"]]
     neutral = [row for row in rows if "market-neutral" in row["form"]]
+    if candidate == CANDIDATE_2:
+        return _note_two(live, neutral, counted)
     parts = [
         "PRE-REGISTERED in docs/candidate-1-intraday-momentum.md, commit 4749ea8, before "
         "this module existed; three of the candidate's four forms died there and are not "
@@ -285,10 +394,59 @@ def _note(rows, counted):
     return " ".join(parts)
 
 
+def _note_two(live, neutral, counted):
+    """Candidate 2's ledger line, built from its rows."""
+    def line(row):
+        mirror = ("" if row["long"] is None or row["short"] is None else
+                  (f" Mirror LONG {row['long']:+.2f}bp against SHORT {row['short']:+.2f}bp"
+                   + (", DISAGREEING IN SIGN." if row["beta"] else ", agreeing in sign.")))
+        if "market-neutral" in row["form"]:
+            mirror = (" Its mirror is counted but NOT read: demeaning forces both sides to "
+                      "share a sign, so reads_as_beta is structurally False there -- counted "
+                      "anyway because raising our own bar is the safe direction.")
+        return (f"{row['form'].strip()} -- n {row['n']:,} over {row['days']:,} days, r "
+                f"{row['r']:+.4f} against a requirement of {row['required']:.4f}, two-way t "
+                f"{row['t_two_way']:+.2f} and per-symbol t {row['t_symbol']:+.2f} against a bar "
+                f"of {row['bar']:.3f}: "
+                f"{'CLEARS THE BAR' if abs(row['t_two_way']) >= row['bar'] else 'below the bar'}. "
+                f"The fade sign rule earns {row['gross_bps']:+.2f}bp gross and "
+                f"{row['net_bps']:+.2f}bp net of the {row['cost_bps']:.2f}bp round trip at "
+                f"first/rest.{mirror}")
+    parts = [
+        "PRE-REGISTERED in docs/candidate-2-gap-fade.md, commit dbbb98b, before this "
+        "measurement existed, WITH THE SIGN PRE-REGISTERED: fade means a negative "
+        "correlation and a positive one is a different hypothesis. THE BARS RUN THE OTHER "
+        "WAY ROUND ON THIS CANDIDATE -- the |r| needed for 1% of equity a year is 0.51x the "
+        "statistical bar on the raw panel, 1.02x on the market-neutral one and 0.34x on SPY "
+        "alone, so proving it is harder than profiting from it, which is the opposite of "
+        "candidate 1 and of everything else in this phase. No published magnitude scores it: "
+        "Lou/Polk/Skouras (JFE 2019) ask about prior-MONTH overnight returns against "
+        "next-MONTH intraday ones. Task 1 had already recorded the raw correlation (trial "
+        "315, t -1.410, |r| about 0.0372, in the predicted fade direction), which is 0.37x "
+        "the statistical bar and 0.73x the economic one and would take 7,722 sessions -- "
+        "thirty-one years against 1,063 held -- to prove. MEASURED HERE:",
+    ]
+    parts.extend(line(row) for row in live + neutral)
+    parts.append(
+        f"Counted as {counted} claims: the market-neutral correlation, the conditioned "
+        "correlation, and each side of every mirror -- but NOT the raw correlation, which "
+        "task 1 already counted, because counting one look twice is the accounting a "
+        "hopeful person would choose. The |gap| conditioner is MINE and not a paper's, and "
+        "is taken WITHIN each symbol because |gap| differs systematically across names and "
+        "a global third would select the volatile ones instead of the big-gap sessions. The "
+        "variance table, the bid-ask-bounce bound (-0.00038, 0.38% of the requirement) and "
+        "the common-factor shares (45% of gap variance, 48% of session variance) carry no "
+        "standard error and are descriptions.")
+    return " ".join(parts)
+
+
 def main():
     from core.logging_setup import setup_logging
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--candidate", type=int, default=1,
+                        choices=range(1, len(ORDER) + 1),
+                        help="which candidate in task 5's order to measure")
     parser.add_argument("--record", action="store_true",
                         help="append the claims to docs/trials-ledger.md (ONCE)")
     arguments = parser.parse_args()
@@ -306,18 +464,33 @@ def main():
 
     # The bar is set for the claims this run WILL make, not the ones it has made,
     # so a test cannot be scored against a cheaper bar than it costs.
-    provisional = forms(frame, total_trials() + RULES["claims_per_candidate"], median_cost)
+    chosen = ORDER[arguments.candidate - 1]
+    _, _, _, entry_bucket, exit_bucket = power.CANDIDATES[_index_of(chosen)]
+    # That candidate's OWN buckets, not rest/rest: a gap fade enters in the first
+    # bar, which is 2.787x the rest of the day, and pricing it at the plain bucket
+    # is the mistake task 2 had to correct on the daily lever.
+    legs = power.leg_cost_bps(entry_bucket, exit_bucket) / power.leg_cost_bps("rest", "rest")
+    own_cost = median_cost * legs
+    log.info(f"this candidate's buckets are {entry_bucket}/{exit_bucket}, a round trip of "
+             f"{legs:.2f}x the plain one, so {own_cost:.2f}bp per round trip")
+    provisional = forms(frame, total_trials() + RULES["claims_per_candidate"], own_cost,
+                        chosen)
     counted = claims(provisional)
-    rows = forms(frame, total_trials() + counted, median_cost)
-    _report(rows, total_trials() + counted)
+    rows = forms(frame, total_trials() + counted, own_cost, chosen)
+    _report(rows, total_trials() + counted, chosen)
 
     if arguments.record:
         best = max(rows, key=lambda row: abs(row["t_two_way"]))
+        what = ("candidate 1 intraday momentum: first half hour -> last half hour, "
+                "panel conditioned on the paper's own thirds"
+                if chosen == CANDIDATE_1 else
+                "candidate 2 gap fade: does the overnight gap reverse over the session "
+                "after it? (market-neutral panel, and the top third by |gap| within "
+                "each name)")
         record_trial(
-            "candidate 1 intraday momentum: first half hour -> last half hour, "
-            "panel conditioned on the paper's own thirds (correlation, and the sign "
-            "rule's gross bps on each side of the mirror)",
-            combinations=counted, best=best["t_two_way"], note=_note(rows, counted))
+            f"{what} (correlation, and the sign rule's gross bps on each side of the mirror)",
+            combinations=counted, best=best["t_two_way"],
+            note=_note(rows, counted, chosen))
     else:
         log.info("")
         log.info(f"{counted} claims measured and NOT recorded. Re-run with --record to "
