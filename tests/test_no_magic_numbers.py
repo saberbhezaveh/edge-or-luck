@@ -43,6 +43,10 @@ DEFINITIONAL = {
     ("analysis/costs.py", 10_000): "basis points per unit",
     ("analysis/power.py", 10_000): "basis points per unit",
     ("analysis/candidates.py", 10_000): "basis points per unit",
+    ("analysis/stopping.py", 10_000): "basis points per unit",
+    ("analysis/stopping.py", 252): "sessions in the market's own year, definitional",
+    ("analysis/stopping.py", 2): "a standard error falls as one over the square root of n, "
+                                 "so the sessions needed scale as the ratio of effects SQUARED",
     # The same argument walk_forward's 126/252 are here for: this is a PUBLISHED
     # magnitude (Gao/Han/Li/Zhou, JFE 2018, SPY R-squared 1.6%) frozen in
     # docs/candidate-1-intraday-momentum.md and committed before the code. In

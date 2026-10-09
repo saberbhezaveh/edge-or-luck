@@ -1083,3 +1083,26 @@ daily_stop_bps = 921.0
 # the most a cost should be allowed to take.
 required_edge_bps = 48.4
 affordable_share = 0.1
+
+[stopping]
+# Phase 8 task 6, the stopping rule. Its own criterion is that it is written and
+# committed BEFORE the candidates are tested, "because if these two numbers are
+# written after seeing the results they justify any result". IT IS LATE:
+# candidates 1 and 2 were tested before this existed, and docs/stopping-rule.md
+# says so at the top rather than hiding it. Written before candidate 3.
+#
+# NOTHING HERE IS A NUMBER CHOSEN FOR THIS TASK. Both are derived:
+#
+# The economic floor is the benchmark gate G2 is ALREADY defined against -- "better
+# than Buy & Hold after costs" -- taken as the like-for-like row phase 7 called the
+# verdict: SPY held at this account's own 3.9% exposure with the rest in T-bills,
+# +19.8% over 4.3 years, which annualises to +4.29%. Plain SPY was +12.59%/yr and
+# T-bills alone +3.86%/yr; the middle row is the one that compares like with like,
+# and it is the one analysis/benchmarks.py already prints.
+benchmark_annual_return = 0.0429
+# The most in-sample intraday history the vendor has: Alpaca's SIP 5Min starts in
+# 2016 (see [cache].years) and the out-of-sample seal starts 2026-01-01, so about
+# 2,608 sessions against the 1,064 we hold -- a factor of 2.45. NOT web-checked,
+# deliberately: every use of it below needs 3.1x to 9.4x MORE than this, so the
+# verdict does not move even if the vendor's start date is wrong by a factor of two.
+obtainable_in_sample_sessions = 2608
