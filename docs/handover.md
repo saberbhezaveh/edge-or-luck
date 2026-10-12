@@ -328,9 +328,20 @@ is a real route *for that form specifically*, where it was not for intraday mome
 PEAD's 8-K idea.
 
 **It is not bought, and here is the factor so you do not have to rediscover it:** that form
-needs **23× the current sample**, which is 9.4× the most in-sample intraday history the
-vendor has (Alpaca's SIP 5Min starts in 2016, about 2,608 sessions against the 1,064 held).
-A wider universe would have to supply essentially all of that power through names alone.
+needs **23× the current sample**. Only 2.45× of that can come from a longer history, so a
+wider universe would have to supply the remaining **9.4× through names alone** — about
+**292 usable symbol histories**, against the 31 measured. See
+`docs/wider-universe-feasibility.md`.
+
+**Correction (2026-10-12).** An earlier wording of this paragraph sized the data
+requirement against *intraday* history (Alpaca's SIP 5Min, 2016 onward). That was the wrong
+premise and it misled a reader into pricing minute data. **Gap fade's market-neutral form
+needs the daily open and the daily close, nothing finer.** Daily history is far longer,
+far cheaper, and the binding constraint is *names including delisted ones*, not resolution.
+CRSP's Daily Stock File would satisfy Gate 1 of the feasibility note, which the current
+vendor cannot. This does not reopen anything: the stopping decision stands, and the project
+has since moved to the inspection product.
+
 **Size that honestly before spending a month on it.**
 
 The other legitimate option is **paper trading the existing system purely as instrument
