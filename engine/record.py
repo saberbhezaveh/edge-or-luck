@@ -1,0 +1,257 @@
+"""What a submitted trading record is, and what makes one unusable.
+
+The engine takes one thing: a list of closed positions. Everything the sheet
+says is computed from it. So this module is where a stranger's file meets the
+project, and two things matter more than correctness of parsing.
+
+FIRST, IT COLLECTS PROBLEMS RATHER THAN STOPPING AT THE FIRST. Someone who
+uploads a 900-row export and is told "row 4: bad date" will fix row 4, upload
+again, and be told about row 7. Every problem found is reported at once.
+
+SECOND, A PROBLEM IS A SENTENCE, NOT AN EXCEPTION TYPE. The reader is not a
+programmer. "row 12: the exit time is before the entry time" is a problem
+statement; `ValueError: time data '13/40/2025' does not match format` is not.
+
+The stop is the hard column. It is almost never on a broker statement, and
+without it there is no R -- the whole of the research was measured in multiples
+of what was risked. Rather than refuse the file, the record carries HOW the
+stop was obtained, so the sheet can say plainly which checks it could not run:
+
+    PER_TRADE  the file had a stop for each row -- everything works
+    RULE       the submitter gave one rule and it was applied to every row
+    ABSENT     no stop anywhere -- the R-based checks are not run and the
+               sheet says so, rather than quietly substituting notional
+"""
+import datetime as dt
+from dataclasses import dataclass, field
+from typing import List, Mapping, Optional, Sequence
+
+LONG, SHORT = "long", "short"
+DIRECTIONS = (LONG, SHORT)
+
+LIVE, BACKTEST = "live", "backtest"
+PROVENANCE = (LIVE, BACKTEST)
+
+PER_TRADE, RULE, ABSENT = "per_trade", "rule", "absent"
+
+COLUMNS = ("symbol", "entry_at", "exit_at", "direction",
+           "entry_price", "exit_price", "size")
+OPTIONAL = ("stop_price",)
+
+_DIRECTION_WORDS = {
+    "long": LONG, "buy": LONG, "b": LONG, "bought": LONG, "1": LONG,
+    "short": SHORT, "sell": SHORT, "s": SHORT, "sold": SHORT, "-1": SHORT,
+}
+
+_TIME_FORMATS = (
+    "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d",
+    "%Y/%m/%d %H:%M:%S", "%Y/%m/%d %H:%M", "%Y/%m/%d",
+    "%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M",
+    "%m/%d/%Y %H:%M:%S", "%m/%d/%Y %H:%M",
+    "%Y.%m.%d %H:%M:%S", "%Y.%m.%d %H:%M",
+)
+
+
+class Unusable(Exception):
+    """The file cannot be read at all. Carries the sentences, not a trace."""
+
+    def __init__(self, problems):
+        self.problems = list(problems)
+        super().__init__("\n".join(str(p) for p in self.problems))
+
+
+@dataclass(frozen=True)
+class Problem:
+    row: Optional[int]
+    says: str
+
+    def __str__(self):
+        where = "row {}: ".format(self.row) if self.row is not None else ""
+        return where + self.says
+
+
+@dataclass(frozen=True)
+class Trade:
+    symbol: str
+    entry_at: dt.datetime
+    exit_at: dt.datetime
+    direction: str
+    entry_price: float
+    exit_price: float
+    size: float
+    stop_price: Optional[float] = None
+
+    @property
+    def stop_distance(self) -> Optional[float]:
+        """How far the stop was from entry. None when there was no stop."""
+        if self.stop_price is None:
+            return None
+        return abs(self.entry_price - self.stop_price)
+
+
+@dataclass(frozen=True)
+class Record:
+    """A submission the engine is willing to work on."""
+    trades: List[Trade]
+    provenance: str
+    variants_tried: int
+    stops: str
+    notes: List[Problem] = field(default_factory=list)
+
+    @property
+    def usable_in_r(self) -> bool:
+        return self.stops in (PER_TRADE, RULE)
+
+
+def _number(value, what, row, problems, allow_blank=False):
+    if value is None or str(value).strip() == "":
+        if allow_blank:
+            return None
+        problems.append(Problem(row, "{} is empty".format(what)))
+        return None
+    try:
+        return float(str(value).replace(",", "").replace("$", "").strip())
+    except ValueError:
+        problems.append(Problem(row, "{} is {!r}, which is not a number".format(what, value)))
+        return None
+
+
+def _moment(value, what, row, problems):
+    if value is None or str(value).strip() == "":
+        problems.append(Problem(row, "{} is empty".format(what)))
+        return None
+    if isinstance(value, dt.datetime):
+        return value
+    if isinstance(value, dt.date):
+        return dt.datetime.combine(value, dt.time())
+    text = str(value).strip().replace("T", " ")
+    try:
+        return dt.datetime.fromisoformat(text)
+    except ValueError:
+        pass
+    for shape in _TIME_FORMATS:
+        try:
+            return dt.datetime.strptime(text, shape)
+        except ValueError:
+            continue
+    problems.append(Problem(
+        row,
+        "{} is {!r}, and we could not read it as a date. "
+        "A form we understand is 2025-03-12 10:30".format(what, value),
+    ))
+    return None
+
+
+def _direction(value, row, problems):
+    word = str(value).strip().lower()
+    if word in _DIRECTION_WORDS:
+        return _DIRECTION_WORDS[word]
+    problems.append(Problem(
+        row,
+        "direction is {!r}, and we could not tell whether that is a buy or a "
+        "sell. Write long or short".format(value),
+    ))
+    return None
+
+
+def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
+         stop_rule=None) -> Record:
+    """Turn a broker export into a record, or refuse it with sentences.
+
+    `rows` are already column-mapped: each is a mapping with the names in
+    COLUMNS. `stop_rule` is a callable taking a trade's entry price and
+    direction and returning a stop price, used only when the rows carry none.
+    """
+    problems: List[Problem] = []
+
+    if provenance not in PROVENANCE:
+        problems.append(Problem(None, (
+            "we need to know whether these are real fills from a broker or the "
+            "output of a backtest, and {!r} is neither".format(provenance)
+        )))
+    if not isinstance(variants_tried, int) or isinstance(variants_tried, bool):
+        problems.append(Problem(None, (
+            "the number of versions tried must be a whole number, and {!r} is "
+            "not".format(variants_tried)
+        )))
+    elif variants_tried < 1:
+        problems.append(Problem(None, (
+            "the number of versions tried is {}. It is at least 1 -- the one "
+            "you are showing us".format(variants_tried)
+        )))
+
+    if not rows:
+        problems.append(Problem(None, "the file has no trades in it"))
+        raise Unusable(problems)
+
+    missing = [c for c in COLUMNS if c not in rows[0]]
+    if missing:
+        problems.append(Problem(None, (
+            "these columns are not in the file: {}".format(", ".join(missing))
+        )))
+        raise Unusable(problems)
+
+    trades: List[Trade] = []
+    with_stop = 0
+    for number, row in enumerate(rows, start=1):
+        before = len(problems)
+        symbol = str(row.get("symbol", "")).strip()
+        if not symbol:
+            problems.append(Problem(number, "the symbol is empty"))
+        entry_at = _moment(row.get("entry_at"), "the entry time", number, problems)
+        exit_at = _moment(row.get("exit_at"), "the exit time", number, problems)
+        direction = _direction(row.get("direction"), number, problems)
+        entry_price = _number(row.get("entry_price"), "the entry price", number, problems)
+        exit_price = _number(row.get("exit_price"), "the exit price", number, problems)
+        size = _number(row.get("size"), "the size", number, problems)
+        stop_price = _number(row.get("stop_price"), "the stop price", number,
+                             problems, allow_blank=True)
+
+        if entry_at and exit_at and exit_at < entry_at:
+            problems.append(Problem(number, (
+                "the exit time is before the entry time, which cannot have "
+                "happened"
+            )))
+        for value, what in ((entry_price, "the entry price"),
+                            (exit_price, "the exit price")):
+            if value is not None and value <= 0:
+                problems.append(Problem(number, "{} is {}, which is not a price".format(what, value)))
+        if size is not None and size <= 0:
+            problems.append(Problem(number, "the size is {}, which is not a size".format(size)))
+        if stop_price is not None and stop_price <= 0:
+            problems.append(Problem(number, "the stop price is {}, which is not a price".format(stop_price)))
+
+        if len(problems) != before:
+            continue
+        if stop_price is not None:
+            with_stop += 1
+        trades.append(Trade(symbol, entry_at, exit_at, direction,
+                            entry_price, exit_price, size, stop_price))
+
+    if problems:
+        raise Unusable(problems)
+
+    notes: List[Problem] = []
+    if with_stop == len(trades):
+        stops = PER_TRADE
+    elif stop_rule is not None:
+        trades = [Trade(t.symbol, t.entry_at, t.exit_at, t.direction,
+                        t.entry_price, t.exit_price, t.size,
+                        t.stop_price if t.stop_price is not None
+                        else stop_rule(t.entry_price, t.direction))
+                  for t in trades]
+        stops = RULE
+        notes.append(Problem(None, (
+            "{} of {} trades had no stop in the file, so the rule you gave was "
+            "applied to them".format(len(trades) - with_stop, len(trades))
+        )))
+    else:
+        stops = ABSENT
+        notes.append(Problem(None, (
+            "{} of {} trades have no stop price. Without it we cannot measure "
+            "against what you risked, so the checks that need that are not "
+            "run and the sheet says which".format(len(trades) - with_stop, len(trades))
+        )))
+
+    return Record(trades=trades, provenance=provenance,
+                  variants_tried=variants_tried, stops=stops, notes=notes)
