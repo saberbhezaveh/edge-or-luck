@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ("analysis", "brains", "core", "data", "db", "risk", "scripts",
+PACKAGES = ("analysis", "brains", "core", "data", "db", "engine", "risk", "scripts",
             "strategies", "technical")
 
 

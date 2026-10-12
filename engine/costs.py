@@ -1,0 +1,132 @@
+"""One cost interface; every market is an implementation of it.
+
+The research code had a single cost model and it was US equities all the way
+down -- Section 31 on the sell leg, a tick floor in cents, a spread table keyed
+by symbol. None of that is wrong, but none of it is general: a futures contract
+has a tick VALUE, a crypto perpetual pays funding, a forex position pays a swap
+overnight, a bet pays the vig. The arithmetic around them -- how a cost turns
+into R, how it is charged against a round trip -- is the same everywhere.
+
+So the market-specific part is pushed behind one small interface and the rest
+of the engine never learns which market it is looking at.
+
+Two rules are built into the interface rather than left to each implementation,
+because both were paid for in bugs:
+
+  * A MODEL THAT LACKS AN INPUT RAISES. It does not substitute a default, a
+    median, or a "typical" value. `MissingInput` exists so that an absent fact
+    stays absent instead of becoming a plausible number -- the single most
+    expensive mistake in the research that preceded this.
+
+  * A MODEL IS DATED. Fee schedules, tick rules and exchange fees change by
+    regulation, and a stale rate silently rewrites every result computed with
+    it. `covers()` is not advisory: the contract test refuses an implementation
+    that answers for a date outside the range its own rates were read for.
+"""
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from typing import Mapping
+
+BUY, SELL = "buy", "sell"
+SIDES = (BUY, SELL)
+
+
+class MissingInput(Exception):
+    """A fact the model needs was not supplied, and it will not be invented."""
+
+
+class OutOfRange(Exception):
+    """The trade is dated outside the window this model's rates were read for."""
+
+
+@dataclass(frozen=True)
+class Leg:
+    """One fill. `size` is in whatever unit the market counts in."""
+    price: float
+    size: float
+    side: str
+    at: datetime
+
+    def __post_init__(self):
+        if self.side not in SIDES:
+            raise ValueError("side is {!r}, expected one of {}".format(self.side, SIDES))
+        if self.price < 0:
+            raise ValueError("a negative price is not a price: {!r}".format(self.price))
+        if self.size < 0:
+            raise ValueError("a negative size is not a size: {!r}".format(self.size))
+
+
+@dataclass(frozen=True)
+class RoundTrip:
+    """A closed position: how it was opened and how it was closed.
+
+    `extras` carries what one market needs and another has never heard of --
+    the contract code for futures, the funding payments for a perpetual, the
+    swap for forex, the quoted spread when the caller measured it. A model
+    reads only its own keys and raises `MissingInput` for one it needs and did
+    not get.
+    """
+    symbol: str
+    entry: Leg
+    exit: Leg
+    extras: Mapping[str, object] = field(default_factory=dict)
+
+    @property
+    def on(self) -> date:
+        return self.entry.at.date()
+
+
+@dataclass(frozen=True)
+class Cost:
+    """What the round trip cost, and what it was made of.
+
+    `parts` must sum to `total`; the contract test checks it. A part may be
+    negative only where the market really pays the holder -- a positive carry
+    on a forex swap, a funding payment received. Fees and spread never can be.
+    """
+    total: float
+    currency: str
+    parts: Mapping[str, float]
+
+
+class CostModel:
+    """What every market implementation must provide.
+
+    Subclass it, set `market` and `currency`, and implement `round_trip` and
+    `covers`. Then point the contract test at it.
+    """
+
+    market = ""
+    currency = ""
+
+    def round_trip(self, trip: RoundTrip) -> Cost:
+        raise NotImplementedError
+
+    def covers(self, on: date) -> bool:
+        """True when this model's rates were read for a window containing `on`."""
+        raise NotImplementedError
+
+
+def in_r(cost: float, stop_distance: float, size: float) -> float:
+    """Cost as a fraction of what was risked.
+
+    The research measured results in R -- multiples of the distance to the stop
+    -- and charged cost per share. Mixing the two is how a cost gets quietly
+    divided by notional and comes out ten times too small, so the conversion
+    lives in one place.
+    """
+    if stop_distance is None:
+        raise MissingInput("no stop distance: the result cannot be expressed in R")
+    if stop_distance <= 0:
+        raise ValueError("a stop distance of {!r} is not a distance".format(stop_distance))
+    if size <= 0:
+        raise ValueError("a size of {!r} risks nothing".format(size))
+    return cost / (stop_distance * size)
+
+
+def in_bps(cost: float, price: float, size: float) -> float:
+    """Cost as basis points of notional. Reported, never used as the bar."""
+    notional = price * size
+    if notional <= 0:
+        raise ValueError("no notional to take basis points of")
+    return cost / notional * 10_000
