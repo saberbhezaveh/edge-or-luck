@@ -1,0 +1,337 @@
+"""The nine lines below gate 1, each one a call into the measured machinery.
+
+NOTHING HERE DOES NEW ARITHMETIC. Every number comes from the modules the
+research was measured with -- `sweep_report.cluster_test` for the two-way
+standard error, `sweep_report.mirror` for the two sides, `robustness` for the
+bar and the luck floor, `stopping.economic_threshold` for what beats doing
+nothing. This module turns a submitted record into the frame those functions
+expect, calls them, and dresses each answer as a Finding.
+
+That restraint is the whole point. The next task reproduces the research's own
+results through this path; if the checks reimplemented the statistics, the
+comparison would prove only that two pieces of code agree with each other.
+
+ONE THING IS DELIBERATELY DIFFERENT FROM THE RESEARCH. The bar is computed
+from THE SUBMITTER'S OWN variant count, never from this project's ledger of
+353 trials. That ledger is ours: it is the price of our looking, and charging
+a stranger for it would be a statistical error as well as an unfairness. The
+Sidak floor is for one researcher who looked a hundred times, not for a
+hundred strangers who each looked once.
+"""
+import numpy as np
+import pandas as pd
+
+from analysis.robustness import expected_best_t, required_effect, sidak_threshold
+from analysis.stopping import economic_threshold
+from analysis.sweep_report import FEWEST_FOR_A_SHAPE, cluster_test, mirror, reads_as_beta
+from engine.costs import MissingInput, RoundTrip, in_bps, in_r
+from engine.costs import BUY, SELL, Leg
+from engine.record import ABSENT, BACKTEST, LONG, Record
+from engine.gates import g1_provenance, voided
+from engine.sheet import FAIL, NOT_RUN, NOTE, PASS, Finding, Sheet
+
+BASIS_POINTS = 10_000
+
+
+def _trades(count: int) -> str:
+    return "1 trade" if count == 1 else "{:,} trades".format(count)
+
+
+def to_frame(record: Record, model, extras_for=None) -> pd.DataFrame:
+    """The submitted trades, priced, in the shape the measured functions expect.
+
+    `extras_for(trade)` supplies what the market's cost model needs and the
+    file does not carry -- the quoted spread, the funding payments. When it
+    cannot, the cost model raises and the row is marked rather than guessed.
+    """
+    rows = []
+    for trade in record.trades:
+        entry_side = BUY if trade.direction == LONG else SELL
+        exit_side = SELL if trade.direction == LONG else BUY
+        trip = RoundTrip(
+            symbol=trade.symbol,
+            entry=Leg(trade.entry_price, trade.size, entry_side, trade.entry_at),
+            exit=Leg(trade.exit_price, trade.size, exit_side, trade.exit_at),
+            extras=(extras_for(trade) if extras_for else {}),
+        )
+        moved = (trade.exit_price - trade.entry_price)
+        if trade.direction != LONG:
+            moved = -moved
+        gross = moved * trade.size
+        try:
+            cost = model.round_trip(trip).total
+            priced = True
+        except MissingInput:
+            cost, priced = np.nan, False
+        rows.append({
+            "symbol": trade.symbol,
+            "date": trade.entry_at.date(),
+            "direction": "LONG" if trade.direction == LONG else "SHORT",
+            "gross": gross,
+            "cost": cost,
+            "net": gross - cost,
+            "priced": priced,
+            "gross_bps": in_bps(gross, trade.entry_price, trade.size),
+            "net_bps": (in_bps(gross - cost, trade.entry_price, trade.size)
+                        if priced else np.nan),
+            "net_r": (in_r(gross - cost, trade.stop_distance, trade.size)
+                      if priced and trade.stop_distance else np.nan),
+            "stop_distance": trade.stop_distance,
+            "entry_price": trade.entry_price,
+            "stop_bps": (abs(trade.stop_distance) / trade.entry_price * BASIS_POINTS
+                         if trade.stop_distance else np.nan),
+        })
+    return pd.DataFrame(rows)
+
+
+# --- the value the tests are run on --------------------------------------
+
+def _value_column(record: Record) -> str:
+    """R where there were stops, basis points where there were not.
+
+    The research measured in R because cost is charged per share while the
+    result is against the stop; mixing them divides the cost by notional and
+    makes it ten times too small. Without stops that conversion is impossible,
+    so the sheet falls back to basis points and A1 says it did.
+    """
+    return "net_bps" if record.stops == ABSENT else "net_r"
+
+
+# --- the gates below G1 ----------------------------------------------------
+
+def g2_luck_floor(frame, record: Record, value: str) -> Finding:
+    """Below the score the luckiest of k empty searches reaches, there is
+    nothing to discuss -- not weak evidence, no evidence."""
+    test = cluster_test(frame, value=value)
+    if test is None or np.isnan(test["cluster_t"]):
+        return Finding("G2", NOT_RUN, "there were not enough priced trades to measure anything")
+    luck = expected_best_t(record.variants_tried)
+    got = abs(test["cluster_t"])
+    says = ("with {} versions tried, the best of them reaches {:.2f} by chance alone; "
+            "this record reaches {:.2f}").format(record.variants_tried, luck, got)
+    return Finding("G2", PASS if got >= luck else FAIL, says,
+                   {"clustered_t": test["cluster_t"], "luck_floor": luck})
+
+
+def g3_mirror(frame, value: str) -> Finding:
+    """The same claim read on each half of the book.
+
+    A real effect improves LONG and SHORT alike; market direction wearing a
+    label improves one side and damages the other. In the research this killed
+    four separate findings, which is why it is a gate and not a note.
+    """
+    sides = mirror(frame, column=None, level=None, value=value)
+    beta = reads_as_beta(sides)
+    if beta is None:
+        return Finding("G3", NOT_RUN,
+                       "one half of the book has fewer than {} trades, so the mirror could "
+                       "not be held up".format(FEWEST_FOR_A_SHAPE))
+    left, right = sides["LONG"]["mean"], sides["SHORT"]["mean"]
+    both = {"long": left, "short": right}
+    if beta:
+        return Finding("G3", FAIL,
+                       ("the two halves disagree in sign -- long {:+.4f} against short "
+                        "{:+.4f} -- which is what market direction looks like, not an edge")
+                       .format(left, right), both)
+    return Finding("G3", PASS,
+                   ("both halves point the same way -- long {:+.4f} and short {:+.4f} -- so "
+                    "the result is not one side carried by the market")
+                   .format(left, right), both)
+
+
+# --- the five checks -------------------------------------------------------
+
+def c1_costs(frame) -> Finding:
+    unpriced = int((~frame["priced"]).sum())
+    if unpriced:
+        return Finding("C1", NOT_RUN,
+                       "{} of {} trades could not be priced because the cost model was "
+                       "missing an input it will not invent".format(unpriced, len(frame)))
+    charged = float(frame["cost"].sum())
+    gross = float(frame["gross"].sum())
+    share = (charged / gross * 100) if gross > 0 else float("nan")
+    return Finding("C1", PASS,
+                   "cost was charged per unit, not as a share of notional: {:.2f} in total"
+                   .format(charged),
+                   {"cost_total": charged, "gross_total": gross, "cost_share_pct": share})
+
+
+def c2_survives_cost(frame, value: str) -> Finding:
+    if not frame["priced"].all():
+        return Finding("C2", NOT_RUN, "not every trade could be priced, so there is no net to read")
+    net = float(frame[value].mean())
+    gross_mean = float(frame["gross_bps"].mean())
+    eaten = ((gross_mean - float(frame["net_bps"].mean())) / gross_mean * 100
+             if gross_mean > 0 else float("nan"))
+    says = "after cost the average trade is {:+.4f}".format(net)
+    if not np.isnan(eaten):
+        says += "; cost took {:.0f}% of the gross".format(eaten)
+    return Finding("C2", PASS if net > 0 else FAIL, says,
+                   {"net_mean": net, "cost_share_of_gross_pct": eaten})
+
+
+def c3_beats_doing_nothing(frame, record: Record, value: str) -> Finding:
+    """The economic bar, which is a different question from the statistical one:
+    an effect can be real, significant, and still worth less than the index.
+
+    The caps inside the bar -- position size, trades per day, the benchmark --
+    are this project's own risk policy and not the submitter's, so the line
+    says under whose caps it was measured.
+    """
+    if value != "net_r":
+        return Finding("C3", NOT_RUN,
+                       "without stops there is no R, and this bar is expressed in R")
+    if not frame["priced"].all():
+        return Finding("C3", NOT_RUN, "not every trade could be priced")
+    test = cluster_test(frame, value=value)
+    if test is None:
+        return Finding("C3", NOT_RUN, "there were no priced trades to read")
+    per_r_bps = float(frame["stop_bps"].mean())
+    cost_bps = float((frame["gross_bps"] - frame["net_bps"]).mean())
+    days = int(frame["date"].nunique())
+    needed = economic_threshold(per_r_bps, cost_bps, test["n"], days)
+    got = float(test["mean"])
+    if np.isnan(needed):
+        return Finding("C3", NOT_RUN, "this record does not trade often enough to compare "
+                                      "against holding the market")
+    says = ("to earn the benchmark under our own position caps this record would have to "
+            "average {:.4f}R a trade; it averages {:+.4f}R").format(needed, got)
+    return Finding("C3", PASS if got >= needed else FAIL, says,
+                   {"economic_bar": needed, "measured": got, "under_our_caps": 1.0})
+
+
+def c4_clustering(frame, record: Record, value: str) -> Finding:
+    """Trades in one name, and trades on one day, move together. Counting them
+    as independent is how a result gets manufactured."""
+    test = cluster_test(frame, value=value)
+    if test is None or np.isnan(test["cluster_t"]):
+        return Finding("C4", NOT_RUN, "there were not enough priced trades to measure anything")
+    bar = sidak_threshold(record.variants_tried)
+    naive, clustered = abs(test["naive_t"]), abs(test["cluster_t"])
+    says = ("counted as independent this record scores {:.2f}; once trades in the same name "
+            "and on the same day are allowed to move together it scores {:.2f}, against a "
+            "bar of {:.2f} for {} versions tried"
+            ).format(naive, clustered, bar, record.variants_tried)
+    return Finding("C4", PASS if clustered >= bar else FAIL, says,
+                   {"naive_t": test["naive_t"], "clustered_t": test["cluster_t"], "bar": bar})
+
+
+def c5_one_name(frame, value: str) -> Finding:
+    """One lucky symbol carrying the result is not a strategy."""
+    values = frame[value].dropna()
+    rows = frame.loc[values.index]
+    total = float(values.sum())
+    if values.empty or total == 0 or rows["symbol"].nunique() < 2:
+        return Finding("C5", NOT_RUN, "there is not more than one symbol with a readable "
+                                      "result here, so there is nothing to spread it across")
+    by_symbol = rows.groupby("symbol", observed=True)[value].sum()
+    top = by_symbol.abs().idxmax()
+    share = float(by_symbol[top] / total * 100)
+    trades_share = float((rows["symbol"] == top).mean() * 100)
+    without = float(rows.loc[rows["symbol"] != top, value].mean())
+    says = ("{} supplied {:.0f}% of the result from {:.0f}% of the trades; without it the "
+            "average trade is {:+.4f}").format(top, share, trades_share, without)
+    carried = share > 50 and trades_share < 50
+    return Finding("C5", FAIL if carried else PASS, says,
+                   {"top_symbol_share_pct": share, "top_symbol_trades_pct": trades_share,
+                    "mean_without_it": without})
+
+
+# --- the two advisories ----------------------------------------------------
+
+def a1_sample(frame, record: Record, value: str) -> Finding:
+    """How many trades it would take to settle an effect of this size.
+
+    A shortage of data is a property of the sample, never evidence about the
+    edge, so this is an advisory and not a failure -- unless there is so little
+    that the bar was never reachable, which the sheet says plainly.
+    """
+    test = cluster_test(frame, value=value)
+    if test is None or np.isnan(test["cluster_t"]) or not test["se"] > 0:
+        return Finding("A1", NOT_RUN, "there were not enough priced trades to size anything")
+    needed_effect = required_effect(test["se"], record.variants_tried)
+    measured = abs(float(test["mean"]))
+    if measured <= 0:
+        return Finding("A1", NOTE, "the average trade is not positive, so no amount of "
+                                   "further trading settles this one")
+    have = int(test["n"])
+    needed = int(np.ceil(have * (needed_effect / measured) ** 2))
+    says = ("to settle an effect of this size about {} are needed; this record has {:,}"
+            ).format(_trades(needed), have)
+    if value == "net_bps":
+        says += ". The file carried no stops, so this was measured in basis points of " \
+                "notional and not in R"
+    outcome = FAIL if needed > have * 4 else NOTE
+    if outcome == FAIL:
+        says += ". With this many, nobody can tell skill from luck -- not us, and not the submitter"
+    return Finding("A1", outcome, says, {"trades_needed": needed, "trades_have": have})
+
+
+def a2_self_reported(record: Record) -> Finding:
+    higher = sidak_threshold(record.variants_tried * 5)
+    return Finding("A2", NOTE,
+                   "the bar above was set by the {} versions the submitter says were tried. "
+                   "We cannot check that number from the file. Had it been {}, the bar would "
+                   "be {:.2f}".format(record.variants_tried, record.variants_tried * 5, higher),
+                   {"claimed": record.variants_tried, "bar_at_five_times": higher})
+
+
+# --- the whole sheet -------------------------------------------------------
+
+def inspect(record: Record, model, extras_for=None) -> Sheet:
+    """Every line, in order, for one submitted record.
+
+    A backtest never reaches the measurements: G1 stops the sheet, because a
+    figure printed beside the word "void" gets quoted without the word.
+
+    `measured_t` and `bar` are both put on the sheet in the same unit -- a
+    clustered t against the Sidak floor for the submitter's own variant count
+    -- so that `share_of_bar` divides like with like. The economic bar is in R
+    and stays inside C3 where its unit is stated.
+    """
+    if record.provenance == BACKTEST:
+        return voided(record, model.market)
+
+    frame = to_frame(record, model, extras_for)
+    value = _value_column(record)
+
+    g1 = g1_provenance(record)
+    a1 = a1_sample(frame, record, value)
+    findings = [
+        g1,
+        g2_luck_floor(frame, record, value),
+        g3_mirror(frame, value),
+        c1_costs(frame),
+        c2_survives_cost(frame, value),
+        c3_beats_doing_nothing(frame, record, value),
+        c4_clustering(frame, record, value),
+        c5_one_name(frame, value),
+        a1,
+        a2_self_reported(record),
+    ]
+
+    test = cluster_test(frame, value=value)
+    measured_t = (abs(float(test["cluster_t"]))
+                  if test is not None and not np.isnan(test["cluster_t"]) else None)
+    wanted = a1.measured.get("trades_needed")
+    return Sheet(
+        market=model.market,
+        symbol_count=int(frame["symbol"].nunique()) if len(frame) else 0,
+        trade_count=len(record.trades),
+        first_trade=min(t.entry_at for t in record.trades).date() if record.trades else None,
+        last_trade=max(t.exit_at for t in record.trades).date() if record.trades else None,
+        variants_tried=record.variants_tried,
+        provenance=record.provenance,
+        findings=findings,
+        measured_t=measured_t,
+        bar=sidak_threshold(record.variants_tried),
+        trades_needed=int(wanted) if wanted else None,
+    )
+
+
+__all__ = [
+    "to_frame", "inspect",
+    "g2_luck_floor", "g3_mirror",
+    "c1_costs", "c2_survives_cost", "c3_beats_doing_nothing", "c4_clustering", "c5_one_name",
+    "a1_sample", "a2_self_reported",
+]

@@ -11,7 +11,8 @@ import pytest
 from engine.sheet import (ADVISORIES, CHECKS, FAIL, GATES, NAMES, NOT_PROVEN,
                           NOT_RUN, NOTE, PASS, PROVEN, STAGE_BELOW_BAR,
                           STAGE_BELOW_LUCK, STAGE_CLEARED, STAGE_TOO_LITTLE,
-                          STAGE_VOID, VOID, Finding, Sheet, counts)
+                          STAGE_UNREADABLE, STAGE_VOID, VOID, Finding, Sheet,
+                          counts)
 
 FIRST = dt.date(2023, 3, 6)
 LAST = dt.date(2026, 8, 28)
@@ -137,3 +138,11 @@ def test_the_sheet_carries_no_rendered_text():
     result = sheet()
     assert not hasattr(result, "html")
     assert isinstance(result.verdict, str) and result.verdict in (PROVEN, NOT_PROVEN, VOID)
+
+
+def test_a_line_that_could_not_be_read_is_not_called_below_the_bar():
+    """Nothing fell short; something was unmeasurable. The two are not the same
+    sentence, and the second one is a claim the sheet has not earned."""
+    assert sheet({"G3": NOT_RUN}).stage == STAGE_UNREADABLE
+    assert sheet({"C3": NOT_RUN}).stage == STAGE_UNREADABLE
+    assert sheet({"C3": NOT_RUN, "C2": FAIL}).stage == STAGE_BELOW_BAR

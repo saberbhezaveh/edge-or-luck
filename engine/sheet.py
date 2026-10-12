@@ -45,6 +45,7 @@ STAGE_VOID = "void"
 STAGE_TOO_LITTLE = "too_little_data"
 STAGE_BELOW_LUCK = "below_luck_floor"
 STAGE_BELOW_BAR = "cleared_luck_below_bar"
+STAGE_UNREADABLE = "a line could not be read"
 STAGE_CLEARED = "cleared"
 
 # --- the ten lines ------------------------------------------------------
@@ -150,8 +151,13 @@ class Sheet:
             return STAGE_TOO_LITTLE
         if self.by_code("G2").outcome == FAIL:
             return STAGE_BELOW_LUCK
-        if self.verdict == NOT_PROVEN:
+        if any(f.outcome == FAIL for f in self.gates + self.checks):
             return STAGE_BELOW_BAR
+        if self.verdict == NOT_PROVEN:
+            # Nothing fell short; something could not be measured at all. Saying
+            # "below the bar" there would be a claim about the record that the
+            # sheet is not entitled to make.
+            return STAGE_UNREADABLE
         return STAGE_CLEARED
 
     @property
