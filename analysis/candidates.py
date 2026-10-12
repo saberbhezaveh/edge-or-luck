@@ -205,6 +205,10 @@ def score(frame, label, claims_so_far, cost_bps, signal=SIGNAL, outcome=OUTCOME,
         "bar": bar,
         "sd_outcome_bps": spread, "e_abs_z": float(standardised.abs().mean()),
         "cost_bps": cost_bps,
+        # `n` above is the CORRELATION's row count. The sign rule's is a different
+        # number -- it keeps rows the correlation drops and drops rows it keeps --
+        # so it is carried separately rather than left to be confused with it.
+        "gross_n": gross["n"],
         "gross_bps": gross["mean"], "gross_t": gross["cluster_t"],
         "net_bps": gross["mean"] - cost_bps,
         "long": None if sides.get(LONG) is None else sides[LONG]["mean"],
@@ -215,33 +219,64 @@ def score(frame, label, claims_so_far, cost_bps, signal=SIGNAL, outcome=OUTCOME,
     }
 
 
-def forms(frame, claims_so_far, cost_bps, candidate=CANDIDATE_1):
-    """Every form this candidate's pre-registration says to measure, in order."""
+def own_cost_bps(candidate=CANDIDATE_1, say=None):
+    """What one round trip of THIS candidate costs, in basis points.
+
+    Its own entry and exit buckets, not rest/rest: a gap fade enters in the first
+    bar, which is 2.787x the rest of the day, and pricing it at the plain bucket
+    is the mistake task 2 had to correct on the daily lever. Extracted so that
+    the reproduction charges the engine exactly what the research charged.
+    """
+    plain = power.leg_cost_bps("rest", "rest")
+    table = measured_table()
+    median_cost = float(np.median([v["bps"] for v in table["by_symbol"].values()]))
+    _, _, _, entry_bucket, exit_bucket = power.CANDIDATES[_index_of(candidate)]
+    legs = power.leg_cost_bps(entry_bucket, exit_bucket) / plain
+    own = median_cost * legs
+    if say:
+        say(f"cost: pooled round trip {plain:.2f}bp at the plain bucket; median per-symbol "
+            f"{median_cost:.2f}bp. This candidate exits at the close, where phase 7 "
+            f"measured no closing effect to match the opening one.")
+        say(f"this candidate's buckets are {entry_bucket}/{exit_bucket}, a round trip of "
+            f"{legs:.2f}x the plain one, so {own:.2f}bp per round trip")
+    return own
+
+
+def subsets(frame, candidate=CANDIDATE_1):
+    """Every form this candidate's pre-registration says to measure, in order.
+
+    Yields (label, rows, reconstructed) -- the last flag true for a demeaned
+    form, whose outcome column is no longer a price ratio. `forms()` scores
+    these and `engine/reproduction.py` turns the same rows into round trips, and
+    both read this one generator so the two paths cannot drift apart.
+    """
     plan = PLANS[candidate]
     _, signal, outcome, _, _ = power.CANDIDATES[_index_of(candidate)]
-    direction = plan["direction"]
-
-    def one(source, label):
-        return score(source, label, claims_so_far, cost_bps, signal, outcome, direction)
-
-    out = []
     if plan["raw_form"]:
         # Reported, NOT counted: task 1 already recorded this correlation, and
         # counting the same look twice is the accounting a hopeful person would
         # choose. Its MIRROR is new, and that is what the claim count picks up.
-        out.append(one(frame, "A  panel, all names (correlation already counted)"))
-        out.append(one(demeaned(frame, signal, outcome), "C  panel, market-neutral"))
+        yield "A  panel, all names (correlation already counted)", frame, False
+        yield "C  panel, market-neutral", demeaned(frame, signal, outcome), True
     for column, name in plan["day_cuts"]:
         days = top_third(day_character(frame), column)
         subset = frame[frame["date"].isin(days)]
-        out.append(one(subset, f"D  {name}"))
+        yield f"D  {name}", subset, False
         if plan["neutral_of_cuts"]:
-            out.append(one(demeaned(subset, signal, outcome), "     ... market-neutral"))
+            yield "     ... market-neutral", demeaned(subset, signal, outcome), True
     for column, name in plan["row_cuts"]:
         subset = top_third_rows(frame, column)
-        out.append(one(subset, f"D  {name}"))
+        yield f"D  {name}", subset, False
         if plan["neutral_of_cuts"]:
-            out.append(one(demeaned(subset, signal, outcome), "     ... market-neutral"))
+            yield "     ... market-neutral", demeaned(subset, signal, outcome), True
+
+
+def forms(frame, claims_so_far, cost_bps, candidate=CANDIDATE_1):
+    """Each form's score, in the pre-registration's order."""
+    plan = PLANS[candidate]
+    _, signal, outcome, _, _ = power.CANDIDATES[_index_of(candidate)]
+    out = [score(rows, label, claims_so_far, cost_bps, signal, outcome, plan["direction"])
+           for label, rows, _ in subsets(frame, candidate)]
     return [row for row in out if row is not None]
 
 
@@ -455,24 +490,10 @@ def main():
     frame = power.panel()
     log.info(f"panel: {len(frame):,} symbol-sessions, {frame['symbol'].nunique()} symbols, "
              f"{frame['date'].nunique():,} sessions, in-sample only")
-    cost = power.leg_cost_bps("rest", "rest")
-    table = measured_table()
-    median_cost = float(np.median([v["bps"] for v in table["by_symbol"].values()]))
-    log.info(f"cost: pooled round trip {cost:.2f}bp at the plain bucket; median per-symbol "
-             f"{median_cost:.2f}bp. This candidate exits at the close, where phase 7 "
-             f"measured no closing effect to match the opening one.")
-
     # The bar is set for the claims this run WILL make, not the ones it has made,
     # so a test cannot be scored against a cheaper bar than it costs.
     chosen = ORDER[arguments.candidate - 1]
-    _, _, _, entry_bucket, exit_bucket = power.CANDIDATES[_index_of(chosen)]
-    # That candidate's OWN buckets, not rest/rest: a gap fade enters in the first
-    # bar, which is 2.787x the rest of the day, and pricing it at the plain bucket
-    # is the mistake task 2 had to correct on the daily lever.
-    legs = power.leg_cost_bps(entry_bucket, exit_bucket) / power.leg_cost_bps("rest", "rest")
-    own_cost = median_cost * legs
-    log.info(f"this candidate's buckets are {entry_bucket}/{exit_bucket}, a round trip of "
-             f"{legs:.2f}x the plain one, so {own_cost:.2f}bp per round trip")
+    own_cost = own_cost_bps(chosen, log.info)
     provisional = forms(frame, total_trials() + RULES["claims_per_candidate"], own_cost,
                         chosen)
     counted = claims(provisional)

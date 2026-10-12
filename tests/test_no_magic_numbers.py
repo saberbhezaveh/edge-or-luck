@@ -55,6 +55,14 @@ DEFINITIONAL = {
     ("analysis/candidates.py", 0.016): "the published R-squared this candidate is "
                                        "scored against, frozen in "
                                        "docs/candidate-1-intraday-momentum.md",
+    # Not tunables: the two tolerances that decide whether two paths produced the
+    # SAME number. A tolerance in config could be loosened until a disagreement
+    # passed, which is the one direction this file exists to prevent.
+    ("analysis/reproduce_phase_8.py", 1e-9): "the float-equality tolerance between "
+                                            "two code paths computing one quantity",
+    ("analysis/reproduce_phase_8.py", 1e-12): "the floor under the scale a relative "
+                                              "difference is taken against, so that "
+                                              "two zeros do not divide",
     ("analysis/power.py", 60): "minutes per hour, in the clock arithmetic",
     ("analysis/power.py", 2): "the mid is half a spread from each side",
     ("analysis/power.py", 3): "fewest points a correlation can be measured from",
