@@ -59,11 +59,11 @@ NAMES = {
     "G2": "luck floor for the number of variants tried",
     "G3": "direction mirror",
     "C1": "costs modelled and charged",
-    "C2": "edge survives its own costs",
+    "C2": "the result survives its own costs",
     "C3": "better than doing nothing",
     "C4": "two-way clustering, symbol by day",
     "C5": "not carried by one name",
-    "A1": "sample adequacy",
+    "A1": "is the sample big enough to settle it",
     "A2": "variant count is self-reported",
 }
 

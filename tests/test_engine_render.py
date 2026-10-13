@@ -97,10 +97,26 @@ def test_the_page_follows_the_outcomes_rather_than_deciding_them():
     """The central test. Flip the outcomes and the page has to change with them."""
     passing = sheet_html(made(), NUMBER, ISSUED)
     failing = sheet_html(made(G3=FAIL, C2=FAIL), NUMBER, ISSUED)
-    assert "PROVEN" in passing and "NOT PROVEN" not in passing
-    assert "NOT PROVEN" in failing
+    assert "PASSED" in passing and "NOT PASSED" not in passing
+    assert "NOT PASSED" in failing
     assert passing.count('class="chip fail"') == 0
     assert failing.count('class="chip fail"') == 2
+
+
+def test_the_most_prominent_word_on_the_page_claims_the_least():
+    """PROVEN is what the structure calls it. A person shown PROVEN reads "this
+    makes money", which is not what any of the ten lines says."""
+    passing = sheet_html(made(), NUMBER, ISSUED)
+    # As a word, not as a substring: "provenance" is a different word and G1 is
+    # entitled to it.
+    assert not re.search(r"\bproven\b", passing, re.I)
+    assert "PASSED" in passing
+
+
+def test_not_passed_says_it_is_not_the_same_as_disproved():
+    page = sheet_html(made(C2=FAIL), NUMBER, ISSUED)
+    assert "not the same as disproved" in page
+    assert "or because there is not enough of it yet" in page
 
 
 def test_the_counts_on_the_page_are_the_sheets_own_counts():

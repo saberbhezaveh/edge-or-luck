@@ -34,7 +34,25 @@ from engine.sheet import (ADVISORIES, CHECKS, FAIL, GATES, NOT_PROVEN, NOT_RUN, 
 
 CHIP = {PASS: "Pass", FAIL: "Fail", NOTE: "Note", NOT_RUN: "Not run"}
 
-STAMP = {PROVEN: "PROVEN", NOT_PROVEN: "NOT PROVEN", VOID: "VOID"}
+# The most prominent word on the page, and therefore the one that has to claim
+# the least. "PROVEN" is what the structure calls it internally; on the page it
+# is PASSED, for two reasons. A person who is shown "PROVEN" reads "this makes
+# money", which is not what any of the ten lines below it says. And the metaphor
+# the whole product is built on is an inspection: a vehicle passes its
+# inspection, which says nothing about where it is driven afterwards.
+STAMP = {PROVEN: "PASSED", NOT_PROVEN: "NOT PASSED", VOID: "VOID"}
+
+# Not passing has two causes and they are not the same thing, so the page says
+# which it cannot tell apart.
+# The stylesheet is not keyed on the engine's internal verdict names: a class
+# called "proven" puts the word in the markup, where it is still read.
+KIND = {PROVEN: "passed", NOT_PROVEN: "not-passed", VOID: "void"}
+
+NOT_PASSED_MEANS = (
+    "Not passed is not the same as disproved. It means this record does not "
+    "establish the result -- which may be because there is nothing there, or "
+    "because there is not enough of it yet to tell. The lines below say which "
+    "of those it was, where they could.")
 
 BLOCKS = (
     ("Gates", GATES,
@@ -134,8 +152,8 @@ text-align:center;font-family:var(--font-data)}
 .stamp b{display:block;font-size:clamp(20px,5vw,28px);letter-spacing:.06em}
 .stamp span{display:block;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;
 margin-top:4px}
-.stamp.proven{color:var(--pass);background:var(--pass-wash)}
-.stamp.not_proven{color:var(--fail);background:var(--fail-wash)}
+.stamp.passed{color:var(--pass);background:var(--pass-wash)}
+.stamp.not-passed{color:var(--fail);background:var(--fail-wash)}
 .stamp.void{color:var(--advisory);background:var(--advisory-wash)}
 .tally{flex:1 1 260px;min-width:0}
 .tally p{max-width:52ch}
@@ -312,6 +330,8 @@ def sheet_html(sheet: Sheet, report_number: str, issued: Optional[dt.date] = Non
         summary.append("The verdict is a list, not a score: every gate and every "
                        "check below is a separate question, and one failure is not "
                        "offset by another line passing.")
+        if sheet.verdict == NOT_PROVEN:
+            summary.append(NOT_PASSED_MEANS)
         if sheet.sensitive:
             summary.append("THIS RECORD IS ISSUED NO GRADE. Its verdict changed when "
                            "we changed our own assumption about {}, so the number "
@@ -320,7 +340,8 @@ def sheet_html(sheet: Sheet, report_number: str, issued: Optional[dt.date] = Non
     parts.append(
         '<div class="verdict"><div class="stamp {kind}"><b>{stamp}</b><span>{under}</span></div>'
         '<div class="tally">{summary}{counts}</div></div>'
-        .format(kind=_safe(sheet.verdict), stamp=_safe(stamped), under=_safe(under),
+        .format(kind=_safe(KIND.get(sheet.verdict, "void")), stamp=_safe(stamped),
+                under=_safe(under),
                 summary="".join("<p>{}</p>".format(_safe(line)) for line in summary),
                 counts="" if void else
                 '<div class="counts"><span>Gates <b>{} of {}</b> passed</span>'
@@ -372,4 +393,5 @@ def sheet_html(sheet: Sheet, report_number: str, issued: Optional[dt.date] = Non
     ).format(number=_safe(report_number), style=STYLE, body="".join(parts))
 
 
-__all__ = ["sheet_html", "CHIP", "STAMP", "LABELS", "DOES_NOT_ESTABLISH", "BLOCKS"]
+__all__ = ["sheet_html", "CHIP", "STAMP", "LABELS", "DOES_NOT_ESTABLISH", "BLOCKS",
+           "NOT_PASSED_MEANS", "KIND"]

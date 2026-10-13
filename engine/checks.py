@@ -123,11 +123,11 @@ def g2_luck_floor(frame, record: Record, value: str) -> Finding:
     nothing to discuss -- not weak evidence, no evidence."""
     test = cluster_test(frame, value=value)
     if test is None or np.isnan(test["cluster_t"]):
-        return Finding("G2", NOT_RUN, "there were not enough priced trades to measure anything")
+        return Finding("G2", NOT_RUN, "There were not enough priced trades to measure anything.")
     luck = expected_best_t(record.variants_tried)
     got = abs(test["cluster_t"])
-    says = ("with {} versions tried, the best of them reaches {:.2f} by chance alone; "
-            "this record reaches {:.2f}").format(record.variants_tried, luck, got)
+    says = ("With {} versions tried, the best of them reaches {:.2f} by chance alone. "
+            "This record reaches {:.2f}.").format(record.variants_tried, luck, got)
     return Finding("G2", PASS if got >= luck else FAIL, says,
                    {"clustered_t": test["cluster_t"], "luck_floor": luck})
 
@@ -143,18 +143,18 @@ def g3_mirror(frame, value: str) -> Finding:
     beta = reads_as_beta(sides)
     if beta is None:
         return Finding("G3", NOT_RUN,
-                       "one half of the book has fewer than {} trades, so the mirror could "
-                       "not be held up".format(FEWEST_FOR_A_SHAPE))
+                       "One half of the book has fewer than {} trades, so the mirror "
+                       "could not be held up.".format(FEWEST_FOR_A_SHAPE))
     left, right = sides["LONG"]["mean"], sides["SHORT"]["mean"]
     both = {"long": left, "short": right}
     if beta:
         return Finding("G3", FAIL,
-                       ("the two halves disagree in sign -- long {:+.4f} against short "
-                        "{:+.4f} -- which is what market direction looks like, not an edge")
+                       ("The two halves disagree in sign -- long {:+.4f} against short "
+                        "{:+.4f} -- which is what market direction looks like.")
                        .format(left, right), both)
     return Finding("G3", PASS,
-                   ("both halves point the same way -- long {:+.4f} and short {:+.4f} -- so "
-                    "the result is not one side carried by the market")
+                   ("Both halves point the same way -- long {:+.4f} and short {:+.4f} -- "
+                    "so the result is not one side carried by the market.")
                    .format(left, right), both)
 
 
@@ -166,12 +166,12 @@ def c1_costs(frame) -> Finding:
     unpriced = int((~frame["priced"]).sum())
     if unpriced:
         return Finding("C1", NOT_RUN,
-                       "{} of {} trades could not be priced because the cost model was "
-                       "missing an input it will not invent".format(unpriced, len(frame)))
+                       "{} of {} trades could not be priced, because the cost model was "
+                       "missing an input it will not invent.".format(unpriced, len(frame)))
     charged = float(frame["cost"].sum())
     gross = float(frame["gross"].sum())
     share = (charged / gross * 100) if gross > 0 else float("nan")
-    says = ("cost was charged per unit, not as a share of notional: {:.2f} in total"
+    says = ("Cost was charged per unit, not as a share of notional: {:.2f} in total."
             .format(charged))
     # Every assumption the model made, once each, in the order they appeared.
     # This is not decoration and it is not optional: a cost that was assumed and
@@ -182,13 +182,13 @@ def c1_costs(frame) -> Finding:
         if line and line not in said:
             said.append(line)
     for line in said:
-        says += ". " + line
+        says += " " + line
     from_file = bool(frame["commission_in_file"].all()) if len(frame) else False
     if from_file:
-        says += (". The commission is your broker's own figure, out of your file. "
+        says += (" The commission is your broker's own figure, out of your file. "
                  "Exchange and regulatory fees were added on top of it, so if your "
                  "broker's figure already included them they are counted twice -- "
-                 "which overstates the cost and never understates it")
+                 "which overstates the cost and never understates it.")
     return Finding("C1", PASS, says,
                    {"cost_total": charged, "gross_total": gross, "cost_share_pct": share,
                     "commission_from_file": 1.0 if from_file else 0.0,
@@ -197,14 +197,14 @@ def c1_costs(frame) -> Finding:
 
 def c2_survives_cost(frame, value: str) -> Finding:
     if not frame["priced"].all():
-        return Finding("C2", NOT_RUN, "not every trade could be priced, so there is no net to read")
+        return Finding("C2", NOT_RUN, "Not every trade could be priced, so there is no net to read.")
     net = float(frame[value].mean())
     gross_mean = float(frame["gross_bps"].mean())
     eaten = ((gross_mean - float(frame["net_bps"].mean())) / gross_mean * 100
              if gross_mean > 0 else float("nan"))
-    says = "after cost the average trade is {:+.4f}".format(net)
+    says = "After cost the average trade is {:+.4f}.".format(net)
     if not np.isnan(eaten):
-        says += "; cost took {:.0f}% of the gross".format(eaten)
+        says = says[:-1] + ", and cost took {:.0f}% of the gross.".format(eaten)
     return Finding("C2", PASS if net > 0 else FAIL, says,
                    {"net_mean": net, "cost_share_of_gross_pct": eaten})
 
@@ -219,22 +219,22 @@ def c3_beats_doing_nothing(frame, record: Record, value: str) -> Finding:
     """
     if value != "net_r":
         return Finding("C3", NOT_RUN,
-                       "without stops there is no R, and this bar is expressed in R")
+                       "Without stops there is no R, and this bar is expressed in R.")
     if not frame["priced"].all():
-        return Finding("C3", NOT_RUN, "not every trade could be priced")
+        return Finding("C3", NOT_RUN, "Not every trade could be priced.")
     test = cluster_test(frame, value=value)
     if test is None:
-        return Finding("C3", NOT_RUN, "there were no priced trades to read")
+        return Finding("C3", NOT_RUN, "There were no priced trades to read.")
     per_r_bps = float(frame["stop_bps"].mean())
     cost_bps = float((frame["gross_bps"] - frame["net_bps"]).mean())
     days = int(frame["date"].nunique())
     needed = economic_threshold(per_r_bps, cost_bps, test["n"], days)
     got = float(test["mean"])
     if np.isnan(needed):
-        return Finding("C3", NOT_RUN, "this record does not trade often enough to compare "
-                                      "against holding the market")
-    says = ("to earn the benchmark under our own position caps this record would have to "
-            "average {:.4f}R a trade; it averages {:+.4f}R").format(needed, got)
+        return Finding("C3", NOT_RUN, "This record does not trade often enough to "
+                                      "compare against holding the market.")
+    says = ("To earn the benchmark under our own position caps this record would have "
+            "to average {:.4f}R a trade. It averages {:+.4f}R.").format(needed, got)
     return Finding("C3", PASS if got >= needed else FAIL, says,
                    {"economic_bar": needed, "measured": got, "under_our_caps": 1.0})
 
@@ -244,12 +244,12 @@ def c4_clustering(frame, record: Record, value: str) -> Finding:
     as independent is how a result gets manufactured."""
     test = cluster_test(frame, value=value)
     if test is None or np.isnan(test["cluster_t"]):
-        return Finding("C4", NOT_RUN, "there were not enough priced trades to measure anything")
+        return Finding("C4", NOT_RUN, "There were not enough priced trades to measure anything.")
     bar = sidak_threshold(record.variants_tried)
     naive, clustered = abs(test["naive_t"]), abs(test["cluster_t"])
-    says = ("counted as independent this record scores {:.2f}; once trades in the same name "
-            "and on the same day are allowed to move together it scores {:.2f}, against a "
-            "bar of {:.2f} for {} versions tried"
+    says = ("Counted as independent, this record scores {:.2f}. Once trades in the same "
+            "name and on the same day are allowed to move together it scores {:.2f}, "
+            "against a bar of {:.2f} for {} versions tried."
             ).format(naive, clustered, bar, record.variants_tried)
     return Finding("C4", PASS if clustered >= bar else FAIL, says,
                    {"naive_t": test["naive_t"], "clustered_t": test["cluster_t"], "bar": bar})
@@ -261,15 +261,16 @@ def c5_one_name(frame, value: str) -> Finding:
     rows = frame.loc[values.index]
     total = float(values.sum())
     if values.empty or total == 0 or rows["symbol"].nunique() < 2:
-        return Finding("C5", NOT_RUN, "there is not more than one symbol with a readable "
-                                      "result here, so there is nothing to spread it across")
+        return Finding("C5", NOT_RUN, "There is not more than one symbol with a readable "
+                                      "result here, so there is nothing to spread it "
+                                      "across.")
     by_symbol = rows.groupby("symbol", observed=True)[value].sum()
     top = by_symbol.abs().idxmax()
     share = float(by_symbol[top] / total * 100)
     trades_share = float((rows["symbol"] == top).mean() * 100)
     without = float(rows.loc[rows["symbol"] != top, value].mean())
-    says = ("{} supplied {:.0f}% of the result from {:.0f}% of the trades; without it the "
-            "average trade is {:+.4f}").format(top, share, trades_share, without)
+    says = ("{} supplied {:.0f}% of the result from {:.0f}% of the trades. Without it "
+            "the average trade is {:+.4f}.").format(top, share, trades_share, without)
     carried = share > 50 and trades_share < 50
     return Finding("C5", FAIL if carried else PASS, says,
                    {"top_symbol_share_pct": share, "top_symbol_trades_pct": trades_share,
@@ -287,31 +288,34 @@ def a1_sample(frame, record: Record, value: str) -> Finding:
     """
     test = cluster_test(frame, value=value)
     if test is None or np.isnan(test["cluster_t"]) or not test["se"] > 0:
-        return Finding("A1", NOT_RUN, "there were not enough priced trades to size anything")
+        return Finding("A1", NOT_RUN, "There were not enough priced trades to size "
+                                      "anything.")
     needed_effect = required_effect(test["se"], record.variants_tried)
     measured = abs(float(test["mean"]))
     if measured <= 0:
-        return Finding("A1", NOTE, "the average trade is not positive, so no amount of "
-                                   "further trading settles this one")
+        return Finding("A1", NOTE, "The average trade is not positive, so no amount of "
+                                   "further trading settles this one.")
     have = int(test["n"])
     needed = int(np.ceil(have * (needed_effect / measured) ** 2))
-    says = ("to settle an effect of this size about {} are needed; this record has {:,}"
-            ).format(_trades(needed), have)
+    says = ("To settle a result of this size, about {} {} needed. This record has {:,}."
+            ).format(_trades(needed), "is" if needed == 1 else "are", have)
     if value == "net_bps":
-        says += ". The file carried no stops, so this was measured in basis points of " \
-                "notional and not in R"
+        says += " The file carried no stops, so this was measured in basis points of " \
+                "notional and not in R."
     outcome = FAIL if needed > have * 4 else NOTE
     if outcome == FAIL:
-        says += ". With this many, nobody can tell skill from luck -- not us, and not the submitter"
+        says += (" With this many, nobody can tell skill from luck -- not us, and not "
+                 "the submitter.")
     return Finding("A1", outcome, says, {"trades_needed": needed, "trades_have": have})
 
 
 def a2_self_reported(record: Record) -> Finding:
     higher = sidak_threshold(record.variants_tried * 5)
     return Finding("A2", NOTE,
-                   "the bar above was set by the {} versions the submitter says were tried. "
-                   "We cannot check that number from the file. Had it been {}, the bar would "
-                   "be {:.2f}".format(record.variants_tried, record.variants_tried * 5, higher),
+                   "The bar above was set by the {} versions the submitter says were "
+                   "tried. We cannot check that number from the file. Had it been {}, the "
+                   "bar would be {:.2f}.".format(record.variants_tried,
+                                                 record.variants_tried * 5, higher),
                    {"claimed": record.variants_tried, "bar_at_five_times": higher})
 
 
