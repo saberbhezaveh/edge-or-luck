@@ -24,7 +24,7 @@ import pandas as pd
 from analysis.robustness import expected_best_t, required_effect, sidak_threshold
 from analysis.stopping import economic_threshold
 from analysis.sweep_report import FEWEST_FOR_A_SHAPE, cluster_test, mirror, reads_as_beta
-from engine.costs import MissingInput, RoundTrip, in_bps, in_r
+from engine.costs import COMMISSION_TOTAL, MissingInput, RoundTrip, in_bps, in_r
 from engine.costs import BUY, SELL, Leg
 from engine.record import ABSENT, BACKTEST, LONG, Record
 from engine.gates import g1_provenance, voided
@@ -49,11 +49,17 @@ def to_frame(record: Record, model, extras_for=None) -> pd.DataFrame:
         point = model.point_value(trade.symbol)
         entry_side = BUY if trade.direction == LONG else SELL
         exit_side = SELL if trade.direction == LONG else BUY
+        # What the file said the broker charged goes to the model as well as
+        # what the caller supplies. `setdefault`, so a caller who passes the
+        # figure explicitly is not overridden by the column.
+        extras = dict(extras_for(trade)) if extras_for else {}
+        if trade.commission is not None:
+            extras.setdefault(COMMISSION_TOTAL, trade.commission)
         trip = RoundTrip(
             symbol=trade.symbol,
             entry=Leg(trade.entry_price, trade.size, entry_side, trade.entry_at),
             exit=Leg(trade.exit_price, trade.size, exit_side, trade.exit_at),
-            extras=(extras_for(trade) if extras_for else {}),
+            extras=extras,
         )
         moved = (trade.exit_price - trade.entry_price)
         if trade.direction != LONG:
@@ -85,6 +91,7 @@ def to_frame(record: Record, model, extras_for=None) -> pd.DataFrame:
             "stop_distance": trade.stop_distance,
             "entry_price": trade.entry_price,
             "point_value": point,
+            "commission_in_file": trade.commission is not None,
             "stop_bps": (abs(trade.stop_distance) / trade.entry_price * BASIS_POINTS
                          if trade.stop_distance else np.nan),
         })
@@ -149,6 +156,8 @@ def g3_mirror(frame, value: str) -> Finding:
 # --- the five checks -------------------------------------------------------
 
 def c1_costs(frame) -> Finding:
+    """What was charged, and -- since it changes how much to trust the figure --
+    whether the broker's own commission came out of the file or a rate did."""
     unpriced = int((~frame["priced"]).sum())
     if unpriced:
         return Finding("C1", NOT_RUN,
@@ -157,10 +166,17 @@ def c1_costs(frame) -> Finding:
     charged = float(frame["cost"].sum())
     gross = float(frame["gross"].sum())
     share = (charged / gross * 100) if gross > 0 else float("nan")
-    return Finding("C1", PASS,
-                   "cost was charged per unit, not as a share of notional: {:.2f} in total"
-                   .format(charged),
-                   {"cost_total": charged, "gross_total": gross, "cost_share_pct": share})
+    says = ("cost was charged per unit, not as a share of notional: {:.2f} in total"
+            .format(charged))
+    from_file = bool(frame["commission_in_file"].all()) if len(frame) else False
+    if from_file:
+        says += (". The commission is your broker's own figure, out of your file. "
+                 "Exchange and regulatory fees were added on top of it, so if your "
+                 "broker's figure already included them they are counted twice -- "
+                 "which overstates the cost and never understates it")
+    return Finding("C1", PASS, says,
+                   {"cost_total": charged, "gross_total": gross, "cost_share_pct": share,
+                    "commission_from_file": 1.0 if from_file else 0.0})
 
 
 def c2_survives_cost(frame, value: str) -> Finding:

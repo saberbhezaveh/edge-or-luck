@@ -51,7 +51,8 @@ current rates reach back.
 import datetime as dt
 import re
 
-from engine.costs import Cost, CostModel, MissingInput, OutOfRange, RoundTrip
+from engine.costs import (COMMISSION_TOTAL, Cost, CostModel, MissingInput, OutOfRange,
+                          RoundTrip, charged_commission)
 
 COVERS_FROM = dt.date(2024, 2, 1)
 AGGRESSIVE, PASSIVE = "aggressive", "passive"
@@ -123,14 +124,24 @@ class CMEFuturesCost(CostModel):
         if trip.entry.size == 0 and trip.exit.size == 0:
             return Cost(0.0, self.currency, parts)
 
-        if "commission" not in trip.extras:
-            raise MissingInput(
-                "no broker commission for {}: it ranges from about $0.25 to $2.25 "
-                "a side and this model will not pick one".format(trip.symbol))
-        commission = float(trip.extras["commission"])
-        if commission < 0:
-            raise ValueError("a negative commission is not a commission: "
-                             "{!r}".format(commission))
+        # The file's own figure, when the export carried one, beats a rate we
+        # were told: it is what the broker actually charged. The exchange and
+        # NFA fees are still added on top, because a platform's commission
+        # column may or may not already include them and no file says which. If
+        # it did include them they are counted twice -- an overcharge, which is
+        # the direction a cost may be wrong in, and the sheet says so.
+        from_file = charged_commission(trip.extras)
+        commission = 0.0
+        if not from_file:
+            if "commission" not in trip.extras:
+                raise MissingInput(
+                    "no broker commission for {}: it ranges from about $0.25 to "
+                    "$2.25 a side, and unless the file carries the figure itself "
+                    "this model will not pick one".format(trip.symbol))
+            commission = float(trip.extras["commission"])
+            if commission < 0:
+                raise ValueError("a negative commission is not a commission: "
+                                 "{!r}".format(commission))
 
         if "spread_ticks" not in trip.extras:
             raise MissingInput(
@@ -146,6 +157,7 @@ class CMEFuturesCost(CostModel):
                 "smallest increment the exchange allows".format(spread_ticks))
 
         aggressive = str(trip.extras.get("style", AGGRESSIVE)).lower() == AGGRESSIVE
+        parts["commission"] = from_file
         for leg in (trip.entry, trip.exit):
             if leg.size == 0:
                 continue
@@ -158,5 +170,5 @@ class CMEFuturesCost(CostModel):
         return Cost(sum(parts.values()), self.currency, parts)
 
 
-__all__ = ["CMEFuturesCost", "CONTRACTS", "COVERS_FROM", "NFA_PER_SIDE",
+__all__ = ["CMEFuturesCost", "CONTRACTS", "COVERS_FROM", "NFA_PER_SIDE", "COMMISSION_TOTAL",
            "ONE_TICK", "AGGRESSIVE", "PASSIVE", "root_of", "MONTHS"]

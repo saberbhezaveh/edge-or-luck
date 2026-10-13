@@ -353,8 +353,18 @@ def test_a_file_with_neither_an_entry_pair_nor_a_fill_is_said_to_be_unreadable()
 
 
 def test_the_ninjatrader_export_carries_the_commission_the_broker_charged():
-    """Not read yet, and worth recording: the closed-position export has the
-    broker's own commission column. The futures cost model requires that figure
-    and currently has to be told it. Plan task p2f."""
-    assert "Commission" in NINJATRADER
-    assert "Commission" in obvious(NINJATRADER).unused(NINJATRADER)
+    """The best thing in that export: the broker's own charge, per trade, in the
+    file. The cost model needs that figure and otherwise has to be told it."""
+    guess = obvious(NINJATRADER)
+    assert guess.columns["commission"] == "Commission"
+    assert "Commission" not in guess.unused(NINJATRADER)
+
+
+def test_the_ibkr_commission_column_is_recognised_too():
+    assert obvious(IBKR_EXECUTIONS).columns["commission"] == "IB Commission"
+
+
+def test_a_bare_fees_column_is_not_taken_for_a_commission():
+    """It could be the exchange's fee, which the model charges separately.
+    Charging the wrong one twice is worse than asking the submitter."""
+    assert "commission" not in obvious(["Symbol", "Fees", "Qty"]).columns

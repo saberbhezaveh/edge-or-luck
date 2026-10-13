@@ -123,6 +123,27 @@ class CostModel:
         raise NotImplementedError
 
 
+COMMISSION_TOTAL = "commission_total"
+
+
+def charged_commission(extras) -> float:
+    """What the broker says it charged for this whole round trip, or zero.
+
+    `extras[COMMISSION_TOTAL]` is the figure out of the submitted file, for the
+    round trip and not per side -- a broker's own number beats any rate we could
+    be told about, because it is what was actually taken. Zero when the file
+    carried none, which is not the same as a broker that charges nothing: the
+    caller distinguishes those, and `engine.record.Record.commissions` says
+    which happened.
+    """
+    if COMMISSION_TOTAL not in extras:
+        return 0.0
+    value = float(extras[COMMISSION_TOTAL])
+    if value < 0:
+        raise ValueError("a negative commission is not a commission: {!r}".format(value))
+    return value
+
+
 def in_r(cost: float, stop_distance: float, size: float, point_value: float) -> float:
     """Cost as a fraction of what was risked.
 

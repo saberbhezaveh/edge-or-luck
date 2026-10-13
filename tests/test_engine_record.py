@@ -9,8 +9,8 @@ import datetime as dt
 
 import pytest
 
-from engine.record import (ABSENT, BACKTEST, LIVE, LONG, PER_TRADE, RULE, SHORT,
-                           Unusable, read)
+from engine.record import (ABSENT, BACKTEST, FROM_FILE, LIVE, LONG, PER_TRADE, RULE,
+                           SHORT, Unusable, read)
 
 
 def rows(count=3, **overrides):
@@ -158,3 +158,45 @@ def test_an_empty_file_says_so():
     with pytest.raises(Unusable) as raised:
         read([], provenance=LIVE, variants_tried=1)
     assert "no trades in it" in str(raised.value)
+
+
+# --- the commission column, when the broker's export carries one ---------
+
+
+def test_a_commission_in_the_file_is_read_and_declared():
+    record = read(rows(stop_price=180.50, commission=4.18), provenance=LIVE,
+                  variants_tried=40)
+    assert record.commissions == FROM_FILE
+    assert all(trade.commission == pytest.approx(4.18) for trade in record.trades)
+
+
+def test_a_file_with_no_commission_column_says_so_rather_than_assuming_zero():
+    """Zero would be a claim about the broker. Absent is a fact about the file."""
+    record = read(rows(), provenance=LIVE, variants_tried=40)
+    assert record.commissions == ABSENT
+    assert all(trade.commission is None for trade in record.trades)
+
+
+def test_a_broker_that_writes_the_commission_negative_is_read_as_a_charge():
+    """An Interactive Brokers flex query writes it negative and NinjaTrader
+    positive. The magnitude is taken, so a rebate would read as a charge -- an
+    error that can only make a record look worse."""
+    record = read(rows(commission=-4.18), provenance=LIVE, variants_tried=40)
+    assert all(trade.commission == pytest.approx(4.18) for trade in record.trades)
+
+
+def test_a_commission_on_some_trades_and_not_others_is_used_on_none_of_them():
+    """A cost charged to part of a record is not a cost model."""
+    mixed = rows(3, commission=4.18)
+    mixed[1]["commission"] = ""
+    record = read(mixed, provenance=LIVE, variants_tried=40)
+    assert record.commissions == ABSENT
+    assert all(trade.commission is None for trade in record.trades)
+    assert "not a cost model" in str(record.notes[-1])
+
+
+def test_a_commission_that_is_not_a_number_is_a_sentence_not_a_crash():
+    bad = rows(2, commission="four dollars")
+    with pytest.raises(Unusable) as refused:
+        read(bad, provenance=LIVE, variants_tried=1)
+    assert "commission" in str(refused.value)

@@ -59,6 +59,8 @@ WHAT_WE_NEED = (
     ("exit_price", "the price the position was closed at"),
     ("size", "how much was traded: shares, contracts, lots or units"),
     ("stop_price", "the stop-loss price, if the file has one at all (optional)"),
+    ("commission", "what the broker charged for the trade, if the file has it "
+                   "at all (optional)"),
 )
 
 # Headers seen on real exports, normalised. Not a guess the model makes and not
@@ -86,6 +88,10 @@ KNOWN = {
              "units", "contracts", "amount", "position size", "lot size"),
     "stop_price": ("stop price", "stop", "sl", "stop loss", "stoploss", "s l",
                    "stop level"),
+    # Narrow on purpose: "fees" alone could be the exchange's or the broker's,
+    # and charging the wrong one twice is worse than asking.
+    "commission": ("commission", "commissions", "comm", "ib commission",
+                   "commission fees", "total commission", "brokerage"),
 }
 
 # --- what shape the export is, which matters more than the column names --

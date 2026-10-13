@@ -9,12 +9,13 @@ import datetime as dt
 
 import pytest
 
-from engine.checks import to_frame
+from engine.checks import c1_costs, to_frame
 from engine.cost_contract import CostModelContract
 from engine.costs import BUY, SELL, Leg, MissingInput, OutOfRange, RoundTrip, in_r
 from engine.markets.futures import (CONTRACTS, COVERS_FROM, NFA_PER_SIDE, ONE_TICK,
                                     PASSIVE, CMEFuturesCost, root_of)
-from engine.record import LIVE, read
+from engine.sheet import NOT_RUN, PASS
+from engine.record import FROM_FILE, LIVE, read
 
 WHEN = dt.datetime(2025, 6, 2, 9, 35)
 LATER = dt.datetime(2025, 6, 2, 11, 5)
@@ -219,3 +220,70 @@ def test_the_basis_point_column_does_not_double_count_the_point_value():
     # and the cost does NOT cancel: a Micro pays a tenth of the tick for a
     # tenth of the gross, but the same commission.
     assert small["net_bps"].iloc[0] < big["net_bps"].iloc[0]
+
+
+# --- the commission out of the file --------------------------------------
+
+
+def with_commission(amount=4.18, **extras):
+    """The same ES round trip, with the broker's own charge supplied."""
+    return RoundTrip(
+        symbol="ESZ5",
+        entry=Leg(5312.25, 1, BUY, WHEN),
+        exit=Leg(5317.25, 1, SELL, LATER),
+        extras=dict({"spread_ticks": ONE_TICK, "commission_total": amount}, **extras),
+    )
+
+
+def test_the_brokers_own_figure_is_used_whole_and_not_per_side():
+    """It is what was charged for the round trip, so it is not doubled."""
+    cost = CMEFuturesCost().round_trip(with_commission(4.18))
+    assert cost.parts["commission"] == pytest.approx(4.18)
+
+
+def test_with_the_figure_in_the_file_no_rate_has_to_be_supplied():
+    """The MissingInput that otherwise fires: the file answered the question."""
+    cost = CMEFuturesCost().round_trip(with_commission())
+    assert cost.total > 0
+
+
+def test_a_caller_supplied_rate_is_ignored_when_the_file_carried_the_charge():
+    """The broker's own number beats a rate we were told about."""
+    cost = CMEFuturesCost().round_trip(with_commission(4.18, commission=99.0))
+    assert cost.parts["commission"] == pytest.approx(4.18)
+
+
+def test_the_exchange_fee_is_still_charged_on_top_of_the_brokers_figure():
+    """No file says whether a platform's commission column already includes the
+    exchange fee, so it is added. If it was included it is counted twice, which
+    overstates the cost and never understates it -- and C1 says so."""
+    cost = CMEFuturesCost().round_trip(with_commission(4.18))
+    _, _, exchange = CONTRACTS["ES"]
+    assert cost.parts["exchange"] == pytest.approx(2 * exchange)
+    assert cost.total == pytest.approx(12.50 + 2 * exchange + 2 * NFA_PER_SIDE + 4.18)
+
+
+def test_a_negative_commission_reaching_the_model_is_refused():
+    with pytest.raises(ValueError, match="not a commission"):
+        CMEFuturesCost().round_trip(with_commission(-4.18))
+
+
+def test_a_record_whose_file_carried_the_commission_says_so_on_the_sheet():
+    rows = [dict(row, commission=4.18) for row in futures_rows()]
+    record = read(rows, provenance=LIVE, variants_tried=12)
+    assert record.commissions == FROM_FILE
+    frame = to_frame(record, CMEFuturesCost(), lambda trade: {"spread_ticks": ONE_TICK})
+    assert frame["priced"].all()
+    assert frame["commission_in_file"].all()
+    found = c1_costs(frame)
+    assert found.outcome == PASS
+    assert "your broker's own figure" in found.says
+    assert "counted twice" in found.says
+    assert found.measured["commission_from_file"] == 1.0
+
+
+def test_without_the_column_the_model_still_refuses_to_pick_a_commission():
+    record = read(futures_rows(), provenance=LIVE, variants_tried=12)
+    frame = to_frame(record, CMEFuturesCost(), lambda trade: {"spread_ticks": ONE_TICK})
+    assert not frame["priced"].any()
+    assert c1_costs(frame).outcome == NOT_RUN

@@ -27,7 +27,8 @@ Three choices are made here and each is declared rather than buried:
 import datetime as dt
 
 from analysis.costs import implausible, regulatory_fees, tick_floor
-from engine.costs import BUY, SELL, Cost, CostModel, MissingInput, OutOfRange, RoundTrip
+from engine.costs import (BUY, SELL, Cost, CostModel, MissingInput, OutOfRange,
+                          RoundTrip, charged_commission)
 
 COVERS_FROM = dt.date(2021, 1, 1)
 AGGRESSIVE, PASSIVE = "aggressive", "passive"
@@ -55,7 +56,9 @@ class USEquityCost(CostModel):
                 )
 
         if trip.entry.size == 0 and trip.exit.size == 0:
-            return Cost(0.0, self.currency, {"sec": 0.0, "taf": 0.0, "cat": 0.0, "spread": 0.0})
+            return Cost(0.0, self.currency,
+                        {"sec": 0.0, "taf": 0.0, "cat": 0.0, "spread": 0.0,
+                         "commission": 0.0})
 
         if "spread" not in trip.extras:
             raise MissingInput(
@@ -65,7 +68,11 @@ class USEquityCost(CostModel):
         if spread < 0:
             raise ValueError("a negative spread is not a spread: {!r}".format(spread))
 
-        parts = {"sec": 0.0, "taf": 0.0, "cat": 0.0, "spread": 0.0}
+        # Most US equity brokers now charge nothing, so there is no rate to
+        # require -- but if the file carried a commission it was charged, and
+        # ignoring it would understate the cost.
+        parts = {"sec": 0.0, "taf": 0.0, "cat": 0.0, "spread": 0.0,
+                 "commission": charged_commission(trip.extras)}
         for leg in (trip.entry, trip.exit):
             if leg.size == 0:
                 continue

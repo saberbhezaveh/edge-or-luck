@@ -34,9 +34,13 @@ PROVENANCE = (LIVE, BACKTEST)
 
 PER_TRADE, RULE, ABSENT = "per_trade", "rule", "absent"
 
+# Where the commission came from. A broker's own figure, in the file, beats any
+# rate we could be told about -- it is what was actually charged.
+FROM_FILE = "from_file"
+
 COLUMNS = ("symbol", "entry_at", "exit_at", "direction",
            "entry_price", "exit_price", "size")
-OPTIONAL = ("stop_price",)
+OPTIONAL = ("stop_price", "commission")
 
 _DIRECTION_WORDS = {
     "long": LONG, "buy": LONG, "b": LONG, "bought": LONG, "1": LONG,
@@ -80,6 +84,7 @@ class Trade:
     exit_price: float
     size: float
     stop_price: Optional[float] = None
+    commission: Optional[float] = None    # the whole round trip, as charged
 
     @property
     def stop_distance(self) -> Optional[float]:
@@ -97,6 +102,7 @@ class Record:
     variants_tried: int
     stops: str
     notes: List[Problem] = field(default_factory=list)
+    commissions: str = ABSENT             # FROM_FILE when every trade carried one
 
     @property
     def usable_in_r(self) -> bool:
@@ -193,6 +199,7 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
 
     trades: List[Trade] = []
     with_stop = 0
+    with_commission = 0
     for number, row in enumerate(rows, start=1):
         before = len(problems)
         symbol = str(row.get("symbol", "")).strip()
@@ -206,6 +213,15 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
         size = _number(row.get("size"), "the size", number, problems)
         stop_price = _number(row.get("stop_price"), "the stop price", number,
                              problems, allow_blank=True)
+        # Brokers disagree on the sign: NinjaTrader writes a commission
+        # positive, an Interactive Brokers flex query writes it negative. The
+        # magnitude is taken, so a genuine rebate -- which no retail futures
+        # export reports -- would be read as a charge. That error can only make
+        # a record look worse, which is the direction a cost may be wrong in.
+        commission = _number(row.get("commission"), "the commission", number,
+                             problems, allow_blank=True)
+        if commission is not None:
+            commission = abs(commission)
 
         if entry_at and exit_at and exit_at < entry_at:
             problems.append(Problem(number, (
@@ -225,8 +241,10 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
             continue
         if stop_price is not None:
             with_stop += 1
+        if commission is not None:
+            with_commission += 1
         trades.append(Trade(symbol, entry_at, exit_at, direction,
-                            entry_price, exit_price, size, stop_price))
+                            entry_price, exit_price, size, stop_price, commission))
 
     if problems:
         raise Unusable(problems)
@@ -238,7 +256,8 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
         trades = [Trade(t.symbol, t.entry_at, t.exit_at, t.direction,
                         t.entry_price, t.exit_price, t.size,
                         t.stop_price if t.stop_price is not None
-                        else stop_rule(t.entry_price, t.direction))
+                        else stop_rule(t.entry_price, t.direction),
+                        t.commission)
                   for t in trades]
         stops = RULE
         notes.append(Problem(None, (
@@ -253,5 +272,20 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
             "run and the sheet says which".format(len(trades) - with_stop, len(trades))
         )))
 
+    # All or nothing: a commission on some trades and not others would be
+    # charged inconsistently across the record, and a figure that covers part of
+    # a record is worse than none at all.
+    commissions = FROM_FILE if (trades and with_commission == len(trades)) else ABSENT
+    if trades and 0 < with_commission < len(trades):
+        notes.append(Problem(None, (
+            "{} of {} trades carry a commission and the rest do not, so none of "
+            "them is used: a cost charged to some trades and not others is not a "
+            "cost model. The published rates are used for every trade instead"
+            .format(with_commission, len(trades))
+        )))
+        trades = [Trade(t.symbol, t.entry_at, t.exit_at, t.direction, t.entry_price,
+                        t.exit_price, t.size, t.stop_price, None) for t in trades]
+
     return Record(trades=trades, provenance=provenance,
-                  variants_tried=variants_tried, stops=stops, notes=notes)
+                  variants_tried=variants_tried, stops=stops, notes=notes,
+                  commissions=commissions)
