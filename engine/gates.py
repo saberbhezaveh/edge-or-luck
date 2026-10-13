@@ -63,6 +63,7 @@ def voided(record: Record, market: str) -> Sheet:
         measured_t=None,
         bar=None,
         trades_needed=None,
+        notes=tuple(str(note) for note in record.notes),
     )
 
 

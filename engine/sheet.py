@@ -105,6 +105,11 @@ class Sheet:
     # that moves when we change a convention is our artefact and not a property
     # of the record.
     sensitive: Tuple[str, ...] = ()
+    # What reading the file forced us to tell the submitter: the stops it did
+    # not have, the commission on only some rows, the share left open. They are
+    # on the sheet rather than in a log because the person holding the sheet is
+    # the one who needs them.
+    notes: Tuple[str, ...] = ()
 
     # --- lookup ---------------------------------------------------------
 

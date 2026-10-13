@@ -365,6 +365,7 @@ def inspect(record: Record, model, extras_for=None) -> Sheet:
         measured_t=measured_t,
         bar=sidak_threshold(record.variants_tried),
         trades_needed=int(wanted) if wanted else None,
+        notes=tuple(str(note) for note in record.notes),
     )
 
 
