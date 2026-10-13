@@ -94,6 +94,36 @@ KNOWN = {
                    "commission fees", "total commission", "brokerage"),
 }
 
+# --- the fill schema, for the exports that give one row per execution ----
+
+FILL_WANTED = ("symbol", "at", "date", "time", "side", "size", "price",
+               "commission", "status")
+
+# Required for a fill export: a symbol, a side, a size, a price, and the time --
+# either as one column or as a date and a time, which is how an Interactive
+# Brokers execution report writes it.
+FILL_NEEDED = ("symbol", "side", "size", "price")
+
+FILL_KNOWN = {
+    "symbol": ("symbol", "contract", "contract name", "instrument", "ticker",
+               "underlying symbol", "market", "pair"),
+    "at": ("fill time", "filled at", "execution time", "date time", "timestamp",
+           "fill date time", "executed at", "transaction time"),
+    "date": ("trade date", "date", "fill date", "execution date"),
+    "time": ("trade time", "time", "execution time of day"),
+    "side": ("side", "b s", "buy sell", "action", "direction", "type",
+             "order action"),
+    "size": ("filled qty", "qty", "quantity", "size", "contracts", "lots",
+             "volume", "shares", "amount", "fill qty", "filled quantity"),
+    "price": ("fill price", "avg fill price", "trade price", "execute price",
+              "execution price", "average price", "avg price", "price",
+              "fill avg price"),
+    "commission": ("commission", "ib commission", "commissions", "comm",
+                   "total commission", "brokerage"),
+    "status": ("status", "order status", "state"),
+}
+
+
 # --- what shape the export is, which matters more than the column names --
 
 ROUND_TRIP, FILLS, UNREADABLE = "round trip", "fills", "unreadable"
@@ -120,15 +150,22 @@ class Unmappable(Exception):
 
 @dataclass(frozen=True)
 class Guess:
-    """Our name -> the file's own header, and where that came from."""
+    """Our name -> the file's own header, and where that came from.
+
+    `needed` is which schema this mapping is for: the closed-position columns by
+    default, or `FILL_NEEDED` for an export of single executions. The two
+    schemas disagree about what a price column means, so a mapping carries which
+    one it belongs to rather than leaving the caller to remember.
+    """
     columns: Mapping[str, str]
     source: str
     confirmed: bool = False
+    needed: Tuple[str, ...] = COLUMNS
 
     @property
     def missing(self) -> Tuple[str, ...]:
-        """Required columns still unmapped. `stop_price` is never in here."""
-        return tuple(name for name in COLUMNS if name not in self.columns)
+        """Required columns still unmapped. The optional ones are never in here."""
+        return tuple(name for name in self.needed if name not in self.columns)
 
     @property
     def complete(self) -> bool:
@@ -184,6 +221,38 @@ def obvious(headers: Sequence[str]) -> Guess:
                 taken.add(header)
                 break
     return Guess(columns=found, source=LOOKED_UP)
+
+
+def obvious_fills(headers: Sequence[str]) -> Guess:
+    """The same lookup, against the fill schema rather than the round-trip one.
+
+    Kept separate from `obvious()` on purpose: the two schemas disagree about
+    what a price column means. In a closed-position export `Price` is the entry;
+    in a fill export it is the only price there is. One table trying to serve
+    both is how `Fill Time` ends up as an entry time.
+    """
+    flat = {_flat(header): header for header in reversed(list(headers))}
+    found, taken = {}, set()
+    for name in FILL_WANTED:
+        for candidate in FILL_KNOWN[name]:
+            header = flat.get(candidate)
+            if header is not None and header not in taken:
+                found[name] = header
+                taken.add(header)
+                break
+    # One stamp or two halves, never half of one.
+    if "at" not in found and not {"date", "time"} <= set(found):
+        found.pop("date", None)
+        found.pop("time", None)
+    return Guess(columns=found, source=LOOKED_UP, needed=FILL_NEEDED)
+
+
+def fills_missing(guess: Guess) -> Tuple[str, ...]:
+    """What a fill export still needs. The time counts as found either way."""
+    lacking = [name for name in FILL_NEEDED if name not in guess.columns]
+    if "at" not in guess.columns and not {"date", "time"} <= set(guess.columns):
+        lacking.append("at")
+    return tuple(lacking)
 
 
 def question(headers: Sequence[str], still_needed=None) -> str:
@@ -356,6 +425,7 @@ def why_not_readable(kind: str) -> str:
 
 
 __all__ = ["WANTED", "ASKED", "LOOKED_UP", "GUESSED", "WHAT_WE_NEED", "KNOWN",
+           "FILL_WANTED", "FILL_NEEDED", "FILL_KNOWN", "obvious_fills", "fills_missing",
            "ROUND_TRIP", "FILLS", "UNREADABLE", "FILL_SIGNS", "shape",
            "why_not_readable",
            "Guess", "NotConfirmed", "Unmappable",

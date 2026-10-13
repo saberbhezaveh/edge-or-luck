@@ -1,0 +1,367 @@
+"""Fills into closed positions, and the invariant that keeps the rules honest.
+
+The one thing that must hold whatever rule is used: the TOTAL profit is
+identical. FIFO and LIFO disagree about which entry a given exit belongs to,
+never about how much money was made. A test on that total catches any pairing
+bug that quietly creates or destroys profit, which is the failure that would
+otherwise look like a result.
+"""
+import datetime as dt
+
+import pytest
+
+from engine.markets.futures import CMEFuturesCost, ONE_TICK
+from engine.pairing import (FIFO, FILLED, LIFO, MOST_LEFT_OPEN, Fill, as_record,
+                            inspected_both_ways, open_share, pair, read_fills,
+                            too_much_left_open)
+from engine.record import FROM_FILE, LIVE, LONG, SHORT, Unusable
+
+DAY = dt.datetime(2025, 6, 2, 9, 30)
+
+
+def fill(minute, side, size, price, symbol="ESZ5", **extra):
+    row = {
+        "symbol": symbol,
+        "at": DAY + dt.timedelta(minutes=minute),
+        "side": side,
+        "size": size,
+        "price": price,
+    }
+    row.update(extra)
+    return row
+
+
+def profit(rows):
+    """What the paired rows say was made, in points."""
+    total = 0.0
+    for row in rows:
+        moved = row["exit_price"] - row["entry_price"]
+        if row["direction"] == SHORT:
+            moved = -moved
+        total += moved * row["size"]
+    return total
+
+
+# --- the rules disagree about which entry, never about how much -----------
+
+
+LADDER = [fill(0, "buy", 1, 5300.0), fill(5, "buy", 1, 5310.0),
+          fill(10, "sell", 1, 5320.0), fill(15, "sell", 1, 5290.0)]
+
+
+def test_first_in_first_out_closes_the_oldest_lot_first():
+    fills, _ = read_fills(LADDER)
+    rows, left, opened = pair(fills, FIFO)
+    assert [row["entry_price"] for row in rows] == [5300.0, 5310.0]
+    assert [row["exit_price"] for row in rows] == [5320.0, 5290.0]
+    assert left == 0 and opened == 2
+
+
+def test_last_in_first_out_closes_the_newest_and_gets_different_trades():
+    fills, _ = read_fills(LADDER)
+    rows, _, _ = pair(fills, LIFO)
+    assert [row["entry_price"] for row in rows] == [5310.0, 5300.0]
+
+
+def test_the_total_profit_is_the_same_under_both_rules():
+    """The invariant. The rules reassign trades; they do not make money."""
+    fills, _ = read_fills(LADDER)
+    first, _, _ = pair(fills, FIFO)
+    last, _, _ = pair(fills, LIFO)
+    assert profit(first) == pytest.approx(profit(last))
+    assert profit(first) == pytest.approx((5320 - 5300) + (5290 - 5310))
+
+
+def test_an_unknown_rule_is_refused_rather_than_defaulted():
+    fills, _ = read_fills(LADDER)
+    with pytest.raises(ValueError, match="pairing rule"):
+        pair(fills, "cheapest")
+
+
+# --- partials, flips and what is left open -------------------------------
+
+
+def test_a_partial_close_makes_a_trade_of_the_size_that_closed():
+    fills, _ = read_fills([fill(0, "buy", 3, 5300.0), fill(5, "sell", 1, 5310.0)])
+    rows, left, opened = pair(fills, FIFO)
+    assert len(rows) == 1
+    assert rows[0]["size"] == 1
+    assert left == 2 and opened == 3
+
+
+def test_a_fill_that_closes_a_position_and_flips_it_opens_the_other_side():
+    fills, _ = read_fills([fill(0, "buy", 1, 5300.0), fill(5, "sell", 2, 5310.0)])
+    rows, left, opened = pair(fills, FIFO)
+    assert len(rows) == 1 and rows[0]["direction"] == LONG
+    assert left == 1, "the extra contract sold is a new short, still open"
+    assert opened == 2
+
+
+def test_the_share_left_open_is_reported_and_has_a_threshold():
+    assert open_share(2, 10) == pytest.approx(0.2)
+    assert open_share(0, 0) == 0.0
+    assert too_much_left_open(2, 10)
+    assert not too_much_left_open(1, 100)
+    assert MOST_LEFT_OPEN == pytest.approx(0.10)
+
+
+def test_the_record_says_what_was_left_open_and_that_it_flatters_not_harms():
+    """A trade held because it is losing has no exit here. The sheet does not
+    get to be quiet about that."""
+    rows = [fill(0, "buy", 10, 5300.0), fill(5, "sell", 1, 5310.0),
+            fill(10, "buy", 1, 5290.0), fill(15, "sell", 1, 5295.0)]
+    record = as_record(rows, provenance=LIVE, variants_tried=12)
+    said = str(record.notes[-1])
+    assert "still open at the end" in said
+    assert "flatters a record rather than harming it" in said
+    assert "PROVISIONAL" in said
+
+
+def test_a_file_in_which_nothing_closed_is_refused_with_a_sentence():
+    with pytest.raises(Unusable, match="no completed trade"):
+        as_record([fill(0, "buy", 1, 5300.0)], provenance=LIVE, variants_tried=1)
+
+
+# --- a roll is two instruments ------------------------------------------
+
+
+def test_a_contract_roll_is_not_paired_against_itself():
+    """Selling September and buying December is a roll, not a closed position.
+    Lots are kept per symbol as written, expiry code included."""
+    rows = [fill(0, "buy", 1, 5300.0, symbol="ESU5"),
+            fill(5, "buy", 1, 5310.0, symbol="ESZ5")]
+    fills, _ = read_fills(rows)
+    paired, left, opened = pair(fills, FIFO)
+    assert paired == []
+    assert left == 2 and opened == 2
+
+
+# --- the side column, where a wrong reading reverses everything ----------
+
+
+@pytest.mark.parametrize("written", ["buy", "Buy", "B", "BOT", "long", "1"])
+def test_the_words_brokers_use_for_a_buy(written):
+    fills, _ = read_fills([fill(0, written, 1, 5300.0), fill(5, "sell", 1, 5310.0)])
+    assert fills[0].side == "buy"
+
+
+def test_bid_and_ask_are_refused_because_the_platforms_disagree():
+    """One export means the order sat on the bid and bought; another means it was
+    filled against the bid and sold. Guessing reverses every trade in the file."""
+    with pytest.raises(Unusable) as refused:
+        read_fills([fill(0, "Bid", 1, 5300.0), fill(5, "Ask", 1, 5310.0)])
+    said = str(refused.value)
+    assert "reverse every trade" in said
+    assert "we will not guess" in said
+
+
+def test_a_signed_quantity_is_read_by_its_magnitude_and_the_side_column_decides():
+    fills, _ = read_fills([fill(0, "buy", 1, 5300.0), fill(5, "sell", -1, 5310.0)])
+    assert [f.size for f in fills] == [1, 1]
+    rows, left, _ = pair(fills, FIFO)
+    assert len(rows) == 1 and left == 0
+
+
+def test_a_zero_size_row_is_a_sentence_not_a_trade():
+    with pytest.raises(Unusable, match="nothing was filled"):
+        read_fills([fill(0, "buy", 0, 5300.0)])
+
+
+# --- rows that are not fills at all --------------------------------------
+
+
+def test_cancelled_and_rejected_rows_are_dropped_and_counted():
+    rows = [fill(0, "buy", 1, 5300.0, status="Filled"),
+            fill(2, "buy", 9, 5305.0, status="Cancelled"),
+            fill(3, "sell", 9, 5306.0, status="Rejected"),
+            fill(5, "sell", 1, 5310.0, status="Filled")]
+    fills, notes = read_fills(rows)
+    assert len(fills) == 2
+    assert "2 rows were not fills" in str(notes[0])
+
+
+def test_every_status_word_the_exports_use_for_a_fill_is_accepted():
+    for word in FILLED:
+        fills, _ = read_fills([fill(0, "buy", 1, 5300.0, status=word)])
+        assert len(fills) == 1
+
+
+def test_a_file_of_nothing_but_cancellations_is_refused():
+    with pytest.raises(Unusable, match="none of the rows in this file is a fill"):
+        read_fills([fill(0, "buy", 1, 5300.0, status="Cancelled")])
+
+
+# --- the commission, apportioned ----------------------------------------
+
+
+def test_a_commission_is_split_across_the_trades_a_fill_was_matched_into():
+    """One buy of 2 with $8 of commission, closed by two sells of 1 with $4
+    each: each trade carries half the buy's commission and all of its own sell's."""
+    rows = [fill(0, "buy", 2, 5300.0, commission=8.0),
+            fill(5, "sell", 1, 5310.0, commission=4.0),
+            fill(10, "sell", 1, 5320.0, commission=4.0)]
+    fills, _ = read_fills(rows)
+    paired, _, _ = pair(fills, FIFO)
+    assert [row["commission"] for row in paired] == [pytest.approx(8.0),
+                                                     pytest.approx(8.0)]
+    assert sum(row["commission"] for row in paired) == pytest.approx(16.0)
+
+
+def test_nothing_is_charged_twice_when_part_of_a_fill_stays_open():
+    """Half the buy is still open, so only half its commission is charged."""
+    rows = [fill(0, "buy", 2, 5300.0, commission=8.0),
+            fill(5, "sell", 1, 5310.0, commission=4.0)]
+    fills, _ = read_fills(rows)
+    paired, _, _ = pair(fills, FIFO)
+    assert paired[0]["commission"] == pytest.approx(4.0 + 4.0)
+
+
+def test_a_commission_on_only_some_fills_is_used_on_none_of_the_trades():
+    rows = [fill(0, "buy", 1, 5300.0, commission=4.0),
+            fill(5, "sell", 1, 5310.0),
+            fill(10, "buy", 1, 5290.0, commission=4.0),
+            fill(15, "sell", 1, 5295.0, commission=4.0)]
+    record = as_record(rows, provenance=LIVE, variants_tried=12)
+    assert record.commissions != FROM_FILE
+    assert all(trade.commission is None for trade in record.trades)
+
+
+def test_a_record_whose_every_fill_carried_one_keeps_it():
+    rows = [fill(0, "buy", 1, 5300.0, commission=4.0),
+            fill(5, "sell", 1, 5310.0, commission=4.0)]
+    record = as_record(rows, provenance=LIVE, variants_tried=12)
+    assert record.commissions == FROM_FILE
+    assert record.trades[0].commission == pytest.approx(8.0)
+
+
+# --- through the reader every other file goes through --------------------
+
+
+def test_the_paired_record_goes_through_the_same_reader_as_any_other_file():
+    rows = [fill(0, "buy", 1, 5300.0), fill(5, "sell", 1, 5310.0)]
+    record = as_record(rows, provenance=LIVE, variants_tried=12)
+    assert len(record.trades) == 1
+    assert record.trades[0].symbol == "ESZ5"
+    assert record.trades[0].direction == LONG
+    assert not record.usable_in_r, "fills carry no stop, and none is invented"
+
+
+def test_a_sheet_is_produced_under_both_rules_and_compared():
+    """The falsification clause in code. These fills give the same verdict both
+    ways, so nothing is flagged -- which is the case that must not be flagged."""
+    rows = []
+    for i in range(12):
+        rows.append(fill(i * 10, "buy", 1, 5300.0 + i))
+        rows.append(fill(i * 10 + 5, "sell", 1, 5302.0 + i))
+    under_fifo, under_lifo = inspected_both_ways(
+        rows, CMEFuturesCost(), LIVE, 12,
+        extras_for=lambda trade: {"spread_ticks": ONE_TICK, "commission": 0.35})
+    assert under_fifo.verdict == under_lifo.verdict
+    assert under_fifo.sensitive == ()
+
+
+def test_a_sheet_whose_verdict_moves_with_the_rule_is_not_gradeable():
+    """Constructed directly, because a record that flips is rare and the field
+    has to be proved to do its job when it happens."""
+    from dataclasses import replace
+    rows = [fill(0, "buy", 1, 5300.0), fill(5, "sell", 1, 5310.0)]
+    sheet, _ = inspected_both_ways(
+        rows, CMEFuturesCost(), LIVE, 12,
+        extras_for=lambda trade: {"spread_ticks": ONE_TICK, "commission": 0.35})
+    flagged = replace(sheet, sensitive=("pairing",))
+    assert not flagged.gradeable
+
+
+# --- the three real fill exports, end to end ----------------------------
+#
+# Headers from docs/broker-exports-futures.md -- the ones the brokers actually
+# write. The point of the three tests below is the one p2d could not deliver: a
+# fill-level export going in and closed positions coming out.
+
+TRADOVATE_ROWS = [
+    {"Contract": "ESZ5", "B/S": "Buy", "Fill Time": "2025-06-02 09:30:05",
+     "Filled Qty": 2, "Avg Fill Price": 5300.00, "Status": "Filled"},
+    {"Contract": "ESZ5", "B/S": "Sell", "Fill Time": "2025-06-02 10:15:00",
+     "Filled Qty": 1, "Avg Fill Price": 5310.00, "Status": "Filled"},
+    {"Contract": "ESZ5", "B/S": "Sell", "Fill Time": "2025-06-02 11:40:00",
+     "Filled Qty": 1, "Avg Fill Price": 5296.00, "Status": "Filled"},
+    {"Contract": "ESZ5", "B/S": "Buy", "Fill Time": "2025-06-02 11:45:00",
+     "Filled Qty": 5, "Avg Fill Price": 5299.00, "Status": "Cancelled"},
+]
+
+IBKR_ROWS = [
+    {"ClientAccountID": "U1", "Symbol": "ESZ5", "Trade Date": "2025-06-02",
+     "Trade Time": "09:30:05", "Quantity": 1, "Trade Price": 5300.00,
+     "Buy/Sell": "BUY", "IB Commission": -2.09, "Open/Close Indicator": "O"},
+    {"ClientAccountID": "U1", "Symbol": "ESZ5", "Trade Date": "2025-06-02",
+     "Trade Time": "10:15:00", "Quantity": -1, "Trade Price": 5310.00,
+     "Buy/Sell": "SELL", "IB Commission": -2.09, "Open/Close Indicator": "C"},
+]
+
+TOPSTEPX_ROWS = [
+    {"ContractName": "MESZ5", "Side": "Buy", "Size": 3, "ExecutePrice": 5301.25,
+     "FilledAt": "2025-06-02 09:31:00", "PositionDisposition": "Open"},
+    {"ContractName": "MESZ5", "Side": "Sell", "Size": 3, "ExecutePrice": 5304.75,
+     "FilledAt": "2025-06-02 09:55:00", "PositionDisposition": "Close"},
+]
+
+
+def through_the_mapping(rows):
+    """Headers -> fill schema -> closed positions, with nothing done by hand."""
+    from engine.mapping import apply, confirm, fills_missing, headers_of, obvious_fills
+
+    headers = headers_of(rows)
+    guess = obvious_fills(headers)
+    assert fills_missing(guess) == (), (headers, guess.columns)
+    return apply(rows, confirm(guess))
+
+
+def test_a_tradovate_orders_export_becomes_closed_positions():
+    mapped = through_the_mapping(TRADOVATE_ROWS)
+    record = as_record(mapped, provenance=LIVE, variants_tried=12)
+    assert len(record.trades) == 2
+    assert record.trades[0].entry_price == pytest.approx(5300.0)
+    assert record.trades[0].exit_price == pytest.approx(5310.0)
+    assert record.trades[1].exit_price == pytest.approx(5296.0)
+    assert "1 rows were not fills" in str(record.notes[0])
+
+
+def test_an_ibkr_execution_report_with_a_split_stamp_becomes_a_closed_position():
+    """Trade Date and Trade Time are two columns. Either one stamp or both
+    halves is read; half of one is refused."""
+    mapped = through_the_mapping(IBKR_ROWS)
+    record = as_record(mapped, provenance=LIVE, variants_tried=12)
+    assert len(record.trades) == 1
+    assert record.trades[0].entry_at == dt.datetime(2025, 6, 2, 9, 30, 5)
+    assert record.trades[0].exit_at == dt.datetime(2025, 6, 2, 10, 15)
+    assert record.trades[0].direction == LONG
+    # Written negative by this broker, read as a charge, and both legs counted.
+    assert record.trades[0].commission == pytest.approx(4.18)
+    assert record.commissions == FROM_FILE
+
+
+def test_a_topstepx_export_becomes_a_closed_position():
+    mapped = through_the_mapping(TOPSTEPX_ROWS)
+    record = as_record(mapped, provenance=LIVE, variants_tried=12)
+    assert len(record.trades) == 1
+    assert record.trades[0].symbol == "MESZ5"
+    assert record.trades[0].size == 3
+
+
+def test_half_a_timestamp_is_refused_rather_than_half_read():
+    from engine.mapping import fills_missing, obvious_fills
+
+    guess = obvious_fills(["Symbol", "Trade Date", "Buy/Sell", "Quantity",
+                           "Trade Price"])
+    assert "at" in fills_missing(guess)
+    assert "date" not in guess.columns
+
+
+def test_the_fill_schema_does_not_read_a_price_as_an_entry():
+    """The round-trip table and the fill table disagree about what Price means,
+    which is why they are two tables."""
+    from engine.mapping import obvious, obvious_fills
+
+    headers = ["Contract", "B/S", "Fill Time", "Filled Qty", "Avg Fill Price"]
+    assert obvious_fills(headers).columns["price"] == "Avg Fill Price"
+    assert "entry_price" not in obvious(headers).columns

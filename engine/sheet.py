@@ -24,7 +24,7 @@ a consolation score. This is the hygiene-rating shape: rats do not cost you two
 stars, they close you.
 """
 from dataclasses import dataclass, field
-from typing import List, Mapping, Optional
+from typing import List, Mapping, Optional, Tuple
 
 # --- outcomes -----------------------------------------------------------
 
@@ -99,6 +99,12 @@ class Sheet:
     measured_t: Optional[float] = None
     bar: Optional[float] = None
     trades_needed: Optional[int] = None
+    # Choices of ours that the verdict turned out to depend on -- the session
+    # boundary for a 24-hour market, the rule that paired fills into trades. A
+    # record listed here still has a verdict; it gets no GRADE, because a number
+    # that moves when we change a convention is our artefact and not a property
+    # of the record.
+    sensitive: Tuple[str, ...] = ()
 
     # --- lookup ---------------------------------------------------------
 
@@ -179,7 +185,8 @@ class Sheet:
         they have to be measured before they are declared, and inventing them
         would be the weighting this module exists to refuse.
         """
-        return self.verdict == PROVEN and self.share_of_bar is not None
+        return (self.verdict == PROVEN and self.share_of_bar is not None
+                and not self.sensitive)
 
 
 def counts(sheet: Sheet) -> Mapping[str, int]:
