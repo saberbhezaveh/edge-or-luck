@@ -21,9 +21,10 @@ import json
 
 import pytest
 
-from engine.mapping import (ASKED, GUESSED, LOOKED_UP, WANTED, Guess, NotConfirmed,
-                            Unmappable, apply, confirm, headers_of, obvious,
-                            question, read_answer, told)
+from engine.mapping import (ASKED, FILLS, GUESSED, LOOKED_UP, ROUND_TRIP, UNREADABLE,
+                            WANTED, Guess, NotConfirmed, Unmappable, apply, confirm,
+                            headers_of, obvious, question, read_answer, shape, told,
+                            why_not_readable)
 from engine.record import COLUMNS, LIVE, PER_TRADE, read
 
 
@@ -276,3 +277,84 @@ def test_a_file_the_lookup_half_knows_is_finished_by_a_confirmed_guess():
     assert record.trades[0].symbol == "ESZ5"
     assert record.trades[0].size == 2
     assert record.trades[0].exit_price == pytest.approx(5319.75)
+
+
+# --- the real futures exports, header for header -------------------------
+#
+# Every header set below is the one the broker actually writes, recorded with
+# its source in docs/broker-exports-futures.md. The point of testing against
+# real headers rather than invented ones is that the invented ones always pass.
+
+NINJATRADER = ["Trade number", "Instrument", "Account", "Strategy", "Market pos.",
+               "Qty", "Entry price", "Exit price", "Entry time", "Exit time",
+               "Entry name", "Exit name", "Profit", "Cum. net profit", "Commission",
+               "MAE", "MFE", "ETD", "Bars"]
+
+TRADOVATE_ORDERS = ["Contract", "B/S", "Fill Time", "Filled Qty", "Avg Fill Price",
+                    "Status"]
+
+IBKR_EXECUTIONS = ["ClientAccountID", "Symbol", "Trade Date", "Trade Time",
+                   "Quantity", "Trade Price", "Buy/Sell", "IB Commission",
+                   "Open/Close Indicator"]
+
+TOPSTEPX = ["ContractName", "Side", "Size", "ExecutePrice", "FilledAt",
+            "PositionDisposition"]
+
+
+def test_camel_case_headers_normalise_even_with_no_separator_at_all():
+    """ContractName and ExecutePrice carry no space, hyphen or underscore. Without
+    splitting the case they normalise to one word and match nothing."""
+    guess = obvious(TOPSTEPX)
+    assert guess.columns["symbol"] == "ContractName"
+    assert guess.columns["size"] == "Size"
+    assert guess.columns["direction"] == "Side"
+
+
+def test_the_ninjatrader_closed_position_export_is_read_whole():
+    guess = obvious(NINJATRADER)
+    assert guess.complete
+    assert guess.columns["symbol"] == "Instrument"
+    assert guess.columns["direction"] == "Market pos."
+    assert guess.columns["size"] == "Qty"
+    assert guess.columns["entry_at"] == "Entry time"
+    assert guess.columns["exit_at"] == "Exit time"
+    assert guess.columns["entry_price"] == "Entry price"
+    assert guess.columns["exit_price"] == "Exit price"
+    assert shape(NINJATRADER) == ROUND_TRIP
+
+
+@pytest.mark.parametrize("headers,name", [
+    (TRADOVATE_ORDERS, "Tradovate orders"),
+    (IBKR_EXECUTIONS, "IBKR executions"),
+    (TOPSTEPX, "TopstepX"),
+])
+def test_a_fill_level_export_is_named_as_such_and_not_half_read(headers, name):
+    """A fill is not a trade. Pairing fills is a decision that moves the
+    per-trade numbers, so an export of fills is identified and refused rather
+    than read as closed positions with the exit missing."""
+    assert shape(headers) == FILLS, name
+    said = why_not_readable(shape(headers))
+    assert "A fill is not a trade" in said
+    assert "Trade Performance" in said and "Closed Lots" in said
+
+
+def test_a_single_fill_time_is_never_mapped_to_an_entry_or_an_exit():
+    """The trap this avoids: `Fill Time` placed as entry_at would leave a record
+    of positions that were opened and never closed, measured as if they had been."""
+    for headers in (TRADOVATE_ORDERS, IBKR_EXECUTIONS, TOPSTEPX):
+        guess = obvious(headers)
+        for name in ("entry_at", "exit_at", "entry_price", "exit_price"):
+            assert name not in guess.columns, (headers, name)
+
+
+def test_a_file_with_neither_an_entry_pair_nor_a_fill_is_said_to_be_unreadable():
+    assert shape(["Account", "Note", "Strategy"]) == UNREADABLE
+    assert "nothing in it looks like a fill" in why_not_readable(UNREADABLE)
+
+
+def test_the_ninjatrader_export_carries_the_commission_the_broker_charged():
+    """Not read yet, and worth recording: the closed-position export has the
+    broker's own commission column. The futures cost model requires that figure
+    and currently has to be told it. Plan task p2f."""
+    assert "Commission" in NINJATRADER
+    assert "Commission" in obvious(NINJATRADER).unused(NINJATRADER)

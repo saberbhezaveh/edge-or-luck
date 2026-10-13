@@ -67,7 +67,8 @@ WHAT_WE_NEED = (
 # header keeps it, which is why entry comes before exit everywhere.
 KNOWN = {
     "symbol": ("symbol", "ticker", "instrument", "market", "pair", "asset",
-               "contract", "security", "symbol ticker", "stock"),
+               "contract", "contract name", "security", "symbol ticker", "stock",
+               "underlying symbol"),
     "entry_at": ("entry at", "entry time", "entry date", "open time", "open date",
                  "opened", "opened at", "time opened", "date time", "entry",
                  "open date time", "date"),
@@ -75,16 +76,32 @@ KNOWN = {
                 "closed", "closed at", "time closed", "exit",
                 "close date time"),
     "direction": ("direction", "side", "type", "action", "buy sell", "b s",
-                  "long short", "position", "order type", "trade type"),
+                  "long short", "position", "market pos", "order type",
+                  "trade type"),
     "entry_price": ("entry price", "open price", "entry", "open", "price",
-                    "avg entry price", "average entry", "fill price", "price open"),
+                    "avg entry price", "average entry", "price open"),
     "exit_price": ("exit price", "close price", "exit", "close",
                    "avg exit price", "average exit", "price close"),
-    "size": ("size", "qty", "quantity", "shares", "volume", "lots", "units",
-             "contracts", "amount", "position size", "lot size"),
+    "size": ("size", "qty", "quantity", "filled qty", "shares", "volume", "lots",
+             "units", "contracts", "amount", "position size", "lot size"),
     "stop_price": ("stop price", "stop", "sl", "stop loss", "stoploss", "s l",
                    "stop level"),
 }
+
+# --- what shape the export is, which matters more than the column names --
+
+ROUND_TRIP, FILLS, UNREADABLE = "round trip", "fills", "unreadable"
+
+# Headers that name ONE fill's time, price or quantity rather than an entry and
+# an exit. They are deliberately NOT in KNOWN: mapping `Fill Time` to entry_at
+# would make a fill-level export look like a half-read round trip, and the
+# engine would then measure trades that were never closed.
+FILL_SIGNS = (
+    "fill time", "fill price", "avg fill price", "trade time", "trade date",
+    "trade price", "execute price", "filled at", "execution time",
+    "date time",      # IBKR's flex execution stamp
+    "open close indicator", "position disposition", "e x",
+)
 
 
 class NotConfirmed(Exception):
@@ -130,9 +147,19 @@ def headers_of(rows: Sequence[Mapping]) -> Tuple[str, ...]:
     return tuple(seen)
 
 
+_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
+_ACRONYM = re.compile(r"(?<=[A-Z])(?=[A-Z][a-z])")
+
+
 def _flat(text) -> str:
-    """Lowercased, with every run of non-letters becoming one space."""
-    return re.sub(r"[^a-z0-9]+", " ", str(text).lower()).strip()
+    """Lowercased, with camelCase split and every run of non-letters one space.
+
+    `ContractName` and `ExecutePrice` carry no separator at all -- the futures
+    exports are full of them, and without the split they normalise to one word
+    that matches nothing. `S / L` and `B/S` come out as `s l` and `b s`.
+    """
+    spaced = _ACRONYM.sub(" ", _CAMEL.sub(" ", str(text)))
+    return re.sub(r"[^a-z0-9]+", " ", spaced.lower()).strip()
 
 
 def obvious(headers: Sequence[str]) -> Guess:
@@ -283,7 +310,48 @@ def apply(rows: Sequence[Mapping], guess: Guess) -> list:
     return out
 
 
+def shape(headers: Sequence[str], guess: Optional[Guess] = None) -> str:
+    """Whether this export holds closed positions or single fills.
+
+    Measured, not assumed: of the futures exports surveyed in
+    `docs/broker-exports-futures.md`, only NinjaTrader's Trade Performance
+    export carries an entry and an exit on one row. Tradovate's Orders export,
+    an Interactive Brokers flex query at the Executions level and TopstepX all
+    give one row per fill, and a fill is not a trade -- turning fills into
+    closed positions is a decision (first in, first out, or last in) that moves
+    the per-trade numbers and therefore the verdict. Until that decision is
+    pre-registered and implemented, this function's job is to say which kind of
+    file arrived rather than to half-read it.
+    """
+    guess = obvious(headers) if guess is None else guess
+    paired = all(name in guess.columns
+                 for name in ("entry_at", "exit_at", "entry_price", "exit_price"))
+    if paired:
+        return ROUND_TRIP
+    flat = {_flat(header) for header in headers}
+    if flat & set(FILL_SIGNS):
+        return FILLS
+    return UNREADABLE
+
+
+def why_not_readable(kind: str) -> str:
+    """One sentence for a submitter whose file is the wrong shape."""
+    if kind == FILLS:
+        return ("This file lists single fills, one row for each time something was "
+                "bought or sold, rather than closed positions. A fill is not a "
+                "trade: pairing them up is a decision that changes the numbers, so "
+                "we will not make it silently. Export the closed-position report "
+                "instead -- NinjaTrader calls it Trade Performance, Interactive "
+                "Brokers calls it Closed Lots.")
+    if kind == UNREADABLE:
+        return ("We could not find an entry and an exit in this file's columns, and "
+                "nothing in it looks like a fill either.")
+    return ""
+
+
 __all__ = ["WANTED", "ASKED", "LOOKED_UP", "GUESSED", "WHAT_WE_NEED", "KNOWN",
+           "ROUND_TRIP", "FILLS", "UNREADABLE", "FILL_SIGNS", "shape",
+           "why_not_readable",
            "Guess", "NotConfirmed", "Unmappable",
            "headers_of", "obvious", "question", "read_answer", "told", "confirm",
            "apply"]
