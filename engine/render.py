@@ -94,8 +94,16 @@ LABELS = {
     "bar_at_five_times": "Bar at five times that",
 }
 
-# The paragraphs that are always on the sheet. `p3c` pins them in place; they
-# are here because a sheet without them is not one of our sheets.
+# THE PARAGRAPHS THAT ARE ALWAYS ON THE SHEET, WITHOUT EXCEPTION.
+#
+# `tests/test_sheet_disclosure.py` pins every claim each one has to make, on
+# every shape of sheet including a void one and a sheet with no findings at all.
+# Softening one of them, shortening one to a stub, or dropping one fails that
+# test, which is the point: these are the sentences a cheerful afternoon removes
+# and nobody notices until somebody has been hurt by their absence.
+#
+# They are the five things a reader could otherwise reasonably assume we had
+# checked and we have not.
 DOES_NOT_ESTABLISH = (
     ("This report inspects submitted records only.", (
         "It cannot determine whether the trades were chosen using information "
@@ -111,6 +119,16 @@ DOES_NOT_ESTABLISH = (
         "Every number here is about trades that have already happened. No part of "
         "this report is a recommendation to trade, to buy a service, or to "
         "refrain from either.")),
+    ("We did not see the account.", (
+        "Everything here was computed from a file the submitter supplied. Nothing "
+        "in it establishes that the trades were made with real money, at the size "
+        "shown, in an account that could hold them. We asked where the record came "
+        "from and we report the answer; we cannot check it.")),
+    ("This describes the record on the day it was issued.", (
+        "A record grows, and the same inspection run later can reach a different "
+        "answer -- more trades can settle a result that was too small to settle, "
+        "and they can also end one. A sheet issued months ago says what was true "
+        "then and nothing about what is true now.")),
 )
 
 STYLE = """

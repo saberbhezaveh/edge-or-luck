@@ -32,3 +32,7 @@ data/cache/
 .vscode/
 *.swp
 *.save
+
+# A tool on this machine writes delivered files into a folder of this exact
+# name. The pattern has to match it literally or the rule stops working.
+Claude outputs/
