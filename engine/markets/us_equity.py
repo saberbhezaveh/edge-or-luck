@@ -40,6 +40,12 @@ class USEquityCost(CostModel):
     def covers(self, on: dt.date) -> bool:
         return COVERS_FROM <= on <= dt.date.today()
 
+    def point_value(self, symbol: str) -> float:
+        """A dollar of price move on one share is a dollar. This is the market
+        where the number is 1, which is why the interface went without it at
+        first and why that was a mistake."""
+        return 1.0
+
     def round_trip(self, trip: RoundTrip) -> Cost:
         for leg in (trip.entry, trip.exit):
             if not self.covers(leg.at.date()):

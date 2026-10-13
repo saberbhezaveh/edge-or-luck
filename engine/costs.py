@@ -106,14 +106,37 @@ class CostModel:
         """True when this model's rates were read for a window containing `on`."""
         raise NotImplementedError
 
+    def point_value(self, symbol: str) -> float:
+        """What a price move of 1.0 on ONE unit of this instrument is worth.
 
-def in_r(cost: float, stop_distance: float, size: float) -> float:
+        One for a share: a dollar of price move on one share is a dollar. Fifty
+        for an E-mini S&P contract, two for a Micro Nasdaq, 125,000 for a euro
+        future. It belongs to the market and not to the arithmetic, which is why
+        it is asked of the model and never assumed.
+
+        This was missing from the first version of this interface and the
+        omission was invisible while the only market was equities, where the
+        number is 1. It surfaced on the first futures contract: a cost in
+        dollars divided by a stop measured in index points is not a multiple of
+        what was risked, it is nothing at all.
+        """
+        raise NotImplementedError
+
+
+def in_r(cost: float, stop_distance: float, size: float, point_value: float) -> float:
     """Cost as a fraction of what was risked.
 
     The research measured results in R -- multiples of the distance to the stop
     -- and charged cost per share. Mixing the two is how a cost gets quietly
     divided by notional and comes out ten times too small, so the conversion
     lives in one place.
+
+    `point_value` is required rather than defaulted to one. Defaulting it would
+    be right for equities and silently wrong for every other market. Measured,
+    not imagined: one ES contract, a 5-point stop, the model's own round trip of
+    $15.99 is 0.064R -- and without the $50 a point it reads as 3.20R, a cost
+    larger than the whole of what was risked, in the direction that fails an
+    honest record.
     """
     if stop_distance is None:
         raise MissingInput("no stop distance: the result cannot be expressed in R")
@@ -121,7 +144,11 @@ def in_r(cost: float, stop_distance: float, size: float) -> float:
         raise ValueError("a stop distance of {!r} is not a distance".format(stop_distance))
     if size <= 0:
         raise ValueError("a size of {!r} risks nothing".format(size))
-    return cost / (stop_distance * size)
+    if point_value is None or point_value <= 0:
+        raise MissingInput(
+            "no point value for this instrument, so a price move cannot be turned "
+            "into money and R cannot be formed")
+    return cost / (stop_distance * size * point_value)
 
 
 def in_bps(cost: float, price: float, size: float) -> float:

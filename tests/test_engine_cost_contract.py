@@ -91,12 +91,29 @@ def test_cost_in_r_divides_by_what_was_risked_not_by_notional():
     """The mistake this exists to prevent: 100 shares at $182 with a $1.90 stop
     risks $190, not $18,240. Dividing by notional makes the cost look 96 times
     smaller than it is."""
-    cost = USEquityCost().round_trip(a_long()).total
-    risked = in_r(cost, stop_distance=1.90, size=100)
+    model = USEquityCost()
+    cost = model.round_trip(a_long()).total
+    risked = in_r(cost, stop_distance=1.90, size=100,
+                  point_value=model.point_value("AAPL"))
     notional = in_bps(cost, price=182.40, size=100) / 10_000
     assert risked > notional * 90
 
 
 def test_in_r_refuses_a_missing_stop_rather_than_assuming_one():
     with pytest.raises(MissingInput):
-        in_r(1.0, stop_distance=None, size=100)
+        in_r(1.0, stop_distance=None, size=100, point_value=1.0)
+
+
+def test_in_r_refuses_to_form_r_without_a_point_value():
+    """A cost in dollars over a stop in index points is not a multiple of
+    anything. The number that joins them belongs to the market."""
+    with pytest.raises(MissingInput, match="point value"):
+        in_r(4.69, stop_distance=5.0, size=1, point_value=None)
+
+
+def test_the_point_value_is_what_separates_a_contract_from_a_share():
+    """Same cost, same stop, same size: fifty times the R if the point value is
+    forgotten. This is the bug the interface was changed to make impossible."""
+    as_shares = in_r(4.69, stop_distance=5.0, size=1, point_value=1.0)
+    as_contracts = in_r(4.69, stop_distance=5.0, size=1, point_value=50.0)
+    assert as_shares == pytest.approx(as_contracts * 50)

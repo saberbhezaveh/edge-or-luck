@@ -46,6 +46,7 @@ def to_frame(record: Record, model, extras_for=None) -> pd.DataFrame:
     """
     rows = []
     for trade in record.trades:
+        point = model.point_value(trade.symbol)
         entry_side = BUY if trade.direction == LONG else SELL
         exit_side = SELL if trade.direction == LONG else BUY
         trip = RoundTrip(
@@ -57,7 +58,10 @@ def to_frame(record: Record, model, extras_for=None) -> pd.DataFrame:
         moved = (trade.exit_price - trade.entry_price)
         if trade.direction != LONG:
             moved = -moved
-        gross = moved * trade.size
+        # Money, not points. For a share the point value is one and this line
+        # reads as it always did; for one ES contract with a 5-point stop it is
+        # the difference between 0.064R and 3.20R.
+        gross = moved * trade.size * point
         try:
             cost = model.round_trip(trip).total
             priced = True
@@ -71,13 +75,16 @@ def to_frame(record: Record, model, extras_for=None) -> pd.DataFrame:
             "cost": cost,
             "net": gross - cost,
             "priced": priced,
-            "gross_bps": in_bps(gross, trade.entry_price, trade.size),
-            "net_bps": (in_bps(gross - cost, trade.entry_price, trade.size)
+            # Basis points of notional, and the point value cancels: it is in
+            # the money on top and in the notional underneath.
+            "gross_bps": in_bps(gross, trade.entry_price, trade.size * point),
+            "net_bps": (in_bps(gross - cost, trade.entry_price, trade.size * point)
                         if priced else np.nan),
-            "net_r": (in_r(gross - cost, trade.stop_distance, trade.size)
+            "net_r": (in_r(gross - cost, trade.stop_distance, trade.size, point)
                       if priced and trade.stop_distance else np.nan),
             "stop_distance": trade.stop_distance,
             "entry_price": trade.entry_price,
+            "point_value": point,
             "stop_bps": (abs(trade.stop_distance) / trade.entry_price * BASIS_POINTS
                          if trade.stop_distance else np.nan),
         })

@@ -27,6 +27,16 @@ class CostModelContract:
         assert model.market, "a model must say which market it is for"
         assert model.currency, "a model must say what currency it charges in"
 
+    def test_declares_what_a_point_of_its_own_instrument_is_worth(self):
+        """Without it, a cost in money over a stop in price units is not R.
+        One for a share, fifty for an E-mini S&P contract; either way the model
+        says so rather than the arithmetic assuming."""
+        model = self.model()
+        point = model.point_value(self.trip().symbol)
+        assert point is not None and point > 0, (
+            "the model does not say what a price move of 1.0 on one unit of its "
+            "own example instrument is worth")
+
     # --- the parts are the whole ----------------------------------------
 
     def test_parts_sum_to_total(self):

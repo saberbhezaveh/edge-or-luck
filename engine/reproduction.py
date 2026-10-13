@@ -81,6 +81,10 @@ class MeasuredBpsCost(CostModel):
     def covers(self, on: dt.date) -> bool:
         return self.covers_from <= on <= self.covers_to
 
+    def point_value(self, symbol: str) -> float:
+        """The research's panel was US equities, where one point is one dollar."""
+        return 1.0
+
     def round_trip(self, trip: RoundTrip) -> Cost:
         for leg in (trip.entry, trip.exit):
             if not self.covers(leg.at.date()):
