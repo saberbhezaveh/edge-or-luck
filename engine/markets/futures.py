@@ -79,6 +79,20 @@ MONTHS = "FGHJKMNQUVXZ"
 _EXPIRY = re.compile(r"[.\-_ ]?([" + MONTHS + r"])(\d{1,4})$")
 
 
+def doubled_spread(extras_for):
+    """The same extras with twice the spread, for the sensitivity reading.
+
+    Kept here rather than in the engine because `spread_ticks` is this market's
+    word. `engine.checks.inspected_two_ways` does not know what it means.
+    """
+    def wrapped(trade):
+        extras = dict(extras_for(trade)) if extras_for else {}
+        if "spread_ticks" in extras:
+            extras["spread_ticks"] = float(extras["spread_ticks"]) * 2
+        return extras
+    return wrapped
+
+
 def root_of(symbol: str) -> str:
     """The contract root, with any month-and-year code taken off the end.
 
@@ -111,6 +125,34 @@ class CMEFuturesCost(CostModel):
         divided by the tick size. $50 for an ES, $2 for an MNQ."""
         tick_size, tick_value, _ = self._contract(symbol)
         return tick_value / tick_size
+
+    def assumptions(self, trip: RoundTrip) -> tuple:
+        """The spread, which is 78% of an ES round trip and is not measured.
+
+        Nothing on a broker statement shows the spread a trader crossed, and we
+        have no tick-by-tick book for their fills, so the number came from the
+        caller. One tick is the smallest increment the exchange allows and is
+        what the book shows on these contracts nearly all of the time -- but
+        "nearly all of the time" is a fact about liquidity, not a measurement of
+        these fills, and the sheet says so rather than letting the figure pass
+        for one we checked.
+        """
+        if "spread_ticks" not in trip.extras:
+            return ()
+        ticks = float(trip.extras["spread_ticks"])
+        if not ticks:
+            return ("The book was taken as locked -- no spread to cross -- which "
+                    "was supplied, not measured.",)
+        passive = str(trip.extras.get("style", AGGRESSIVE)).lower() != AGGRESSIVE
+        if passive:
+            return ("Your orders were taken as resting, so no spread was charged "
+                    "at all. That was supplied, not measured, and it is the "
+                    "assumption that makes a record look best.",)
+        return (("The spread was taken as {:g} tick{} on each round trip, which is "
+                 "the smallest increment the exchange allows. IT WAS NOT MEASURED: "
+                 "no statement shows the spread you crossed, and on an E-mini S&P "
+                 "round trip this one assumption is about three quarters of the "
+                 "whole cost.").format(ticks, "" if ticks == 1 else "s"),)
 
     def round_trip(self, trip: RoundTrip) -> Cost:
         for leg in (trip.entry, trip.exit):
@@ -171,4 +213,5 @@ class CMEFuturesCost(CostModel):
 
 
 __all__ = ["CMEFuturesCost", "CONTRACTS", "COVERS_FROM", "NFA_PER_SIDE", "COMMISSION_TOTAL",
+           "doubled_spread",
            "ONE_TICK", "AGGRESSIVE", "PASSIVE", "root_of", "MONTHS"]

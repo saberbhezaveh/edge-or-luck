@@ -9,11 +9,11 @@ import datetime as dt
 
 import pytest
 
-from engine.checks import c1_costs, to_frame
+from engine.checks import c1_costs, how_far_it_moved, inspected_two_ways, to_frame
 from engine.cost_contract import CostModelContract
 from engine.costs import BUY, SELL, Leg, MissingInput, OutOfRange, RoundTrip, in_r
 from engine.markets.futures import (CONTRACTS, COVERS_FROM, NFA_PER_SIDE, ONE_TICK,
-                                    PASSIVE, CMEFuturesCost, root_of)
+                                    PASSIVE, CMEFuturesCost, doubled_spread, root_of)
 from engine.sheet import NOT_RUN, PASS
 from engine.record import FROM_FILE, LIVE, read
 
@@ -287,3 +287,90 @@ def test_without_the_column_the_model_still_refuses_to_pick_a_commission():
     frame = to_frame(record, CMEFuturesCost(), lambda trade: {"spread_ticks": ONE_TICK})
     assert not frame["priced"].any()
     assert c1_costs(frame).outcome == NOT_RUN
+
+
+# --- the assumption on the sheet, and what happens if it is wrong --------
+#
+# 78% of an ES round trip is the spread, and no statement shows it. The sheet
+# does not get to present an assumed number and a measured one as the same kind
+# of thing. These tests are the line that cannot be removed.
+
+
+def full_extras(trade):
+    return {"spread_ticks": ONE_TICK, "commission": 0.35}
+
+
+def a_record(count=24):
+    rows = []
+    for i in range(count):
+        rows.append({
+            "symbol": "ESZ5",
+            "entry_at": "2025-06-{:02d} 09:35".format(2 + (i % 20)),
+            "exit_at": "2025-06-{:02d} 11:05".format(2 + (i % 20)),
+            "direction": "long" if i % 3 else "short",
+            "entry_price": 5312.25,
+            "exit_price": 5312.25 + (6.0 if i % 3 else -5.0) + (i % 5) * 0.25,
+            "size": 1,
+            "stop_price": 5307.25,
+        })
+    return read(rows, provenance=LIVE, variants_tried=12)
+
+
+def test_the_sheet_says_the_spread_was_assumed_and_how_big_the_assumption_is():
+    found = c1_costs(to_frame(a_record(), CMEFuturesCost(), full_extras))
+    assert "IT WAS NOT MEASURED" in found.says
+    assert "three quarters of the whole cost" in found.says
+    assert found.measured["assumptions"] >= 1
+
+
+def test_the_line_is_there_for_every_futures_record_and_cannot_be_dropped():
+    """Pinned, like the paragraph at the bottom of the sheet. A model that
+    stopped declaring its assumption would fail here."""
+    for ticks in (ONE_TICK, 2.0, 4.0):
+        frame = to_frame(a_record(6), CMEFuturesCost(),
+                         lambda trade: {"spread_ticks": ticks, "commission": 0.35})
+        assert "not measured" in c1_costs(frame).says.lower()
+
+
+def test_a_locked_book_and_a_resting_order_each_say_what_was_assumed():
+    locked = to_frame(a_record(6), CMEFuturesCost(),
+                      lambda t: {"spread_ticks": 0.0, "commission": 0.35})
+    assert "taken as locked" in c1_costs(locked).says
+    resting = to_frame(a_record(6), CMEFuturesCost(),
+                       lambda t: {"spread_ticks": ONE_TICK, "commission": 0.35,
+                                  "style": PASSIVE})
+    said = c1_costs(resting).says
+    assert "taken as resting" in said
+    assert "makes a record look best" in said
+
+
+def test_the_sensitivity_reading_is_the_same_record_at_twice_the_spread():
+    record = a_record()
+    first, other = inspected_two_ways(
+        record, CMEFuturesCost(), full_extras,
+        doubled_spread(full_extras), "spread")
+    moved = how_far_it_moved(first, other)
+    assert moved["share_of_bar"] is not None
+    assert moved["share_of_bar_otherwise"] is not None
+    # Twice the spread is a larger cost, so the net result can only be worse.
+    assert moved["share_of_bar_otherwise"] < moved["share_of_bar"]
+
+
+def test_a_record_whose_verdict_turns_on_the_spread_is_not_gradeable():
+    """The point of measuring the sensitivity rather than mentioning it: if one
+    tick passes and two ticks fails, the verdict belongs to our assumption."""
+    record = a_record()
+    first, other = inspected_two_ways(
+        record, CMEFuturesCost(), full_extras,
+        doubled_spread(full_extras), "spread")
+    if first.verdict != other.verdict:
+        assert "spread" in first.sensitive
+        assert not first.gradeable
+    else:
+        assert first.sensitive == ()
+
+
+def test_doubling_the_spread_leaves_a_record_with_no_spread_alone():
+    """A locked book has nothing to double, and the reading must not invent one."""
+    extras = lambda trade: {"spread_ticks": 0.0, "commission": 0.35}
+    assert doubled_spread(extras)(None)["spread_ticks"] == 0.0

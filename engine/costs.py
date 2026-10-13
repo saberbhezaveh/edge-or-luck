@@ -106,6 +106,20 @@ class CostModel:
         """True when this model's rates were read for a window containing `on`."""
         raise NotImplementedError
 
+    def assumptions(self, trip: RoundTrip) -> tuple:
+        """What this model took on faith for this trip, in the submitter's words.
+
+        A cost model is allowed to assume -- a futures spread of one tick, a
+        stock trade that crossed the spread on both legs -- and both of those
+        assumptions can only make a record look worse, which is why they are
+        permitted at all. What is not permitted is assuming quietly. Whatever
+        comes back here is printed on the sheet, so the person reading it knows
+        which part of their cost was measured and which was taken as given.
+
+        Returns an empty tuple when the model measured everything it charged.
+        """
+        return ()
+
     def point_value(self, symbol: str) -> float:
         """What a price move of 1.0 on ONE unit of this instrument is worth.
 

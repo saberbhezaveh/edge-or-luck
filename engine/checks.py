@@ -18,6 +18,9 @@ a stranger for it would be a statistical error as well as an unfairness. The
 Sidak floor is for one researcher who looked a hundred times, not for a
 hundred strangers who each looked once.
 """
+from dataclasses import replace
+from typing import Mapping, Optional
+
 import numpy as np
 import pandas as pd
 
@@ -73,6 +76,7 @@ def to_frame(record: Record, model, extras_for=None) -> pd.DataFrame:
             priced = True
         except MissingInput:
             cost, priced = np.nan, False
+        taken_on_faith = model.assumptions(trip) if priced else ()
         rows.append({
             "symbol": trade.symbol,
             "date": trade.entry_at.date(),
@@ -92,6 +96,7 @@ def to_frame(record: Record, model, extras_for=None) -> pd.DataFrame:
             "entry_price": trade.entry_price,
             "point_value": point,
             "commission_in_file": trade.commission is not None,
+            "assumed": " ".join(taken_on_faith),
             "stop_bps": (abs(trade.stop_distance) / trade.entry_price * BASIS_POINTS
                          if trade.stop_distance else np.nan),
         })
@@ -168,6 +173,16 @@ def c1_costs(frame) -> Finding:
     share = (charged / gross * 100) if gross > 0 else float("nan")
     says = ("cost was charged per unit, not as a share of notional: {:.2f} in total"
             .format(charged))
+    # Every assumption the model made, once each, in the order they appeared.
+    # This is not decoration and it is not optional: a cost that was assumed and
+    # a cost that was measured are different kinds of number, and the person
+    # reading the sheet is the one entitled to know which they were given.
+    said = []
+    for line in frame["assumed"]:
+        if line and line not in said:
+            said.append(line)
+    for line in said:
+        says += ". " + line
     from_file = bool(frame["commission_in_file"].all()) if len(frame) else False
     if from_file:
         says += (". The commission is your broker's own figure, out of your file. "
@@ -176,7 +191,8 @@ def c1_costs(frame) -> Finding:
                  "which overstates the cost and never understates it")
     return Finding("C1", PASS, says,
                    {"cost_total": charged, "gross_total": gross, "cost_share_pct": share,
-                    "commission_from_file": 1.0 if from_file else 0.0})
+                    "commission_from_file": 1.0 if from_file else 0.0,
+                    "assumptions": float(len(said))})
 
 
 def c2_survives_cost(frame, value: str) -> Finding:
@@ -352,8 +368,36 @@ def inspect(record: Record, model, extras_for=None) -> Sheet:
     )
 
 
+def inspected_two_ways(record: Record, model, extras_for, otherwise, named: str):
+    """The sheet, and the sheet under a different assumption of ours.
+
+    `otherwise` is the same kind of callable as `extras_for`, with one of the
+    model's inputs changed -- twice the spread, say. If the verdict is not the
+    same under both, the record is reported sensitive to `named` and the sheet
+    is not gradeable: a verdict that moves when we change our own assumption is
+    our artefact, not a property of the record.
+
+    The second sheet is returned as well, because the interesting number is
+    usually not the flag but how far the record moved.
+    """
+    first = inspect(record, model, extras_for)
+    other = inspect(record, model, otherwise)
+    if first.verdict != other.verdict:
+        first = replace(first, sensitive=first.sensitive + (named,))
+    return first, other
+
+
+def how_far_it_moved(first: Sheet, other: Sheet) -> Mapping[str, Optional[float]]:
+    """What the second reading did to the only number on the sheet."""
+    return {
+        "share_of_bar": first.share_of_bar,
+        "share_of_bar_otherwise": other.share_of_bar,
+        "verdict_changed": 1.0 if first.verdict != other.verdict else 0.0,
+    }
+
+
 __all__ = [
-    "to_frame", "inspect",
+    "to_frame", "inspect", "inspected_two_ways", "how_far_it_moved",
     "g2_luck_floor", "g3_mirror",
     "c1_costs", "c2_survives_cost", "c3_beats_doing_nothing", "c4_clustering", "c5_one_name",
     "a1_sample", "a2_self_reported",

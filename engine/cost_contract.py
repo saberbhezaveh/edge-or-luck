@@ -27,6 +27,15 @@ class CostModelContract:
         assert model.market, "a model must say which market it is for"
         assert model.currency, "a model must say what currency it charges in"
 
+    def test_whatever_it_assumed_comes_back_as_sentences(self):
+        """A model may assume; it may not assume quietly. Whatever it took on
+        faith is printed on the sheet, so it has to be readable English."""
+        said = self.model().assumptions(self.trip())
+        assert isinstance(said, tuple)
+        for line in said:
+            assert isinstance(line, str) and line.strip()
+            assert len(line.split()) > 3, "an assumption has to be a sentence"
+
     def test_declares_what_a_point_of_its_own_instrument_is_worth(self):
         """Without it, a cost in money over a stop in price units is not R.
         One for a share, fifty for an E-mini S&P contract; either way the model

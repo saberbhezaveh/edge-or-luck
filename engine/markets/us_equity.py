@@ -47,6 +47,17 @@ class USEquityCost(CostModel):
         first and why that was a mistake."""
         return 1.0
 
+    def assumptions(self, trip: RoundTrip) -> tuple:
+        """The spread itself is supplied as a measured quote; which side of it
+        the order sat on is not."""
+        if str(trip.extras.get("style", AGGRESSIVE)).lower() != AGGRESSIVE:
+            return ("Your orders were taken as resting, so no spread was charged. "
+                    "That was supplied, not measured, and it is the assumption "
+                    "that makes a record look best.",)
+        return ("Both legs were taken as crossing the spread. A resting order "
+                "that was filled pays none of it, so this can overstate your "
+                "cost and never understate it.",)
+
     def round_trip(self, trip: RoundTrip) -> Cost:
         for leg in (trip.entry, trip.exit):
             if not self.covers(leg.at.date()):
