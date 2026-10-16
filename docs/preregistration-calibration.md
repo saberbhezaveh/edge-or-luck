@@ -143,3 +143,73 @@ not counting it at all would be worse. It gets its own count, starting at one.
   study of the records somebody chose to make public. If Polymarket's public
   traders differ from the people who would pay for a sheet — and they almost
   certainly do — then LIFT measured there is about them.
+
+---
+
+# Amendment 1: the venue, the cut and how records are sampled
+
+**2026-10-16, still before a single record was downloaded.** Nothing in the
+study above has been run. This amendment exists because writing
+`engine/markets/prediction.py` turned up two things the original document left
+open, and leaving them open until after the data arrived would have put the
+choice exactly where it must not be.
+
+## The cut is 1 October 2025, and the reason is that the cost is then exactly zero
+
+Polymarket charged **no trading fee at all** until 5 January 2026, and none on
+the categories this study will use until 30 March 2026
+(`docs/cost-model-prediction-markets.md`). A record's executed prices already
+contain whatever spread the trader crossed, because they are the prices that
+actually filled. **So in that era the total cost of a Polymarket trade is the
+fill price and nothing else — not an estimate, not a model, zero.**
+
+- **Before the cut:** everything up to 2025-10-01.
+- **After the cut:** 2025-10-01 to 2026-03-29, the last day before fees reached
+  the remaining categories.
+
+Both windows sit inside the fee-free era, so **the cost model cannot be the
+thing that is wrong with this study.** That is worth more here than a longer
+window would be: the whole point is to test the verdict, and a verdict resting
+on a cost estimate would be testing two things at once.
+
+The window this gives up is the rest of 2026, which the fee model refuses
+because the published rates changed twice in it and we can date those changes
+from one source only. That refusal is the engine's, not this study's, and it is
+the right one.
+
+**What this costs the study, said plainly:** the verdict being tested is the one
+our sheet issues when the cost is zero. It is not the verdict today's sheet
+issues on today's trades, where a 0.04 taker rate applies. A calibration
+measured in a fee-free era transfers to a fee-charging one only as far as the
+cost model is right, and that limit belongs in `pbd` rather than being waved at
+here.
+
+## Records are sampled from who was trading BEFORE the cut, never from a leaderboard
+
+The original document said records come from Polymarket first and did not say
+which ones. **Taking them from today's leaderboard would be a study of today's
+winners**, selected on exactly the outcome the study claims to predict. It would
+produce a flattering number and the number would mean nothing.
+
+So the sampling rule, fixed now:
+
+1. Read the **public trades feed** over a fixed window ending at the cut —
+   2025-09-01 to 2025-09-30 — and collect every distinct wallet that appears.
+2. Keep those with at least **200 settled positions before the cut** and at
+   least **100 after** it, the inclusion rule already registered.
+3. **Every wallet that passes is in the study.** None is dropped for any
+   reason discovered later, and the count of wallets collected, the count that
+   passed and the count that failed each criterion are all reported.
+
+A wallet is therefore selected on **having been active before the cut**, which
+is known at the cut, and on nothing that happened afterwards.
+
+## What is still a known bias, and is reported rather than solved
+
+Everyone in this sample is a Polymarket trader who traded in September 2025.
+They are not the people who would pay for a sheet, and a wallet that traded then
+and vanished is in the sample only if it kept trading afterwards — the
+inclusion rule needs 100 positions after the cut, which quietly selects for
+survival. **That is a real bias in the generous direction and it cannot be
+removed without abandoning the out-of-sample measurement.** It is reported with
+the result, in a sentence, every time the result is quoted.
