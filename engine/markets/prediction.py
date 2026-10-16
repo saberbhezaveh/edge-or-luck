@@ -219,12 +219,53 @@ class PolymarketCost(PredictionMarketCost):
             "there is refused rather than priced with a schedule we cannot date"
             .format(on, TABLE_IN_FORCE_FROM))
 
+    def before_its_own_fee(self, category: str, on: dt.date) -> bool:
+        """Whether `on` is before the day THIS category started charging.
+
+        `covers()` is a question about a date alone, so it has to answer for
+        every category at once and refuses everything after the first fee of
+        any kind (crypto, 5 January 2026). But a politics trade on 1 February
+        2026 was not charged, because politics had no fee until 30 March, and
+        that is the venue's history rather than an estimate. A category whose
+        fee is zero in today's table (geopolitics) is NOT let through here: that
+        it is free today says nothing about what it was charged in the stretch
+        where the rates moved.
+        """
+        started = self.fees_from(category)
+        return started is not None and NOTHING_BEFORE <= on < started
+
+    def round_trip(self, trip: RoundTrip) -> Cost:
+        """As every venue, except that a date `covers()` refuses on the whole
+        table is priced when it is before the trade's own category charged."""
+        dates = [leg.at.date() for leg in (trip.entry, trip.exit)]
+        if all(self.covers(on) for on in dates):
+            return super().round_trip(trip)
+        refused = next(on for on in dates if not self.covers(on))
+        if not NOTHING_BEFORE <= refused <= dt.date.today():
+            raise OutOfRange(self.why_not(refused))
+        category = self._category(trip)
+        if not all(self.covers(on) or self.before_its_own_fee(category, on)
+                   for on in dates):
+            raise OutOfRange(self.why_not(refused))
+        if trip.entry.size == 0 and trip.exit.size == 0:
+            return Cost(0.0, self.currency, {"fee": 0.0})
+        if not TRADEABLE_LOW < trip.entry.price < TRADEABLE_HIGH:
+            raise ValueError(
+                "an entry at {} is not a price anyone could have paid: these books "
+                "run from one cent to ninety-nine".format(trip.entry.price))
+        self._style(trip)               # still refuses a style it does not know
+        # Every leg is before this category's first fee, so nothing was charged.
+        return Cost(0.0, self.currency, {"fee": 0.0})
+
     def _rate(self, trip: RoundTrip, style: str) -> float:
         category = self._category(trip)
         if style == MAKER:
             return 0.0                     # makers are never charged
         started = self.fees_from(category)
-        if started is None or trip.entry.at.date() < started:
+        # Judged on the EXIT, the later leg: a position opened before its
+        # category charged and closed after it paid at least on the way out,
+        # and charging both legs is the only direction this may be wrong in.
+        if started is None or trip.exit.at.date() < started:
             return 0.0                     # the fee did not exist yet
         return POLYMARKET_RATES[category]
 
@@ -241,7 +282,7 @@ class PolymarketCost(PredictionMarketCost):
         if started is None:
             said.append("World-event markets carry no fee on this venue, so nothing "
                         "was charged.")
-        elif trip.entry.at.date() < started:
+        elif trip.exit.at.date() < started:
             said.append(
                 "This venue charged no fee on {} markets until {}, so nothing was "
                 "charged on this one. That is the venue's history, not an estimate "

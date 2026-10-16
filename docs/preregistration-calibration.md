@@ -213,3 +213,152 @@ inclusion rule needs 100 positions after the cut, which quietly selects for
 survival. **That is a real bias in the generous direction and it cannot be
 removed without abandoning the out-of-sample measurement.** It is reported with
 the result, in a sentence, every time the result is quoted.
+
+---
+
+# Amendment 2: the separator, the frame and the position — still before any data
+
+**2026-10-16, still before a single record was downloaded.** Three things came
+out of writing the downloader and running the sheet on a made-up record. Each one
+would have been decided by the data if it had been left until the data arrived.
+
+## As registered, the verdict cannot vary on this venue — so the separator is fixed here
+
+**A Polymarket record can never be PROVEN.** Every position is a purchase of a
+token, so the G3 mirror has no short half to hold up and returns `not_run`; and
+there are no stops, so C3 — whose bar is in R — returns `not_run`. A sheet with
+any line not run is NOT PROVEN by construction (`engine/sheet.py`). This was
+checked rather than reasoned: a synthetic record of 400 positions with a
+clustered t of **5.93 against a bar of 1.96** came out `not_proven`, stage "a
+line could not be read".
+
+So the study as written would have given every wallet the same verdict, `ours`
+would have been undefined, and LIFT would have measured nothing. That is the
+failure the original document warned about — a machine that always says no —
+arriving by a different road.
+
+**The separator, fixed now:**
+
+> A record is **PASSED** if every gate and check that *can run on this venue*
+> passed. G3 and C3 are set aside **only** when they return `not_run`, and only
+> because of the venue: G3 because one half of the book has too few trades, C3
+> because there are no stops. **Any other line not run, or any line failed,
+> is NOT PASSED.**
+
+This is the sheet's own verdict with the two lines the venue makes impossible
+removed — not a new rule, and not the luck floor alone. The number of wallets
+for which each of the two lines was set aside is reported; it is expected to be
+all of them, and if it is not, that is reported too. The choice was the AI's,
+delegated by Saber on 2026-10-16. It is recorded here so that nobody — including
+us — can later say the separator was chosen after seeing which one won.
+
+`pbz` (redesigning the betting sheet) stays last. This amendment does not
+redesign the sheet; it says which of the sheet's existing lines this study reads.
+
+## The September 2025 feed cannot be read, so the frame is read through the markets
+
+Amendment 1 said to read the public trades feed over September 2025. **The
+venue's bare feed holds only the current and the previous month**, and
+`start`/`end` are ignored on it (`/v2/trades`, documentation read 2026-10-16).
+A feed reaching back a year is not available, and reading today's feed instead
+would be sampling today's traders.
+
+What is available is the feed **per market**, which reaches back three years.
+So the frame becomes:
+
+1. **Eligible markets:** every market whose scheduled start is on or before
+   2025-09-30 and whose scheduled end is on or after 2025-09-01, open or
+   closed, that is not excluded by category (below).
+2. **Wallets:** every `proxy_wallet` on a trade in an eligible market stamped
+   between 2025-09-01 00:00:00 and 2025-09-30 23:59:59 UTC, **maker rows
+   included** (`taker_only=false`) — a wallet that only ever rested orders is a
+   trader too.
+
+A wallet is still selected on having traded before the cut and on nothing that
+happened afterwards. A market that ran past its scheduled end and traded in
+September is missed by rule 1; that is a hole in the frame and is stated, not
+patched.
+
+## Two categories are out, in both windows
+
+Polymarket charged crypto from 5 January 2026 and sports from 18 February 2026,
+inside the after-window. The fee model refuses those trades — correctly: they
+fall where the rates moved and we hold the moves from one source. Leaving them
+in would drop the after-window trades of exactly those categories and keep their
+before-window trades, which is a study of two different things on either side
+of the cut.
+
+**So a market is out of the study, in both windows, if any of its tag slugs is
+`crypto`, `sports` or `esports`, or its `feeType` names crypto or sports.** Every
+other market's trades were free for the whole of both windows — a fact about the
+venue — and are priced as the category `other`, whose rate is irrelevant because
+its first fee is 30 March 2026, after the after-window ends.
+
+This is the meaning of "the categories this study will use" in Amendment 1,
+which had not said which they were.
+
+`engine/markets/prediction.py` was refusing every date after 5 January 2026 for
+every category, because `covers()` answers for a date alone. It now prices a
+trade inside that stretch when the trade's own category had not yet started
+charging, and still refuses one whose category had. Tested both ways.
+
+## What a position is
+
+- Fills are the wallet's own trades, maker and taker, read from the venue.
+- They are paired **per token, first in first out**, by `engine.pairing.pair` —
+  the same code every fill export goes through.
+- A token still held when its market resolved is closed by a fill **at the
+  resolved price** (0, 1, or whatever the venue paid on a split resolution),
+  stamped at the market's `closedTime`, or `umaEndDate` when that is missing. A
+  market with neither is unresolved and its open lots stay open.
+- **A sale with nothing to close** — tokens that came from a split, a merge, a
+  conversion or a transfer rather than a purchase — is dropped and counted.
+- **Every position in a market where the wallet split, merged or converted** is
+  left out and counted, because the price paid for those tokens is not on any
+  trade.
+- **Before the cut:** positions that **closed** before 2025-10-01 00:00 UTC.
+  **After the cut:** positions **opened** on or after it and **closed** by
+  2026-03-29 23:59:59 UTC. A position open across the cut is in neither and is
+  counted. Only eligible-market positions count, anywhere.
+
+Under FIFO a fill sold in five pieces is five positions. The inclusion counts —
+200 before, 100 after — are counts of these.
+
+**A necessary condition is applied early to save downloading.** A wallet that
+bought fewer than 200 distinct tokens before the cut cannot have 200 settled
+positions before it under any pairing, so its later history is not fetched. It
+is excluded under the first criterion, counted as such, and the sample is
+exactly the one the full rule would have given.
+
+## The arithmetic, fixed
+
+- **Return per bet** is the engine's own `net_bps` (`engine.checks.to_frame`),
+  equal weight per position, averaged per wallet; wallets are then weighted
+  equally inside each group.
+- **The naive split:** wallets sorted by in-sample mean `net_bps`, highest
+  first, ties broken by address. The top `floor(n/2)` are the top half; the
+  middle wallet of an odd count goes to the bottom.
+- **An empty group:** if every wallet is PASSED or every wallet is NOT PASSED,
+  `ours` is **0** — a constant verdict separates nothing — and LIFT is
+  `−naive`.
+- **The interval:** a cluster bootstrap over the UTC days the after-cut
+  positions opened on (`docs/preregistration-day-boundary.md`), 2,000
+  replicates, seed 20251001, 95% percentile interval. Groups are fixed by the
+  before-cut data and are not resampled. A replicate in which a group has no
+  wallet left uses the empty-group rule.
+- **Pairing:** the verdict is the FIFO verdict. The LIFO verdict is computed
+  for every wallet and the number whose verdict differs is reported. Nobody is
+  excluded for it.
+
+## The freeze
+
+The raw responses are written as compressed JSON lines. A manifest gives the
+SHA-256 of every file. **The manifest is committed before the study script reads
+a single record**, and the script refuses to run unless the manifest is
+committed and every hash still matches. The commit order is the evidence.
+
+## Still one look
+
+Nothing in this amendment has been run on data, so this is still the one
+specification, and the ledger of looks at our own machine still stands at
+nothing run, one registered.

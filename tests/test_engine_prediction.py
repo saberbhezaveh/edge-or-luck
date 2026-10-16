@@ -142,6 +142,61 @@ def test_the_stretch_where_the_rates_changed_is_refused_not_guessed():
             a_position(at=middle, done=middle, category="sports"))
 
 
+def test_a_category_that_had_not_started_charging_is_priced_inside_the_gap():
+    """Politics paid nothing until 30 March 2026. A politics trade in February
+    sits in the stretch `covers()` refuses for the table as a whole, and it is
+    still priced -- at zero, which is a fact about the venue."""
+    february = dt.datetime(2026, 2, 2, 14, 0)
+    trip = a_position(at=february, done=february, category="politics")
+    assert not PolymarketCost().covers(february.date())
+    assert PolymarketCost().round_trip(trip).total == 0.0
+    said = PolymarketCost().assumptions(trip)
+    assert any("charged no fee on politics markets until" in line for line in said)
+
+
+def test_a_category_that_had_started_charging_is_still_refused_in_the_gap():
+    february = dt.datetime(2026, 2, 20, 14, 0)          # sports began 18 February
+    with pytest.raises(OutOfRange, match="one source"):
+        PolymarketCost().round_trip(
+            a_position(at=february, done=february, category="sports"))
+
+
+def test_a_position_that_runs_past_its_category_fee_start_is_refused():
+    """Opened before politics charged and closed after: the exit was charged at
+    a rate we cannot date, so the whole position is refused."""
+    opened = dt.datetime(2026, 3, 1, 14, 0)
+    closed = dt.datetime(2026, 4, 2, 14, 0)
+    with pytest.raises(OutOfRange):
+        PolymarketCost().round_trip(
+            a_position(at=opened, done=closed, category="politics"))
+
+
+def test_a_market_free_today_is_not_assumed_free_in_the_gap():
+    """Geopolitics is zero in today's table. That is not a statement about the
+    months the rates moved in, so it is refused there rather than let through."""
+    february = dt.datetime(2026, 2, 2, 14, 0)
+    with pytest.raises(OutOfRange):
+        PolymarketCost().round_trip(
+            a_position(at=february, done=february, category="geopolitics"))
+
+
+def test_a_gap_date_without_a_category_asks_for_the_category():
+    february = dt.datetime(2026, 2, 2, 14, 0)
+    with pytest.raises(MissingInput):
+        PolymarketCost().round_trip(a_position(at=february, done=february))
+
+
+def test_a_position_opened_free_and_closed_under_the_fee_is_charged():
+    """Bought in December 2025, before politics charged; sold under today's
+    table. The exit paid a fee, so the position is charged -- on both legs,
+    which overstates it and never understates it."""
+    opened = dt.datetime(2025, 12, 1, 14, 0)
+    closed = dt.datetime(2026, 10, 5, 14, 0)
+    cost = PolymarketCost().round_trip(
+        a_position(at=opened, done=closed, category="politics"))
+    assert cost.total > 0
+
+
 def test_the_window_is_dated_at_both_ends():
     model = PolymarketCost()
     assert not model.covers(dt.date(1970, 1, 1))
