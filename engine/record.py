@@ -85,6 +85,10 @@ class Trade:
     size: float
     stop_price: Optional[float] = None
     commission: Optional[float] = None    # the whole round trip, as charged
+    # Columns this instrument's cost model needs and the reader does not
+    # understand: the odds on a bet, the quoted spread on a fill, a funding
+    # payment. Carried verbatim, validated by the model that asked for them.
+    extras: Mapping[str, object] = field(default_factory=dict)
 
     @property
     def stop_distance(self) -> Optional[float]:
@@ -161,12 +165,18 @@ def _direction(value, row, problems):
 
 
 def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
-         stop_rule=None) -> Record:
+         stop_rule=None, extras_columns=()) -> Record:
     """Turn a broker export into a record, or refuse it with sentences.
 
     `rows` are already column-mapped: each is a mapping with the names in
     COLUMNS. `stop_rule` is a callable taking a trade's entry price and
     direction and returning a stop price, used only when the rows carry none.
+
+    `extras_columns` names columns to carry into `Trade.extras` untouched --
+    the odds on a bet, a quoted spread. This reader does not know what they
+    mean and does not check them; the cost model that asked for them does. They
+    are kept because they are facts about the trade out of the submitter's own
+    file, and a fact in the file beats one supplied by whoever is calling.
     """
     problems: List[Problem] = []
 
@@ -228,10 +238,15 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
                 "the exit time is before the entry time, which cannot have "
                 "happened"
             )))
-        for value, what in ((entry_price, "the entry price"),
-                            (exit_price, "the exit price")):
-            if value is not None and value <= 0:
-                problems.append(Problem(number, "{} is {}, which is not a price".format(what, value)))
+        if entry_price is not None and entry_price <= 0:
+            problems.append(Problem(number, "the entry price is {}, which is not a "
+                                            "price".format(entry_price)))
+        # An exit of exactly zero is not a bad price: a losing bet, an option
+        # that expired worthless and a defaulted bond all settle at nothing. A
+        # NEGATIVE exit is still refused.
+        if exit_price is not None and exit_price < 0:
+            problems.append(Problem(number, "the exit price is {}, which is not a "
+                                            "price".format(exit_price)))
         if size is not None and size <= 0:
             problems.append(Problem(number, "the size is {}, which is not a size".format(size)))
         if stop_price is not None and stop_price <= 0:
@@ -243,8 +258,10 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
             with_stop += 1
         if commission is not None:
             with_commission += 1
+        extras = {name: row[name] for name in extras_columns if name in row}
         trades.append(Trade(symbol, entry_at, exit_at, direction,
-                            entry_price, exit_price, size, stop_price, commission))
+                            entry_price, exit_price, size, stop_price, commission,
+                            extras))
 
     if problems:
         raise Unusable(problems)
@@ -257,7 +274,7 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
                         t.entry_price, t.exit_price, t.size,
                         t.stop_price if t.stop_price is not None
                         else stop_rule(t.entry_price, t.direction),
-                        t.commission)
+                        t.commission, t.extras)
                   for t in trades]
         stops = RULE
         notes.append(Problem(None, (
@@ -284,7 +301,8 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
             .format(with_commission, len(trades))
         )))
         trades = [Trade(t.symbol, t.entry_at, t.exit_at, t.direction, t.entry_price,
-                        t.exit_price, t.size, t.stop_price, None) for t in trades]
+                        t.exit_price, t.size, t.stop_price, None, t.extras)
+                  for t in trades]
 
     return Record(trades=trades, provenance=provenance,
                   variants_tried=variants_tried, stops=stops, notes=notes,

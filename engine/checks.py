@@ -40,6 +40,33 @@ def _trades(count: int) -> str:
     return "1 trade" if count == 1 else "{:,} trades".format(count)
 
 
+# The two-way clustered standard error can come out undefined. It is estimated
+# as the symbol variance plus the day variance minus their intersection, and on
+# a record where each name appears on its own day that difference is negative,
+# so its square root does not exist. That is not a shortage of data and must not
+# be reported as one -- and the one-way figure is NOT substituted for it: the
+# research measured the symbol-only error understating the two-way one by a
+# third, which is how three of four findings were manufactured.
+UNDEFINED_ERROR = (
+    "The error that lets trades in the same name and on the same day move "
+    "together came out undefined on this record. That happens when each name "
+    "appears at most once on a day: the two groupings then say the same thing, "
+    "and the subtraction the estimate is made of leaves nothing behind. We "
+    "will not put the single-grouping figure in its place: it is the one that "
+    "understates, and this check exists because of what that understating did "
+    "to four results in the research this engine came from."
+)
+
+
+def _unreadable(code, test):
+    """Which NOT_RUN this is -- no data, or an error that does not exist."""
+    if test is None:
+        return Finding(code, NOT_RUN, "There were no priced trades to measure.")
+    return Finding(code, NOT_RUN, UNDEFINED_ERROR,
+                   {"trades": float(test["n"]),
+                    "one_grouping_error": test.get("se_by", np.nan)})
+
+
 def to_frame(record: Record, model, extras_for=None) -> pd.DataFrame:
     """The submitted trades, priced, in the shape the measured functions expect.
 
@@ -55,9 +82,13 @@ def to_frame(record: Record, model, extras_for=None) -> pd.DataFrame:
         # What the file said the broker charged goes to the model as well as
         # what the caller supplies. `setdefault`, so a caller who passes the
         # figure explicitly is not overridden by the column.
-        extras = dict(extras_for(trade)) if extras_for else {}
+        # The file's own facts go in first and the caller's fill the gaps, so a
+        # column out of the submitter's export always beats a value we supplied.
+        extras = dict(trade.extras)
         if trade.commission is not None:
             extras.setdefault(COMMISSION_TOTAL, trade.commission)
+        for name, value in (extras_for(trade) if extras_for else {}).items():
+            extras.setdefault(name, value)
         trip = RoundTrip(
             symbol=trade.symbol,
             entry=Leg(trade.entry_price, trade.size, entry_side, trade.entry_at),
@@ -123,7 +154,7 @@ def g2_luck_floor(frame, record: Record, value: str) -> Finding:
     nothing to discuss -- not weak evidence, no evidence."""
     test = cluster_test(frame, value=value)
     if test is None or np.isnan(test["cluster_t"]):
-        return Finding("G2", NOT_RUN, "There were not enough priced trades to measure anything.")
+        return _unreadable("G2", test)
     luck = expected_best_t(record.variants_tried)
     got = abs(test["cluster_t"])
     says = ("With {} versions tried, the best of them reaches {:.2f} by chance alone. "
@@ -244,7 +275,7 @@ def c4_clustering(frame, record: Record, value: str) -> Finding:
     as independent is how a result gets manufactured."""
     test = cluster_test(frame, value=value)
     if test is None or np.isnan(test["cluster_t"]):
-        return Finding("C4", NOT_RUN, "There were not enough priced trades to measure anything.")
+        return _unreadable("C4", test)
     bar = sidak_threshold(record.variants_tried)
     naive, clustered = abs(test["naive_t"]), abs(test["cluster_t"])
     says = ("Counted as independent, this record scores {:.2f}. Once trades in the same "
@@ -288,8 +319,7 @@ def a1_sample(frame, record: Record, value: str) -> Finding:
     """
     test = cluster_test(frame, value=value)
     if test is None or np.isnan(test["cluster_t"]) or not test["se"] > 0:
-        return Finding("A1", NOT_RUN, "There were not enough priced trades to size "
-                                      "anything.")
+        return _unreadable("A1", test)
     needed_effect = required_effect(test["se"], record.variants_tried)
     measured = abs(float(test["mean"]))
     if measured <= 0:
