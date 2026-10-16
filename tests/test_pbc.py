@@ -354,3 +354,10 @@ def test_the_probe_asks_for_activity_a_second_time_with_no_filter(monkeypatch):
     assert any("type" not in p and "user" in p and "limit" in p and "start" in p
                for p in asked[2:]), "and one ask carries no type filter at all"
     assert any("unfiltered" in line and "SPLIT" in line for line in said)
+    # and then asks for a type the wallet certainly has, alone, in a comma list,
+    # and next to one of the three the study wants
+    types = [p["type"] for p in asked if "type" in p]
+    assert "SPLIT,MERGE,CONVERSION" in types
+    assert "REDEEM" in types, "one ask carries a single type the wallet has"
+    assert "REDEEM,SPLIT" in types, "one ask carries a comma list"
+    assert "REDEEM,CONVERSION" in types, "one ask mixes it with a wanted type"

@@ -403,8 +403,27 @@ def probe():
         # will come back empty. Asking the same wallet with no filter at all
         # separates them -- and prints the venue's own spelling of the types.
         loose = get(DATA_API + "/v2/activity", {"user": wallet, "start": 1, "limit": 100})
-        _say("probe: activity, unfiltered, answers with",
-             sorted({r.get("type") for r in loose.get("data") or []}))
+        seen = sorted({r.get("type") for r in loose.get("data") or []})
+        _say("probe: activity, unfiltered, answers with", seen)
+        # If the wallet has no split of its own, the two asks above still agree
+        # when the filter is broken. So ask for a type the wallet certainly has,
+        # alone and in a comma list, and alongside one of the three we want. A
+        # filter that drops rows it should keep, or that a single unknown name
+        # empties, would zero stage 3 without saying so.
+        if seen:
+            have = seen[0]
+            one = get(DATA_API + "/v2/activity",
+                      {"user": wallet, "type": have, "start": 1, "limit": 100})
+            _say("probe: activity, type={}, answers with".format(have),
+                 sorted({r.get("type") for r in one.get("data") or []}))
+            pair = get(DATA_API + "/v2/activity",
+                       {"user": wallet, "type": ",".join(seen), "start": 1, "limit": 100})
+            _say("probe: activity, type={}, answers with".format(",".join(seen)),
+                 sorted({r.get("type") for r in pair.get("data") or []}))
+            mixed = get(DATA_API + "/v2/activity",
+                        {"user": wallet, "type": have + ",CONVERSION", "start": 1, "limit": 100})
+            _say("probe: activity, type={},CONVERSION, answers with".format(have),
+                 sorted({r.get("type") for r in mixed.get("data") or []}))
 
 
 STAGES = {1: stage_markets, 2: stage_frame, 3: stage_wallets, 4: stage_history,
