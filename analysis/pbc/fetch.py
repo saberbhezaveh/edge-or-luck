@@ -370,7 +370,7 @@ def stage_freeze(commit=True):
 
 
 def probe():
-    """Five requests, nothing saved: check the venue still answers in the shapes
+    """A handful of requests, nothing saved: check the venue still answers in the shapes
     this file expects before committing hours to it. Reads no result."""
     page = get(GAMMA + "/markets", {"closed": "true", "include_tag": "true",
                                     "start_date_max": "2025-09-30T23:59:59Z",
@@ -396,7 +396,15 @@ def probe():
              all(int(r["timestamp"]) < design.epoch(design.CUT) for r in mine.get("data") or []))
         act = get(DATA_API + "/v2/activity", {"user": wallet, "type": "SPLIT,MERGE,CONVERSION",
                                               "start": 1, "limit": 5})
-        _say("probe: activity answers with", sorted({r.get("type") for r in act.get("data") or []}))
+        _say("probe: activity, filtered, answers with",
+             sorted({r.get("type") for r in act.get("data") or []}))
+        # An empty answer to the filtered ask has two readings: the wallet never
+        # split or merged, or the filter's spelling is wrong and every wallet
+        # will come back empty. Asking the same wallet with no filter at all
+        # separates them -- and prints the venue's own spelling of the types.
+        loose = get(DATA_API + "/v2/activity", {"user": wallet, "start": 1, "limit": 100})
+        _say("probe: activity, unfiltered, answers with",
+             sorted({r.get("type") for r in loose.get("data") or []}))
 
 
 STAGES = {1: stage_markets, 2: stage_frame, 3: stage_wallets, 4: stage_history,
@@ -407,7 +415,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--stage", type=int, choices=sorted(STAGES))
     parser.add_argument("--probe", action="store_true",
-                        help="five requests to check the venue's shapes; saves nothing")
+                        help="a handful of requests to check the venue's shapes; saves nothing")
     args = parser.parse_args(argv)
     if args.probe:
         return probe()

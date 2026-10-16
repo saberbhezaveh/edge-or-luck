@@ -323,3 +323,34 @@ def test_a_wallet_short_of_the_after_count_is_excluded_and_says_why():
     lines = [{"kind": "done", "prescreened_out": True}]
     got = study.one_wallet("0xabc", lines, {}, PolymarketCost())
     assert got.excluded_because.startswith("fewer than 200 before")
+
+
+# --- the probe separates "this wallet has none" from "the filter is wrong" ---
+
+def test_the_probe_asks_for_activity_a_second_time_with_no_filter(monkeypatch):
+    """An empty filtered answer could mean the wallet never split, or that the
+    filter's spelling is wrong and every wallet will come back empty. The probe
+    has to be able to tell those apart before hours are spent on stage 3."""
+    asked, said = [], []
+
+    def fake(url, params, tries=8):
+        asked.append(params)
+        if url.endswith("/markets"):
+            return [{"conditionId": "c", "startDate": "2025-09-02T00:00:00Z",
+                     "endDate": "2025-09-20T00:00:00Z", "closedTime": "2025-09-21 00:00:00+00",
+                     "clobTokenIds": '["1","2"]', "outcomePrices": '["1","0"]', "tags": []}]
+        if url.endswith("/v2/trades"):
+            return {"data": [{"timestamp": 1756800000, "proxy_wallet": "0xw"}],
+                    "pagination": {"next_cursor": ""}}
+        if "type" in params:                       # the filtered ask: nothing
+            return {"data": []}
+        return {"data": [{"type": "SPLIT"}, {"type": "REDEEM"}]}   # unfiltered
+
+    monkeypatch.setattr(fetch, "get", fake)
+    monkeypatch.setattr(fetch, "_say", lambda *parts: said.append(" ".join(map(str, parts))))
+    fetch.probe()
+
+    assert any("type" in p for p in asked), "the filtered ask is still made"
+    assert any("type" not in p and "user" in p and "limit" in p and "start" in p
+               for p in asked[2:]), "and one ask carries no type filter at all"
+    assert any("unfiltered" in line and "SPLIT" in line for line in said)
