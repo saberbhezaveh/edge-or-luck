@@ -1,0 +1,420 @@
+"""Download the calibration study's records, freeze them, and commit the hashes.
+
+    python -m analysis.pbc.fetch            # every stage, resumable
+    python -m analysis.pbc.fetch --stage 3  # one stage
+
+It has to be run on a machine that can reach the venue: neither of the shells
+this project is usually worked from can (both refuse polymarket.com at the
+proxy). It is resumable at every step -- a file is written under a temporary
+name and renamed only when complete -- so it can be stopped and started again.
+
+THE STAGES, in the order the pre-registration fixes:
+
+  1. markets   every market scheduled across September 2025, open or closed,
+               from the venue's market list (Gamma), tags included.
+  2. frame     every trade, maker rows included, in an eligible market,
+               stamped in September 2025. The wallets on them are the sample.
+  3. wallets   for each wallet: its trades before the cut; then -- only if it
+               bought at least 200 distinct tokens before the cut, a condition
+               it cannot meet the inclusion rule without -- its trades after,
+               and its splits, merges and conversions.
+  4. history   every market any wallet traded in, for its category and how it
+               resolved.
+  5. freeze    a SHA-256 of every file into docs/pbc-data-manifest.json, and a
+               git commit of that manifest. `analysis.pbc.study` will not read
+               a record until that commit exists.
+
+Nothing here reads a result. Nothing is dropped here for any reason but the two
+written down: a market out by category, and a wallet that fails the
+necessary condition. Both are counted in the manifest.
+"""
+import argparse
+import gzip
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from analysis.pbc import design
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA = ROOT / "data" / "pbc"
+MANIFEST = ROOT / "docs" / "pbc-data-manifest.json"
+
+GAMMA = "https://gamma-api.polymarket.com"
+DATA_API = "https://data-api.polymarket.com"
+
+PAGE = 1000
+GAMMA_PAGE = 500
+CONDITIONS_PER_FEED = 20       # the venue's own cap on /v2/trades?condition=
+CONDITIONS_PER_GAMMA = 100     # and on /markets?condition_ids=
+REQUESTS_PER_SECOND = 20       # under every published limit (150-300 per 10 s)
+WORKERS = 8
+
+
+# --- the network -----------------------------------------------------------
+
+class _Pace:
+    """One shared pace for every thread, so the limit is the process's."""
+
+    def __init__(self, per_second):
+        self.gap = 1.0 / per_second
+        self.lock = threading.Lock()
+        self.next = 0.0
+
+    def wait(self):
+        with self.lock:
+            now = time.monotonic()
+            at = max(now, self.next)
+            self.next = at + self.gap
+        if at > now:
+            time.sleep(at - now)
+
+
+PACE = _Pace(REQUESTS_PER_SECOND)
+_session = threading.local()
+
+
+def get(url, params, tries=8):
+    """A GET that waits out 429 and 503, as the venue asks, and fails loudly else."""
+    import requests
+
+    if not hasattr(_session, "s"):
+        _session.s = requests.Session()
+    delay = 2.0
+    for attempt in range(tries):
+        PACE.wait()
+        try:
+            reply = _session.s.get(url, params=params, timeout=60)
+        except requests.RequestException as error:
+            if attempt == tries - 1:
+                raise
+            time.sleep(delay)
+            delay = min(delay * 2, 120)
+            continue
+        if reply.status_code in (429, 500, 502, 503, 504):
+            wait = reply.headers.get("Retry-After")
+            time.sleep(float(wait) if wait and wait.replace(".", "").isdigit() else delay)
+            delay = min(delay * 2, 120)
+            continue
+        if reply.status_code != 200:
+            raise RuntimeError("{} {} -> {}: {}".format(url, params, reply.status_code,
+                                                        reply.text[:300]))
+        return reply.json()
+    raise RuntimeError("{} {} kept failing after {} tries".format(url, params, tries))
+
+
+def walk(url, params):
+    """Every row of a cursor feed, page by page, with the same filters each time."""
+    first = dict(params, limit=PAGE)
+    page = get(url, first)
+    while True:
+        rows = page.get("data") or []
+        yield rows
+        cursor = (page.get("pagination") or {}).get("next_cursor")
+        if not cursor or not rows:
+            return
+        page = get(url, dict(params, cursor=cursor))
+
+
+# --- files -------------------------------------------------------------------
+
+def write_lines(path: Path, rows):
+    """Atomically: a half-written file is never mistaken for a finished one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".part")
+    with gzip.open(temporary, "wt", encoding="utf-8") as out:
+        for row in rows:
+            out.write(json.dumps(row, sort_keys=True, separators=(",", ":")))
+            out.write("\n")
+    os.replace(temporary, path)
+
+
+def read_lines(path: Path):
+    with gzip.open(path, "rt", encoding="utf-8") as handle:
+        for line in handle:
+            if line.strip():
+                yield json.loads(line)
+
+
+def _say(*parts):
+    print(time.strftime("%H:%M:%S"), *parts, flush=True)
+
+
+# --- stage 1: the markets --------------------------------------------------
+
+def stage_markets():
+    path = DATA / "markets_frame.jsonl.gz"
+    if path.exists():
+        _say("markets: already done")
+        return
+    seen, rows = set(), []
+    for closed in ("true", "false"):
+        offset = 0
+        while True:
+            page = get(GAMMA + "/markets", {
+                "closed": closed, "include_tag": "true",
+                "start_date_max": "2025-09-30T23:59:59Z",
+                "end_date_min": "2025-09-01T00:00:00Z",
+                "limit": GAMMA_PAGE, "offset": offset})
+            if not page:
+                break
+            for market in page:
+                key = market.get("conditionId")
+                if key and key not in seen:
+                    seen.add(key)
+                    rows.append(market)
+            offset += len(page)
+            _say("markets: closed={} {} so far".format(closed, len(rows)))
+    write_lines(path, rows)
+
+
+def eligible_frame_markets():
+    rows = list(read_lines(DATA / "markets_frame.jsonl.gz"))
+    keep = [m["conditionId"] for m in rows
+            if design.in_frame_window(m) and not design.excluded(m)]
+    return sorted(set(keep)), len(rows)
+
+
+# --- stage 2: who traded in September 2025 -------------------------------
+
+def _frame_batch(index, conditions):
+    path = DATA / "frame" / "{:06d}.jsonl.gz".format(index)
+    if path.exists():
+        return
+    start, end = design.epoch(design.FRAME_START), design.epoch(design.FRAME_END)
+    kept = []
+    for rows in walk(DATA_API + "/v2/trades", {
+            "condition": ",".join(conditions), "taker_only": "false",
+            "filter_amount": 0}):
+        stamps = [int(r["timestamp"]) for r in rows]
+        kept.extend(r for r in rows if start <= int(r["timestamp"]) <= end)
+        # The feed runs newest first. Stop once a whole page is older than the
+        # window -- but only if this page really does run newest first, so a
+        # feed that turned out to be oldest-first is walked to the end instead.
+        descending = all(a >= b for a, b in zip(stamps, stamps[1:]))
+        if stamps and descending and max(stamps) < start:
+            break
+    write_lines(path, kept)
+
+
+def stage_frame():
+    conditions, _ = eligible_frame_markets()
+    batches = [conditions[i:i + CONDITIONS_PER_FEED]
+               for i in range(0, len(conditions), CONDITIONS_PER_FEED)]
+    _say("frame: {} eligible markets in {} batches".format(len(conditions), len(batches)))
+    done = [0]
+
+    def one(item):
+        _frame_batch(*item)
+        done[0] += 1
+        if done[0] % 50 == 0:
+            _say("frame: {}/{}".format(done[0], len(batches)))
+
+    with ThreadPoolExecutor(WORKERS) as pool:
+        list(pool.map(one, enumerate(batches)))
+
+
+def frame_wallets():
+    wallets = set()
+    for path in sorted((DATA / "frame").glob("*.jsonl.gz")):
+        for row in read_lines(path):
+            wallet = str(row.get("proxy_wallet", "")).lower()
+            if wallet:
+                wallets.add(wallet)
+    return sorted(wallets)
+
+
+# --- stage 3: each wallet's own history ----------------------------------
+
+def _wallet(wallet):
+    path = DATA / "wallets" / "{}.jsonl.gz".format(wallet)
+    if path.exists():
+        return
+    cut = design.epoch(design.CUT)
+    out = []
+    pre = []
+    for rows in walk(DATA_API + "/v2/trades", {
+            "user": wallet, "taker_only": "false", "filter_amount": 0,
+            "start": 1, "end": cut - 1}):
+        pre.extend(rows)
+    out.extend({"kind": "pre", "row": r} for r in pre)
+    bought = {r.get("token_id") for r in pre if str(r.get("side")).upper() == "BUY"}
+    if len(bought) < design.BEFORE_AT_LEAST:
+        out.append({"kind": "done", "prescreened_out": True,
+                    "distinct_tokens_bought_before": len(bought)})
+        write_lines(path, out)
+        return
+    for rows in walk(DATA_API + "/v2/trades", {
+            "user": wallet, "taker_only": "false", "filter_amount": 0,
+            "start": cut, "end": design.epoch(design.AFTER_END)}):
+        out.extend({"kind": "post", "row": r} for r in rows)
+    for rows in walk(DATA_API + "/v2/activity", {
+            "user": wallet, "type": ",".join(design.UNPRICED_ACTIVITY),
+            "start": 1, "end": design.epoch(design.AFTER_END),
+            "sort_direction": "ASC"}):
+        out.extend({"kind": "activity", "row": r} for r in rows)
+    out.append({"kind": "done", "prescreened_out": False,
+                "distinct_tokens_bought_before": len(bought)})
+    write_lines(path, out)
+
+
+def stage_wallets():
+    wallets = frame_wallets()
+    _say("wallets: {} in the frame".format(len(wallets)))
+    done = [0]
+
+    def one(wallet):
+        _wallet(wallet)
+        done[0] += 1
+        if done[0] % 200 == 0:
+            _say("wallets: {}/{}".format(done[0], len(wallets)))
+
+    with ThreadPoolExecutor(WORKERS) as pool:
+        list(pool.map(one, wallets))
+
+
+# --- stage 4: every market a wallet touched ------------------------------
+
+def stage_history():
+    path = DATA / "markets_history.jsonl.gz"
+    if path.exists():
+        _say("history: already done")
+        return
+    wanted = set()
+    for file in sorted((DATA / "wallets").glob("*.jsonl.gz")):
+        for line in read_lines(file):
+            if line["kind"] in ("pre", "post", "activity"):
+                key = line["row"].get("condition_id")
+                if key:
+                    wanted.add(key)
+    wanted = sorted(wanted)
+    _say("history: {} markets".format(len(wanted)))
+    found = {}
+    for i in range(0, len(wanted), CONDITIONS_PER_GAMMA):
+        chunk = wanted[i:i + CONDITIONS_PER_GAMMA]
+        for closed in ("true", "false"):
+            page = get(GAMMA + "/markets", {"condition_ids": chunk, "closed": closed,
+                                            "include_tag": "true",
+                                            "limit": CONDITIONS_PER_GAMMA})
+            for market in page or []:
+                found.setdefault(market.get("conditionId"), market)
+        if (i // CONDITIONS_PER_GAMMA) % 50 == 0:
+            _say("history: {}/{}".format(i + len(chunk), len(wanted)))
+    write_lines(path, [found[k] for k in sorted(found)])
+
+
+# --- stage 5: freeze -------------------------------------------------------
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def build_manifest():
+    files = sorted(p for p in DATA.rglob("*.jsonl.gz"))
+    if any(p.name.endswith(".part") for p in DATA.rglob("*")):
+        raise RuntimeError("a .part file is still there: a stage did not finish")
+    hashes = {str(p.relative_to(DATA)): sha256(p) for p in files}
+    combined = hashlib.sha256(
+        "".join("{} {}\n".format(k, v) for k, v in sorted(hashes.items())).encode()
+    ).hexdigest()
+    conditions, listed = eligible_frame_markets()
+    wallets = frame_wallets()
+    screened = 0
+    for wallet in wallets:
+        lines = list(read_lines(DATA / "wallets" / "{}.jsonl.gz".format(wallet)))
+        if lines[-1].get("prescreened_out"):
+            screened += 1
+    return {
+        "study": "pbc",
+        "registered_in": "docs/preregistration-calibration.md",
+        "frozen_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "counts": {
+            "markets_listed_across_september_2025": listed,
+            "markets_eligible_for_the_frame": len(conditions),
+            "wallets_in_the_frame": len(wallets),
+            "wallets_failing_the_necessary_condition": screened,
+        },
+        "combined_sha256": combined,
+        "files": hashes,
+    }
+
+
+def stage_freeze(commit=True):
+    missing = [w for w in frame_wallets()
+               if not (DATA / "wallets" / "{}.jsonl.gz".format(w)).exists()]
+    if missing:
+        raise RuntimeError("{} wallets have no file yet; run stage 3 to the end"
+                           .format(len(missing)))
+    manifest = build_manifest()
+    MANIFEST.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
+    _say("freeze: {} files, combined {}".format(len(manifest["files"]),
+                                                manifest["combined_sha256"][:16]))
+    if commit:
+        subprocess.run(["git", "add", str(MANIFEST.relative_to(ROOT))], cwd=ROOT, check=True)
+        subprocess.run(["git", "commit", "-m",
+                        "pbc: the records frozen, hashed and committed before any verdict\n\n"
+                        "combined sha256 {}. Written by analysis/pbc/fetch.py; "
+                        "analysis/pbc/study.py refuses to run before this commit."
+                        .format(manifest["combined_sha256"])],
+                       cwd=ROOT, check=True)
+
+
+def probe():
+    """Five requests, nothing saved: check the venue still answers in the shapes
+    this file expects before committing hours to it. Reads no result."""
+    page = get(GAMMA + "/markets", {"closed": "true", "include_tag": "true",
+                                    "start_date_max": "2025-09-30T23:59:59Z",
+                                    "end_date_min": "2025-09-01T00:00:00Z", "limit": 5})
+    market = page[0]
+    for key in ("conditionId", "startDate", "endDate", "closedTime", "clobTokenIds",
+                "outcomePrices", "tags"):
+        _say("probe: market has {:14s} {}".format(key, key in market))
+    feed = get(DATA_API + "/v2/trades", {"condition": market["conditionId"],
+                                         "taker_only": "false", "limit": 5})
+    rows = feed.get("data") or []
+    _say("probe: market feed rows", len(rows), "cursor" if (feed.get("pagination") or {})
+         .get("next_cursor") else "no cursor")
+    if rows:
+        stamps = [r["timestamp"] for r in rows]
+        _say("probe: newest first" if stamps == sorted(stamps, reverse=True) else
+             "probe: NOT newest first -- the frame stage will walk every page")
+        wallet = rows[0]["proxy_wallet"]
+        mine = get(DATA_API + "/v2/trades", {"user": wallet, "taker_only": "false",
+                                             "start": 1, "end": design.epoch(design.CUT) - 1,
+                                             "limit": 5})
+        _say("probe: wallet feed honours start/end:",
+             all(int(r["timestamp"]) < design.epoch(design.CUT) for r in mine.get("data") or []))
+        act = get(DATA_API + "/v2/activity", {"user": wallet, "type": "SPLIT,MERGE,CONVERSION",
+                                              "start": 1, "limit": 5})
+        _say("probe: activity answers with", sorted({r.get("type") for r in act.get("data") or []}))
+
+
+STAGES = {1: stage_markets, 2: stage_frame, 3: stage_wallets, 4: stage_history,
+          5: stage_freeze}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--stage", type=int, choices=sorted(STAGES))
+    parser.add_argument("--probe", action="store_true",
+                        help="five requests to check the venue's shapes; saves nothing")
+    args = parser.parse_args(argv)
+    if args.probe:
+        return probe()
+    for number in ([args.stage] if args.stage else sorted(STAGES)):
+        _say("stage", number, STAGES[number].__name__)
+        STAGES[number]()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

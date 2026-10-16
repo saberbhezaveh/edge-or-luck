@@ -36,3 +36,6 @@ data/cache/
 # A tool on this machine writes delivered files into a folder of this exact
 # name. The pattern has to match it literally or the rule stops working.
 Claude outputs/
+
+# pbc raw records: frozen by hash in docs/pbc-data-manifest.json, too large for git
+data/pbc/
