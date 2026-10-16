@@ -50,7 +50,7 @@ GAMMA = "https://gamma-api.polymarket.com"
 DATA_API = "https://data-api.polymarket.com"
 
 PAGE = 1000
-GAMMA_PAGE = 500
+KEYSET_PAGE = 100              # /markets/keyset caps limit at 100
 CONDITIONS_PER_FEED = 20       # the venue's own cap on /v2/trades?condition=
 CONDITIONS_PER_GAMMA = 100     # and on /markets?condition_ids=
 REQUESTS_PER_SECOND = 20       # under every published limit (150-300 per 10 s)
@@ -155,22 +155,27 @@ def stage_markets():
         return
     seen, rows = set(), []
     for closed in ("true", "false"):
-        offset = 0
+        cursor = None
         while True:
-            page = get(GAMMA + "/markets", {
-                "closed": closed, "include_tag": "true",
-                "start_date_max": "2025-09-30T23:59:59Z",
-                "end_date_min": "2025-09-01T00:00:00Z",
-                "limit": GAMMA_PAGE, "offset": offset})
-            if not page:
-                break
-            for market in page:
+            params = {"closed": closed, "include_tag": "true",
+                      "start_date_max": "2025-09-30T23:59:59Z",
+                      "end_date_min": "2025-09-01T00:00:00Z",
+                      "limit": KEYSET_PAGE}
+            if cursor:
+                params["after_cursor"] = cursor
+            page = get(GAMMA + "/markets/keyset", params)
+            batch = page.get("markets") or []
+            for market in batch:
                 key = market.get("conditionId")
                 if key and key not in seen:
                     seen.add(key)
                     rows.append(market)
-            offset += len(page)
             _say("markets: closed={} {} so far".format(closed, len(rows)))
+            # The venue omits next_cursor on the last page, and refuses an
+            # offset past 2000 outright -- which is why this walks a cursor.
+            cursor = page.get("next_cursor")
+            if not cursor or not batch:
+                break
     write_lines(path, rows)
 
 

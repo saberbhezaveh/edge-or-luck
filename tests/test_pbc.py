@@ -361,3 +361,34 @@ def test_the_probe_asks_for_activity_a_second_time_with_no_filter(monkeypatch):
     assert "REDEEM" in types, "one ask carries a single type the wallet has"
     assert "REDEEM,SPLIT" in types, "one ask carries a comma list"
     assert "REDEEM,CONVERSION" in types, "one ask mixes it with a wanted type"
+
+
+# --- stage 1 walks a cursor, because the venue refuses a deep offset ---------
+
+def test_the_market_frame_is_walked_by_cursor_not_by_offset(tmp_path, monkeypatch):
+    """The venue answers 422 -- "offset too large, use /markets/keyset for deeper
+    pagination" -- past about two thousand rows, and September 2025 has more
+    markets than that. So stage 1 asks the keyset endpoint and hands back the
+    cursor it was given, never an offset."""
+    asked = []
+
+    def fake(url, params, tries=8):
+        asked.append((url, dict(params)))
+        if params["closed"] == "true":
+            if "after_cursor" not in params:
+                return {"markets": [{"conditionId": "c1"}, {"conditionId": "c2"}],
+                        "next_cursor": "MTAw"}
+            return {"markets": [{"conditionId": "c2"}, {"conditionId": "c3"}]}
+        return {"markets": [{"conditionId": "c4"}]}
+
+    monkeypatch.setattr(fetch, "get", fake)
+    monkeypatch.setattr(fetch, "DATA", tmp_path)
+    monkeypatch.setattr(fetch, "_say", lambda *parts: None)
+    fetch.stage_markets()
+
+    assert all(url.endswith("/markets/keyset") for url, _ in asked)
+    assert not any("offset" in params for _, params in asked)
+    assert asked[1][1]["after_cursor"] == "MTAw", "the cursor is handed back verbatim"
+    assert all(params["limit"] <= 100 for _, params in asked), "the endpoint caps limit at 100"
+    kept = [m["conditionId"] for m in fetch.read_lines(tmp_path / "markets_frame.jsonl.gz")]
+    assert kept == ["c1", "c2", "c3", "c4"], "each market once, both closed states"
