@@ -335,10 +335,12 @@ def test_the_probe_asks_for_activity_a_second_time_with_no_filter(monkeypatch):
 
     def fake(url, params, tries=8):
         asked.append(params)
-        if url.endswith("/markets"):
-            return [{"conditionId": "c", "startDate": "2025-09-02T00:00:00Z",
-                     "endDate": "2025-09-20T00:00:00Z", "closedTime": "2025-09-21 00:00:00+00",
-                     "clobTokenIds": '["1","2"]', "outcomePrices": '["1","0"]', "tags": []}]
+        if url.endswith("/markets/keyset"):
+            return {"markets": [{"conditionId": "c", "startDate": "2025-09-02T00:00:00Z",
+                                 "endDate": "2025-09-20T00:00:00Z",
+                                 "closedTime": "2025-09-21 00:00:00+00",
+                                 "clobTokenIds": '["1","2"]',
+                                 "outcomePrices": '["1","0"]', "tags": []}]}
         if url.endswith("/v2/trades"):
             return {"data": [{"timestamp": 1756800000, "proxy_wallet": "0xw"}],
                     "pagination": {"next_cursor": ""}}
@@ -391,4 +393,42 @@ def test_the_market_frame_is_walked_by_cursor_not_by_offset(tmp_path, monkeypatc
     assert asked[1][1]["after_cursor"] == "MTAw", "the cursor is handed back verbatim"
     assert all(params["limit"] <= 100 for _, params in asked), "the endpoint caps limit at 100"
     kept = [m["conditionId"] for m in fetch.read_lines(tmp_path / "markets_frame.jsonl.gz")]
-    assert kept == ["c1", "c2", "c3", "c4"], "each market once, both closed states"
+    assert sorted(kept) == ["c1", "c2", "c3", "c4"], "each market once, both closed states"
+    assert len(kept) == 4, "the duplicate across pages is dropped, not kept twice"
+
+
+def test_the_market_walk_keeps_each_page_and_picks_up_where_it_stopped(tmp_path, monkeypatch):
+    """Stage 1 walks tens of thousands of rows and the venue drops a request now
+    and then. Holding the rows in memory to the end meant one drop cost the whole
+    walk, so each page is on disk, with the cursor, before the next is asked for."""
+    pages = []
+
+    def fake(url, params, tries=8):
+        pages.append(params.get("after_cursor"))
+        if len(pages) == 1:
+            return {"markets": [{"conditionId": "a"}], "next_cursor": "second"}
+        raise RuntimeError("the venue dropped it")
+
+    monkeypatch.setattr(fetch, "get", fake)
+    monkeypatch.setattr(fetch, "DATA", tmp_path)
+    monkeypatch.setattr(fetch, "_say", lambda *parts: None)
+    with pytest.raises(RuntimeError):
+        fetch._walk_market_list("true")
+
+    kept = list(fetch.read_lines(tmp_path / "markets" / "true_000000.jsonl.gz"))
+    assert [m["conditionId"] for m in kept] == ["a"], "the first page survived the drop"
+    saved = json.loads((tmp_path / "markets" / "true.cursor.json").read_text())
+    assert saved == {"pages": 1, "cursor": "second", "finished": False}
+
+    def second(url, params, tries=8):
+        pages.append(params.get("after_cursor"))
+        return {"markets": [{"conditionId": "b"}]}
+
+    monkeypatch.setattr(fetch, "get", second)
+    fetch._walk_market_list("true")
+    assert pages[-1] == "second", "it resumed from the saved cursor, not from the start"
+    assert (tmp_path / "markets" / "true_000001.jsonl.gz").exists()
+    assert json.loads((tmp_path / "markets" / "true.cursor.json").read_text())["finished"]
+
+    fetch._walk_market_list("true")
+    assert len(pages) == 3, "a finished side is not walked again"

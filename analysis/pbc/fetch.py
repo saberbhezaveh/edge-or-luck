@@ -54,6 +54,8 @@ KEYSET_PAGE = 100              # /markets/keyset caps limit at 100
 CONDITIONS_PER_FEED = 20       # the venue's own cap on /v2/trades?condition=
 CONDITIONS_PER_GAMMA = 100     # and on /markets?condition_ids=
 REQUESTS_PER_SECOND = 20       # under every published limit (150-300 per 10 s)
+GAMMA_PER_SECOND = 8           # /markets is 300 per 10 s, and Cloudflare queues
+                               # rather than refuses, which times a request out
 WORKERS = 8
 
 
@@ -77,7 +79,12 @@ class _Pace:
 
 
 PACE = _Pace(REQUESTS_PER_SECOND)
+GAMMA_PACE = _Pace(GAMMA_PER_SECOND)
 _session = threading.local()
+
+
+def _pace_for(url):
+    return GAMMA_PACE if url.startswith(GAMMA) else PACE
 
 
 def get(url, params, tries=8):
@@ -87,17 +94,20 @@ def get(url, params, tries=8):
     if not hasattr(_session, "s"):
         _session.s = requests.Session()
     delay = 2.0
+    why = []                   # what each attempt died of, so the last error says
     for attempt in range(tries):
-        PACE.wait()
+        _pace_for(url).wait()
         try:
             reply = _session.s.get(url, params=params, timeout=60)
         except requests.RequestException as error:
+            why.append("{}: {}".format(type(error).__name__, error))
             if attempt == tries - 1:
-                raise
+                break
             time.sleep(delay)
             delay = min(delay * 2, 120)
             continue
         if reply.status_code in (429, 500, 502, 503, 504):
+            why.append("{} {}".format(reply.status_code, reply.text[:200].strip()))
             wait = reply.headers.get("Retry-After")
             time.sleep(float(wait) if wait and wait.replace(".", "").isdigit() else delay)
             delay = min(delay * 2, 120)
@@ -106,7 +116,8 @@ def get(url, params, tries=8):
             raise RuntimeError("{} {} -> {}: {}".format(url, params, reply.status_code,
                                                         reply.text[:300]))
         return reply.json()
-    raise RuntimeError("{} {} kept failing after {} tries".format(url, params, tries))
+    raise RuntimeError("{} {} kept failing after {} tries:\n  {}".format(
+        url, params, tries, "\n  ".join(why)))
 
 
 def walk(url, params):
@@ -153,30 +164,57 @@ def stage_markets():
     if path.exists():
         _say("markets: already done")
         return
-    seen, rows = set(), []
     for closed in ("true", "false"):
-        cursor = None
-        while True:
-            params = {"closed": closed, "include_tag": "true",
-                      "start_date_max": "2025-09-30T23:59:59Z",
-                      "end_date_min": "2025-09-01T00:00:00Z",
-                      "limit": KEYSET_PAGE}
-            if cursor:
-                params["after_cursor"] = cursor
-            page = get(GAMMA + "/markets/keyset", params)
-            batch = page.get("markets") or []
-            for market in batch:
-                key = market.get("conditionId")
-                if key and key not in seen:
-                    seen.add(key)
-                    rows.append(market)
-            _say("markets: closed={} {} so far".format(closed, len(rows)))
-            # The venue omits next_cursor on the last page, and refuses an
-            # offset past 2000 outright -- which is why this walks a cursor.
-            cursor = page.get("next_cursor")
-            if not cursor or not batch:
-                break
+        _walk_market_list(closed)
+    seen, rows = set(), []
+    for file in sorted((DATA / "markets").glob("*.jsonl.gz")):
+        for market in read_lines(file):
+            key = market.get("conditionId")
+            if key and key not in seen:
+                seen.add(key)
+                rows.append(market)
     write_lines(path, rows)
+    _say("markets: {} distinct markets in the window".format(len(rows)))
+
+
+MARKET_FILTER = {"include_tag": "true",
+                 "start_date_max": "2025-09-30T23:59:59Z",
+                 "end_date_min": "2025-09-01T00:00:00Z"}
+
+
+def _walk_market_list(closed):
+    """One side of the market list, a page at a time, each page on disk before
+    the next is asked for. The list takes tens of thousands of rows to walk and
+    the venue drops a request now and then; keeping them in memory to the end
+    meant one drop cost the whole walk."""
+    where = DATA / "markets"
+    where.mkdir(parents=True, exist_ok=True)
+    state = where / "{}.cursor.json".format(closed)
+    done, cursor = 0, None
+    if state.exists():
+        saved = json.loads(state.read_text())
+        if saved.get("finished"):
+            _say("markets: closed={} already done".format(closed))
+            return
+        done, cursor = saved["pages"], saved["cursor"]
+        _say("markets: closed={} resuming after page {}".format(closed, done))
+    while True:
+        params = dict(MARKET_FILTER, closed=closed, limit=KEYSET_PAGE)
+        if cursor:
+            params["after_cursor"] = cursor
+        page = get(GAMMA + "/markets/keyset", params)
+        batch = page.get("markets") or []
+        if batch:
+            write_lines(where / "{}_{:06d}.jsonl.gz".format(closed, done), batch)
+            done += 1
+        # The venue omits next_cursor on the last page, and refuses an offset
+        # past 2000 outright -- which is why this walks a cursor at all.
+        cursor = page.get("next_cursor")
+        state.write_text(json.dumps({"pages": done, "cursor": cursor,
+                                     "finished": not (cursor and batch)}))
+        _say("markets: closed={} {} rows so far".format(closed, done * KEYSET_PAGE))
+        if not cursor or not batch:
+            return
 
 
 def eligible_frame_markets():
@@ -377,10 +415,16 @@ def stage_freeze(commit=True):
 def probe():
     """A handful of requests, nothing saved: check the venue still answers in the shapes
     this file expects before committing hours to it. Reads no result."""
-    page = get(GAMMA + "/markets", {"closed": "true", "include_tag": "true",
-                                    "start_date_max": "2025-09-30T23:59:59Z",
-                                    "end_date_min": "2025-09-01T00:00:00Z", "limit": 5})
-    market = page[0]
+    page = get(GAMMA + "/markets/keyset", dict(MARKET_FILTER, closed="true", limit=100))
+    markets = page.get("markets") or []
+    # Stage 1 walks tens of thousands of rows. If the keyset endpoint quietly
+    # ignored the two date filters it would be walking the venue's whole history
+    # instead of the frame, so check the rows it hands back actually obey them.
+    kept = [m for m in markets
+            if (m.get("startDate") or "") <= "2025-09-30T23:59:59Z"
+            and (m.get("endDate") or "9") >= "2025-09-01T00:00:00Z"]
+    _say("probe: keyset honours the date filters: {}/{}".format(len(kept), len(markets)))
+    market = markets[0]
     for key in ("conditionId", "startDate", "endDate", "closedTime", "clobTokenIds",
                 "outcomePrices", "tags"):
         _say("probe: market has {:14s} {}".format(key, key in market))
