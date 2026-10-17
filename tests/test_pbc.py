@@ -369,19 +369,21 @@ def test_the_probe_asks_for_activity_a_second_time_with_no_filter(monkeypatch):
 
 def test_the_market_frame_is_walked_by_cursor_not_by_offset(tmp_path, monkeypatch):
     """The venue answers 422 -- "offset too large, use /markets/keyset for deeper
-    pagination" -- past about two thousand rows, and September 2025 has more
+    pagination" -- past about two thousand rows, and September 2025 has far more
     markets than that. So stage 1 asks the keyset endpoint and hands back the
     cursor it was given, never an offset."""
     asked = []
 
     def fake(url, params, tries=8):
         asked.append((url, dict(params)))
-        if params["closed"] == "true":
+        if params["closed"] == "true" and params["start_date_min"].startswith("2020-01"):
             if "after_cursor" not in params:
                 return {"markets": [{"conditionId": "c1"}, {"conditionId": "c2"}],
                         "next_cursor": "MTAw"}
             return {"markets": [{"conditionId": "c2"}, {"conditionId": "c3"}]}
-        return {"markets": [{"conditionId": "c4"}]}
+        if params["closed"] == "false" and params["start_date_min"].startswith("2020-01"):
+            return {"markets": [{"conditionId": "c4"}]}
+        return {"markets": []}
 
     monkeypatch.setattr(fetch, "get", fake)
     monkeypatch.setattr(fetch, "DATA", tmp_path)
@@ -390,45 +392,104 @@ def test_the_market_frame_is_walked_by_cursor_not_by_offset(tmp_path, monkeypatc
 
     assert all(url.endswith("/markets/keyset") for url, _ in asked)
     assert not any("offset" in params for _, params in asked)
-    assert asked[1][1]["after_cursor"] == "MTAw", "the cursor is handed back verbatim"
+    handed = [p["after_cursor"] for _, p in asked if "after_cursor" in p]
+    assert handed == ["MTAw"], "the cursor is handed back verbatim"
     assert all(params["limit"] <= 100 for _, params in asked), "the endpoint caps limit at 100"
     kept = [m["conditionId"] for m in fetch.read_lines(tmp_path / "markets_frame.jsonl.gz")]
     assert sorted(kept) == ["c1", "c2", "c3", "c4"], "each market once, both closed states"
     assert len(kept) == 4, "the duplicate across pages is dropped, not kept twice"
 
 
-def test_the_market_walk_keeps_each_page_and_picks_up_where_it_stopped(tmp_path, monkeypatch):
-    """Stage 1 walks tens of thousands of rows and the venue drops a request now
-    and then. Holding the rows in memory to the end meant one drop cost the whole
-    walk, so each page is on disk, with the cursor, before the next is asked for."""
-    pages = []
+def test_the_start_date_axis_is_covered_without_a_gap():
+    """Every market in the frame has to fall in exactly one slice or the walk
+    loses it silently. Consecutive slices meet; the first starts before the
+    venue existed and the last ends on the frame's last start."""
+    slices = fetch.market_slices()
+    assert slices[0][0] == fetch.AXIS_FLOOR
+    assert slices[-1][1] == fetch.AXIS_CEILING
+    assert all(a[1] == b[0] for a, b in zip(slices, slices[1:])), "no gap, no overlap"
+
+
+def test_a_slice_the_venue_cannot_serve_is_halved_and_then_written_down(tmp_path,
+                                                                        monkeypatch):
+    """The real walk died twice at the same market: /markets/keyset answered 500
+    to one cursor, eight times running. It is the venue's fault and not ours to
+    fix, so a failing slice is halved until it works -- and a slice still broken
+    an hour wide becomes a hole the manifest carries, not a silence."""
+    broken = dt.datetime(2020, 1, 5, 7, 30)
+    tried = []
 
     def fake(url, params, tries=8):
-        pages.append(params.get("after_cursor"))
-        if len(pages) == 1:
-            return {"markets": [{"conditionId": "a"}], "next_cursor": "second"}
-        raise RuntimeError("the venue dropped it")
+        lo = dt.datetime.strptime(params["start_date_min"], "%Y-%m-%dT%H:%M:%SZ")
+        hi = dt.datetime.strptime(params["start_date_max"], "%Y-%m-%dT%H:%M:%SZ")
+        tried.append((lo, hi))
+        if lo <= broken < hi:
+            raise RuntimeError("500 internal server error")
+        return {"markets": [{"conditionId": "{}".format(lo.date())}]}
 
     monkeypatch.setattr(fetch, "get", fake)
     monkeypatch.setattr(fetch, "DATA", tmp_path)
     monkeypatch.setattr(fetch, "_say", lambda *parts: None)
-    with pytest.raises(RuntimeError):
+    state = {"done": [], "pages": 0, "rows": 0, "holes": []}
+    fetch._collect_slice("true", dt.datetime(2020, 1, 1), dt.datetime(2020, 2, 1),
+                         state, tmp_path)
+
+    assert state["rows"] > 0, "the parts of the month that work are still kept"
+    assert len(state["holes"]) == 1
+    hole = state["holes"][0]
+    span = (dt.datetime.strptime(hole["to"], "%Y-%m-%dT%H:%M:%SZ")
+            - dt.datetime.strptime(hole["from"], "%Y-%m-%dT%H:%M:%SZ"))
+    assert span <= dt.timedelta(hours=1), "it narrowed the hole to an hour before giving up"
+    assert "500" in hole["why"], "and wrote down what the venue said"
+
+
+def test_the_market_walk_keeps_each_page_and_picks_up_where_it_stopped(tmp_path,
+                                                                       monkeypatch):
+    """Stage 1 walks tens of thousands of rows. Holding them in memory to the end
+    meant one dropped request cost the whole walk, so every page is on disk and
+    every finished slice is written down before the next is asked for -- and a
+    run that is killed partway resumes at the slice it was on."""
+    calls = []
+
+    def fake(url, params, tries=8):
+        calls.append(params["start_date_min"])
+        if len(calls) == 3:
+            raise KeyboardInterrupt           # the user hit Ctrl+C
+        return {"markets": [{"conditionId": params["start_date_min"]}]}
+
+    monkeypatch.setattr(fetch, "get", fake)
+    monkeypatch.setattr(fetch, "DATA", tmp_path)
+    monkeypatch.setattr(fetch, "_say", lambda *parts: None)
+    with pytest.raises(KeyboardInterrupt):
         fetch._walk_market_list("true")
 
-    kept = list(fetch.read_lines(tmp_path / "markets" / "true_000000.jsonl.gz"))
-    assert [m["conditionId"] for m in kept] == ["a"], "the first page survived the drop"
-    saved = json.loads((tmp_path / "markets" / "true.cursor.json").read_text())
-    assert saved == {"pages": 1, "cursor": "second", "finished": False}
+    saved = json.loads((tmp_path / "markets" / "true.state.json").read_text())
+    assert len(saved["done"]) == 2, "the two slices that finished were written down"
+    assert saved["rows"] == 2
+    assert (tmp_path / "markets" / "true_000000.jsonl.gz").exists()
 
-    def second(url, params, tries=8):
-        pages.append(params.get("after_cursor"))
-        return {"markets": [{"conditionId": "b"}]}
-
-    monkeypatch.setattr(fetch, "get", second)
+    calls.clear()
+    monkeypatch.setattr(fetch, "get",
+                        lambda url, params, tries=8: calls.append(
+                            params["start_date_min"]) or {"markets": [{"conditionId": "x"}]})
     fetch._walk_market_list("true")
-    assert pages[-1] == "second", "it resumed from the saved cursor, not from the start"
-    assert (tmp_path / "markets" / "true_000001.jsonl.gz").exists()
-    assert json.loads((tmp_path / "markets" / "true.cursor.json").read_text())["finished"]
+    assert len(calls) == len(fetch.market_slices()) - 2, "it resumed, it did not restart"
+    again = json.loads((tmp_path / "markets" / "true.state.json").read_text())
+    assert len(again["done"]) == len(fetch.market_slices())
 
-    fetch._walk_market_list("true")
-    assert len(pages) == 3, "a finished side is not walked again"
+
+def test_the_manifest_carries_the_windows_the_venue_never_served(tmp_path, monkeypatch):
+    """A hole in the market list changes what the study could have seen. It is
+    the venue's, not ours, but it belongs in the frozen record either way --
+    counted, not left as a silence."""
+    (tmp_path / "markets").mkdir(parents=True)
+    (tmp_path / "markets" / "true.state.json").write_text(json.dumps(
+        {"done": [], "pages": 0, "rows": 0,
+         "holes": [{"closed": "true", "from": "2020-01-05T07:00:00Z",
+                    "to": "2020-01-05T08:00:00Z", "why": "500 internal server error"}]}))
+    fetch.write_lines(tmp_path / "markets_frame.jsonl.gz", [])
+    monkeypatch.setattr(fetch, "DATA", tmp_path)
+    monkeypatch.setattr(fetch, "frame_wallets", lambda: [])
+    manifest = fetch.build_manifest()
+    assert manifest["counts"]["market_list_windows_the_venue_never_served"] == 1
+    assert manifest["holes"][0]["why"].startswith("500")

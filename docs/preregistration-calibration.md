@@ -362,3 +362,64 @@ committed and every hash still matches. The commit order is the evidence.
 Nothing in this amendment has been run on data, so this is still the one
 specification, and the ledger of looks at our own machine still stands at
 nothing run, one registered.
+
+---
+
+# Amendment 3: how the market list is walked, and what a hole in it means — still before any data
+
+Nothing in this amendment changes who is in the study, what is measured, or the
+threshold. It writes down a collection mechanic that turned out to matter, and
+one disclosure the mechanic makes necessary. No record has been read.
+
+## The venue cannot serve the whole list in one walk
+
+The market list for the frame is fetched from Gamma. Two facts about it,
+measured, not assumed:
+
+1. `/markets` refuses an `offset` past about 2,000 — "offset too large, use
+   /markets/keyset for deeper pagination" — and the frame has far more markets
+   than that. So the list is walked with `/markets/keyset`, handing back
+   `next_cursor` as `after_cursor` verbatim, as the venue's own documentation
+   instructs.
+2. Walked that way, the venue answered **500 internal server error** to one
+   particular cursor, eight times running, at the same point of the same walk on
+   two separate runs, after 40,100 rows. It is not a rate limit — we were inside
+   the published 300 requests per 10 seconds for `/markets`, and slowing down did
+   not change it — and it is not ours to fix.
+
+## So the list is walked in slices of the start-date axis
+
+The axis from 1 January 2015 (before the venue existed) to 30 September 2025
+23:59:59 is cut into calendar months. Each slice is walked on its own with
+`start_date_min` and `start_date_max`, and the `end_date_min` frame filter is
+carried on every request. Consecutive slices meet exactly, so no market in the
+frame falls between two slices. Each page is written to disk before the next is
+asked for, and each finished slice is recorded, so an interrupted run resumes
+where it stopped rather than starting over.
+
+A slice the venue will not serve is **halved, and halved again**, until it is
+served or until it is one hour wide.
+
+## A window that stays broken is a hole, and the manifest counts it
+
+A one-hour window the venue still refuses is written down as a hole: which side
+of the list, the window, and what the venue said. `docs/pbc-data-manifest.json`
+carries every hole and their count, alongside the hashes.
+
+This is a disclosure, not a remedy. A hole means some markets that belong in the
+frame were never listed, so the wallets who traded only in those markets were
+never sampled. **If the frozen manifest records any hole at all, the study's
+report says so in the same breath as its number**, and the number is read as
+coming from the frame the venue was willing to serve, not from the frame as
+registered.
+
+## Markets with no start date
+
+A market the venue returns with no `startDate` matches no slice and is not
+listed. The filter already in force before this amendment excluded those markets
+too, so this is unchanged, and it is written here because it is now visible.
+
+## Still one look
+
+Nothing in this amendment has been run on data. The ledger of looks at our own
+machine still stands at nothing run, one registered.

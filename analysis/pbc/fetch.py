@@ -29,6 +29,7 @@ written down: a market out by category, and a wallet that fails the
 necessary condition. Both are counted in the manifest.
 """
 import argparse
+import datetime as dt
 import gzip
 import hashlib
 import json
@@ -177,42 +178,84 @@ def stage_markets():
     _say("markets: {} distinct markets in the window".format(len(rows)))
 
 
-MARKET_FILTER = {"include_tag": "true",
-                 "start_date_max": "2025-09-30T23:59:59Z",
-                 "end_date_min": "2025-09-01T00:00:00Z"}
+MARKET_FILTER = {"include_tag": "true", "end_date_min": "2025-09-01T00:00:00Z"}
+AXIS_FLOOR = dt.datetime(2015, 1, 1)                 # before the venue existed
+AXIS_CEILING = dt.datetime(2025, 9, 30, 23, 59, 59)  # the frame's last start
+
+
+def _stamp(when):
+    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def market_slices():
+    """The start-date axis, a month at a time.
+
+    Walking the whole axis in one cursor is what the venue dies on: twice, at
+    the same market, /markets/keyset answered 500 to the same cursor eight
+    times running. It is not a rate limit and not ours to fix. A month never
+    walks that deep, and a month that fails can be halved until it does not."""
+    edges = [AXIS_FLOOR, dt.datetime(2020, 1, 1)]
+    while edges[-1] < dt.datetime(2025, 10, 1):
+        year, month = edges[-1].year, edges[-1].month
+        edges.append(dt.datetime(year + month // 12, month % 12 + 1, 1))
+    return [(edges[i], min(edges[i + 1], AXIS_CEILING))
+            for i in range(len(edges) - 1)]
 
 
 def _walk_market_list(closed):
-    """One side of the market list, a page at a time, each page on disk before
-    the next is asked for. The list takes tens of thousands of rows to walk and
-    the venue drops a request now and then; keeping them in memory to the end
-    meant one drop cost the whole walk."""
     where = DATA / "markets"
     where.mkdir(parents=True, exist_ok=True)
-    state = where / "{}.cursor.json".format(closed)
-    done, cursor = 0, None
-    if state.exists():
-        saved = json.loads(state.read_text())
-        if saved.get("finished"):
-            _say("markets: closed={} already done".format(closed))
+    state_path = where / "{}.state.json".format(closed)
+    state = (json.loads(state_path.read_text()) if state_path.exists()
+             else {"done": [], "pages": 0, "rows": 0, "holes": []})
+    finished = set(state["done"])
+    for lo, hi in market_slices():
+        name = "{}..{}".format(_stamp(lo), _stamp(hi))
+        if name in finished:
+            continue
+        _collect_slice(closed, lo, hi, state, where)
+        state["done"].append(name)
+        state_path.write_text(json.dumps(state, indent=1, sort_keys=True))
+        _say("markets: closed={} {} rows through {}".format(closed, state["rows"],
+                                                            _stamp(hi)))
+
+
+def _collect_slice(closed, lo, hi, state, where):
+    """One slice, halved as often as it takes. A slice that still fails at an
+    hour wide is written down as a hole -- the manifest carries it, so the
+    study's count of what was never read is the venue's, not a silence."""
+    try:
+        _walk_slice(closed, lo, hi, state, where)
+    except RuntimeError as error:
+        if hi - lo <= dt.timedelta(hours=1):
+            state["holes"].append({"closed": closed, "from": _stamp(lo),
+                                   "to": _stamp(hi), "why": str(error)[:300]})
+            _say("markets: HOLE {}..{} stayed broken an hour wide".format(
+                _stamp(lo), _stamp(hi)))
             return
-        done, cursor = saved["pages"], saved["cursor"]
-        _say("markets: closed={} resuming after page {}".format(closed, done))
+        middle = lo + (hi - lo) / 2
+        _say("markets: {}..{} failed, halving".format(_stamp(lo), _stamp(hi)))
+        _collect_slice(closed, lo, middle, state, where)
+        _collect_slice(closed, middle, hi, state, where)
+
+
+def _walk_slice(closed, lo, hi, state, where):
+    cursor = None
     while True:
-        params = dict(MARKET_FILTER, closed=closed, limit=KEYSET_PAGE)
+        params = dict(MARKET_FILTER, closed=closed, limit=KEYSET_PAGE,
+                      start_date_min=_stamp(lo), start_date_max=_stamp(hi))
         if cursor:
             params["after_cursor"] = cursor
         page = get(GAMMA + "/markets/keyset", params)
         batch = page.get("markets") or []
         if batch:
-            write_lines(where / "{}_{:06d}.jsonl.gz".format(closed, done), batch)
-            done += 1
+            write_lines(where / "{}_{:06d}.jsonl.gz".format(closed, state["pages"]),
+                        batch)
+            state["pages"] += 1
+            state["rows"] += len(batch)
         # The venue omits next_cursor on the last page, and refuses an offset
         # past 2000 outright -- which is why this walks a cursor at all.
         cursor = page.get("next_cursor")
-        state.write_text(json.dumps({"pages": done, "cursor": cursor,
-                                     "finished": not (cursor and batch)}))
-        _say("markets: closed={} {} rows so far".format(closed, done * KEYSET_PAGE))
         if not cursor or not batch:
             return
 
@@ -370,6 +413,9 @@ def build_manifest():
     combined = hashlib.sha256(
         "".join("{} {}\n".format(k, v) for k, v in sorted(hashes.items())).encode()
     ).hexdigest()
+    holes = []
+    for state in sorted((DATA / "markets").glob("*.state.json")):
+        holes.extend(json.loads(state.read_text()).get("holes", []))
     conditions, listed = eligible_frame_markets()
     wallets = frame_wallets()
     screened = 0
@@ -386,7 +432,9 @@ def build_manifest():
             "markets_eligible_for_the_frame": len(conditions),
             "wallets_in_the_frame": len(wallets),
             "wallets_failing_the_necessary_condition": screened,
+            "market_list_windows_the_venue_never_served": len(holes),
         },
+        "holes": holes,
         "combined_sha256": combined,
         "files": hashes,
     }
@@ -415,7 +463,10 @@ def stage_freeze(commit=True):
 def probe():
     """A handful of requests, nothing saved: check the venue still answers in the shapes
     this file expects before committing hours to it. Reads no result."""
-    page = get(GAMMA + "/markets/keyset", dict(MARKET_FILTER, closed="true", limit=100))
+    page = get(GAMMA + "/markets/keyset",
+               dict(MARKET_FILTER, closed="true", limit=100,
+                    start_date_min="2025-09-01T00:00:00Z",
+                    start_date_max="2025-09-30T23:59:59Z"))
     markets = page.get("markets") or []
     # Stage 1 walks tens of thousands of rows. If the keyset endpoint quietly
     # ignored the two date filters it would be walking the venue's whole history
