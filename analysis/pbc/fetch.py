@@ -139,7 +139,12 @@ def walk(url, params):
 def write_lines(path: Path, rows):
     """Atomically: a half-written file is never mistaken for a finished one."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".part")
+    # The temporary name carries this writer's own process and thread, so two
+    # writers aiming at the same path never hand each other a half-file -- or
+    # rename the same temporary twice, which is a FileNotFoundError, not a
+    # corrupt file, and so looks like a bug somewhere else entirely.
+    temporary = path.with_name("{}.{}.{}.part".format(path.name, os.getpid(),
+                                                      threading.get_ident()))
     with gzip.open(temporary, "wt", encoding="utf-8") as out:
         for row in rows:
             out.write(json.dumps(row, sort_keys=True, separators=(",", ":")))

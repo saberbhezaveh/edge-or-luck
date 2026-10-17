@@ -493,3 +493,32 @@ def test_the_manifest_carries_the_windows_the_venue_never_served(tmp_path, monke
     manifest = fetch.build_manifest()
     assert manifest["counts"]["market_list_windows_the_venue_never_served"] == 1
     assert manifest["holes"][0]["why"].startswith("500")
+
+
+def test_two_writers_aiming_at_one_path_do_not_rename_the_same_temporary(tmp_path):
+    """A second copy of the downloader, left running in another window, walks the
+    same wallet list. Both reach a wallet nobody has written yet, and with one
+    shared temporary name the loser's rename fails on a file the winner already
+    moved. The temporary is this writer's own, so neither sees the other's."""
+    import threading
+
+    target = tmp_path / "w.jsonl.gz"
+    errors = []
+
+    def writer(value):
+        try:
+            fetch.write_lines(target, [{"x": value} for _ in range(400)])
+        except Exception as error:                      # noqa: BLE001
+            errors.append(error)
+
+    threads = [threading.Thread(target=writer, args=(i,)) for i in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert not errors, errors
+    assert not list(tmp_path.glob("*.part")), "no temporary is left behind"
+    rows = list(fetch.read_lines(target))
+    assert len(rows) == 400, "the file that survives is one writer's, whole"
+    assert len({r["x"] for r in rows}) == 1
