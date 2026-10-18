@@ -56,8 +56,10 @@ from data.multi_timeframe import (BAR_MINUTES, MultiTimeframeDataEngine,  # noqa
 
 log = logging.getLogger("analysis.backtest_sweep")
 
-BACKTEST = CONFIG["backtest"]
-SWEEP_DIR = project_path(BACKTEST["output_dir"]) / "sweep"
+# Both live in analysis.paths, which imports config and nothing else, so that
+# reading SWEEP_DIR does not require importing this module and everything it
+# pulls in behind it. Re-exported here because this is where callers look.
+from analysis.paths import BACKTEST, SWEEP_DIR  # noqa: E402,F401
 CACHED = ("1D", "15Min", "5Min", "1Min")
 
 # The session's shape, read from the one place that already states it -- the

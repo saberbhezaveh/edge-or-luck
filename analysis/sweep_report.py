@@ -49,7 +49,7 @@ import numpy as np                                            # noqa: E402
 import pandas as pd                                           # noqa: E402
 from pandas.api.types import is_numeric_dtype                 # noqa: E402
 
-from analysis.backtest_sweep import SWEEP_DIR                 # noqa: E402
+from analysis.paths import SWEEP_DIR                           # noqa: E402
 from analysis.out_of_sample import in_sample                  # noqa: E402
 from analysis.robustness import (expected_best_t, sidak_threshold,   # noqa: E402
                                  total_trials)
