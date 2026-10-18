@@ -1,0 +1,121 @@
+# Running the engine in a browser: what was measured, and what follows
+
+Task `p4a`. The plan said the choice between Pyodide and a JavaScript
+translation comes "after measuring the download size". This is the measurement.
+Every number below says how it was obtained; the one number that could not be
+obtained says so.
+
+## What the engine actually needs — measured 18 October 2026
+
+**The import graph, in a fresh interpreter, importing the twelve engine
+modules.** Before the fix committed as `ae26081`, that pulled in `alpaca`,
+`requests`, `websockets`, `pydantic` and `dotenv`: `analysis.sweep_report` took
+one `Path` constant from `analysis.backtest_sweep`, which imports the
+backtester, which imports the live decision path, which imports the broker SDK.
+The constant moved to `analysis/paths.py` and the subtree went with it.
+`tests/test_engine_imports.py` pins it.
+
+What is left:
+
+| | |
+|---|---|
+| Third-party modules the engine imports | `numpy`, `pandas`, and pandas's own `dateutil`, `pytz`, `six`, `pyarrow`, plus the TOML reader the config needs |
+| Research functions the engine calls | 7 functions and 1 constant, **143 lines in total** |
+| Of those, lines touching numpy or pandas | **18, all inside `cluster_test`** |
+| Engine's own lines touching numpy or pandas | **14, all inside `engine/checks.py`** |
+
+Everything else the engine borrows -- `expected_best_t`, `required_effect`,
+`sidak_threshold`, `economic_threshold`, `mirror`, `reads_as_beta` -- is already
+stdlib `math` and `statistics`.
+
+**So the whole scientific-stack dependency rests on 32 lines**, and what those
+lines do is a standard deviation, a mean, a square root, a NaN, and a grouping.
+No linear algebra, no BLAS, no pandas parsing.
+
+## What Pyodide costs — measured 18 October 2026
+
+From the GitHub release assets for Pyodide **314.0.7** (read through the GitHub
+API):
+
+| Asset | Bytes |
+|---|---|
+| `pyodide-core-314.0.7.tar.bz2` | 6,757,104 |
+| `pyodide-314.0.7.tar.bz2` (everything, 357 packages) | 337,536,678 |
+
+From the `pyodide` npm package at the same version, the three files a page
+actually fetches to start Python:
+
+| File | Bytes | Gzipped |
+|---|---|---|
+| `pyodide.asm.wasm` | 9,598,218 | 3,542,413 |
+| `python_stdlib.zip` | 2,545,637 | 2,501,808 (already compressed) |
+| `pyodide.mjs` | 17,931 | 7,190 |
+
+**About 6.1 MB on the wire to run Python in a browser at all, before any
+package.**
+
+Its lock file gives numpy 2.4.6 and pandas 3.0.2, and pandas there depends on
+numpy, `python-dateutil` and `pytz` -- four wheels for the two imports.
+
+**Not measured, and not guessed:** the size of those four wheels. The Pyodide
+CDN is refused by the egress proxy in both of this project's shells, and the
+only other copy is inside the 322 MB full distribution. Nothing in this document
+depends on the figure, for the reason in the next section.
+
+What is in hand for measuring it later, and was run to get the numbers above:
+the npm package carries the lock file, and the lock file carries the exact wheel
+names.
+
+```
+curl -sS -o pyodide.tgz https://registry.npmjs.org/pyodide/-/pyodide-314.0.7.tgz
+tar xzf pyodide.tgz && python3 -c "import json;d=json.load(open('package/pyodide-lock.json'));print(d['packages']['numpy']['file_name'], d['packages']['pandas']['file_name'])"
+```
+
+That prints `numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl` and
+`pandas-3.0.2-cp314-cp314-pyemscripten_2026_0_wasm32.whl`. The base URL they
+hang off is the one Pyodide computes at load time, and it was not reachable from
+here, so it is deliberately not written down as a guess.
+
+## The decision
+
+**Pyodide, and first remove the reason it would be heavy.**
+
+The measurement turns what looked like a two-way choice into a three-way one:
+
+1. **Pyodide with numpy and pandas.** Ships a scientific stack to compute 32
+   lines of arithmetic. Unmeasured, but certainly the largest of the three.
+2. **Translate the engine to JavaScript.** 3,563 lines of engine plus 143 lines
+   of research arithmetic, rewritten, and then **two implementations that have
+   to stay identical forever.** `docs/brand-two-sites.md` already refused a
+   split for exactly this reason: two copies drift, and the one that is
+   measured stops being the one that is shipped. `p4b` exists to catch drift,
+   but a test that catches drift is worse than not having drift.
+3. **Remove numpy and pandas from the engine's path, then Pyodide core alone.**
+   About 6.1 MB, one implementation, and the browser runs the same Python that
+   `reproduce_phase_8` checks.
+
+Three wins, and the thing that makes it credible is that the change is
+checkable: the formulas involved are a standard deviation, a mean and a
+grouping, and this project owns an instrument that reports agreement with the
+research to 1.28e-13 across every measured form. A rewrite that moves that
+number has failed, visibly, before anybody ships it.
+
+**It is not a free move, and it is not part of `p4a`.** Principle two says the
+engine writes no arithmetic of its own; it calls what the research was measured
+with. Replacing `np.std(ddof=1)` with the same formula in `statistics` is the
+smallest possible version of breaking that rule, and small versions of broken
+rules are how rules go. So it gets its own task, its own criterion, and the
+reproduction run as its gate -- rather than being done quietly inside the port.
+
+That task is `p4c`, and `p4a` waits for it.
+
+## What is still open after this
+
+- The exact wheel sizes, if the proxy ever allows them. They would change how
+  bad option 1 is, not which option wins.
+- **Whether CPython on wasm agrees with CPython on the Mac digit for digit.**
+  Pyodide removes the second implementation but not this question: the same
+  source over a different libm can differ in the last place. That is `p4b`, and
+  it is now the only equivalence question left rather than one of two.
+- `pyarrow` is in the graph because pandas imports it at module load. If pandas
+  leaves, so does it.
