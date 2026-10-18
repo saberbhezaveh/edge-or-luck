@@ -102,7 +102,7 @@ LABELS = {
 # test, which is the point: these are the sentences a cheerful afternoon removes
 # and nobody notices until somebody has been hurt by their absence.
 #
-# They are the five things a reader could otherwise reasonably assume we had
+# They are the six things a reader could otherwise reasonably assume we had
 # checked and we have not.
 DOES_NOT_ESTABLISH = (
     ("This report inspects submitted records only.", (
@@ -129,6 +129,21 @@ DOES_NOT_ESTABLISH = (
         "answer -- more trades can settle a result that was too small to settle, "
         "and they can also end one. A sheet issued months ago says what was true "
         "then and nothing about what is true now.")),
+    # Added October 2026, out of the calibration study (docs/pbc-result.md,
+    # docs/transferability-limit.md). The study was the only external check on
+    # where these bars sit, it came back too wide to read, and what it did
+    # measure ran against us. Saying that is this project's own rule four --
+    # assuming is allowed, assuming silently is not -- applied to our own
+    # thresholds instead of to a submitter's costs.
+    ("The thresholds here have not been checked against what happened next.", (
+        "Each line compares a measured number against a bar, and the bars are "
+        "ours. One study has asked whether records this report passes go on to do "
+        "better than records it fails -- run in October 2026 on public records "
+        "from a venue where positions settle within weeks -- and it could not "
+        "settle the question, while what it did measure pointed the other way. A "
+        "bar here is therefore an argument about what the evidence can carry, not "
+        "a line shown to sort winners from losers, and the measured number is "
+        "printed beside it so the bar can be argued with rather than trusted.")),
 )
 
 STYLE = """

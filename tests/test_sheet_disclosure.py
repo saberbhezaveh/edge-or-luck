@@ -1,6 +1,6 @@
 """The paragraphs at the bottom of every sheet, pinned so they cannot quietly go.
 
-These are the five things a reader could otherwise reasonably assume we had
+These are the six things a reader could otherwise reasonably assume we had
 checked and we have not. They are the sentences a cheerful afternoon removes --
 to shorten the page, to make the product look more confident, because nobody
 reads them anyway -- and their absence is noticed only after somebody has been
@@ -57,6 +57,18 @@ MUST_ADMIT = {
         "on the day it was issued",
         "can reach a different answer",
         "nothing about what is true now",
+    ),
+    # The sixth, added October 2026 out of the calibration study. It admits that
+    # the bars the whole sheet is measured against are ours and unchecked, and
+    # that the one study that looked both failed to settle it and leaned the
+    # wrong way. A version of this paragraph that keeps the first half and drops
+    # the second is the dangerous one, so both halves are pinned here.
+    "the bars themselves are unchecked": (
+        "not been checked against what happened next",
+        "the bars are ours",
+        "could not settle the question",
+        "pointed the other way",
+        "argued with rather than trusted",
     ),
 }
 
@@ -120,10 +132,10 @@ def test_the_sheet_admits_what_it_has_not_checked(shape, admission):
         assert phrase in page, "{} / {}: {!r} is gone".format(shape, admission, phrase)
 
 
-def test_there_are_five_of_them_and_each_is_a_paragraph_not_a_stub():
+def test_there_are_six_of_them_and_each_is_a_paragraph_not_a_stub():
     """A paragraph shortened to four words has been removed without being
     removed, which is the failure mode a presence check misses."""
-    assert len(DOES_NOT_ESTABLISH) == len(MUST_ADMIT) == 5
+    assert len(DOES_NOT_ESTABLISH) == len(MUST_ADMIT) == 6
     for lead, body in DOES_NOT_ESTABLISH:
         assert lead.endswith("."), lead
         assert len(body.split()) >= 25, (lead, len(body.split()))
@@ -194,3 +206,30 @@ def test_the_report_number_and_date_are_repeated_under_the_paragraphs():
     tail = page[page.index("What this report does not establish"):]
     assert NUMBER in tail
     assert str(ISSUED) in tail
+
+
+# --- the sixth paragraph has a job the other five do not ----------------
+
+
+def test_the_admission_about_the_bars_arrives_with_the_number_it_is_about():
+    """Telling a reader the bar is unchecked is only useful if the measured
+    number is on the same page, in the same units as the bar. The paragraph and
+    the multiple have to travel together: the paragraph alone reads as throat
+    clearing, and the multiple alone invites the reader to trust the bar."""
+    page = sheet_html(SHAPES["a real futures record"](), NUMBER, ISSUED)
+    assert "the bars are ours" in page
+    assert "Passes at <i>1.00x</i>" in page
+    assert re.search(r"\d+\.\d\dx", page), "the measured number, as a multiple"
+
+
+def test_it_does_not_quietly_hand_the_prediction_back():
+    """The dangerous rewrite is one that says the thresholds are unvalidated and
+    then reassures. The paragraph has to carry the direction of what was found,
+    not only that something was looked at and left open."""
+    sixth = dict(DOES_NOT_ESTABLISH)["The thresholds here have not been checked "
+                                     "against what happened next."]
+    assert "could not settle the question" in sixth
+    assert "pointed the other way" in sixth
+    for comfort in ("reassur", "nonetheless", "still reliable", "best available",
+                    "industry standard", "widely used", "conservative by design"):
+        assert comfort not in sixth.lower(), comfort
