@@ -1,0 +1,25 @@
+{
+ "c3_set_aside": 1687,
+ "combined_sha256": "4bdf7003c78f03d312da40461274387ce2c96f5df1d78e0d9250eb5882072641",
+ "excluded": {
+  "fewer than 100 after the cut": 869,
+  "fewer than 200 before the cut": 145034
+ },
+ "g3_set_aside": 1300,
+ "interval": [
+  -5101.653597933466,
+  407.14924368272136
+ ],
+ "level": 0.95,
+ "lift": -2189.6778405316823,
+ "manifest_commit": "4e27d54d1641a289c527e71d91d42c9c864dec1d",
+ "naive": 4465.011048595888,
+ "not_passed": 1348,
+ "ours": 2275.3332080642053,
+ "passed": 339,
+ "published_sentence": null,
+ "reading": "underpowered",
+ "verdict_differs_under_lifo": 105,
+ "wallets_in_frame": 147590,
+ "wallets_in_study": 1687
+}
