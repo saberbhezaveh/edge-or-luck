@@ -49,6 +49,7 @@ import numpy as np                                            # noqa: E402
 import pandas as pd                                           # noqa: E402
 from pandas.api.types import is_numeric_dtype                 # noqa: E402
 
+from analysis.clustering import cluster_stats                  # noqa: E402
 from analysis.paths import SWEEP_DIR                           # noqa: E402
 from analysis.out_of_sample import in_sample                  # noqa: E402
 from analysis.robustness import (expected_best_t, sidak_threshold,   # noqa: E402
@@ -120,92 +121,28 @@ def load(folder=None, include_held_out=False):
     return frame
 
 
-def _cluster_variance(values, groups):
-    """Variance of the mean when anything inside a group may be correlated."""
-    count = len(values)
-    groups_seen = groups.nunique()
-    residual = values - values.mean()
-    sums = residual.groupby(groups).sum()
-    correction = groups_seen / max(groups_seen - 1, 1)
-    return float((sums ** 2).sum() / count ** 2 * correction)
-
-
-def two_way_variance(values, first, second):
-    """Correlated within a symbol over time AND across symbols on the same day.
-
-    Cameron-Gelbach-Miller: V(a) + V(b) - V(a and b together). Clipped at zero,
-    which the estimator can undershoot in small samples.
-    """
-    both = first.astype(str) + "|" + second.astype(str)
-    return max(_cluster_variance(values, first)
-               + _cluster_variance(values, second)
-               - _cluster_variance(values, both), 0.0)
-
-
 def cluster_test(frame, value="gross_r", by="symbol", and_by="date"):
-    """The mean of `value` with a standard error that admits what is correlated.
+    """The mean of a column with a standard error that admits what is correlated.
 
-    The first version of this clustered by symbol alone, and that was wrong in
-    the generous direction. Clustering by symbol allows any correlation inside
-    one name over time but assumes the names are independent -- and they are
-    not: this universe holds eleven sector ETFs beside their own members, and
-    on a bad day for the market most trades are bad together. Measured on the
-    in-sample rows, the day-clustered standard error of the H1 cell is 0.049
-    against the symbol-clustered 0.035, so symbol clustering was understating
-    it by a third and manufacturing findings. Three of the four claims that
-    cleared the old bar do not clear this one.
+    The arithmetic lives in `analysis.clustering`, on plain sequences, because
+    it was the only thing making the inspection engine need numpy and pandas
+    and the engine has to run in a browser. This is the adapter: it pulls the
+    three columns out of a frame and hands them over. There is one
+    implementation of the maths, and `reproduce_phase_8 --strict` says so.
 
-    So the reported test is two-way: correlation is allowed within a symbol and
-    within a day. The one-way figures are kept beside it, because the gap
-    between them is what says which dependence is doing the work.
+    Two-way by construction -- correlation allowed within a symbol and within a
+    day -- with the one-way figures kept beside it, because the gap between
+    them says which dependence is doing the work.
     """
-    values = frame[value].dropna()
-    if values.empty:
+    column = frame[value].dropna()
+    if column.empty:
         return None
-    aligned = frame.loc[values.index]
-    names = aligned[by] if by in aligned else None
-    means = aligned.groupby(by, observed=True)[value].mean().dropna() if names is not None \
-        else pd.Series(dtype=float)
-
-    spread = values.std(ddof=1) if len(values) > 1 else np.nan
-    naive_error = spread / np.sqrt(len(values)) if spread and spread > 0 else np.nan
-
-    def one_way(column):
-        if column not in aligned or aligned[column].nunique() < 2:
-            return np.nan
-        return np.sqrt(_cluster_variance(values, aligned[column]))
-
-    by_error, day_error = one_way(by), one_way(and_by)
-    if np.isnan(by_error) or np.isnan(day_error):
-        error = by_error if not np.isnan(by_error) else day_error
-    else:
-        error = np.sqrt(two_way_variance(values, aligned[by], aligned[and_by]))
-
-    # Kept beside the aggregate: the unweighted mean of the per-symbol means, which
-    # gives every name one vote. The aggregate answers "what would this have
-    # earned"; this answers "is it more than one name's story". A finding has to
-    # clear both, because each is blind to what the other catches -- 400 trades in
-    # one symbol can carry the aggregate, and one vote each can bury a real effect
-    # that only lives in the liquid names.
-    symbol_spread = means.std(ddof=1) if len(means) > 1 else np.nan
-    symbol_error = symbol_spread / np.sqrt(len(means)) if symbol_spread and symbol_spread > 0 else np.nan
-
-    return {
-        "n": int(len(values)),
-        "mean": float(values.mean()),
-        "naive_t": float(values.mean() / naive_error) if naive_error and naive_error > 0 else np.nan,
-        "clusters": int(len(means)),
-        "cluster_mean": float(values.mean()),
-        "cluster_t": float(values.mean() / error) if error and error > 0 else np.nan,
-        "symbol_mean": float(means.mean()) if len(means) else np.nan,
-        "symbol_t": (float(means.mean() / symbol_error)
-                     if symbol_error and symbol_error > 0 else np.nan),
-        "clusters_positive": int((means > 0).sum()),
-        "se_naive": float(naive_error) if naive_error else np.nan,
-        "se_by": float(by_error) if not np.isnan(by_error) else np.nan,
-        "se_and_by": float(day_error) if not np.isnan(day_error) else np.nan,
-        "se": float(error) if error else np.nan,
-    }
+    aligned = frame.loc[column.index]
+    return cluster_stats(
+        list(column),
+        list(aligned[by]) if by in aligned else None,
+        list(aligned[and_by]) if and_by in aligned else None,
+    )
 
 
 def by_level(frame, column, value="gross_r", min_group=MIN_GROUP):

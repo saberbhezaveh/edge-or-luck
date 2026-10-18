@@ -111,6 +111,7 @@ DEFINITIONAL = {
     ("analysis/robustness.py", 3.0): "the kurtosis of a normal distribution, the null the formula deflates against",
     ("analysis/robustness.py", 4): "the divisor of the kurtosis term, as Bailey and Lopez de Prado state it",
     ("analysis/sweep_report.py", 2): "halves: earlier and later",
+    ("analysis/clustering.py", 2): "squaring a sum of residuals, and the fact that a grouping with fewer than two groups has no spread to measure",
     ("analysis/backtest_sweep.py", 60): "seconds per minute, for printing an elapsed time",
     ("analysis/backtester.py", 2): "a round trip pays commission on two legs",
     ("analysis/fundamental.py", 30): "HTTP timeout for SEC requests, in seconds",
