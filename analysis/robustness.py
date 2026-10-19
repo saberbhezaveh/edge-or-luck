@@ -50,7 +50,11 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from core.config import CONFIG, project_path               # noqa: E402
-from core.timestamps import now, utc                       # noqa: E402
+# core.timestamps imports pandas, and the only thing in this file that needs
+# a timestamp is the ledger line written at the bottom of `record_trial`.
+# The inspection engine calls the arithmetic above and has to run in a
+# browser, so the import happens where it is used instead of at module load.
+# See docs/browser-port-decision.md.
 
 log = logging.getLogger("analysis.robustness")
 
@@ -109,6 +113,8 @@ def record_trial(what, combinations, best=None, note="", at=None):
             "is how twenty trials get reported as one.\n\n"
             "| when (UTC) | combinations | best seen | commit | what was searched |\n"
             "|---|---|---|---|---|\n")
+    from core.timestamps import now, utc
+
     mark = f"{commit[:12] if commit else 'no-git'}{'+dirty' if dirty else ''}"
     shown = "—" if best is None else f"{best:+.3f}"
     with path.open("a") as ledger:

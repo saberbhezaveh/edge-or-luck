@@ -28,6 +28,12 @@ from typing import List, Optional, Sequence
 
 NAN = float("nan")
 
+#: The two halves of any book. A claim is read on each.
+SIDES = ("LONG", "SHORT")
+
+#: Fewest rows a side needs before it is worth clustering at all.
+FEWEST_FOR_A_SHAPE = 3    # two points are a line; a shape needs a third
+
 
 def _missing(value) -> bool:
     """None, NaN, NaT -- anything that is not equal to itself, which is how a
@@ -157,4 +163,19 @@ def cluster_stats(values: Sequence[float], first: Optional[Sequence] = None,
     }
 
 
-__all__ = ["cluster_stats", "cluster_variance", "two_way_variance"]
+def reads_as_beta(pair):
+    """True when the two sides disagree in sign, which no real effect does.
+
+    Moved here from `sweep_report` with SIDES and FEWEST_FOR_A_SHAPE: the
+    engine needed these three and nothing else from that module, and importing
+    it for them brought numpy and pandas into a page that has to run in a
+    browser. Four lines of rule, no arithmetic.
+    """
+    left, right = pair.get("LONG"), pair.get("SHORT")
+    if left is None or right is None:
+        return None
+    return (left["mean"] > 0) != (right["mean"] > 0)
+
+
+__all__ = ["cluster_stats", "cluster_variance", "two_way_variance", "reads_as_beta",
+           "SIDES", "FEWEST_FOR_A_SHAPE"]

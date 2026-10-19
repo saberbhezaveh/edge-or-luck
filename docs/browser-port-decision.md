@@ -109,6 +109,35 @@ reproduction run as its gate -- rather than being done quietly inside the port.
 
 That task is `p4c`, and `p4a` waits for it.
 
+## What happened — 19 October 2026
+
+`p4c` was done, in two halves.
+
+The clustered error moved to `analysis/clustering.py`, on plain sequences, with
+`sweep_report.cluster_test` left as the DataFrame adapter in front of it. The
+sheet's own table operations moved to `engine/table.py`. Three things the engine
+took from `sweep_report` -- `SIDES`, `FEWEST_FOR_A_SHAPE` and `reads_as_beta` --
+went to `clustering` too, since importing that module for them brought numpy and
+pandas back in by the side door. Two further module-level imports were made lazy:
+`core.timestamps` in `analysis/robustness`, needed only by the line that writes
+the trials ledger, and pandas in `analysis/costs`, needed only to turn a value
+into a date, which is stdlib for every case the engine passes.
+
+What the engine's import graph carries now, measured in a fresh interpreter:
+
+```
+analysis, core, engine, tomllib
+```
+
+Nothing else. `tomllib` is stdlib from Python 3.11. **So the browser fetches the
+Pyodide core and no wheels at all** -- about 6.1 MB, and the figure that could
+not be measured no longer matters.
+
+`reproduce_phase_8 --strict` reports **1.26e-13**, against 1.28e-13 before any
+of this. The arithmetic is not bit-identical -- `statistics.stdev` and a plain
+sum round differently from numpy in the last places -- and the agreement with
+the research moved slightly closer rather than further.
+
 ## What is still open after this
 
 - The exact wheel sizes, if the proxy ever allows them. They would change how
@@ -117,5 +146,5 @@ That task is `p4c`, and `p4a` waits for it.
   Pyodide removes the second implementation but not this question: the same
   source over a different libm can differ in the last place. That is `p4b`, and
   it is now the only equivalence question left rather than one of two.
-- `pyarrow` is in the graph because pandas imports it at module load. If pandas
-  leaves, so does it.
+- `pyarrow` was in the graph because pandas imported it at module load. Pandas
+  left, and it went with it.

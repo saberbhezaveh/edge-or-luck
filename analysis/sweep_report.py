@@ -49,7 +49,8 @@ import numpy as np                                            # noqa: E402
 import pandas as pd                                           # noqa: E402
 from pandas.api.types import is_numeric_dtype                 # noqa: E402
 
-from analysis.clustering import cluster_stats                  # noqa: E402
+from analysis.clustering import (FEWEST_FOR_A_SHAPE, SIDES,    # noqa: E402,F401
+                                 cluster_stats, reads_as_beta)
 from analysis.paths import SWEEP_DIR                           # noqa: E402
 from analysis.out_of_sample import in_sample                  # noqa: E402
 from analysis.robustness import (expected_best_t, sidak_threshold,   # noqa: E402
@@ -71,9 +72,7 @@ WEAK_SIGNAL = READING["weak_signal"]
 SURVIVES = READING["surviving_t"]
 DUPLICATE_SHARE = READING["duplicate_share"]
 SPY_AVERAGE_DAYS = READING["spy_average_days"]
-FEWEST_FOR_A_SHAPE = 3    # two points are a line; a shape needs a third
 INTRADAY = "5Min"         # what every file written before the column existed holds
-SIDES = ("LONG", "SHORT")
 HALVES = 2                # earlier and later, the cheapest stability check there is
 
 
@@ -272,14 +271,6 @@ def mirror(frame, column, level, value="gross_r"):
         out[side] = cluster_test(side_rows, value=value) if len(side_rows) >= FEWEST_FOR_A_SHAPE \
             else None
     return out
-
-
-def reads_as_beta(pair):
-    """True when the two sides disagree in sign, which no real effect does."""
-    left, right = pair.get("LONG"), pair.get("SHORT")
-    if left is None or right is None:
-        return None
-    return (left["mean"] > 0) != (right["mean"] > 0)
 
 
 def findings(frame, named_tables, threshold=SURVIVES):

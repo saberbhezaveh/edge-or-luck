@@ -10,6 +10,7 @@ import datetime as dt
 
 import pytest
 
+from engine.table import missing
 from engine.checks import a1_sample, c1_costs, c3_beats_doing_nothing, inspect, to_frame
 from engine.cost_contract import CostModelContract
 from engine.costs import BUY, SELL, Leg, MissingInput, OutOfRange, RoundTrip
@@ -253,7 +254,7 @@ def test_a_betting_record_is_measured_on_the_stake_and_never_in_r():
                   extras_columns=BET_EXTRAS)
     assert record.stops == ABSENT
     frame = to_frame(record, BettingCost())
-    assert frame["net_r"].isna().all()
+    assert all(missing(value) for value in frame["net_r"])
     sheet = inspect(record, BettingCost())
     assert "basis points" in sheet.by_code("A1").says
     assert sheet.by_code("C3").outcome == NOT_RUN
@@ -264,7 +265,7 @@ def test_a_won_bet_makes_the_money_the_odds_say():
                           provenance=LIVE, variants_tried=1,
                           extras_columns=BET_EXTRAS),
                      BettingCost())
-    assert frame["gross"].iloc[0] == pytest.approx(150.0)
+    assert frame["gross"][0] == pytest.approx(150.0)
 
 
 def test_a_lost_bet_loses_the_stake_and_no_more():
@@ -272,7 +273,7 @@ def test_a_lost_bet_loses_the_stake_and_no_more():
                           provenance=LIVE, variants_tried=1,
                           extras_columns=BET_EXTRAS),
                      BettingCost())
-    assert frame["gross"].iloc[0] == pytest.approx(-100.0)
+    assert frame["gross"][0] == pytest.approx(-100.0)
 
 
 def test_the_return_is_measured_against_the_stake():
@@ -282,7 +283,7 @@ def test_the_return_is_measured_against_the_stake():
                           provenance=LIVE, variants_tried=1,
                           extras_columns=BET_EXTRAS),
                      BettingCost())
-    assert frame["gross_bps"].iloc[0] == pytest.approx(10_000.0)
+    assert frame["gross_bps"][0] == pytest.approx(10_000.0)
 
 
 def test_the_whole_sheet_comes_out_and_c1_says_the_cost_was_not_estimated():

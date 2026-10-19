@@ -41,9 +41,9 @@ from analysis import power                                            # noqa: E4
 from analysis.candidates import (ORDER, PLANS, _index_of, own_cost_bps,  # noqa: E402
                                  score, subsets)
 from analysis.robustness import expected_best_t, sidak_threshold, total_trials  # noqa: E402
-from analysis.sweep_report import cluster_test, mirror                # noqa: E402
+from analysis.sweep_report import mirror                              # noqa: E402
 from core.config import CONFIG                                        # noqa: E402
-from engine.checks import to_frame                                    # noqa: E402
+from engine.checks import both_sides, measure, to_frame               # noqa: E402
 from engine.reproduction import MeasuredBpsCost, as_record            # noqa: E402
 
 log = logging.getLogger("analysis.reproduce_phase_8")
@@ -72,9 +72,9 @@ def one_form(rows, reconstructed, signal, outcome, direction, claims, cost_bps,
     model = MeasuredBpsCost(cost_bps, *window)
     frame = to_frame(record, model)
 
-    gross = cluster_test(frame, value="gross_bps")
-    net = cluster_test(frame, value="net_bps")
-    sides = mirror(frame, column=None, level=None, value="gross_bps")
+    gross = measure(frame, "gross_bps")
+    net = measure(frame, "net_bps")
+    sides = both_sides(frame, "gross_bps")
 
     def side(name):
         return None if sides.get(name) is None else sides[name]["mean"]

@@ -94,6 +94,7 @@ DEFINITIONAL = {
     ("analysis/costs.py", 6): "decimal places a US equity price is quoted in; Rule 612's finest increment is $0.0001, so six is exact and then some",
     ("analysis/backtest_sweep.py", 3600): "seconds per hour, for printing an estimate",
     ("analysis/sweep_report.py", 3): "two points are a line; a direction needs a third",
+    ("analysis/clustering.py", 3): "two points are a line; a side of the book needs a third before it has a shape worth clustering",
     ("analysis/structure_search.py", 60): "seconds per minute, for printing an elapsed time",
     ("analysis/robustness.py", 0.5772156649015329): "Euler-Mascheroni, a constant of the expected-maximum formula",
     ("analysis/structure_search.py", 12): "the pre-registered grid itself, frozen in docs/structure-search.md; in config it could change without a commit, which is the whole guard",

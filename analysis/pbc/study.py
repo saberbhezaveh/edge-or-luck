@@ -119,7 +119,7 @@ def one_wallet(address, lines, markets, model) -> Wallet:
     after = to_frame(fifo.after, model)
     told.in_sample = float(before["net_bps"].mean())
     told.after_days = np.array([d.toordinal() for d in after["date"]])
-    told.after_bps = after["net_bps"].to_numpy(dtype=float)
+    told.after_bps = np.array([float(v) for v in after["net_bps"]])
     return told
 
 

@@ -34,9 +34,13 @@ differently and are known with very different confidence.
 Nothing in this module reaches the network and nothing in it is fitted. It is
 the arithmetic; the numbers it is given come from measurement.
 """
+import datetime as _dt
 import logging
 
-import pandas as pd
+# pandas is imported where it is used, not here. `tick_floor` and
+# `implausible` are on the inspection engine's path, the engine has to run in
+# a browser, and a module-level import put pandas there for one date
+# conversion. See docs/browser-port-decision.md.
 
 from core.config import CONFIG, project_path
 
@@ -114,10 +118,25 @@ def regulatory_fees(price, shares, side, rates=None):
 
 
 def _as_date(when):
+    """A date out of whatever was handed in.
+
+    The ordinary cases -- a date, a datetime, an ISO string -- are stdlib, so
+    that pricing a leg does not import pandas. Anything else falls through to
+    pandas, which parses more than this does, so nothing that used to work
+    stops working."""
     if when is None:
         return None
-    stamp = pd.Timestamp(when)
-    return stamp.date()
+    if isinstance(when, _dt.datetime):
+        return when.date()
+    if isinstance(when, _dt.date):
+        return when
+    if isinstance(when, str):
+        try:
+            return _dt.date.fromisoformat(when[:10])
+        except ValueError:
+            pass
+    import pandas as pd
+    return pd.Timestamp(when).date()
 
 
 def tick_floor(price, on=None):
@@ -209,6 +228,8 @@ def opening_bucket(bar_open):
     """
     if bar_open is None:
         return REST
+    import pandas as pd
+
     when = pd.Timestamp(bar_open)
     when = when.tz_localize("UTC") if when.tzinfo is None else when
     clock = when.tz_convert(EXCHANGE_TIME).strftime("%H:%M")

@@ -307,8 +307,8 @@ def test_a_prediction_market_record_needs_no_translation_to_be_read():
     assert frame["priced"].all()
     assert record.stops == ABSENT
     # The first position resolved to nothing and the second resolved to one.
-    assert frame["gross"].iloc[0] == pytest.approx((0.0 - 0.35) * 100)
-    assert frame["gross"].iloc[1] == pytest.approx((1.0 - 0.40) * 100)
+    assert frame["gross"][0] == pytest.approx((0.0 - 0.35) * 100)
+    assert frame["gross"][1] == pytest.approx((1.0 - 0.40) * 100)
 
 
 def test_the_whole_sheet_comes_out_for_a_polymarket_record():

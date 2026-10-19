@@ -35,7 +35,14 @@ ENGINE = ("engine.checks", "engine.gates", "engine.render", "engine.record",
 # import somewhere reached for a constant and took a subtree with it.
 FORBIDDEN = ("alpaca", "requests", "websockets", "pydantic", "pydantic_core",
              "dotenv", "urllib3", "certifi", "idna", "charset_normalizer",
-             "chardet", "annotated_types", "typing_inspection")
+             "chardet", "annotated_types", "typing_inspection",
+             # Added by p4c, 19 October 2026. numpy and pandas were here for 32
+             # lines of standard deviation, mean, square root and grouping.
+             # Those moved to analysis/clustering.py and engine/table.py, and a
+             # browser now fetches the Pyodide core alone. If one comes back,
+             # the page gets heavier by a scientific stack and nobody notices
+             # until the first load.
+             "numpy", "pandas", "pyarrow", "dateutil", "pytz")
 
 PROBE = """
 import importlib, json, sys
@@ -74,20 +81,16 @@ def test_the_path_constant_that_caused_it_still_lives_in_a_leaf():
         cwd=ROOT, capture_output=True, text=True)
     assert out.returncode == 0, out.stderr[-2000:]
     pulled = set(json.loads(out.stdout.strip().splitlines()[-1]))
-    for banned in FORBIDDEN + ("numpy", "pandas"):
+    for banned in FORBIDDEN:
         assert banned not in pulled, (banned, sorted(pulled))
 
 
 def test_what_is_left_is_only_the_arithmetic_and_what_reads_the_config():
-    """Not a ban -- a record of what a browser port has to carry, so that the
-    next thing added to it is added on purpose. numpy and pandas are the real
-    weight; everything else here is one of their dependencies or the TOML
-    reader the config needs."""
-    allowed = {
-        "engine", "analysis", "core", "data", "strategies", "technical",
-        "numpy", "pandas", "dateutil", "pytz", "six", "pyarrow",
-        "cython_runtime", "tomli", "tomllib", "zoneinfo", "tzdata",
-    }
+    """A record of what a browser port has to carry, so that the next thing
+    added to it is added on purpose. After p4c the list is: the project's own
+    three packages, and the TOML reader the config needs -- which is stdlib
+    from Python 3.11 and a shim below it. Nothing else."""
+    allowed = {"engine", "analysis", "core", "tomli", "tomllib"}
     surplus = {name for name in imported_by_the_engine()
                if name not in allowed and not name.startswith("_")
                and name not in sys.stdlib_module_names}

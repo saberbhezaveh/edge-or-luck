@@ -200,10 +200,10 @@ def test_a_futures_record_is_measured_in_r_against_its_own_point_value():
     record = read(futures_rows(), provenance=LIVE, variants_tried=12)
     frame = to_frame(record, CMEFuturesCost(), lambda trade: dict(NEEDS))
     assert frame["priced"].all()
-    assert frame["point_value"].eq(50.0).all()
+    assert all(value == 50.0 for value in frame["point_value"])
     # Five points on one contract is $250 gross, and the risk is also $250.
-    assert frame["gross"].iloc[0] == pytest.approx(250.0)
-    assert frame["net_r"].iloc[0] == pytest.approx((250.0 - 15.994) / 250.0, rel=1e-6)
+    assert frame["gross"][0] == pytest.approx(250.0)
+    assert frame["net_r"][0] == pytest.approx((250.0 - 15.994) / 250.0, rel=1e-6)
 
 
 def test_the_basis_point_column_does_not_double_count_the_point_value():
@@ -215,11 +215,11 @@ def test_the_basis_point_column_does_not_double_count_the_point_value():
         read([dict(row, symbol="MESZ5") for row in futures_rows(1)],
              provenance=LIVE, variants_tried=12),
         CMEFuturesCost(), lambda trade: dict(NEEDS))
-    assert big["gross_bps"].iloc[0] == pytest.approx(small["gross_bps"].iloc[0])
-    assert big["gross_bps"].iloc[0] == pytest.approx(5.0 / 5312.25 * 10_000)
+    assert big["gross_bps"][0] == pytest.approx(small["gross_bps"][0])
+    assert big["gross_bps"][0] == pytest.approx(5.0 / 5312.25 * 10_000)
     # and the cost does NOT cancel: a Micro pays a tenth of the tick for a
     # tenth of the gross, but the same commission.
-    assert small["net_bps"].iloc[0] < big["net_bps"].iloc[0]
+    assert small["net_bps"][0] < big["net_bps"][0]
 
 
 # --- the commission out of the file --------------------------------------
@@ -285,7 +285,7 @@ def test_a_record_whose_file_carried_the_commission_says_so_on_the_sheet():
 def test_without_the_column_the_model_still_refuses_to_pick_a_commission():
     record = read(futures_rows(), provenance=LIVE, variants_tried=12)
     frame = to_frame(record, CMEFuturesCost(), lambda trade: {"spread_ticks": ONE_TICK})
-    assert not frame["priced"].any()
+    assert not any(frame["priced"])
     assert c1_costs(frame).outcome == NOT_RUN
 
 

@@ -20,8 +20,8 @@ import numpy as np
 import pytest
 
 from analysis.robustness import expected_best_t, sidak_threshold, total_trials
-from analysis.sweep_report import cluster_test
-from engine.checks import (a1_sample, a2_self_reported, c1_costs, c2_survives_cost,
+from engine.table import missing
+from engine.checks import (measure, a1_sample, a2_self_reported, c1_costs, c2_survives_cost,
                            c3_beats_doing_nothing, c4_clustering, c5_one_name,
                            g2_luck_floor, g3_mirror, inspect, to_frame, _value_column)
 from engine.markets.us_equity import USEquityCost
@@ -83,29 +83,29 @@ def test_the_frame_carries_gross_cost_and_net_for_every_trade():
     frame, _ = frame_of(spread_out(6))
     assert len(frame) == 6
     assert frame["priced"].all()
-    assert frame["net"].to_list() == pytest.approx(
-        (frame["gross"] - frame["cost"]).to_list())
+    assert list(frame["net"]) == pytest.approx(
+        list(frame["gross"] - frame["cost"]))
 
 
 def test_cost_is_charged_per_share_not_as_a_share_of_notional():
     """The most expensive arithmetic mistake in the research that preceded this."""
     small, _ = frame_of([row(size=100)])
     large, _ = frame_of([row(size=200)])
-    assert large["cost"].iloc[0] == pytest.approx(2 * small["cost"].iloc[0], rel=0.02)
+    assert large["cost"][0] == pytest.approx(2 * small["cost"][0], rel=0.02)
 
 
 def test_a_short_that_fell_is_a_winner():
     frame, _ = frame_of([row(direction="short", entry=184.10, exit=182.40, stop=186.0)])
-    assert frame["direction"].iloc[0] == "SHORT"
-    assert frame["gross"].iloc[0] > 0
+    assert frame["direction"][0] == "SHORT"
+    assert frame["gross"][0] > 0
 
 
 def test_a_trade_the_model_cannot_price_is_marked_not_guessed():
     record = record_of(spread_out(6))
     frame = to_frame(record, MODEL, extras_for=None)   # no spread supplied
-    assert not frame["priced"].any()
-    assert frame["cost"].isna().all()
-    assert frame["net_r"].isna().all()
+    assert not any(frame["priced"])
+    assert all(missing(value) for value in frame["cost"])
+    assert all(missing(value) for value in frame["net_r"])
 
 
 def test_without_stops_the_value_read_is_basis_points_and_not_r():
@@ -227,7 +227,7 @@ def test_the_economic_bar_says_whose_caps_it_used():
 
 def test_the_clustered_score_is_the_two_way_one_and_never_the_naive_one():
     frame, record = frame_of(spread_out())
-    measured = cluster_test(frame, value="net_r")
+    measured = measure(frame, "net_r")
     found = c4_clustering(frame, record, "net_r")
     assert found.measured["clustered_t"] == pytest.approx(measured["cluster_t"])
     assert found.measured["naive_t"] == pytest.approx(measured["naive_t"])
@@ -345,8 +345,8 @@ def test_the_sheets_bar_and_score_are_in_the_same_unit():
     sheet = inspect(record_of(spread_out()), MODEL, spread_of)
     assert sheet.bar == pytest.approx(sidak_threshold(40))
     assert sheet.measured_t == pytest.approx(
-        abs(cluster_test(to_frame(record_of(spread_out()), MODEL, spread_of),
-                         value="net_r")["cluster_t"]))
+        abs(measure(to_frame(record_of(spread_out()), MODEL, spread_of),
+                    "net_r")["cluster_t"]))
     assert sheet.share_of_bar == pytest.approx(sheet.measured_t / sheet.bar)
 
 
