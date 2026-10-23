@@ -16,7 +16,8 @@ an ES module and fetches `app.zip`, and browsers refuse both from a file.
 |---|---|
 | `pyodide/` | the Pyodide core, version pinned in `build.py`. Five files, about 6.1 MB on the wire |
 | `app.zip` | the engine's own source, as its imports report it, plus `config.toml` |
-| `index.html` | the page |
+| `door-one.html` | door one: six questions, no file |
+| `index.html` | door two: a record, inspected |
 
 No wheels. The engine carries no numpy and no pandas -- that was task `p4c`,
 and `tests/test_engine_imports.py` keeps it that way -- so a browser needs the
@@ -47,6 +48,6 @@ RUN_BROWSER_TESTS=1 python -m pytest tests/test_browser_port.py
 
 ## What this is not
 
-It is not the upload flow. The page takes a CSV whose headers are already the
+It is not yet the upload flow. The page takes a CSV whose headers are already the
 names in `engine.record.COLUMNS`. Working out that a broker called the entry
 price `FillPx` is `engine/mapping.py`'s job and task `p5b`'s.

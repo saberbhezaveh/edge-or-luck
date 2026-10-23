@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How long before anybody could tell</title>
+<style>
+ body{font:15px/1.6 system-ui,-apple-system,sans-serif;margin:0;padding:24px;
+      background:#eef0f4;color:#14171c}
+ .wrap{max-width:720px;margin:0 auto}
+ h1{font-size:22px;margin:0 0 4px}
+ .lede{color:#5b6372;margin:0 0 20px}
+ #status{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:#5b6372}
+ fieldset{border:1px solid #d5dae2;background:#fff;padding:16px;margin:0 0 16px}
+ legend{font-size:13px;color:#5b6372;padding:0 6px}
+ label{display:block;margin:0 0 14px}
+ label span{display:block;font-size:14px;margin-bottom:4px}
+ input,select{font:inherit;padding:6px 8px;border:1px solid #aab3c0;background:#fff;
+              color:inherit;width:12em}
+ button{font:inherit;padding:8px 18px;border:1px solid #1d3f6e;background:#1d3f6e;
+        color:#fff;cursor:pointer}
+ button[disabled]{opacity:.5;cursor:default}
+ #out{margin-top:20px;border:1px solid #d5dae2;background:#fff;padding:16px;display:none}
+ #out p{margin:0 0 10px}
+ #out .count{font-size:26px;font-weight:700;font-family:ui-monospace,Menlo,monospace}
+ .small{font-size:13px;color:#5b6372}
+</style></head>
+<body><div class="wrap">
+<h1>How long before anybody could tell?</h1>
+<p class="lede">Six questions about an idea you have not traded yet, or have
+not traded for long. No file, nothing uploaded, nothing stored.</p>
+<p id="status">loading…</p>
+
+<form id="six">
+<fieldset><legend>the idea</legend>
+  <label><span>1. Are these numbers after costs — commission, the spread you cross, fees?</span>
+    <select id="after_costs"><option value="yes">yes</option>
+                             <option value="no" selected>no / not sure</option></select></label>
+  <label><span>2. Roughly how many trades a year?</span>
+    <input type="number" id="trades_a_year" value="200" min="1" step="1"></label>
+  <label><span>3. Out of 100 trades, how many win?</span>
+    <input type="number" id="win_rate" value="55" min="0" max="100" step="1"></label>
+  <label><span>4. On a winner, how much do you make — in multiples of what you risked?</span>
+    <input type="number" id="win" value="2" min="0" step="0.1"></label>
+  <label><span>5. On a loser, how much do you lose — same units, written as a positive number?</span>
+    <input type="number" id="loss" value="1" min="0" step="0.1"></label>
+  <label><span>6. How many different versions of this idea did you try before this one?</span>
+    <input type="number" id="variants_tried" value="1" min="1" step="1"></label>
+</fieldset>
+<button id="ask" disabled>Answer</button>
+</form>
+
+<div id="out"></div>
+</div>
+<script type="module">
+// Door one asks for nothing and sends nothing. It loads the same engine the
+// inspection page loads, because the bar it quotes is the research's own
+// sidak_threshold and a number computed twice is a number that will disagree
+// with itself one day.
+import { loadPyodide } from "./pyodide/pyodide.mjs";
+
+const status = (text) => { document.getElementById("status").textContent = text; };
+
+const pyodide = await loadPyodide({ indexURL: "./pyodide/" });
+const zip = await (await fetch("./app.zip")).arrayBuffer();
+pyodide.unpackArchive(zip, "zip", { extractDir: "/app" });
+pyodide.runPython(`
+import sys
+sys.path.insert(0, "/app")
+from engine.door_one import how_long
+`);
+
+window.askSix = (after_costs, trades_a_year, win_rate, win, loss, variants_tried) => {
+  Object.assign(globalThis, {
+    __after: after_costs ? 1 : 0, __rate: String(trades_a_year),
+    __wins: String(win_rate), __win: String(win), __loss: String(loss),
+    __variants: String(variants_tried),
+  });
+  return pyodide.runPython(`
+import json, js
+from engine.door_one import how_long
+# The last statement has to be an expression for runPython to hand anything
+# back, and a try block is not one -- hence the name on the end.
+try:
+    told = how_long(bool(js.__after), float(js.__rate), float(js.__wins),
+                    float(js.__win), float(js.__loss), int(js.__variants))
+    answer = json.dumps({"ok": True, "settles": told.settles, "says": told.says,
+                         "trades_needed": told.trades_needed, "bar": told.bar,
+                         "mean_per_trade": told.mean_per_trade})
+except ValueError as refused:
+    answer = json.dumps({"ok": False, "says": str(refused)})
+answer
+`);
+};
+
+document.getElementById("six").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const value = (id) => document.getElementById(id).value;
+  const told = JSON.parse(window.askSix(
+    value("after_costs") === "yes", value("trades_a_year"), value("win_rate"),
+    value("win"), value("loss"), value("variants_tried")));
+  const out = document.getElementById("out");
+  out.style.display = "block";
+  out.replaceChildren();
+  if (told.ok && told.settles) {
+    const count = document.createElement("p");
+    count.className = "count";
+    count.textContent = told.trades_needed.toLocaleString() + " trades";
+    out.appendChild(count);
+  }
+  const said = document.createElement("p");
+  said.textContent = told.says;
+  out.appendChild(said);
+  const note = document.createElement("p");
+  note.className = "small";
+  note.textContent = "Nothing was sent anywhere. This answer came from a "
+    + "description, not from a record: the real number needs the trades.";
+  out.appendChild(note);
+});
+
+document.getElementById("ask").disabled = false;
+status("ready — nothing on this page leaves your computer");
+window.ready = true;
+</script>
+</body></html>

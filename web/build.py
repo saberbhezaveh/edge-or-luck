@@ -37,7 +37,7 @@ NPM = "https://registry.npmjs.org/pyodide/-/pyodide-{}.tgz"
 CORE = ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm",
         "python_stdlib.zip", "pyodide-lock.json")
 
-ENTRY = ("engine.browser",)
+ENTRY = ("engine.browser", "engine.door_one")
 
 #: Data the engine reads at import time. Everything else it needs is source.
 DATA = ("config.toml",)
@@ -104,7 +104,9 @@ def main(argv=None):
     names = engine_files()
     print("the engine, as its own imports report it:")
     app_zip(out / "app.zip", names)
-    shutil.copy(HERE / "index.html", out / "index.html")
+    for page in sorted(HERE.glob("*.html")):
+        shutil.copy(page, out / page.name)
+        print("  {:22s} {:>10,} bytes".format(page.name, page.stat().st_size))
 
     total = sum(path.stat().st_size for path in out.rglob("*") if path.is_file())
     print("\n{} -> {:,} bytes on disk".format(out, total))

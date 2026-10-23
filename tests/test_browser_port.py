@@ -116,7 +116,7 @@ def _free_port():
 
 
 @pytest.fixture(scope="module")
-def served(tmp_path_factory):
+def built(tmp_path_factory):
     pytest.importorskip("playwright.sync_api")
     out = tmp_path_factory.mktemp("dist")
     built = subprocess.run([sys.executable, str(ROOT / "web" / "build.py"),
@@ -132,9 +132,19 @@ def served(tmp_path_factory):
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        yield "http://127.0.0.1:{}/index.html".format(port)
+        yield "http://127.0.0.1:{}/".format(port)
     finally:
         server.shutdown()
+
+
+@pytest.fixture(scope="module")
+def served(built):
+    return built + "index.html"
+
+
+@pytest.fixture(scope="module")
+def door_one(built):
+    return built + "door-one.html"
 
 
 @pytest.mark.skipif(not RUN, reason=WHY)
@@ -297,3 +307,42 @@ def test_a_refused_record_is_refused_the_same_way_in_the_browser(served):
         browser.close()
 
     assert there == here
+
+
+# --- door one, in the same browser --------------------------------------
+
+
+@pytest.mark.skipif(not RUN, reason=WHY)
+def test_door_one_answers_six_questions_and_asks_for_nothing(door_one):
+    """p5a and p5c together: the page that takes no file still takes no
+    network either, and the number it shows is the one `how_long` computes
+    here -- the bar is the research's sidak_threshold and a number computed
+    twice disagrees with itself one day."""
+    from playwright.sync_api import sync_playwright
+    from engine.door_one import how_long
+
+    asked, watching = [], {"on": False}
+    six = [(True, 200, 55, 2.0, 1.0, 1), (True, 1000, 52, 1.0, 1.0, 50),
+           (False, 200, 55, 2.0, 1.0, 1), (True, 200, 40, 1.0, 1.0, 1),
+           (True, 2, 51, 1.0, 1.0, 1), (True, 200, 100, 1.0, 1.0, 1)]
+
+    with sync_playwright() as play:
+        browser = play.chromium.launch()
+        page = browser.new_page()
+        page.on("request", lambda request: asked.append(request.url)
+                if watching["on"] else None)
+        page.goto(door_one)
+        page.wait_for_function("window.ready === true", timeout=180000)
+        watching["on"] = True
+        there = [json.loads(page.evaluate(
+            "([a, b, c, d, e, f]) => window.askSix(a, b, c, d, e, f)", list(answers)))
+            for answers in six]
+        watching["on"] = False
+        browser.close()
+
+    assert asked == [], "door one reached the network"
+    for answers, told in zip(six, there):
+        here = how_long(*answers)
+        assert told["says"] == here.says
+        assert told["trades_needed"] == here.trades_needed
+        assert told["bar"] == here.bar
