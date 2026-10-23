@@ -17,8 +17,13 @@ import json
 from typing import Callable, Mapping, Optional, Tuple
 
 from engine.checks import inspect
-from engine.mapping import (ROUND_TRIP, WANTED, NotConfirmed, Unmappable, apply,
-                            headers_of, obvious, shape, told, why_not_readable)
+from engine.mapping import (FILL_NEEDED, FILL_WANTED, FILLS, ROUND_TRIP, WANTED,
+                            NotConfirmed, Unmappable, apply, fills_missing,
+                            headers_of, obvious, obvious_fills, shape, told,
+                            why_not_readable)
+from engine.pairing import (FIFO, LIFO, MOST_LEFT_OPEN, as_record,
+                            inspected_both_ways, open_share, pair, read_fills,
+                            too_much_left_open)
 from engine.markets.futures import CMEFuturesCost, ONE_TICK
 from engine.record import BACKTEST, LIVE, Unusable, read
 from engine.render import sheet_html
@@ -151,16 +156,25 @@ def look_at_csv(text: str) -> str:
         return json.dumps({"ok": False, "refused": ["There are no rows in this file."]})
     headers = list(headers_of(rows))
     kind = shape(headers)
-    if kind != ROUND_TRIP:
+    if kind == ROUND_TRIP:
+        guess, wanted, missing = obvious(headers), WANTED, None
+    elif kind == FILLS:
+        # A fill is not a trade, and pairing them is a decision rather than a
+        # reading -- which is why the page is told `kind` and says so out loud
+        # before it shows a number. docs/preregistration-fill-pairing.md.
+        guess, wanted = obvious_fills(headers), FILL_WANTED
+        missing = list(fills_missing(guess))
+    else:
         return json.dumps({"ok": False, "kind": kind,
                            "refused": [why_not_readable(kind)]})
-    guess = obvious(headers)
     return json.dumps({
         "ok": True, "kind": kind, "rows": len(rows), "headers": headers,
-        "columns": dict(guess.columns), "missing": list(guess.missing),
+        "columns": dict(guess.columns),
+        "missing": list(guess.missing) if missing is None else missing,
         "unused": list(guess.unused(headers)),
         "first_row": {header: rows[0].get(header, "") for header in headers},
-        "wanted": list(WANTED),
+        "wanted": list(wanted),
+        "pairing_decides": kind == FILLS,
     })
 
 
@@ -206,7 +220,87 @@ def sheet_from_mapping(text: str, columns: Mapping[str, str], variants_tried: in
                            "refused": [str(problem) for problem in refused.problems]})
 
 
-__all__ = ["PRIVACY",
+def sheet_from_fills(text: str, columns: Mapping[str, str], variants_tried: int,
+                     provenance: str = LIVE, market: str = "cme_futures",
+                     commission: Optional[float] = None,
+                     report_number: str = "PREVIEW",
+                     issued: Optional[dt.date] = None) -> str:
+    """An export of single executions, paired into closed positions. JSON out.
+
+    Three things go out beside the sheet, and none of them is optional:
+
+    * that pairing was a DECISION and which rule was used,
+    * whether the verdict changes under the other rule, which makes the record
+      `pairing-sensitive` and not gradeable,
+    * the share of opened volume that never closed, against the 10% the
+      pre-registration set.
+
+    A sheet from a fill export that did not say these would be a sheet with a
+    choice of ours buried inside its numbers.
+    """
+    rows = cells_from_csv(text)
+    if not rows:
+        return json.dumps({"ok": False, "refused": ["There are no rows in this file."]})
+    headers = list(headers_of(rows))
+    try:
+        agreed = told(dict(columns), headers, FILL_WANTED)
+        mapped = as_numbers(apply(rows, agreed))
+    except (Unmappable, NotConfirmed) as refused:
+        return json.dumps({"ok": False, "refused": [str(refused)]})
+    except (TypeError, ValueError) as refused:
+        return json.dumps({"ok": False, "refused": [
+            "A column we were told to read as a number does not hold one: "
+            "{}".format(refused)]})
+
+    model, extras_for = MARKETS[market](commission)
+    try:
+        fills, problems = read_fills(mapped)
+        if problems:
+            return json.dumps({"ok": False,
+                               "refused": [str(problem) for problem in problems]})
+        _, left_open, opened = pair(fills, FIFO)
+        under_fifo, under_lifo = inspected_both_ways(
+            mapped, model, provenance, int(variants_tried), extras_for)
+    except Unusable as refused:
+        return json.dumps({"ok": False,
+                           "refused": [str(problem) for problem in refused.problems]})
+
+    share = open_share(left_open, opened)
+    too_much = too_much_left_open(left_open, opened)
+    return json.dumps({
+        "ok": True,
+        "sheet": sheet_html(under_fifo, report_number, issued),
+        "rule": FIFO,
+        "verdict": under_fifo.verdict,
+        "verdict_under_lifo": under_lifo.verdict,
+        "pairing_sensitive": "pairing" in under_fifo.sensitive,
+        "left_open_share": share,
+        "too_much_left_open": too_much,
+        "most_left_open": MOST_LEFT_OPEN,
+        "says": _about_pairing(share, too_much, under_fifo, under_lifo),
+    })
+
+
+def _about_pairing(share, too_much, under_fifo, under_lifo):
+    """What the page has to say before it shows the sheet."""
+    said = [("This file listed single fills, not closed positions. Pairing them "
+             "up is a decision and not a reading of the file: first in, first "
+             "out was used, and last in, first out would give different numbers "
+             "for the same trades.")]
+    if under_fifo.verdict != under_lifo.verdict:
+        said.append("Under the other rule the verdict is different, so this "
+                    "record is pairing-sensitive and the sheet is not gradeable.")
+    else:
+        said.append("The verdict is the same under both rules.")
+    said.append("{:.1%} of the volume that was opened never closed in this file."
+                .format(share)
+                + (" That is more than the {:.0%} this report will grade, so the "
+                   "sheet is provisional.".format(MOST_LEFT_OPEN)
+                   if too_much else ""))
+    return said
+
+
+__all__ = ["PRIVACY", "sheet_from_fills",
            "sheet_from_csv", "sheet_or_refusal", "sheet_from_mapping", "look_at_csv",
            "rows_from_csv", "cells_from_csv", "as_numbers", "MARKETS",
            "LIVE", "BACKTEST"]

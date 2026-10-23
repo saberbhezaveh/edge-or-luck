@@ -25,9 +25,13 @@ from pathlib import Path
 
 import pytest
 
-from engine.browser import (PRIVACY, look_at_csv, rows_from_csv, sheet_from_csv,
-                            sheet_from_mapping, sheet_or_refusal)
-from engine.mapping import ROUND_TRIP
+from engine.browser import (MARKETS, PRIVACY, as_numbers, cells_from_csv,
+                            look_at_csv, rows_from_csv, sheet_from_csv,
+                            sheet_from_fills, sheet_from_mapping, sheet_or_refusal)
+from engine.mapping import (FILL_WANTED, FILLS, ROUND_TRIP, apply, headers_of,
+                            told)
+from engine.pairing import MOST_LEFT_OPEN, inspected_both_ways
+from engine.render import sheet_html
 from engine.record import Unusable
 from tests.equivalence_records import REFUSED, shapes
 
@@ -378,13 +382,6 @@ def test_the_file_is_looked_at_before_anything_is_measured():
     assert "stop_price" in looked["wanted"], "the optional ones are offered too"
 
 
-def test_a_file_of_fills_is_turned_away_with_the_report_to_export():
-    fills = "Symbol,Side,Qty,Price,Fill time\nESZ5,Buy,1,5312.25,2025-06-02 09:35\n"
-    looked = json.loads(look_at_csv(fills))
-    assert not looked["ok"]
-    assert "fill is not a trade" in " ".join(looked["refused"])
-
-
 def test_a_file_that_is_neither_says_so():
     looked = json.loads(look_at_csv("a,b,c\n1,2,3\n"))
     assert not looked["ok"]
@@ -469,6 +466,207 @@ def test_door_two_goes_from_a_broker_file_to_a_sheet_in_the_browser(served):
     assert made == json.loads(sheet_from_mapping(
         broker_csv(), looked["columns"], 5, commission=0.35,
         report_number=NUMBER, issued=ISSUED))
+
+
+# --- p5e: an export of single fills, and the decision inside it ---------
+#
+# A fill is not a trade. To measure anything these have to be paired up, and
+# pairing is a decision of ours rather than a reading of the file -- so the
+# seam is not allowed to hand the page a sheet without also handing it the
+# rule, the verdict under the other rule, and the volume left open.
+
+
+def fill_csv(count=12, left_open=0):
+    """Tradovate-ish: one row per execution, buys and sells in no pairs."""
+    rows = ["Symbol,Side,Qty,Price,Fill time"]
+    for i in range(count):
+        day, move = 2 + (i % 20), (6.0 if i % 3 else -5.0)
+        rows.append("ESZ5,Buy,1,5312.25,2025-06-{:02d} 09:35".format(day))
+        rows.append("ESZ5,Sell,1,{},2025-06-{:02d} 10:35".format(5312.25 + move, day))
+    for j in range(left_open):
+        rows.append("ESZ5,Buy,1,5300.00,2025-07-{:02d} 09:35".format(1 + j))
+    return "\n".join(rows) + "\n"
+
+
+def fill_columns(text=None):
+    return json.loads(look_at_csv(fill_csv() if text is None else text))["columns"]
+
+
+def test_a_file_of_fills_is_read_now_and_the_page_is_told_pairing_decides():
+    """Until p5e this file was refused with "a fill is not a trade". It is read
+    now -- and the sentence it used to be refused with is still true, which is
+    why `pairing_decides` goes out with the mapping rather than with the sheet.
+    The page has to say it before a number is on the screen."""
+    looked = json.loads(look_at_csv(fill_csv()))
+    assert looked["ok"] and looked["kind"] == FILLS
+    assert looked["pairing_decides"] is True
+    assert looked["columns"] == {"symbol": "Symbol", "at": "Fill time",
+                                 "side": "Side", "size": "Qty", "price": "Price"}
+    assert looked["missing"] == []
+    assert looked["wanted"] == list(FILL_WANTED), "the fill schema, not the trade one"
+    assert looked["first_row"]["Price"] == "5312.25"
+
+
+def test_a_closed_position_export_does_not_claim_pairing_decided_anything():
+    """The flag is the shape's, not a default: a file that already says where
+    each trade started and ended had no pairing done to it."""
+    looked = json.loads(look_at_csv(broker_csv()))
+    assert looked["kind"] == ROUND_TRIP and looked["pairing_decides"] is False
+
+
+def test_a_fill_export_becomes_a_sheet_and_three_sentences():
+    answer = json.loads(sheet_from_fills(fill_csv(), fill_columns(), 5,
+                                         commission=0.35, report_number=NUMBER,
+                                         issued=ISSUED))
+    assert answer["ok"]
+    assert answer["rule"] == "fifo"
+    assert answer["most_left_open"] == MOST_LEFT_OPEN
+    assert len(answer["says"]) == 3
+    said = " ".join(answer["says"])
+    assert "is a decision" in said, "the page is given the words, not a flag to read"
+    assert "first in, first out was used" in said
+    assert "last in, first out" in said
+
+
+def test_the_sheet_from_a_fill_file_is_the_one_the_engine_renders_under_fifo():
+    """Nothing is special-cased for the browser. The page's sheet is the sheet
+    `inspected_both_ways` makes, byte for byte, or the page is its own engine."""
+    text = fill_csv()
+    rows = cells_from_csv(text)
+    mapped = as_numbers(apply(rows, told(fill_columns(), list(headers_of(rows)),
+                                         FILL_WANTED)))
+    model, extras_for = MARKETS["cme_futures"](0.35)
+    under_fifo, _ = inspected_both_ways(mapped, model, "live", 5, extras_for)
+
+    answer = json.loads(sheet_from_fills(text, fill_columns(), 5, commission=0.35,
+                                         report_number=NUMBER, issued=ISSUED))
+    assert answer["sheet"] == sheet_html(under_fifo, NUMBER, ISSUED)
+    assert answer["verdict"] == under_fifo.verdict
+
+
+def test_the_verdict_under_the_other_rule_goes_out_beside_the_sheet():
+    """The falsification clause reaches the page as a value it cannot miss.
+    These fills agree under both rules -- the case that must NOT be flagged."""
+    answer = json.loads(sheet_from_fills(fill_csv(), fill_columns(), 5,
+                                         commission=0.35))
+    assert answer["verdict"] == answer["verdict_under_lifo"]
+    assert answer["pairing_sensitive"] is False
+    assert "same under both rules" in answer["says"][1]
+
+
+def test_volume_left_open_is_a_share_and_a_threshold_and_a_sentence():
+    """Six buys with no sell. Leaving them out flatters the record, so the
+    share goes out as a number, against the 10% that is PROVISIONAL, and in
+    words -- a flag nobody renders is a disclosure nobody reads."""
+    answer = json.loads(sheet_from_fills(fill_csv(10, left_open=6),
+                                         fill_columns(), 5, commission=0.35))
+    assert answer["ok"]
+    assert answer["left_open_share"] == pytest.approx(6 / 16)
+    assert answer["too_much_left_open"] is True
+    assert "37.5% of the volume" in answer["says"][2]
+    assert "10%" in answer["says"][2] and "provisional" in answer["says"][2]
+
+
+def test_a_file_in_which_nothing_closed_is_a_sentence_and_not_a_sheet():
+    text = "Symbol,Side,Qty,Price,Fill time\n" + "".join(
+        "ESZ5,Buy,1,5312.25,2025-06-{:02d} 09:35\n".format(2 + i) for i in range(5))
+    answer = json.loads(sheet_from_fills(text, fill_columns(), 5, commission=0.35))
+    assert not answer["ok"]
+    assert "nothing in this file closed a position" in " ".join(answer["refused"])
+
+
+def test_a_correction_naming_a_column_a_fill_file_does_not_have_is_refused():
+    columns = fill_columns()
+    columns["price"] = "Fantasy"
+    answer = json.loads(sheet_from_fills(fill_csv(), columns, 5, commission=0.35))
+    assert not answer["ok"]
+    assert "Fantasy" in " ".join(answer["refused"])
+
+
+def test_dropping_a_required_fill_column_is_refused_by_name():
+    columns = fill_columns()
+    del columns["price"]
+    answer = json.loads(sheet_from_fills(fill_csv(), columns, 5, commission=0.35))
+    assert not answer["ok"]
+    assert "price" in " ".join(answer["refused"])
+
+
+def test_one_column_cannot_be_both_the_side_and_the_price():
+    """Pointing the price at the side column is caught by the mapping gate
+    before a cell is read, which is a better sentence than a float error."""
+    columns = fill_columns()
+    columns["price"] = "Side"
+    answer = json.loads(sheet_from_fills(fill_csv(), columns, 5, commission=0.35))
+    assert not answer["ok"]
+    assert "cannot be two quantities" in " ".join(answer["refused"])
+
+
+def test_a_fill_column_pointed_at_the_wrong_kind_of_cell_is_an_answer():
+    """Somebody maps the price onto the account name. It is their mistake and
+    it gets a sentence, because a browser would show ours as a trace."""
+    text = fill_csv().replace("Symbol,", "Account,Symbol,").replace("ESZ5,", "Sim101,ESZ5,")
+    columns = fill_columns(text)
+    columns["price"] = "Account"
+    answer = json.loads(sheet_from_fills(text, columns, 5, commission=0.35))
+    assert not answer["ok"]
+    assert "number" in " ".join(answer["refused"])
+
+
+def test_the_page_shows_the_decision_above_the_sheet_and_not_below_it():
+    """Read off the page itself. The sentences and the frame go into `#out` in
+    one replace, sentences first, so there is no moment in which the numbers
+    are on the screen and the decision is not."""
+    page = (ROOT / "web" / "index.html").read_text()
+    assert "window.fillsFrom" in page
+    assert "sheet_from_fills" in page
+    assert "pairing_decides" in page, "the mapping step says it before the button"
+    assert "paragraphs(answer.says), frame" in page
+
+
+@pytest.mark.skipif(not RUN, reason=WHY)
+def test_a_fill_export_goes_through_the_browser_with_the_network_watched(served):
+    """p5e where it happens: fills in, the three sentences and a sheet out,
+    browser agreeing with this machine, and not one request for any of it."""
+    from playwright.sync_api import sync_playwright
+
+    text = fill_csv()
+    asked, watching = [], {"on": False}
+    with sync_playwright() as play:
+        browser = play.chromium.launch()
+        page = browser.new_page()
+        page.on("request", lambda request: asked.append(request.url)
+                if watching["on"] else None)
+        page.goto(served)
+        page.wait_for_function("window.ready === true", timeout=180000)
+        watching["on"] = True
+        looked = json.loads(page.evaluate("([text]) => window.lookAt(text)", [text]))
+        made = json.loads(page.evaluate(
+            "([text, columns, number, issued]) =>"
+            " window.fillsFrom(text, columns, 5, 'live', 0.35, number, issued)",
+            [text, looked["columns"], NUMBER, ISSUED.isoformat()]))
+        # And rendered the way the page renders it: the sentences, then the
+        # sheet in a frame, with the network still under watch.
+        shown = page.evaluate(
+            "([says, sheet]) => {"
+            " const said = document.createElement('div');"
+            " for (const line of says) {"
+            "   const one = document.createElement('p');"
+            "   one.textContent = line; said.appendChild(one); }"
+            " const frame = document.createElement('iframe');"
+            " document.getElementById('out').replaceChildren(said, frame);"
+            " frame.srcdoc = sheet;"
+            " return document.getElementById('out').firstElementChild.textContent; }",
+            [made["says"], made["sheet"]])
+        page.wait_for_timeout(1500)      # time for the frame to ask for anything
+        watching["on"] = False
+        browser.close()
+
+    assert asked == [], "a fill export reached the network: {}".format(asked)
+    assert looked == json.loads(look_at_csv(text))
+    assert made == json.loads(sheet_from_fills(
+        text, looked["columns"], 5, commission=0.35,
+        report_number=NUMBER, issued=ISSUED))
+    assert "is a decision" in shown, "the decision is the first thing in #out"
 
 
 # --- p5c: the promise, and the way to check it --------------------------

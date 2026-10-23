@@ -289,15 +289,22 @@ def question(headers: Sequence[str], still_needed=None) -> str:
     return "\n".join(lines)
 
 
-def read_answer(answer: str, headers: Sequence[str]) -> Guess:
+def read_answer(answer: str, headers: Sequence[str], wanted=None) -> Guess:
     """The model's reply, reduced to a choice among `headers`.
 
     Every value returned is an element of `headers`, matched from the answer and
     taken from the list -- so the only thing a model can do to the mapping is
     choose badly, and the submitter is shown the choice. It cannot inject a
     value, because a value is not a header and is refused.
+
+    `wanted` is which schema the answer is for: the closed-position quantities
+    by default, `FILL_WANTED` for an export of single executions. A name from
+    the other schema is refused rather than silently accepted, because the two
+    disagree about what a price column means.
     """
     headers = list(headers)
+    wanted = WANTED if wanted is None else tuple(wanted)
+    needed = COLUMNS if wanted == WANTED else FILL_NEEDED
     try:
         said = json.loads(answer)
     except (TypeError, ValueError):
@@ -305,7 +312,7 @@ def read_answer(answer: str, headers: Sequence[str]) -> Guess:
     if not isinstance(said, dict):
         raise Unmappable("the answer was not an object naming one column per quantity")
 
-    strange = [str(key) for key in said if key not in WANTED]
+    strange = [str(key) for key in said if key not in wanted]
     if strange:
         raise Unmappable(
             "the answer named {}, which is not a quantity this engine reads"
@@ -316,7 +323,7 @@ def read_answer(answer: str, headers: Sequence[str]) -> Guess:
         by_flat.setdefault(_flat(header), header)
 
     found, taken = {}, {}
-    for name in WANTED:
+    for name in wanted:
         if name not in said:
             continue
         value = said[name]
@@ -336,12 +343,12 @@ def read_answer(answer: str, headers: Sequence[str]) -> Guess:
                 .format(taken[header], name, header))
         found[name] = header
         taken[header] = name
-    return Guess(columns=found, source=GUESSED)
+    return Guess(columns=found, source=GUESSED, needed=needed)
 
 
-def told(columns: Mapping[str, str], headers: Sequence[str]) -> Guess:
+def told(columns: Mapping[str, str], headers: Sequence[str], wanted=None) -> Guess:
     """The submitter naming the columns themselves. Confirmed by definition."""
-    guess = read_answer(json.dumps(dict(columns)), headers)
+    guess = read_answer(json.dumps(dict(columns)), headers, wanted)
     return replace(guess, source=ASKED, confirmed=True)
 
 

@@ -17,7 +17,7 @@ an ES module and fetches `app.zip`, and browsers refuse both from a file.
 | `pyodide/` | the Pyodide core, version pinned in `build.py`. Five files, about 6.1 MB on the wire |
 | `app.zip` | the engine's own source, as its imports report it, plus `config.toml` |
 | `door-one.html` | door one: six questions, no file |
-| `index.html` | door two: a record, inspected |
+| `index.html` | door two: a record, inspected -- closed positions or single fills |
 
 No wheels. The engine carries no numpy and no pandas -- that was task `p4c`,
 and `tests/test_engine_imports.py` keeps it that way -- so a browser needs the
@@ -46,8 +46,26 @@ Chromium:
 RUN_BROWSER_TESTS=1 python -m pytest tests/test_browser_port.py
 ```
 
-## What this is not
+## The two shapes a file can have
 
-It is not yet the upload flow. The page takes a CSV whose headers are already the
-names in `engine.record.COLUMNS`. Working out that a broker called the entry
-price `FillPx` is `engine/mapping.py`'s job and task `p5b`'s.
+`engine/mapping.py` reads the file's headers and says which of two shapes it is,
+and the page behaves differently for each.
+
+**Closed positions** (`p5b`): a row per trade, with an entry and an exit. The
+page shows the mapping it guessed -- our name, the submitter's column, and the
+first row's value under it, because a header called `Px` means nothing until you
+see 5312.25 underneath. The submitter corrects it, and the corrections go back
+through the same gate the guess went through, so confirming a mapping cannot
+invent a column.
+
+**Single fills** (`p5e`): a row per execution. There are no trades in such a
+file until somebody pairs the fills up, and pairing is a decision of ours rather
+than a reading of the file. So the page says so before it computes anything,
+and the sheet comes out underneath three sentences: which rule was used, whether
+the verdict moves under the other rule -- which makes the record
+*pairing-sensitive* and not gradeable -- and the share of opened volume that
+never closed, against the PROVISIONAL 10% above which no grade is issued. See
+`docs/preregistration-fill-pairing.md`.
+
+What this is not: a market other than CME futures. `engine/browser.py` has one
+cost model and says so by name when asked for another.
