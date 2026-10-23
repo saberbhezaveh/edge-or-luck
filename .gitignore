@@ -39,3 +39,6 @@ Claude outputs/
 
 # pbc raw records: frozen by hash in docs/pbc-data-manifest.json, too large for git
 data/pbc/
+
+# the browser bundle: built from web/build.py, 13 MB of pinned runtime
+web/dist/

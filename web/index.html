@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trade Record Inspection</title>
+<style>
+ body{font:15px/1.6 system-ui,-apple-system,sans-serif;margin:0;padding:24px;
+      background:#eef0f4;color:#14171c}
+ .wrap{max-width:900px;margin:0 auto}
+ h1{font-size:22px;margin:0 0 4px}
+ #status{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:#5b6372}
+ #out{margin-top:20px;border:1px solid #d5dae2;background:#fff}
+ iframe{width:100%;height:70vh;border:0}
+ label{margin-left:12px}
+</style></head>
+<body><div class="wrap">
+<h1>Inspect a record</h1>
+<p id="status">loading the engine…</p>
+<p><input type="file" id="file" accept=".csv" disabled>
+   <label>variants tried <input type="number" id="variants" value="1" min="1"
+                                style="width:5em"></label></p>
+<div id="out"></div>
+</div>
+<script type="module">
+// Everything that touches the network happens once, here, at load: the Pyodide
+// core and app.zip, both served from this origin. After `window.ready` is true
+// the page asks for nothing. The record is read, measured and rendered in this
+// tab, and the file never leaves the machine.
+//
+// That is the claim the free tier is sold on, so it is not left to this
+// comment: tests/test_browser_port.py drives this page with the network under
+// watch and fails if a single request is made while a sheet is produced.
+import { loadPyodide } from "./pyodide/pyodide.mjs";
+
+const status = (text) => { document.getElementById("status").textContent = text; };
+
+const pyodide = await loadPyodide({ indexURL: "./pyodide/" });
+status("engine loaded, unpacking the inspection code…");
+
+const zip = await (await fetch("./app.zip")).arrayBuffer();
+pyodide.unpackArchive(zip, "zip", { extractDir: "/app" });
+
+pyodide.runPython(`
+import sys
+sys.path.insert(0, "/app")
+import datetime as dt
+from engine.browser import sheet_from_csv
+`);
+
+// The text goes across as a global rather than as an interpolated string: a
+// record is somebody's file and has no business being spliced into source.
+window.inspectCsv = (text, variants, number = "PREVIEW", issued = null) => {
+  globalThis.__csv = text;
+  globalThis.__variants = variants;
+  globalThis.__number = number;
+  globalThis.__issued = issued || new Date().toISOString().slice(0, 10);
+  return pyodide.runPython(`
+from engine.browser import sheet_from_csv
+import datetime as dt, js
+sheet_from_csv(js.__csv, int(js.__variants), report_number=js.__number,
+               issued=dt.date.fromisoformat(js.__issued))
+`);
+};
+
+document.getElementById("file").disabled = false;
+document.getElementById("file").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  status("inspecting " + file.name + " — nothing leaves this tab");
+  const html = window.inspectCsv(await file.text(),
+                                 document.getElementById("variants").value);
+  const frame = document.createElement("iframe");
+  document.getElementById("out").replaceChildren(frame);
+  frame.srcdoc = html;
+  status("done. " + file.name + " was never sent anywhere.");
+});
+
+status("ready — pick a CSV");
+window.ready = true;
+</script>
+</body></html>

@@ -138,6 +138,33 @@ of this. The arithmetic is not bit-identical -- `statistics.stdev` and a plain
 sum round differently from numpy in the last places -- and the agreement with
 the research moved slightly closer rather than further.
 
+## It runs — 23 October 2026
+
+`p4a` is done. `web/build.py` assembles the bundle, `web/index.html` is the
+page, and `engine/browser.py` is the seam between them: CSV text in, sheet HTML
+out, nothing else.
+
+Measured on a real Chromium, driven by Playwright:
+
+| | |
+|---|---|
+| Bundle on disk | 13,609,562 bytes, of which `app.zip` is 75,103 |
+| Files in `app.zip` | 18 -- the engine's own imports, plus `config.toml` |
+| Load, to the point the page says it is ready | about 3 seconds |
+| A 24-trade record, read to rendered sheet | **13 ms** |
+| **Network requests while the sheet was produced** | **0** |
+| The HTML against what local CPython renders for the same record | **identical, byte for byte** |
+
+The byte-for-byte agreement is the useful surprise. CPython on wasm and CPython
+on the machine produced the same 13,419 bytes, which means every float in the
+sheet printed the same -- the thing `p4b` exists to check, seen once on one
+record. `p4b` is still owed the rest: twenty records, and the awkward ones.
+
+The last fetch of any kind happens before the page says it is ready. That is
+the claim the free tier is sold on, so `tests/test_browser_port.py` builds this
+bundle, serves it, puts a record through it with the network under watch, and
+fails on a single request.
+
 ## What is still open after this
 
 - The exact wheel sizes, if the proxy ever allows them. They would change how
