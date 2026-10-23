@@ -17,7 +17,10 @@
 <p id="status">loading the engine…</p>
 <p><input type="file" id="file" accept=".csv" disabled>
    <label>variants tried <input type="number" id="variants" value="1" min="1"
-                                style="width:5em"></label></p>
+                                style="width:5em"></label>
+   <label>commission a side <input type="number" id="commission" step="0.01" min="0"
+                                   placeholder="from the file"
+                                   style="width:7em"></label></p>
 <div id="out"></div>
 </div>
 <script type="module">
@@ -48,15 +51,23 @@ from engine.browser import sheet_from_csv
 
 // The text goes across as a global rather than as an interpolated string: a
 // record is somebody's file and has no business being spliced into source.
-window.inspectCsv = (text, variants, number = "PREVIEW", issued = null) => {
+window.inspectCsv = (text, variants, number = "PREVIEW", issued = null,
+                     provenance = "live", commission = null) => {
   globalThis.__csv = text;
   globalThis.__variants = variants;
   globalThis.__number = number;
   globalThis.__issued = issued || new Date().toISOString().slice(0, 10);
+  globalThis.__provenance = provenance;
+  // A JS null arrives in Python as JsNull, not None, so the commission
+  // crosses as text and empty means "not supplied".
+  globalThis.__commission = (commission === null || commission === undefined
+                             || commission === "") ? "" : String(commission);
   return pyodide.runPython(`
 from engine.browser import sheet_from_csv
 import datetime as dt, js
-sheet_from_csv(js.__csv, int(js.__variants), report_number=js.__number,
+sheet_from_csv(js.__csv, int(js.__variants), provenance=js.__provenance,
+               commission=(float(js.__commission) if js.__commission else None),
+               report_number=js.__number,
                issued=dt.date.fromisoformat(js.__issued))
 `);
 };
@@ -67,7 +78,9 @@ document.getElementById("file").addEventListener("change", async (event) => {
   if (!file) return;
   status("inspecting " + file.name + " — nothing leaves this tab");
   const html = window.inspectCsv(await file.text(),
-                                 document.getElementById("variants").value);
+                                 document.getElementById("variants").value,
+                                 "PREVIEW", null, "live",
+                                 document.getElementById("commission").value);
   const frame = document.createElement("iframe");
   document.getElementById("out").replaceChildren(frame);
   frame.srcdoc = html;

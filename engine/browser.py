@@ -25,13 +25,23 @@ from engine.render import sheet_html
 NUMBERS = ("entry_price", "exit_price", "size", "stop_price", "commission")
 
 
-def _market_futures() -> Tuple[object, Callable]:
-    # One tick of spread, declared on the sheet rather than assumed quietly --
-    # p2e. The caller does not get to turn that declaration off.
-    return CMEFuturesCost(), (lambda trade: {"spread_ticks": ONE_TICK})
+def _market_futures(commission: Optional[float]) -> Tuple[object, Callable]:
+    """The futures model, and the two things it will not invent.
+
+    One tick of spread, declared on the sheet rather than assumed quietly
+    (p2e); the caller does not get to turn that declaration off. And the
+    broker's commission, which the model refuses to guess -- so if the file
+    does not carry a commission column and the submitter does not say what
+    they paid, nothing is priced and C1 says exactly that. A sheet that
+    reports a cost nobody supplied would be worse.
+    """
+    extras = {"spread_ticks": ONE_TICK}
+    if commission is not None:
+        extras["commission"] = float(commission)
+    return CMEFuturesCost(), (lambda trade: dict(extras))
 
 
-MARKETS: Mapping[str, Callable[[], Tuple[object, Callable]]] = {
+MARKETS: Mapping[str, Callable[..., Tuple[object, Callable]]] = {
     "cme_futures": _market_futures,
 }
 
@@ -56,21 +66,27 @@ def rows_from_csv(text: str):
 
 
 def sheet_from_csv(text: str, variants_tried: int, provenance: str = LIVE,
-                   market: str = "cme_futures", report_number: str = "PREVIEW",
+                   market: str = "cme_futures", commission: Optional[float] = None,
+                   report_number: str = "PREVIEW",
                    issued: Optional[dt.date] = None) -> str:
     """A file somebody uploaded, inspected, as the page shows it.
 
-    `variants_tried` is the submitter's own count and the only number here that
-    does not come out of the file. It sets the bar the result is measured
-    against, so it is required rather than defaulted: a missing count silently
-    becomes a bar for one trial, which is the most generous bar there is.
+    `variants_tried` is the submitter's own count. It sets the bar the result
+    is measured against, so it is required rather than defaulted: a missing
+    count silently becomes a bar for one trial, which is the most generous bar
+    there is.
+
+    `commission` is what the broker charges a side, and it is optional in the
+    only sense that matters -- a file that carries its own commission column
+    does not need it, and without either the sheet comes back with its cost
+    lines unmeasured rather than with a cost somebody made up.
     """
     if market not in MARKETS:
         raise ValueError("no cost model for {!r}; this page knows {}".format(
             market, ", ".join(sorted(MARKETS))))
     record = read(rows_from_csv(text), provenance=provenance,
                   variants_tried=int(variants_tried))
-    model, extras_for = MARKETS[market]()
+    model, extras_for = MARKETS[market](commission)
     return sheet_html(inspect(record, model, extras_for), report_number, issued)
 
 

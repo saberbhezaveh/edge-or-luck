@@ -165,6 +165,32 @@ the claim the free tier is sold on, so `tests/test_browser_port.py` builds this
 bundle, serves it, puts a record through it with the network under watch, and
 fails on a single request.
 
+## Twenty-three records — 23 October 2026
+
+`p4b`. One page load, every shape through it, compared on the bytes. All
+twenty-three agree: twenty priced sheets, one void, two where nothing could be
+priced. They are kept in `tests/equivalence_records.py` and a test that runs
+everywhere asserts they really do render twenty-three different sheets, because
+twenty copies of one record would pass quietly and mean nothing.
+
+**A correction to the paragraph above.** The single record `p4a` was measured on
+was never priced. The futures model will not invent a broker's commission, the
+page had no way to supply one, and so C1 through C5 all came back NOT RUN: the
+two sides agreed byte for byte on a sheet that had no cost arithmetic in it.
+The equivalence held, but it exercised far less than the paragraph implied.
+`engine/browser.py` now takes the commission, the page has a field for it, and
+twenty of the twenty-three shapes are priced sheets with the numbers in them.
+
+**And a bug these shapes found, which is not fixed here.** A record the cost
+model cannot price at all does not produce a sheet -- it raises. Two ways in:
+a symbol the model has no rates for (`point_value` is called outside the
+`try` in `to_frame`), and a trade outside the window the rates were checked for
+(`OutOfRange` is not caught by `except MissingInput`). A stranger who uploads a
+crude-oil book, or one from 2023, gets a traceback rather than a sheet saying
+we could not price it. What the sheet should say instead is a decision about
+wording and about whether such a record is readable at all, so it is task
+`p3e` rather than a quiet fix inside an equivalence task.
+
 ## What is still open after this
 
 - The exact wheel sizes, if the proxy ever allows them. They would change how
