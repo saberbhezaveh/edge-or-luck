@@ -9,6 +9,8 @@
  h1{font-size:22px;margin:0 0 4px}
  h2{font-size:16px;margin:0 0 10px}
  .lede{color:#5b6372;margin:0 0 18px}
+ .privacy{border-left:3px solid #1d3f6e;padding:2px 0 2px 12px;
+          margin:0 0 16px;color:#14171c}
  #status{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:#5b6372}
  fieldset{border:1px solid #d5dae2;background:#fff;padding:16px;margin:0 0 16px}
  legend{font-size:13px;color:#5b6372;padding:0 6px}
@@ -33,6 +35,7 @@
 <h1>Inspect a record</h1>
 <p class="lede">Your file is read in this tab. Nothing is uploaded, nothing is
 stored, and after this page has loaded it makes no request at all.</p>
+<p id="privacy" class="privacy"></p>
 <p id="status">loading the engine…</p>
 
 <fieldset><legend>the file</legend>
@@ -78,6 +81,11 @@ import sys
 sys.path.insert(0, "/app")
 from engine.browser import look_at_csv, sheet_from_csv, sheet_from_mapping, sheet_or_refusal
 `);
+
+// The promise comes out of the engine, not out of this file. One copy, so it
+// cannot be softened on a page and left standing in the tests.
+document.getElementById("privacy").textContent =
+  pyodide.runPython(`from engine.browser import PRIVACY\nPRIVACY`);
 
 // The record crosses as a global rather than inside interpolated source: a
 // file is somebody's record and has no business being spliced into code.

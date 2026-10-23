@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-from engine.browser import (look_at_csv, rows_from_csv, sheet_from_csv,
+from engine.browser import (PRIVACY, look_at_csv, rows_from_csv, sheet_from_csv,
                             sheet_from_mapping, sheet_or_refusal)
 from engine.mapping import ROUND_TRIP
 from engine.record import Unusable
@@ -469,3 +469,60 @@ def test_door_two_goes_from_a_broker_file_to_a_sheet_in_the_browser(served):
     assert made == json.loads(sheet_from_mapping(
         broker_csv(), looked["columns"], 5, commission=0.35,
         report_number=NUMBER, issued=ISSUED))
+
+
+# --- p5c: the promise, and the way to check it --------------------------
+
+
+def test_the_promise_lives_in_one_place():
+    """A promise written twice is a promise that will disagree with itself.
+    Both pages ask the engine for it; neither carries its own copy."""
+    for name in ("index.html", "door-one.html"):
+        page = (ROOT / "web" / name).read_text()
+        assert 'id="privacy"' in page
+        assert "from engine.browser import PRIVACY" in page
+        assert "not sent anywhere" not in page, "the page must not carry its own wording"
+
+
+def test_the_promise_says_how_to_check_it():
+    """A claim about the network that cannot be checked from the outside is a
+    claim the reader has to take on trust, which is the thing this whole
+    product refuses to ask of anybody."""
+    assert "network tab" in PRIVACY
+    assert "no requests at all" in PRIVACY
+    assert "came from our server" in PRIVACY, "and it does not overclaim"
+
+
+@pytest.mark.skipif(not RUN, reason=WHY)
+def test_rendering_the_sheet_into_the_page_fetches_nothing(served):
+    """The test p4a should have been. It compared the sheet as a string and
+    never put it in a frame -- so two Google Fonts links sat in every sheet for
+    days, fetched by the submitter's browser the moment they looked at their
+    own record. This one renders it the way the page does and watches."""
+    from playwright.sync_api import sync_playwright
+
+    asked, watching = [], {"on": False}
+    with sync_playwright() as play:
+        browser = play.chromium.launch()
+        page = browser.new_page()
+        page.on("request", lambda request: asked.append(request.url)
+                if watching["on"] else None)
+        page.goto(served)
+        page.wait_for_function("window.ready === true", timeout=180000)
+
+        shown = page.text_content("#privacy")
+
+        watching["on"] = True
+        page.evaluate(
+            "([text, columns]) => {"
+            " const answer = JSON.parse(window.sheetFrom(text, columns, 5, 'live', 0.35));"
+            " const frame = document.createElement('iframe');"
+            " document.getElementById('out').replaceChildren(frame);"
+            " frame.srcdoc = answer.sheet; }",
+            [broker_csv(), json.loads(look_at_csv(broker_csv()))["columns"]])
+        page.wait_for_timeout(1500)      # time for a frame to ask for anything
+        watching["on"] = False
+        browser.close()
+
+    assert asked == [], "looking at a sheet fetched: {}".format(asked)
+    assert shown.strip() == PRIVACY, "the page shows the engine's own sentence"

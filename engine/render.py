@@ -150,8 +150,8 @@ STYLE = """
 :root{--bg:#eef0f4;--paper:#fff;--ink:#14171c;--muted:#5b6372;--rule:#d5dae2;
 --rule-strong:#aab3c0;--accent:#1d3f6e;--pass:#0f6b47;--fail:#a1241f;
 --advisory:#87560a;--pass-wash:#e8f3ed;--fail-wash:#fbeceb;--advisory-wash:#fbf2e2;
---font-ui:"Archivo","Helvetica Neue",Arial,sans-serif;
---font-data:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+--font-ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--font-data:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d0f13;
 --paper:#16191f;--ink:#e7eaef;--muted:#949cab;--rule:#272c35;--rule-strong:#3d444f;
 --accent:#85afe4;--pass:#54c091;--fail:#ec7a73;--advisory:#dba749;
@@ -418,10 +418,12 @@ def sheet_html(sheet: Sheet, report_number: str, issued: Optional[dt.date] = Non
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         '<title>Trade Record Inspection {number}</title>'
-        '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-        '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?'
-        'family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600'
-        '&display=swap">'
+        # No stylesheet, no font, no image, no script: NOTHING with a URL in
+        # it. A sheet is rendered in the submitter's own tab and the free tier
+        # is sold on the promise that their record never leaves it. Two
+        # webfonts would have told Google the moment a sheet was looked at --
+        # not the record, but that there was one, which is not ours to tell.
+        # tests/test_sheet_offline.py fails on any external reference.
         '<style>{style}</style></head><body>{body}</body></html>'
     ).format(number=_safe(report_number), style=STYLE, body="".join(parts))
 

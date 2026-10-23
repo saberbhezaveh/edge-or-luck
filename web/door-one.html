@@ -8,6 +8,8 @@
  .wrap{max-width:720px;margin:0 auto}
  h1{font-size:22px;margin:0 0 4px}
  .lede{color:#5b6372;margin:0 0 20px}
+ .privacy{border-left:3px solid #1d3f6e;padding:2px 0 2px 12px;
+          margin:0 0 16px;color:#14171c}
  #status{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:#5b6372}
  fieldset{border:1px solid #d5dae2;background:#fff;padding:16px;margin:0 0 16px}
  legend{font-size:13px;color:#5b6372;padding:0 6px}
@@ -27,6 +29,7 @@
 <h1>How long before anybody could tell?</h1>
 <p class="lede">Six questions about an idea you have not traded yet, or have
 not traded for long. No file, nothing uploaded, nothing stored.</p>
+<p id="privacy" class="privacy"></p>
 <p id="status">loading…</p>
 
 <form id="six">
@@ -67,6 +70,10 @@ import sys
 sys.path.insert(0, "/app")
 from engine.door_one import how_long
 `);
+
+// The promise comes out of the engine, not out of this file. One copy.
+document.getElementById("privacy").textContent =
+  pyodide.runPython(`from engine.browser import PRIVACY\nPRIVACY`);
 
 window.askSix = (after_costs, trades_a_year, win_rate, win, loss, variants_tried) => {
   Object.assign(globalThis, {

@@ -23,6 +23,18 @@ from engine.markets.futures import CMEFuturesCost, ONE_TICK
 from engine.record import BACKTEST, LIVE, Unusable, read
 from engine.render import sheet_html
 
+#: The sentence the free tier is sold on, and the way to check it. One copy,
+#: because a promise written twice is a promise that will disagree with itself.
+#: The pages ask for it rather than carrying their own.
+PRIVACY = (
+    "Your file is read here, in this tab. It is not uploaded, not stored and "
+    "not sent anywhere -- and you do not have to take our word for that. Open "
+    "your browser's network tab, leave it open, and inspect a record: once "
+    "this page has finished loading you will see no requests at all. The page "
+    "itself came from our server, the way any page does. Your record never "
+    "goes back."
+)
+
 #: Columns a reader must turn into numbers before the record sees them. A CSV
 #: hands everything over as text, and `read` is entitled to refuse text.
 NUMBERS = ("entry_price", "exit_price", "size", "stop_price", "commission")
@@ -194,6 +206,7 @@ def sheet_from_mapping(text: str, columns: Mapping[str, str], variants_tried: in
                            "refused": [str(problem) for problem in refused.problems]})
 
 
-__all__ = ["sheet_from_csv", "sheet_or_refusal", "sheet_from_mapping", "look_at_csv",
+__all__ = ["PRIVACY",
+           "sheet_from_csv", "sheet_or_refusal", "sheet_from_mapping", "look_at_csv",
            "rows_from_csv", "cells_from_csv", "as_numbers", "MARKETS",
            "LIVE", "BACKTEST"]
