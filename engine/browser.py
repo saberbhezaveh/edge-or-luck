@@ -13,11 +13,12 @@ than that. One market, futures, because that is the first market.
 import csv
 import datetime as dt
 import io
+import json
 from typing import Callable, Mapping, Optional, Tuple
 
 from engine.checks import inspect
 from engine.markets.futures import CMEFuturesCost, ONE_TICK
-from engine.record import BACKTEST, LIVE, read
+from engine.record import BACKTEST, LIVE, Unusable, read
 from engine.render import sheet_html
 
 #: Columns a reader must turn into numbers before the record sees them. A CSV
@@ -90,4 +91,26 @@ def sheet_from_csv(text: str, variants_tried: int, provenance: str = LIVE,
     return sheet_html(inspect(record, model, extras_for), report_number, issued)
 
 
-__all__ = ["sheet_from_csv", "rows_from_csv", "MARKETS", "LIVE", "BACKTEST"]
+def sheet_or_refusal(text: str, variants_tried: int, **how) -> str:
+    """The same thing, as one JSON object, for a caller that is not Python.
+
+    A file somebody uploads can be unreadable, and a record can carry an
+    instrument this report has no rates for. Both of those are answers --
+    sentences we wrote, naming the row and what we do know -- and both reach
+    the page as an exception, which a browser would otherwise show as a stack
+    trace with our source in it.
+
+    So the seam returns `{"ok": true, "sheet": ...}` or
+    `{"ok": false, "refused": [...sentences...]}`. Anything else raises, which
+    is correct: a bug of ours is not a message to a stranger.
+    """
+    try:
+        return json.dumps({"ok": True,
+                           "sheet": sheet_from_csv(text, variants_tried, **how)})
+    except Unusable as refused:
+        return json.dumps({"ok": False,
+                           "refused": [str(problem) for problem in refused.problems]})
+
+
+__all__ = ["sheet_from_csv", "sheet_or_refusal", "rows_from_csv", "MARKETS",
+           "LIVE", "BACKTEST"]

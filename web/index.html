@@ -63,12 +63,12 @@ window.inspectCsv = (text, variants, number = "PREVIEW", issued = null,
   globalThis.__commission = (commission === null || commission === undefined
                              || commission === "") ? "" : String(commission);
   return pyodide.runPython(`
-from engine.browser import sheet_from_csv
+from engine.browser import sheet_or_refusal
 import datetime as dt, js
-sheet_from_csv(js.__csv, int(js.__variants), provenance=js.__provenance,
-               commission=(float(js.__commission) if js.__commission else None),
-               report_number=js.__number,
-               issued=dt.date.fromisoformat(js.__issued))
+sheet_or_refusal(js.__csv, int(js.__variants), provenance=js.__provenance,
+                 commission=(float(js.__commission) if js.__commission else None),
+                 report_number=js.__number,
+                 issued=dt.date.fromisoformat(js.__issued))
 `);
 };
 
@@ -77,13 +77,28 @@ document.getElementById("file").addEventListener("change", async (event) => {
   const file = event.target.files[0];
   if (!file) return;
   status("inspecting " + file.name + " — nothing leaves this tab");
-  const html = window.inspectCsv(await file.text(),
-                                 document.getElementById("variants").value,
-                                 "PREVIEW", null, "live",
-                                 document.getElementById("commission").value);
+  const answer = JSON.parse(window.inspectCsv(
+      await file.text(), document.getElementById("variants").value,
+      "PREVIEW", null, "live", document.getElementById("commission").value));
+  if (!answer.ok) {
+    // A record we cannot read, or one carrying an instrument we have no rates
+    // for, is an answer and not a crash. The sentences are ours; they name the
+    // row and say what we do know.
+    const said = document.createElement("div");
+    said.style.padding = "16px";
+    said.textContent = "";
+    for (const line of answer.refused) {
+      const one = document.createElement("p");
+      one.textContent = line;
+      said.appendChild(one);
+    }
+    document.getElementById("out").replaceChildren(said);
+    status("we could not inspect " + file.name + ". It was never sent anywhere.");
+    return;
+  }
   const frame = document.createElement("iframe");
   document.getElementById("out").replaceChildren(frame);
-  frame.srcdoc = html;
+  frame.srcdoc = answer.sheet;
   status("done. " + file.name + " was never sent anywhere.");
 });
 

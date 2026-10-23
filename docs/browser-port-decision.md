@@ -188,8 +188,39 @@ a symbol the model has no rates for (`point_value` is called outside the
 (`OutOfRange` is not caught by `except MissingInput`). A stranger who uploads a
 crude-oil book, or one from 2023, gets a traceback rather than a sheet saying
 we could not price it. What the sheet should say instead is a decision about
-wording and about whether such a record is readable at all, so it is task
-`p3e` rather than a quiet fix inside an equivalence task.
+wording and about whether such a record is readable at all, so it was task
+`p3e` rather than a quiet fix inside an equivalence task. It is done, and the
+answer is below.
+
+## A record we have no rates for — p3e, 23 October 2026
+
+Two ignorances, and they are not the same, so they do not get the same answer.
+
+**Outside the window the rates were checked for.** The gross is known -- the
+move is in points, the point value is known, the money follows -- and only the
+cost is missing. That is exactly what `priced` is for, so `OutOfRange` is now
+caught beside `MissingInput`, the record gets its whole sheet, and C1 reports
+how many trades could not be priced. Two of the equivalence shapes are records
+like this, and they used to raise.
+
+**An instrument the report has no rates for.** Without a point value there is
+no gross either, so nothing about the trade can be measured. The record is
+refused, by name:
+
+> row 1: CLZ5 is not a contract this model has rates for. It knows ES, MES,
+> MNQ, NQ, and it will not price one contract at another's tick value
+
+Every unknown instrument is named, not only the first. The alternative --
+measuring the trades we happened to understand -- is a result over a subset the
+submitter did not choose, which is the selection this project refuses
+everywhere else.
+
+**And the page shows sentences rather than a stack trace.**
+`engine.browser.sheet_or_refusal` hands the answer over as
+`{"ok": false, "refused": [...]}`, because a browser renders an exception as a
+trace with our source in it. A bug of ours still raises, which is right: a bug
+is not a message to a stranger. The refusals are compared browser-to-machine
+the same way the sheets are.
 
 ## What is still open after this
 

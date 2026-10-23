@@ -28,9 +28,10 @@ from analysis.clustering import (FEWEST_FOR_A_SHAPE, SIDES, cluster_stats,
 from analysis.robustness import expected_best_t, required_effect, sidak_threshold
 from analysis.stopping import economic_threshold
 from engine.table import NAN, Table, missing
-from engine.costs import COMMISSION_TOTAL, MissingInput, RoundTrip, in_bps, in_r
+from engine.costs import (COMMISSION_TOTAL, MissingInput, OutOfRange, RoundTrip,
+                          in_bps, in_r)
 from engine.costs import BUY, SELL, Leg
-from engine.record import ABSENT, BACKTEST, LONG, Record
+from engine.record import ABSENT, BACKTEST, LONG, Problem, Record, Unusable
 from engine.gates import g1_provenance, voided
 from engine.sheet import FAIL, NOT_RUN, NOTE, PASS, Finding, Sheet
 
@@ -111,8 +112,18 @@ def to_frame(record: Record, model, extras_for=None) -> Table:
     cannot, the cost model raises and the row is marked rather than guessed.
     """
     rows = []
-    for trade in record.trades:
-        point = model.point_value(trade.symbol)
+    unknown = {}
+    for number, trade in enumerate(record.trades, start=1):
+        try:
+            point = model.point_value(trade.symbol)
+        except MissingInput as why:
+            # No point value means no gross either: the move is in points and
+            # the result is in money. Nothing about this trade can be measured,
+            # so the whole record is refused rather than measured without it --
+            # a result over the trades we happened to understand is a result
+            # over a subset the submitter did not choose.
+            unknown.setdefault(trade.symbol, (number, str(why)))
+            continue
         entry_side = BUY if trade.direction == LONG else SELL
         exit_side = SELL if trade.direction == LONG else BUY
         # What the file said the broker charged goes to the model as well as
@@ -141,7 +152,12 @@ def to_frame(record: Record, model, extras_for=None) -> Table:
         try:
             cost = model.round_trip(trip).total
             priced = True
-        except MissingInput:
+        except (MissingInput, OutOfRange):
+            # Two different ignorances, one answer. Either the model was not
+            # given something it needs -- a commission it refuses to invent --
+            # or the trade is outside the window its rates were checked for.
+            # In both the gross is known and the cost is not, which is exactly
+            # what `priced` is for, and C1 reports how many.
             cost, priced = NAN, False
         taken_on_faith = model.assumptions(trip) if priced else ()
         rows.append({
@@ -167,6 +183,8 @@ def to_frame(record: Record, model, extras_for=None) -> Table:
             "stop_bps": (abs(trade.stop_distance) / trade.entry_price * BASIS_POINTS
                          if trade.stop_distance else NAN),
         })
+    if unknown:
+        raise Unusable([Problem(row, says) for _, (row, says) in sorted(unknown.items())])
     return Table(rows)
 
 

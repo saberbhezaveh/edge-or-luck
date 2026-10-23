@@ -25,8 +25,9 @@ from pathlib import Path
 
 import pytest
 
-from engine.browser import rows_from_csv, sheet_from_csv
-from tests.equivalence_records import shapes
+from engine.browser import rows_from_csv, sheet_from_csv, sheet_or_refusal
+from engine.record import Unusable
+from tests.equivalence_records import REFUSED, shapes
 
 ROOT = Path(__file__).resolve().parents[1]
 ISSUED = dt.date(2026, 10, 23)
@@ -153,10 +154,10 @@ def test_the_page_makes_no_request_at_all_while_it_produces_a_sheet(served):
         page.wait_for_function("window.ready === true", timeout=180000)
 
         watching["on"] = True
-        produced = page.evaluate(
+        produced = json.loads(page.evaluate(
             "([text, number, issued]) => window.inspectCsv(text, 12, number, issued,"
             " 'live', 0.35)",
-            [a_csv(), NUMBER, ISSUED.isoformat()])
+            [a_csv(), NUMBER, ISSUED.isoformat()]))["sheet"]
         watching["on"] = False
         browser.close()
 
@@ -164,6 +165,61 @@ def test_the_page_makes_no_request_at_all_while_it_produces_a_sheet(served):
     assert produced == sheet_from_csv(a_csv(), 12, commission=0.35,
                                       report_number=NUMBER, issued=ISSUED), \
         "the browser's sheet is not the one this machine's Python renders"
+
+
+# --- a record the report has no rates for -------------------------------
+
+
+def test_an_instrument_we_have_no_rates_for_is_refused_by_name():
+    """p3e. Without a point value the gross is unknown too -- the move is in
+    points and the result is in money -- so nothing about the trade can be
+    measured. Measuring the rest would be a result over the trades we happened
+    to understand, which is a subset the submitter did not choose."""
+    with pytest.raises(Unusable) as refused:
+        sheet_from_csv(REFUSED["an instrument the report has no rates for"], 3,
+                       commission=0.35)
+    said = str(refused.value)
+    assert "CLZ5" in said, "it names the instrument"
+    assert "row 1" in said or "row " in said, "and where it is"
+    assert "ES" in said, "and what it does know"
+
+
+def test_every_unknown_instrument_is_named_once_not_just_the_first():
+    with pytest.raises(Unusable) as refused:
+        sheet_from_csv(REFUSED["two instruments it has never heard of"], 3,
+                       commission=0.35)
+    assert len(refused.value.problems) == 2
+    said = str(refused.value)
+    assert "CLZ5" in said and "GCZ5" in said
+
+
+def test_a_trade_outside_the_rate_window_is_unpriced_rather_than_fatal():
+    """The other half of p3e, and the opposite answer: the gross is known and
+    only the cost is not, so the record gets its sheet and C1 says how many
+    trades could not be priced."""
+    csv, variants, provenance, commission = shapes()["nothing the model can price"]
+    page = sheet_from_csv(csv, variants, provenance=provenance, commission=commission,
+                          report_number=NUMBER, issued=ISSUED)
+    assert "There were no priced trades to measure." in page
+
+
+def test_the_seam_hands_a_refusal_over_as_an_answer_not_a_stack_trace():
+    """A browser shows an exception as a trace with our source in it. The page
+    gets sentences instead, and a bug of ours still raises -- which is right,
+    because a bug is not a message to a stranger."""
+    answer = json.loads(sheet_or_refusal(
+        REFUSED["nothing in it that the report knows"], 3, commission=0.35))
+    assert answer["ok"] is False
+    assert any("CLZ5" in line for line in answer["refused"])
+
+    fine = json.loads(sheet_or_refusal(a_csv(), 12, commission=0.35,
+                                       report_number=NUMBER, issued=ISSUED))
+    assert fine["ok"] is True
+    assert fine["sheet"] == sheet_from_csv(a_csv(), 12, commission=0.35,
+                                           report_number=NUMBER, issued=ISSUED)
+
+    with pytest.raises(ValueError):
+        sheet_or_refusal(a_csv(), 12, market="lunar_futures")
 
 
 def test_the_shapes_are_really_different_records():
@@ -205,11 +261,39 @@ def test_every_shape_renders_the_same_in_the_browser_as_it_does_here(served):
         page.wait_for_function("window.ready === true", timeout=180000)
         there = {}
         for name, (csv, variants, provenance, commission) in wanted.items():
-            there[name] = page.evaluate(
+            answer = json.loads(page.evaluate(
                 "([text, variants, number, issued, provenance, commission]) =>"
                 " window.inspectCsv(text, variants, number, issued, provenance, commission)",
-                [csv, variants, NUMBER, ISSUED.isoformat(), provenance, commission])
+                [csv, variants, NUMBER, ISSUED.isoformat(), provenance, commission]))
+            assert answer["ok"], (name, answer)
+            there[name] = answer["sheet"]
         browser.close()
 
     apart = sorted(name for name in wanted if here[name] != there[name])
     assert not apart, "the browser and this machine disagree on: {}".format(apart)
+
+
+@pytest.mark.skipif(not RUN, reason=WHY)
+def test_a_refused_record_is_refused_the_same_way_in_the_browser(served):
+    """p3e in the place it matters. The sentences are the product too, and a
+    page that showed a stack trace instead would be telling a stranger about
+    our source rather than about their file."""
+    from playwright.sync_api import sync_playwright
+
+    here = {name: json.loads(sheet_or_refusal(csv, 3, commission=0.35,
+                                              report_number=NUMBER, issued=ISSUED))
+            for name, csv in REFUSED.items()}
+    assert all(not answer["ok"] for answer in here.values())
+
+    with sync_playwright() as play:
+        browser = play.chromium.launch()
+        page = browser.new_page()
+        page.goto(served)
+        page.wait_for_function("window.ready === true", timeout=180000)
+        there = {name: json.loads(page.evaluate(
+            "([text, number, issued]) =>"
+            " window.inspectCsv(text, 3, number, issued, 'live', 0.35)",
+            [csv, NUMBER, ISSUED.isoformat()])) for name, csv in REFUSED.items()}
+        browser.close()
+
+    assert there == here

@@ -122,6 +122,19 @@ def shapes():
              5312.25, 5312.25 + (6.0 if i % 3 else -5.0), stop=5312.25)
         for i in range(20)]), 6, LIVE)
 
+    # Outside the window the cost model has rates for: the gross is known and
+    # the cost is not, which is what `priced` is for. Half the book, then all
+    # of it. These are the records that used to raise instead (p3e).
+    out["half of it older than the rates"] = (_sheet(HEAD, [
+        _row("ESZ5" if i % 2 else "ESH6", 2 + i % 20, "long" if i % 3 else "short",
+             5312.25, 5312.25 + (6.0 if i % 3 else -5.0), stop=5307.25)
+        .replace("2025-06", "2023-06" if i % 2 else "2025-06")
+        for i in range(20)]), 6, LIVE)
+    out["nothing the model can price"] = (_sheet(HEAD, [
+        _row("ESZ5", 2 + i % 20, "long" if i % 3 else "short", 5312.25,
+             5312.25 + (6.0 if i % 3 else -5.0), stop=5307.25)
+        .replace("2025-06", "2023-06") for i in range(20)]), 6, LIVE)
+
     out["commission out of the file"] = (_sheet(HEAD_PAID, [
         _row("ESZ5" if i % 2 else "ESH6", 2 + i % 20, "long" if i % 3 else "short",
              5312.25, 5312.25 + (6.0 if i % 3 else -5.0), stop=5307.25,
@@ -152,4 +165,20 @@ def shapes():
     return paid
 
 
-__all__ = ["shapes"]
+#: Records that are not sheets: the report has no rates for what is in them, so
+#: it refuses and says which row and which instrument. Kept beside the shapes
+#: because the refusal has to be the same in the browser as it is here, and
+#: because these are the records that found p3e.
+REFUSED = {
+    "an instrument the report has no rates for": _sheet(HEAD, [
+        _row("CLZ5" if i % 4 == 0 else "ESZ5", 2 + i % 20, "long", 5312.25,
+             5312.25 + 6.0, stop=5307.25) for i in range(8)]),
+    "nothing in it that the report knows": _sheet(HEAD, [
+        _row("CLZ5", 2 + i, "long", 70.25, 70.85, stop=69.75) for i in range(8)]),
+    "two instruments it has never heard of": _sheet(HEAD, [
+        _row("CLZ5" if i % 2 else "GCZ5", 2 + i, "long", 70.25, 70.85, stop=69.75)
+        for i in range(8)]),
+}
+
+
+__all__ = ["shapes", "REFUSED"]
