@@ -17,6 +17,8 @@ import json
 from typing import Callable, Mapping, Optional, Tuple
 
 from engine.checks import inspect
+from engine.mapping import (ROUND_TRIP, WANTED, NotConfirmed, Unmappable, apply,
+                            headers_of, obvious, shape, told, why_not_readable)
 from engine.markets.futures import CMEFuturesCost, ONE_TICK
 from engine.record import BACKTEST, LIVE, Unusable, read
 from engine.render import sheet_html
@@ -47,8 +49,8 @@ MARKETS: Mapping[str, Callable[..., Tuple[object, Callable]]] = {
 }
 
 
-def rows_from_csv(text: str):
-    """CSV text to the mappings `engine.record.read` expects.
+def cells_from_csv(text: str):
+    """CSV text to rows of trimmed strings, under the file's own headers.
 
     A blank cell becomes an absent one rather than empty text, because a record
     with no stop column and a record with an empty stop column are the same
@@ -56,14 +58,25 @@ def rows_from_csv(text: str):
     """
     out = []
     for row in csv.DictReader(io.StringIO(text)):
-        kept = {}
-        for name, value in row.items():
-            if name is None or value is None or str(value).strip() == "":
-                continue
-            name, value = name.strip(), str(value).strip()
-            kept[name] = float(value) if name in NUMBERS else value
-        out.append(kept)
+        out.append({name.strip(): str(value).strip()
+                    for name, value in row.items()
+                    if name is not None and value is not None
+                    and str(value).strip() != ""})
     return out
+
+
+def as_numbers(rows):
+    """The columns `read` is entitled to refuse as text, turned into floats.
+
+    By OUR names, so this runs after a mapping and never before one.
+    """
+    return [{name: (float(value) if name in NUMBERS else value)
+             for name, value in row.items()} for row in rows]
+
+
+def rows_from_csv(text: str):
+    """A file whose headers are already our own names."""
+    return as_numbers(cells_from_csv(text))
 
 
 def sheet_from_csv(text: str, variants_tried: int, provenance: str = LIVE,
@@ -112,5 +125,75 @@ def sheet_or_refusal(text: str, variants_tried: int, **how) -> str:
                            "refused": [str(problem) for problem in refused.problems]})
 
 
-__all__ = ["sheet_from_csv", "sheet_or_refusal", "rows_from_csv", "MARKETS",
+def look_at_csv(text: str) -> str:
+    """What this file is, and which column we think is which. JSON out.
+
+    Nothing is measured here and nothing is read as a number. The file's own
+    headers go out with the guess beside them, so the submitter can see what we
+    think before anything is computed -- and the first row's values go with
+    them, because a header called `Px` means nothing until you see 5312.25
+    underneath it.
+    """
+    rows = cells_from_csv(text)
+    if not rows:
+        return json.dumps({"ok": False, "refused": ["There are no rows in this file."]})
+    headers = list(headers_of(rows))
+    kind = shape(headers)
+    if kind != ROUND_TRIP:
+        return json.dumps({"ok": False, "kind": kind,
+                           "refused": [why_not_readable(kind)]})
+    guess = obvious(headers)
+    return json.dumps({
+        "ok": True, "kind": kind, "rows": len(rows), "headers": headers,
+        "columns": dict(guess.columns), "missing": list(guess.missing),
+        "unused": list(guess.unused(headers)),
+        "first_row": {header: rows[0].get(header, "") for header in headers},
+        "wanted": list(WANTED),
+    })
+
+
+def sheet_from_mapping(text: str, columns: Mapping[str, str], variants_tried: int,
+                       provenance: str = LIVE, market: str = "cme_futures",
+                       commission: Optional[float] = None,
+                       report_number: str = "PREVIEW",
+                       issued: Optional[dt.date] = None) -> str:
+    """The file, under the names the submitter confirmed. JSON out.
+
+    `columns` is our name -> the file's header, as the page showed it and the
+    submitter accepted it, in full. It goes through `mapping.told`, which is
+    the same gate the model's answer went through: a header that is not a
+    column of this file is refused rather than trusted, and a required column
+    nobody pointed at is named rather than quietly filled in from our guess.
+    """
+    rows = cells_from_csv(text)
+    if not rows:
+        return json.dumps({"ok": False, "refused": ["There are no rows in this file."]})
+    headers = list(headers_of(rows))
+    try:
+        # The page showed every column we need and what we thought each one
+        # was, and the submitter sent the whole mapping back. So this is the
+        # submitter naming them, not us guessing and them nodding -- including
+        # the ones they took away, which is why the mapping is rebuilt from
+        # what came back rather than patched over our own guess.
+        agreed = told(dict(columns), headers)
+        mapped = as_numbers(apply(rows, agreed))
+    except (Unmappable, NotConfirmed) as refused:
+        return json.dumps({"ok": False, "refused": [str(refused)]})
+    except (TypeError, ValueError) as refused:
+        return json.dumps({"ok": False, "refused": [
+            "A column we were told to read as a number does not hold one: "
+            "{}".format(refused)]})
+    model, extras_for = MARKETS[market](commission)
+    try:
+        record = read(mapped, provenance=provenance, variants_tried=int(variants_tried))
+        return json.dumps({"ok": True,
+                           "sheet": sheet_html(inspect(record, model, extras_for),
+                                               report_number, issued)})
+    except Unusable as refused:
+        return json.dumps({"ok": False,
+                           "refused": [str(problem) for problem in refused.problems]})
+
+
+__all__ = ["sheet_from_csv", "sheet_or_refusal", "sheet_from_mapping", "look_at_csv",
+           "rows_from_csv", "cells_from_csv", "as_numbers", "MARKETS",
            "LIVE", "BACKTEST"]

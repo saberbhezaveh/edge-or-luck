@@ -25,7 +25,9 @@ from pathlib import Path
 
 import pytest
 
-from engine.browser import rows_from_csv, sheet_from_csv, sheet_or_refusal
+from engine.browser import (look_at_csv, rows_from_csv, sheet_from_csv,
+                            sheet_from_mapping, sheet_or_refusal)
+from engine.mapping import ROUND_TRIP
 from engine.record import Unusable
 from tests.equivalence_records import REFUSED, shapes
 
@@ -346,3 +348,124 @@ def test_door_one_answers_six_questions_and_asks_for_nothing(door_one):
         assert told["says"] == here.says
         assert told["trades_needed"] == here.trades_needed
         assert told["bar"] == here.bar
+
+
+# --- door two: a file whose headers are the broker's -------------------
+
+
+def broker_csv(count=10):
+    """NinjaTrader's own names, from docs/broker-exports-futures.md."""
+    rows = ["Account,Instrument,Entry time,Exit time,Market pos.,"
+            "Entry price,Exit price,Qty"]
+    for i in range(count):
+        day, move = 2 + (i % 20), (6.0 if i % 3 else -5.0)
+        rows.append("Sim101,ESZ5,2025-06-{:02d} 09:35,2025-06-{:02d} 10:35,{},5312.25,{},1"
+                    .format(day, day, "Long" if i % 3 else "Short", 5312.25 + move))
+    return "\n".join(rows) + "\n"
+
+
+def test_the_file_is_looked_at_before_anything_is_measured():
+    """Step one reads headers and nothing else: what the file is, which column
+    we think is which, and the first row's values so a header called Px means
+    something to the person checking it."""
+    looked = json.loads(look_at_csv(broker_csv()))
+    assert looked["ok"] and looked["kind"] == ROUND_TRIP
+    assert looked["columns"]["entry_price"] == "Entry price"
+    assert looked["columns"]["symbol"] == "Instrument"
+    assert looked["missing"] == []
+    assert looked["unused"] == ["Account"], "a column nothing maps to is shown, not read"
+    assert looked["first_row"]["Entry price"] == "5312.25"
+    assert "stop_price" in looked["wanted"], "the optional ones are offered too"
+
+
+def test_a_file_of_fills_is_turned_away_with_the_report_to_export():
+    fills = "Symbol,Side,Qty,Price,Fill time\nESZ5,Buy,1,5312.25,2025-06-02 09:35\n"
+    looked = json.loads(look_at_csv(fills))
+    assert not looked["ok"]
+    assert "fill is not a trade" in " ".join(looked["refused"])
+
+
+def test_a_file_that_is_neither_says_so():
+    looked = json.loads(look_at_csv("a,b,c\n1,2,3\n"))
+    assert not looked["ok"]
+    assert "could not find an entry and an exit" in " ".join(looked["refused"])
+
+
+def test_an_empty_file_is_not_a_record():
+    assert not json.loads(look_at_csv("symbol,entry_at\n"))["ok"]
+
+
+def test_the_confirmed_mapping_produces_the_same_sheet_as_our_own_names():
+    """The mapping supplies a key and never a value, so a record under the
+    broker's names and the same record under ours are the same record."""
+    broker = json.loads(sheet_from_mapping(
+        broker_csv(), json.loads(look_at_csv(broker_csv()))["columns"], 5,
+        commission=0.35, report_number=NUMBER, issued=ISSUED))
+    assert broker["ok"]
+
+    ours = ["symbol,entry_at,exit_at,direction,entry_price,exit_price,size"]
+    for line in broker_csv().splitlines()[1:]:
+        ours.append(line.split(",", 1)[1].replace("Long", "long").replace("Short", "short"))
+    plain = sheet_from_csv("\n".join(ours) + "\n", 5, commission=0.35,
+                           report_number=NUMBER, issued=ISSUED)
+    assert broker["sheet"] == plain
+
+
+def test_a_correction_naming_a_column_the_file_does_not_have_is_refused():
+    """Corrections go through the same gate the model's answer went through.
+    A mapping is only worth confirming if confirming it cannot invent a column."""
+    answer = json.loads(sheet_from_mapping(
+        broker_csv(), {"symbol": "Instrument", "entry_at": "Entry time",
+                       "exit_at": "Exit time", "direction": "Market pos.",
+                       "entry_price": "Fantasy", "exit_price": "Exit price",
+                       "size": "Qty"}, 5, commission=0.35))
+    assert not answer["ok"]
+
+
+def test_a_column_pointed_at_the_wrong_kind_of_cell_is_an_answer_not_a_crash():
+    """Somebody maps entry_price onto the account name. It is their mistake and
+    it gets a sentence, because a browser would show ours as a trace."""
+    columns = json.loads(look_at_csv(broker_csv()))["columns"]
+    columns["entry_price"] = "Account"
+    answer = json.loads(sheet_from_mapping(broker_csv(), columns, 5, commission=0.35))
+    assert not answer["ok"]
+    assert "number" in " ".join(answer["refused"])
+
+
+def test_dropping_a_required_column_is_refused_by_name():
+    columns = json.loads(look_at_csv(broker_csv()))["columns"]
+    del columns["exit_price"]
+    answer = json.loads(sheet_from_mapping(broker_csv(), columns, 5, commission=0.35))
+    assert not answer["ok"]
+    assert "exit_price" in " ".join(answer["refused"])
+
+
+@pytest.mark.skipif(not RUN, reason=WHY)
+def test_door_two_goes_from_a_broker_file_to_a_sheet_in_the_browser(served):
+    """p5b, in the place it happens: headers in, mapping shown, sheet out, and
+    the network silent for all of it."""
+    from playwright.sync_api import sync_playwright
+
+    asked, watching = [], {"on": False}
+    with sync_playwright() as play:
+        browser = play.chromium.launch()
+        page = browser.new_page()
+        page.on("request", lambda request: asked.append(request.url)
+                if watching["on"] else None)
+        page.goto(served)
+        page.wait_for_function("window.ready === true", timeout=180000)
+        watching["on"] = True
+        looked = json.loads(page.evaluate("([text]) => window.lookAt(text)",
+                                          [broker_csv()]))
+        made = json.loads(page.evaluate(
+            "([text, columns, number, issued]) =>"
+            " window.sheetFrom(text, columns, 5, 'live', 0.35, number, issued)",
+            [broker_csv(), looked["columns"], NUMBER, ISSUED.isoformat()]))
+        watching["on"] = False
+        browser.close()
+
+    assert asked == [], "door two reached the network"
+    assert looked == json.loads(look_at_csv(broker_csv()))
+    assert made == json.loads(sheet_from_mapping(
+        broker_csv(), looked["columns"], 5, commission=0.35,
+        report_number=NUMBER, issued=ISSUED))

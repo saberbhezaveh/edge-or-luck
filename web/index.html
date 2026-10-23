@@ -7,62 +7,123 @@
       background:#eef0f4;color:#14171c}
  .wrap{max-width:900px;margin:0 auto}
  h1{font-size:22px;margin:0 0 4px}
+ h2{font-size:16px;margin:0 0 10px}
+ .lede{color:#5b6372;margin:0 0 18px}
  #status{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:#5b6372}
+ fieldset{border:1px solid #d5dae2;background:#fff;padding:16px;margin:0 0 16px}
+ legend{font-size:13px;color:#5b6372;padding:0 6px}
+ label{display:inline-block;margin:0 16px 10px 0}
+ input,select{font:inherit;padding:5px 7px;border:1px solid #aab3c0;background:#fff;color:inherit}
+ button{font:inherit;padding:8px 18px;border:1px solid #1d3f6e;background:#1d3f6e;
+        color:#fff;cursor:pointer}
+ button[disabled]{opacity:.5;cursor:default}
+ table{border-collapse:collapse;width:100%;font-size:14px}
+ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e3e7ed;vertical-align:top}
+ th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#5b6372}
+ .ours{font-family:ui-monospace,Menlo,monospace}
+ .sample{color:#5b6372;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+ .unused{color:#5b6372;font-size:13px}
  #out{margin-top:20px;border:1px solid #d5dae2;background:#fff}
  iframe{width:100%;height:70vh;border:0}
- label{margin-left:12px}
+ .said{padding:16px}
+ .said p{margin:0 0 10px}
+ .hidden{display:none}
 </style></head>
 <body><div class="wrap">
 <h1>Inspect a record</h1>
+<p class="lede">Your file is read in this tab. Nothing is uploaded, nothing is
+stored, and after this page has loaded it makes no request at all.</p>
 <p id="status">loading the engine…</p>
-<p><input type="file" id="file" accept=".csv" disabled>
-   <label>variants tried <input type="number" id="variants" value="1" min="1"
-                                style="width:5em"></label>
-   <label>commission a side <input type="number" id="commission" step="0.01" min="0"
-                                   placeholder="from the file"
-                                   style="width:7em"></label></p>
+
+<fieldset><legend>the file</legend>
+  <label><input type="file" id="file" accept=".csv,.txt" disabled></label>
+  <label>it is <select id="provenance">
+      <option value="live">fills recorded by a broker</option>
+      <option value="backtest">the output of a backtest</option></select></label>
+  <label>versions tried <input type="number" id="variants" value="1" min="1"
+                               style="width:5em"></label>
+  <label>commission a side <input type="number" id="commission" step="0.01" min="0"
+                                  placeholder="from the file" style="width:8em"></label>
+</fieldset>
+
+<fieldset id="mapping" class="hidden"><legend>which column is which</legend>
+  <h2>We think your columns mean this. Change anything we got wrong.</h2>
+  <table><thead><tr><th>what we need</th><th>your column</th><th>first row</th></tr></thead>
+    <tbody id="rows"></tbody></table>
+  <p class="unused" id="unused"></p>
+  <p><button id="go">That is right — inspect it</button></p>
+</fieldset>
+
 <div id="out"></div>
 </div>
 <script type="module">
-// Everything that touches the network happens once, here, at load: the Pyodide
-// core and app.zip, both served from this origin. After `window.ready` is true
-// the page asks for nothing. The record is read, measured and rendered in this
-// tab, and the file never leaves the machine.
+// Two steps, both of them here. Step one reads the file's headers and says
+// which column we think is which; step two applies the mapping the submitter
+// confirmed and renders the sheet. No number passes through a guess: the
+// mapping supplies a KEY and never a value, and a correction naming a column
+// the file does not have is refused by engine/mapping.py rather than trusted.
 //
-// That is the claim the free tier is sold on, so it is not left to this
-// comment: tests/test_browser_port.py drives this page with the network under
-// watch and fails if a single request is made while a sheet is produced.
+// Everything that touches the network happens at load, from this origin.
+// tests/test_browser_port.py drives this page with the network under watch.
 import { loadPyodide } from "./pyodide/pyodide.mjs";
 
 const status = (text) => { document.getElementById("status").textContent = text; };
+const byId = (id) => document.getElementById(id);
 
 const pyodide = await loadPyodide({ indexURL: "./pyodide/" });
-status("engine loaded, unpacking the inspection code…");
-
 const zip = await (await fetch("./app.zip")).arrayBuffer();
 pyodide.unpackArchive(zip, "zip", { extractDir: "/app" });
-
 pyodide.runPython(`
 import sys
 sys.path.insert(0, "/app")
-import datetime as dt
-from engine.browser import sheet_from_csv
+from engine.browser import look_at_csv, sheet_from_csv, sheet_from_mapping, sheet_or_refusal
 `);
 
-// The text goes across as a global rather than as an interpolated string: a
-// record is somebody's file and has no business being spliced into source.
+// The record crosses as a global rather than inside interpolated source: a
+// file is somebody's record and has no business being spliced into code.
+const run = (source) => pyodide.runPython(source);
+
+window.lookAt = (text) => {
+  globalThis.__csv = text;
+  return run(`
+from engine.browser import look_at_csv
+import js
+look_at_csv(js.__csv)
+`);
+};
+
+window.sheetFrom = (text, columns, variants, provenance, commission,
+                    number = "PREVIEW", issued = null) => {
+  globalThis.__csv = text;
+  globalThis.__columns = JSON.stringify(columns);
+  globalThis.__variants = String(variants);
+  globalThis.__provenance = provenance;
+  globalThis.__commission = (commission === null || commission === undefined
+                             || commission === "") ? "" : String(commission);
+  globalThis.__number = number;
+  globalThis.__issued = issued || new Date().toISOString().slice(0, 10);
+  return run(`
+from engine.browser import sheet_from_mapping
+import datetime as dt, json, js
+sheet_from_mapping(js.__csv, json.loads(js.__columns), int(js.__variants),
+                   provenance=js.__provenance,
+                   commission=(float(js.__commission) if js.__commission else None),
+                   report_number=js.__number,
+                   issued=dt.date.fromisoformat(js.__issued))
+`);
+};
+
+// Kept for the equivalence tests and for a file whose headers are already ours.
 window.inspectCsv = (text, variants, number = "PREVIEW", issued = null,
                      provenance = "live", commission = null) => {
   globalThis.__csv = text;
-  globalThis.__variants = variants;
+  globalThis.__variants = String(variants);
   globalThis.__number = number;
   globalThis.__issued = issued || new Date().toISOString().slice(0, 10);
   globalThis.__provenance = provenance;
-  // A JS null arrives in Python as JsNull, not None, so the commission
-  // crosses as text and empty means "not supplied".
   globalThis.__commission = (commission === null || commission === undefined
                              || commission === "") ? "" : String(commission);
-  return pyodide.runPython(`
+  return run(`
 from engine.browser import sheet_or_refusal
 import datetime as dt, js
 sheet_or_refusal(js.__csv, int(js.__variants), provenance=js.__provenance,
@@ -72,36 +133,92 @@ sheet_or_refusal(js.__csv, int(js.__variants), provenance=js.__provenance,
 `);
 };
 
-document.getElementById("file").disabled = false;
-document.getElementById("file").addEventListener("change", async (event) => {
+const sentences = (lines) => {
+  const said = document.createElement("div");
+  said.className = "said";
+  for (const line of lines) {
+    const one = document.createElement("p");
+    one.textContent = line;
+    said.appendChild(one);
+  }
+  byId("out").replaceChildren(said);
+};
+
+let text = null;
+let looked = null;
+
+byId("file").addEventListener("change", async (event) => {
   const file = event.target.files[0];
   if (!file) return;
-  status("inspecting " + file.name + " — nothing leaves this tab");
-  const answer = JSON.parse(window.inspectCsv(
-      await file.text(), document.getElementById("variants").value,
-      "PREVIEW", null, "live", document.getElementById("commission").value));
-  if (!answer.ok) {
-    // A record we cannot read, or one carrying an instrument we have no rates
-    // for, is an answer and not a crash. The sentences are ours; they name the
-    // row and say what we do know.
-    const said = document.createElement("div");
-    said.style.padding = "16px";
-    said.textContent = "";
-    for (const line of answer.refused) {
-      const one = document.createElement("p");
-      one.textContent = line;
-      said.appendChild(one);
+  text = await file.text();
+  byId("out").replaceChildren();
+  looked = JSON.parse(window.lookAt(text));
+  if (!looked.ok) {
+    byId("mapping").classList.add("hidden");
+    sentences(looked.refused);
+    status("we could not read " + file.name + ". It was never sent anywhere.");
+    return;
+  }
+  const rows = byId("rows");
+  rows.replaceChildren();
+  for (const ours of looked.wanted) {
+    const row = document.createElement("tr");
+    const name = document.createElement("td");
+    name.className = "ours";
+    name.textContent = ours;
+    const pick = document.createElement("td");
+    const choose = document.createElement("select");
+    choose.dataset.ours = ours;
+    const none = document.createElement("option");
+    none.value = "";
+    none.textContent = "— not in this file —";
+    choose.appendChild(none);
+    for (const header of looked.headers) {
+      const option = document.createElement("option");
+      option.value = header;
+      option.textContent = header;
+      if (looked.columns[ours] === header) option.selected = true;
+      choose.appendChild(option);
     }
-    document.getElementById("out").replaceChildren(said);
-    status("we could not inspect " + file.name + ". It was never sent anywhere.");
+    pick.appendChild(choose);
+    const sample = document.createElement("td");
+    sample.className = "sample";
+    const chosen = looked.columns[ours];
+    sample.textContent = chosen ? (looked.first_row[chosen] ?? "") : "";
+    choose.addEventListener("change", () => {
+      sample.textContent = choose.value ? (looked.first_row[choose.value] ?? "") : "";
+    });
+    row.append(name, pick, sample);
+    rows.appendChild(row);
+  }
+  byId("unused").textContent = looked.unused.length
+    ? "Columns we will not read: " + looked.unused.join(", ")
+    : "";
+  byId("mapping").classList.remove("hidden");
+  status(looked.rows.toLocaleString() + " rows read in this tab. Check the mapping.");
+});
+
+byId("go").addEventListener("click", () => {
+  if (text === null) return;
+  const columns = {};
+  for (const choose of byId("rows").querySelectorAll("select")) {
+    if (choose.value) columns[choose.dataset.ours] = choose.value;
+  }
+  const answer = JSON.parse(window.sheetFrom(
+    text, columns, byId("variants").value, byId("provenance").value,
+    byId("commission").value));
+  if (!answer.ok) {
+    sentences(answer.refused);
+    status("we could not inspect it. It was never sent anywhere.");
     return;
   }
   const frame = document.createElement("iframe");
-  document.getElementById("out").replaceChildren(frame);
+  byId("out").replaceChildren(frame);
   frame.srcdoc = answer.sheet;
-  status("done. " + file.name + " was never sent anywhere.");
+  status("done. Your file was never sent anywhere.");
 });
 
+byId("file").disabled = false;
 status("ready — pick a CSV");
 window.ready = true;
 </script>
