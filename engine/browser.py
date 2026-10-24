@@ -32,12 +32,30 @@ from engine.render import sheet_html
 #: because a promise written twice is a promise that will disagree with itself.
 #: The pages ask for it rather than carrying their own.
 PRIVACY = (
-    "Your file is read here, in this tab. It is not uploaded, not stored and "
-    "not sent anywhere -- and you do not have to take our word for that. Open "
-    "your browser's network tab, leave it open, and inspect a record: once "
-    "this page has finished loading you will see no requests at all. The page "
-    "itself came from our server, the way any page does. Your record never "
-    "goes back."
+    "What you put into this page is read here, in this tab. It is not uploaded, "
+    "not stored and not sent anywhere -- and you do not have to take our word "
+    "for that. Open your browser's network tab, leave it open, and use the "
+    "page: once it has finished loading you will see no requests at all. The "
+    "page itself came from our server, the way any page does. Nothing you put "
+    "in goes back."
+)
+
+#: What the thing is for, in the words it is sold in. One copy, for the same
+#: reason PRIVACY is one copy: the positioning is a promise too, and a promise
+#: written on two pages is a promise that will disagree with itself.
+#:
+#: The distinction it has to carry (task `p5d`): this inspects a record, it
+#: does not rule on a person's trading, and NOT PASSED is far more often "not
+#: enough record yet" than "wrong idea". Somebody who reads it as a verdict
+#: either walks away from something that was fine or argues with a sheet that
+#: never made the claim they are arguing with.
+WHAT_THIS_IS = (
+    "This measures one thing: how much of what a trading record shows could be "
+    "told apart from luck. It is not a judgement of your trading and it cannot "
+    "tell you whether to keep going. A record that does not pass is far more "
+    "often one that is not big enough yet than one with a bad idea behind it -- "
+    "and which of the two you have is worth knowing before three more years of "
+    "trading rather than after."
 )
 
 #: Columns a reader must turn into numbers before the record sees them. A CSV
@@ -300,7 +318,7 @@ def _about_pairing(share, too_much, under_fifo, under_lifo):
     return said
 
 
-__all__ = ["PRIVACY", "sheet_from_fills",
+__all__ = ["PRIVACY", "WHAT_THIS_IS", "sheet_from_fills",
            "sheet_from_csv", "sheet_or_refusal", "sheet_from_mapping", "look_at_csv",
            "rows_from_csv", "cells_from_csv", "as_numbers", "MARKETS",
            "LIVE", "BACKTEST"]

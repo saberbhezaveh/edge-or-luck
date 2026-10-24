@@ -401,7 +401,7 @@ def sheet_html(sheet: Sheet, report_number: str, issued: Optional[dt.date] = Non
 
     if sheet.notes:
         parts.append(
-            '<div class="notes"><h2>What we had to tell you about this file</h2>'
+            '<div class="notes"><h2>What reading this file told us</h2>'
             '<ul>{}</ul></div>'.format("".join(
                 "<li>{}</li>".format(_safe(note)) for note in sheet.notes)))
 

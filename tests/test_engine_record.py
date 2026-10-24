@@ -85,7 +85,7 @@ def test_no_stop_anywhere_is_accepted_and_declared_not_refused():
     assert record.stops == ABSENT
     assert not record.usable_in_r
     assert "no stop price" in str(record.notes[0])
-    assert "the sheet says which" in str(record.notes[0])
+    assert "each of them says so on its own line" in str(record.notes[0])
 
 
 def test_a_stop_rule_fills_the_gap_and_says_how_many_it_filled():

@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-from engine.browser import (MARKETS, PRIVACY, as_numbers, cells_from_csv,
+from engine.browser import (MARKETS, PRIVACY, WHAT_THIS_IS, as_numbers, cells_from_csv,
                             look_at_csv, rows_from_csv, sheet_from_csv,
                             sheet_from_fills, sheet_from_mapping, sheet_or_refusal)
 from engine.mapping import (FILL_WANTED, FILLS, ROUND_TRIP, apply, headers_of,
@@ -339,6 +339,8 @@ def test_door_one_answers_six_questions_and_asks_for_nothing(door_one):
                 if watching["on"] else None)
         page.goto(door_one)
         page.wait_for_function("window.ready === true", timeout=180000)
+        shown = page.text_content("#privacy")
+        forwhat = page.text_content("#what")
         watching["on"] = True
         there = [json.loads(page.evaluate(
             "([a, b, c, d, e, f]) => window.askSix(a, b, c, d, e, f)", list(answers)))
@@ -347,6 +349,8 @@ def test_door_one_answers_six_questions_and_asks_for_nothing(door_one):
         browser.close()
 
     assert asked == [], "door one reached the network"
+    assert shown.strip() == PRIVACY
+    assert forwhat.strip() == WHAT_THIS_IS, "both doors say the same thing it is for"
     for answers, told in zip(six, there):
         here = how_long(*answers)
         assert told["says"] == here.says
@@ -674,12 +678,24 @@ def test_a_fill_export_goes_through_the_browser_with_the_network_watched(served)
 
 def test_the_promise_lives_in_one_place():
     """A promise written twice is a promise that will disagree with itself.
-    Both pages ask the engine for it; neither carries its own copy."""
+    Both pages ask the engine for it; neither carries its own copy.
+
+    p5d found the copy this test was missing. It banned one phrase, and both
+    pages opened with a lede that made the same promise in different words --
+    "Nothing is uploaded, nothing is stored" above the engine's own paragraph
+    saying it properly. So the ban is on the claim now, in the shapes a page
+    would reach for, and not on one sentence.
+    """
+    softer = ("not sent anywhere", "nothing is uploaded", "nothing uploaded",
+              "nothing is stored", "nothing stored", "leaves your computer",
+              "never leaves", "is not uploaded", "stays on your computer")
     for name in ("index.html", "door-one.html"):
         page = (ROOT / "web" / name).read_text()
         assert 'id="privacy"' in page
         assert "from engine.browser import PRIVACY" in page
-        assert "not sent anywhere" not in page, "the page must not carry its own wording"
+        for said in softer:
+            assert said not in page.lower(), (
+                "{} carries its own copy of the promise: {!r}".format(name, said))
 
 
 def test_the_promise_says_how_to_check_it():
@@ -689,6 +705,10 @@ def test_the_promise_says_how_to_check_it():
     assert "network tab" in PRIVACY
     assert "no requests at all" in PRIVACY
     assert "came from our server" in PRIVACY, "and it does not overclaim"
+    # p5d: it used to open "Your file is read here" and it is shown on door
+    # one, which takes no file. One copy means one copy that is true on both.
+    assert "your file" not in PRIVACY.lower()
+    assert "your record" not in PRIVACY.lower()
 
 
 @pytest.mark.skipif(not RUN, reason=WHY)
@@ -709,6 +729,9 @@ def test_rendering_the_sheet_into_the_page_fetches_nothing(served):
         page.wait_for_function("window.ready === true", timeout=180000)
 
         shown = page.text_content("#privacy")
+        # p5d: the positioning is a promise too, and it comes from the engine
+        # the same way, so a page cannot soften it on its own.
+        forwhat = page.text_content("#what")
 
         watching["on"] = True
         page.evaluate(
@@ -724,3 +747,4 @@ def test_rendering_the_sheet_into_the_page_fetches_nothing(served):
 
     assert asked == [], "looking at a sheet fetched: {}".format(asked)
     assert shown.strip() == PRIVACY, "the page shows the engine's own sentence"
+    assert forwhat.strip() == WHAT_THIS_IS, "and the engine's own positioning"

@@ -28,6 +28,22 @@ The file list in `app.zip` is not written down anywhere. `build.py` imports
 inside this repository. Add a market to `engine/browser.py` and its cost model
 ships; a hand-maintained list would have gone stale on the first one.
 
+## The two sentences the pages do not own
+
+`engine.browser.PRIVACY` is the privacy promise and `engine.browser.WHAT_THIS_IS`
+is what the product is for. Both pages ask the engine for them and neither
+carries its own wording, because a sentence written twice is a sentence that
+will disagree with itself. `tests/test_sheet_language.py` reviews them with
+every other sentence a reader can see -- including the pages' own English, the
+headline and the six questions and every status line -- against three rules:
+words that never appear, words that appear only inside a denial, and (task
+`p5d`) no sentence that blames the reader or talks down to them.
+
+The positioning that second sentence carries: this inspects a *record*, not a
+person's trading, and NOT PASSED is far more often "not enough record yet" than
+"bad idea". Each page also links to the other one, because somebody with no
+record who lands on the upload form is in the wrong place.
+
 ## The claim
 
 The page fetches the runtime and the code at load, from its own origin, and

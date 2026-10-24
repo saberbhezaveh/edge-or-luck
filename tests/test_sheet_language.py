@@ -20,11 +20,22 @@ RULE TWO: SOME WORDS APPEAR ONLY INSIDE A DENIAL. "Prediction", "recommend",
 them, and nowhere else. This is the rule that caught the loudest word on the
 page: the stamp used to read PROVEN, which is a claim nothing under it supports.
 
-Both lists are deliberately a little wide. A sentence that trips one of them is
-not necessarily wrong, but it is a sentence somebody has to look at again.
+RULE THREE: NO SENTENCE BLAMES THE READER OR TALKS DOWN TO THEM. Task `p5d`.
+The positioning of this product is not "we will tell you your idea is rubbish";
+it is "find out what your record can carry before you spend three more years
+finding out the expensive way". The number is the same either way -- the tone
+is not, and the tone decides who is willing to read the sheet at all. So the
+sentences may not call anybody an amateur, may not tell them what they
+obviously should have known, and may not pity them. Where a shortcoming is
+ours -- our bar, our assumption, our pairing rule -- the sentence says so.
+
+All three lists are deliberately a little wide. A sentence that trips one of
+them is not necessarily wrong, but it is a sentence somebody has to look at
+again.
 """
 import datetime as dt
 import re
+from pathlib import Path
 
 import pytest
 
@@ -38,6 +49,8 @@ from engine.record import BACKTEST, LIVE, read
 from engine.render import (DOES_NOT_ESTABLISH, LABELS, NOT_PASSED_MEANS, STAMP,
                            sheet_html)
 from engine.sheet import NAMES
+
+ROOT = Path(__file__).resolve().parents[1]
 
 # --- rule one: never, in any form ---------------------------------------
 
@@ -67,6 +80,34 @@ ONLY_DENIED = (
 DENIALS = ("not", "no ", "nothing", "never", "cannot", "can't", "without",
            "neither", "nor ", "none")
 
+# --- rule three: nobody is being told off ------------------------------
+#
+# Word-bounded, because "lying" is inside "applying" and "underlying" and
+# neither of those is an accusation. Deliberately absent: "worthless", which is
+# what an expired option is and not what a person is.
+
+BLAMING = (
+    r"\byou failed\b", r"\byour fault\b", r"\byour mistake\b", r"\byour error\b",
+    r"\byou are wrong\b", r"\byou'?re wrong\b", r"\byou got it wrong\b",
+    r"\byou (clearly|obviously|evidently)\b",
+    r"\bfooling yourself\b", r"\bkidding yourself\b",
+    r"\bdelusion(al)?\b", r"\bdeluded\b",
+    r"\byou (do not|don'?t) understand\b", r"\byou misunderstand\b",
+    r"\bdo your homework\b", r"\blearn the basics\b", r"\byou need to learn\b",
+    r"\bobviously\b", r"\bsimply\b", r"\bof course\b",
+    r"\b(amateur|amateurish|novice|beginner|clueless)\b",
+    r"\b(cheat|cheats|cheating|cheated)\b",
+    r"\b(lie|lied|lies|liar|lying)\b",
+    r"\bdishonest(ly|y)?\b", r"\bfraud(ulent)?\b",
+    r"\b(useless|pointless|hopeless)\b", r"\bnonsense\b",
+    r"\b(garbage|rubbish)\b",
+    r"\b(sadly|unfortunately)\b",
+    r"\bwe (warned|told) you\b", r"\btold you so\b",
+    r"\bgamblers?\b",
+    r"\bstop wasting\b", r"\bwaste of (time|money)\b",
+    r"\b(don'?t|do not) bother\b", r"\bgive up\b",
+)
+
 
 def sentences(text):
     """Roughly a sentence each. Good enough to locate a word's company."""
@@ -75,10 +116,13 @@ def sentences(text):
 
 
 def check(text, where):
-    """Both rules, on one piece of English."""
+    """All three rules, on one piece of English."""
     low = str(text).lower()
     for word in NEVER:
         assert word not in low, "{}: {!r} is in {!r}".format(where, word, text)
+    for pattern in BLAMING:
+        found = re.search(pattern, low)
+        assert not found, "{}: {!r} is in {!r}".format(where, found.group(0), text)
     for part in sentences(text):
         said = part.lower()
         for pattern in ONLY_DENIED:
@@ -247,6 +291,63 @@ def test_the_rendered_page_has_no_sentence_that_breaks_either_rule(provenance):
     check(visible, "the rendered page")
 
 
+PAGES = ("index.html", "door-one.html")
+
+
+def visible_text(path):
+    """What a reader sees on one of the two pages, with the code taken out.
+
+    The two sentences the pages do NOT carry -- PRIVACY and WHAT_THIS_IS -- come
+    out of the engine at run time and are reviewed above as engine strings.
+    """
+    page = (ROOT / "web" / path).read_text()
+    page = re.sub(r"<(script|style)\b.*?</\1>", " ", page, flags=re.S)
+    page = re.sub(r"<[^>]+>", " ", page)
+    return (page.replace("&amp;", "&").replace("&#x27;", "'")
+                .replace("&mdash;", "--"))
+
+
+@pytest.mark.parametrize("path", PAGES)
+def test_every_sentence_the_two_pages_carry_themselves(path):
+    """`p5d`: the review used to stop at the sheet. The page is where somebody
+    decides whether to hand us a record at all, so its own English -- the
+    headline, the six questions, the button, every status line -- goes through
+    the same three rules."""
+    check(visible_text(path), path)
+
+
+@pytest.mark.parametrize("path", PAGES)
+def test_the_pages_say_what_this_is_for_and_take_the_words_from_the_engine(path):
+    """One copy of the positioning, like one copy of the promise. A page that
+    carried its own wording could soften it and the tests would not know."""
+    page = (ROOT / "web" / path).read_text()
+    assert 'id="what"' in page
+    assert "from engine.browser import WHAT_THIS_IS" in page
+
+
+def test_what_this_is_draws_the_line_it_exists_to_draw():
+    from engine.browser import WHAT_THIS_IS
+
+    check(WHAT_THIS_IS, "WHAT_THIS_IS")
+    low = WHAT_THIS_IS.lower()
+    assert "not a judgement of your trading" in low
+    assert "not big enough yet" in low, "not passing is usually a size, not an idea"
+    assert "told apart from luck" in low, "and it says what it does measure"
+    # It is on BOTH doors, and door one has no record in front of it. The first
+    # draft said "what this record shows", which was false on half the product
+    # -- and only looked false once the page was rendered and read.
+    assert "this record" not in low
+
+
+@pytest.mark.parametrize("path,other", [("index.html", "door-one.html"),
+                                        ("door-one.html", "index.html")])
+def test_each_door_points_at_the_other_one(path, other):
+    """Somebody with no record who lands on the upload form, and somebody with
+    a record who lands on the six questions, are both in the wrong place. A
+    product that leaves them there is positioned at nobody."""
+    assert other in (ROOT / "web" / path).read_text()
+
+
 def test_the_page_never_says_the_record_will_do_anything():
     """The tense test. Every number on the sheet is about the past, and no
     sentence is allowed to reach into the future."""
@@ -273,6 +374,12 @@ def test_the_page_never_says_the_record_will_do_anything():
     "You should buy it.",
     "A risk-free way to trade.",
     "This record predicts next year.",
+    "You clearly do not understand what a backtest is.",
+    "This is an amateur record.",
+    "Unfortunately there is nothing here.",
+    "Simply subtract the costs and try again.",
+    "The submitter is lying about the variant count.",
+    "Of course the spread is most of the cost.",
 ])
 def test_the_review_refuses_the_sentences_it_exists_to_refuse(bad):
     """A guard that cannot fail is not a guard. These are the sentences a
@@ -288,6 +395,12 @@ def test_the_review_refuses_the_sentences_it_exists_to_refuse(bad):
     "Not passed is not the same as disproved.",
     "Provenance of the record.",
     "After cost the average trade is +1.1069.",
+    "The bar is ours, and the measured number is printed beside it.",
+    "We could not read that as a date.",
+    "A record that does not pass is far more often one that is not big "
+    "enough yet than one with a bad idea behind it.",
+    "An option that expired worthless settles at nothing.",
+    "The rule we applied was first in, first out.",
 ])
 def test_the_review_lets_the_honest_sentences_through(fine):
     check(fine, "a sentence that must be allowed")

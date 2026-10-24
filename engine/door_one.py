@@ -93,9 +93,9 @@ def how_long(after_costs: bool, trades_a_year: float, win_rate: float,
     if spread <= 0:
         return Answer(None, None, mean, spread, bar, (
             "As described, every trade wins the same amount and none loses. "
-            "That is not a book with an edge in it, it is a book with one "
-            "outcome, and nothing can be measured about it. Describe the "
-            "losing trades too."))
+            "With one outcome there is nothing for a measurement to compare, "
+            "so no number of trades settles it either way. If the losers do "
+            "lose something, put in what they lose and ask again."))
 
     needed = int(ceil((bar * spread / mean) ** 2))
     years = needed / float(trades_a_year)
@@ -113,7 +113,8 @@ def how_long(after_costs: bool, trades_a_year: float, win_rate: float,
 
 def _years(years: float) -> str:
     if years >= A_LOT_OF_YEARS:
-        return "about {:,.0f} years, which is a way of saying never".format(years)
+        return ("about {:,.0f} years, which is longer than anybody trades, so "
+                "trading it is not the way to find out".format(years))
     if years >= 1.5:
         return "about {:,.1f} years".format(years)
     if years >= 1:

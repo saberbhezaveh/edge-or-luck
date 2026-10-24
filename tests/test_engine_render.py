@@ -212,7 +212,7 @@ def test_the_notes_the_file_forced_on_us_reach_the_submitter():
     rows = [dict(row, stop_price="") for row in futures_rows()]
     record = read(rows, provenance=LIVE, variants_tried=12)
     page = sheet_html(inspect(record, CMEFuturesCost(), extras), NUMBER, ISSUED)
-    assert "What we had to tell you about this file" in page
+    assert "What reading this file told us" in page
     assert "no stop price" in page
 
 

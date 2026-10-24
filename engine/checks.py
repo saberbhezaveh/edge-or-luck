@@ -203,6 +203,17 @@ def _value_column(record: Record) -> str:
 
 # --- the gates below G1 ----------------------------------------------------
 
+def _versions(count) -> str:
+    """"1 version" and "200 versions".
+
+    Three sentences on the sheet counted versions and all three said "1
+    versions tried". A plural bug is not a rounding error: it tells the reader
+    that nobody read the sentence they are being judged by.
+    """
+    count = int(count)
+    return "{:,} version{}".format(count, "" if count == 1 else "s")
+
+
 def g2_luck_floor(frame, record: Record, value: str) -> Finding:
     """Below the score the luckiest of k empty searches reaches, there is
     nothing to discuss -- not weak evidence, no evidence."""
@@ -211,8 +222,9 @@ def g2_luck_floor(frame, record: Record, value: str) -> Finding:
         return _unreadable("G2", test)
     luck = expected_best_t(record.variants_tried)
     got = abs(test["cluster_t"])
-    says = ("With {} versions tried, the best of them reaches {:.2f} by chance alone. "
-            "This record reaches {:.2f}.").format(record.variants_tried, luck, got)
+    says = ("With {} tried, the best of them reaches {:.2f} by chance alone. "
+            "This record reaches {:.2f}.").format(
+                _versions(record.variants_tried), luck, got)
     return Finding("G2", PASS if got >= luck else FAIL, says,
                    {"clustered_t": test["cluster_t"], "luck_floor": luck})
 
@@ -334,8 +346,8 @@ def c4_clustering(frame, record: Record, value: str) -> Finding:
     naive, clustered = abs(test["naive_t"]), abs(test["cluster_t"])
     says = ("Counted as independent, this record scores {:.2f}. Once trades in the same "
             "name and on the same day are allowed to move together it scores {:.2f}, "
-            "against a bar of {:.2f} for {} versions tried."
-            ).format(naive, clustered, bar, record.variants_tried)
+            "against a bar of {:.2f} for {} tried."
+            ).format(naive, clustered, bar, _versions(record.variants_tried))
     return Finding("C4", PASS if clustered >= bar else FAIL, says,
                    {"naive_t": test["naive_t"], "clustered_t": test["cluster_t"], "bar": bar})
 
@@ -405,9 +417,9 @@ def a1_sample(frame, record: Record, value: str) -> Finding:
 def a2_self_reported(record: Record) -> Finding:
     higher = sidak_threshold(record.variants_tried * 5)
     return Finding("A2", NOTE,
-                   "The bar above was set by the {} versions the submitter says were "
-                   "tried. We cannot check that number from the file. Had it been {}, the "
-                   "bar would be {:.2f}.".format(record.variants_tried,
+                   "The bar above was set by the version count on the record: {}. "
+                   "We cannot check that number from the file. Had it been {}, the "
+                   "bar would be {:.2f}.".format(_versions(record.variants_tried),
                                                  record.variants_tried * 5, higher),
                    {"claimed": record.variants_tried, "bar_at_five_times": higher})
 

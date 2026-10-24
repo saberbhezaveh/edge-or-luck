@@ -401,9 +401,11 @@ def shape(headers: Sequence[str], guess: Optional[Guess] = None) -> str:
     an Interactive Brokers flex query at the Executions level and TopstepX all
     give one row per fill, and a fill is not a trade -- turning fills into
     closed positions is a decision (first in, first out, or last in) that moves
-    the per-trade numbers and therefore the verdict. Until that decision is
-    pre-registered and implemented, this function's job is to say which kind of
-    file arrived rather than to half-read it.
+    the per-trade numbers and therefore the verdict. That decision is
+    pre-registered (`docs/preregistration-fill-pairing.md`) and implemented
+    (`engine/pairing.py`, task `p5e`), and this function is what routes a file
+    to it: the two shapes are read by two different paths, and a fill export is
+    never half-read as closed positions with the exit missing.
     """
     guess = obvious(headers) if guess is None else guess
     paired = all(name in guess.columns
@@ -422,9 +424,9 @@ def why_not_readable(kind: str) -> str:
         return ("This file lists single fills, one row for each time something was "
                 "bought or sold, rather than closed positions. A fill is not a "
                 "trade: pairing them up is a decision that changes the numbers, so "
-                "we will not make it silently. Export the closed-position report "
-                "instead -- NinjaTrader calls it Trade Performance, Interactive "
-                "Brokers calls it Closed Lots.")
+                "we will not make it silently. It is read, the rule is first in, "
+                "first out, and the sheet says above itself what that decision did "
+                "and what the other rule would have said.")
     if kind == UNREADABLE:
         return ("We could not find an entry and an exit in this file's columns, and "
                 "nothing in it looks like a fill either.")

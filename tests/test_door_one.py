@@ -68,10 +68,17 @@ def test_the_answer_says_it_is_a_floor_and_says_why():
     assert "same name" in says and "same day" in says
 
 
-def test_a_long_enough_wait_is_told_it_is_never():
+def test_a_wait_longer_than_a_life_says_so_without_calling_the_idea_dead():
+    """p5d: this used to end "which is a way of saying never". The number is
+    the same; what changed is that it is now a statement about how long the
+    wait is, not a verdict on somebody's idea. The positioning of this whole
+    door is "find out before you spend three years", and a door that answers
+    "never" is the thing it exists not to be."""
     answer = how_long(True, 2, 51, 1.0, 1.0, 1)
     assert answer.settles, "it is still a number, not a refusal"
-    assert "never" in answer.says
+    assert "longer than anybody trades" in answer.says
+    assert "trading it is not the way to find out" in answer.says
+    assert "never" not in answer.says
 
 
 @pytest.mark.parametrize("bad", [

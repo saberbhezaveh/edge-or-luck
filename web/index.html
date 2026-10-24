@@ -9,6 +9,9 @@
  h1{font-size:22px;margin:0 0 4px}
  h2{font-size:16px;margin:0 0 10px}
  .lede{color:#5b6372;margin:0 0 18px}
+ .what{margin:0 0 16px}
+ .door{margin:0 0 20px;font-size:14px}
+ .door a{color:#1d3f6e}
  .privacy{border-left:3px solid #1d3f6e;padding:2px 0 2px 12px;
           margin:0 0 16px;color:#14171c}
  #status{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:#5b6372}
@@ -25,6 +28,8 @@
  .ours{font-family:ui-monospace,Menlo,monospace}
  .sample{color:#5b6372;font-family:ui-monospace,Menlo,monospace;font-size:13px}
  .unused{color:#5b6372;font-size:13px}
+ .hint{color:#5b6372;font-size:13px;margin:0}
+ .hint + .hint{margin-top:6px}
  #out{margin-top:20px;border:1px solid #d5dae2;background:#fff}
  iframe{width:100%;height:70vh;border:0}
  .said{padding:16px}
@@ -34,8 +39,10 @@
 </style></head>
 <body><div class="wrap">
 <h1>Inspect a record</h1>
-<p class="lede">Your file is read in this tab. Nothing is uploaded, nothing is
-stored, and after this page has loaded it makes no request at all.</p>
+<p id="what" class="what"></p>
+<p class="door">No record yet, or only a few weeks of one? <a href="./door-one.html">The
+other door</a> answers how many trades it would take to tell your idea from
+luck — six questions, no file.</p>
 <p id="privacy" class="privacy"></p>
 <p id="status">loading the engine…</p>
 
@@ -48,6 +55,13 @@ stored, and after this page has loaded it makes no request at all.</p>
                                style="width:5em"></label>
   <label>commission a side <input type="number" id="commission" step="0.01" min="0"
                                   placeholder="from the file" style="width:8em"></label>
+  <p class="hint">Versions tried means how many variants of this idea you tested
+  before the one in this file. It is the number that sets the bar this record has
+  to clear, and a higher count raises it, because the best of several tries looks
+  better than it is. We cannot check it from the file and the sheet says so.</p>
+  <p class="hint">A backtest can be inspected and the sheet comes back VOID — not
+  as a penalty, but because look-ahead leaves no trace in prices, so nothing in a
+  backtest can be checked by us or by anybody else.</p>
 </fieldset>
 
 <fieldset id="mapping" class="hidden"><legend>which column is which</legend>
@@ -89,6 +103,11 @@ from engine.browser import (look_at_csv, sheet_from_csv, sheet_from_fills,
 // cannot be softened on a page and left standing in the tests.
 document.getElementById("privacy").textContent =
   pyodide.runPython(`from engine.browser import PRIVACY\nPRIVACY`);
+
+// And so does the sentence that says what this is for. A page that softened
+// either of them would be a page the tests catch.
+document.getElementById("what").textContent =
+  pyodide.runPython(`from engine.browser import WHAT_THIS_IS\nWHAT_THIS_IS`);
 
 // The record crosses as a global rather than inside interpolated source: a
 // file is somebody's record and has no business being spliced into code.

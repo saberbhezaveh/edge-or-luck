@@ -285,8 +285,9 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
         stops = ABSENT
         notes.append(Problem(None, (
             "{} of {} trades have no stop price. Without it we cannot measure "
-            "against what you risked, so the checks that need that are not "
-            "run and the sheet says which".format(len(trades) - with_stop, len(trades))
+            "against what you risked, so the checks that need that are not run, "
+            "and each of them says so on its own line.".format(
+                len(trades) - with_stop, len(trades))
         )))
 
     # All or nothing: a commission on some trades and not others would be

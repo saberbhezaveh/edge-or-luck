@@ -330,12 +330,17 @@ def test_the_ninjatrader_closed_position_export_is_read_whole():
 ])
 def test_a_fill_level_export_is_named_as_such_and_not_half_read(headers, name):
     """A fill is not a trade. Pairing fills is a decision that moves the
-    per-trade numbers, so an export of fills is identified and refused rather
-    than read as closed positions with the exit missing."""
+    per-trade numbers, so an export of fills is identified and sent down the
+    pairing path rather than read as closed positions with the exit missing."""
     assert shape(headers) == FILLS, name
     said = why_not_readable(shape(headers))
     assert "A fill is not a trade" in said
-    assert "Trade Performance" in said and "Closed Lots" in said
+    assert "we will not make it silently" in said
+    # p5d: it used to end "export the closed-position report instead", which
+    # was true until p5e read these files and is a sentence about a product we
+    # no longer have. A page may not send somebody away from a door that opens.
+    assert "instead" not in said
+    assert "It is read" in said and "first in, first out" in said
 
 
 def test_a_single_fill_time_is_never_mapped_to_an_entry_or_an_exit():
