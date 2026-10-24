@@ -1,6 +1,9 @@
 # Direct dependencies (pinned). Python 3.13.
 # Full transitive pins: requirements-lock.txt
 alpaca-py==0.44.0
+# Ed25519, for signing a report (server/ only -- the engine and the browser
+# bundle import nothing from here; tests/test_engine_imports.py keeps it so).
+cryptography==50.0.2
 numpy==2.5.3
 pandas==3.0.5
 pyarrow==25.0.1

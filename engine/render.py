@@ -268,11 +268,30 @@ def _figure(value) -> str:
     return _safe(value)
 
 
+#: Where a measurement sits on its line. `LABELS` is already in the order the
+#: sheet reads best in, so this is that order -- and anything not listed goes
+#: after it, alphabetically.
+_ORDER = {name: place for place, name in enumerate(LABELS)}
+
+
+def _in_order(measured):
+    """The measurements of one line, in an order that is not an accident.
+
+    They used to come out in whatever order the check happened to build its
+    dict in, which meant the same sheet rendered two ways after a trip through
+    JSON -- where an object has no order and a writer may sort the keys. A
+    signed report that renders differently for the person checking it than for
+    the person holding it is not a report anybody can check (`p6a`).
+    """
+    return sorted(measured.items(),
+                  key=lambda pair: (_ORDER.get(pair[0], len(_ORDER)), pair[0]))
+
+
 def _row(finding) -> str:
     measures = "".join(
         '<div><span class="k">{}</span><span class="v">{}</span></div>'
         .format(_safe(_label(key)), _safe(_figure(value)))
-        for key, value in finding.measured.items())
+        for key, value in _in_order(finding.measured))
     return (
         '<div class="row">'
         '<span class="chip {outcome}">{chip}</span>'

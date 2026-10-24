@@ -1,0 +1,93 @@
+# The signed report: what had to change, and what it costs
+
+Written 24 October 2026, as task `p6a` was built.
+
+## The sentence in the plan that turned out to be wrong
+
+`p6a` was written as: **the results (a few dozen numbers) travel, not the trade
+file** -- the
+results go, not the trades. It is the design anybody would want. It cannot be
+built.
+
+A signature over numbers the submitter computed is a signature the submitter
+can make say anything. The free page measures the record in the reader's own
+tab, which is the whole point of it; but a seller who can edit those numbers
+before we sign them can hand a buyer a stamped sheet that says PASSED about a
+record that does not. The stamp would then mean "somebody typed this", which is
+what the product exists not to be.
+
+The plan had already decided this elsewhere and nobody noticed the two
+entries disagreed. `p6c`'s criterion is that **a tampered browser must not get a
+stamped sheet.** That is only true
+if the server measures the record itself.
+
+So: **on the signed path the record is sent.** `p6a`'s description has been
+amended rather than quietly ignored.
+
+## What that costs, exactly
+
+| | free report | signed report |
+|---|---|---|
+| where it is measured | the reader's own tab | our server |
+| what leaves the computer | nothing | the record: the mapped rows, and nothing else from the file |
+| what we keep | nothing | the sheet, under its number |
+| what we do not keep | — | the record |
+| what it can carry | no signature | a signature anybody can check |
+
+`engine.browser.PRIVACY` is the free path's promise and is unchanged and still
+true — it is scoped to the page it is printed on. `server/promise.py` holds the
+other one, `WHEN_SIGNED`, in one place, and
+`tests/test_sheet_language.py` reviews it beside every other sentence.
+
+## Why Ed25519 and not a secret only we can check
+
+A shared secret would have been one less dependency, and for our own
+verification page it would be enough: the page holds the key, the page checks
+the signature. It fails the test this whole product is built on, which is that
+a stranger should not have to take our word for anything. With a published
+public key, a buyer can check a sheet without visiting our site, and can still
+check it if we are gone.
+
+`cryptography==50.0.2`, in `server/` only. The engine imports nothing from
+here, so the browser bundle is unaffected and still carries no wheel —
+`tests/test_engine_imports.py` keeps that true.
+
+## Why the number is random and not derived from the record
+
+Sixty bits from Crockford's base32 alphabet (no I, L, O or U, so nothing can be
+misread). Two properties:
+
+* **unguessable**, because the verification page answers to it, and a number
+  anybody could guess would let anybody walk every record ever inspected;
+* **not computed from the record**, because a number derived from content lets
+  somebody test a guess about what is in a record by computing its number.
+
+## One sheet, one code path
+
+The page in the tab and the server both call `engine.browser.measure_rows`.
+Two implementations of one measurement would have to be kept identical for
+ever, which is the arrangement `docs/brand-two-sites.md` turned down for the
+same reason. `tests/test_server_signing.py` compares the two sheets byte for
+byte.
+
+## The defect this task found in the renderer
+
+The measurements on a line were rendered in whatever order the check happened
+to build its dictionary in. A JSON object has no order and a writer may sort
+its keys — the store does — so the same signed payload rendered two ways
+depending on who read it. A signed report that renders differently for the
+person checking it than for the person holding it is not a report anybody can
+check. `engine/render.py` now orders them by `LABELS`, which is the order they
+were already coming out in, so no existing sheet changed.
+
+## What is still open
+
+* The pages do not yet offer a signed report, so `WHEN_SIGNED` is not printed
+  anywhere yet. It goes on the page in `p6b`/`p6c`, beside the button.
+* The record is not written to disk, and `tests/` proves that of the store.
+  It says nothing about a reverse proxy's access log or a crash dump in front
+  of this server, which is a deployment question and is not answered here.
+* There is one signing key and no way to retire it. A key that has to be
+  replaced would orphan every report signed with the old one, so the payload
+  carries a `version` and the store keeps the public key beside each report —
+  enough to verify an old report with an old key, not yet a rotation plan.

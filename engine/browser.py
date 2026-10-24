@@ -14,7 +14,7 @@ import csv
 import datetime as dt
 import io
 import json
-from typing import Callable, Mapping, Optional, Tuple
+from typing import Callable, Mapping, NamedTuple, Optional, Tuple
 
 from engine.checks import inspect
 from engine.mapping import (FILL_NEEDED, FILL_WANTED, FILLS, ROUND_TRIP, WANTED,
@@ -114,6 +114,35 @@ def rows_from_csv(text: str):
     return as_numbers(cells_from_csv(text))
 
 
+class Measured(NamedTuple):
+    """What measuring a record produces. `under_lifo` only for a fill file."""
+    sheet: object
+    under_lifo: Optional[object] = None
+
+
+def measure_rows(rows, provenance: str, variants_tried: int,
+                 market: str = "cme_futures", commission: Optional[float] = None,
+                 kind: str = ROUND_TRIP) -> Measured:
+    """Mapped rows in, the sheet out. THE path every sheet is made by.
+
+    The page in the reader's tab and the server that signs a report both come
+    through here. Two implementations of one measurement would have to be kept
+    identical for ever, which is the arrangement `docs/brand-two-sites.md`
+    turned down, and a test that catches the divergence afterwards is worse
+    than not having the divergence.
+    """
+    if market not in MARKETS:
+        raise ValueError("no cost model for {!r}; this page knows {}".format(
+            market, ", ".join(sorted(MARKETS))))
+    model, extras_for = MARKETS[market](commission)
+    if kind == FILLS:
+        under_fifo, under_lifo = inspected_both_ways(
+            rows, model, provenance, int(variants_tried), extras_for)
+        return Measured(under_fifo, under_lifo)
+    record = read(rows, provenance=provenance, variants_tried=int(variants_tried))
+    return Measured(inspect(record, model, extras_for))
+
+
 def sheet_from_csv(text: str, variants_tried: int, provenance: str = LIVE,
                    market: str = "cme_futures", commission: Optional[float] = None,
                    report_number: str = "PREVIEW",
@@ -130,13 +159,9 @@ def sheet_from_csv(text: str, variants_tried: int, provenance: str = LIVE,
     does not need it, and without either the sheet comes back with its cost
     lines unmeasured rather than with a cost somebody made up.
     """
-    if market not in MARKETS:
-        raise ValueError("no cost model for {!r}; this page knows {}".format(
-            market, ", ".join(sorted(MARKETS))))
-    record = read(rows_from_csv(text), provenance=provenance,
-                  variants_tried=int(variants_tried))
-    model, extras_for = MARKETS[market](commission)
-    return sheet_html(inspect(record, model, extras_for), report_number, issued)
+    measured = measure_rows(rows_from_csv(text), provenance, variants_tried,
+                            market, commission)
+    return sheet_html(measured.sheet, report_number, issued)
 
 
 def sheet_or_refusal(text: str, variants_tried: int, **how) -> str:
@@ -227,12 +252,10 @@ def sheet_from_mapping(text: str, columns: Mapping[str, str], variants_tried: in
         return json.dumps({"ok": False, "refused": [
             "A column we were told to read as a number does not hold one: "
             "{}".format(refused)]})
-    model, extras_for = MARKETS[market](commission)
     try:
-        record = read(mapped, provenance=provenance, variants_tried=int(variants_tried))
+        measured = measure_rows(mapped, provenance, variants_tried, market, commission)
         return json.dumps({"ok": True,
-                           "sheet": sheet_html(inspect(record, model, extras_for),
-                                               report_number, issued)})
+                           "sheet": sheet_html(measured.sheet, report_number, issued)})
     except Unusable as refused:
         return json.dumps({"ok": False,
                            "refused": [str(problem) for problem in refused.problems]})
@@ -270,15 +293,14 @@ def sheet_from_fills(text: str, columns: Mapping[str, str], variants_tried: int,
             "A column we were told to read as a number does not hold one: "
             "{}".format(refused)]})
 
-    model, extras_for = MARKETS[market](commission)
     try:
         fills, problems = read_fills(mapped)
         if problems:
             return json.dumps({"ok": False,
                                "refused": [str(problem) for problem in problems]})
         _, left_open, opened = pair(fills, FIFO)
-        under_fifo, under_lifo = inspected_both_ways(
-            mapped, model, provenance, int(variants_tried), extras_for)
+        under_fifo, under_lifo = measure_rows(mapped, provenance, variants_tried,
+                                              market, commission, FILLS)
     except Unusable as refused:
         return json.dumps({"ok": False,
                            "refused": [str(problem) for problem in refused.problems]})
@@ -318,7 +340,7 @@ def _about_pairing(share, too_much, under_fifo, under_lifo):
     return said
 
 
-__all__ = ["PRIVACY", "WHAT_THIS_IS", "sheet_from_fills",
+__all__ = ["PRIVACY", "WHAT_THIS_IS", "measure_rows", "Measured", "sheet_from_fills",
            "sheet_from_csv", "sheet_or_refusal", "sheet_from_mapping", "look_at_csv",
            "rows_from_csv", "cells_from_csv", "as_numbers", "MARKETS",
            "LIVE", "BACKTEST"]

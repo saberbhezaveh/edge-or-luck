@@ -95,16 +95,44 @@ def isolated_kill_switch(tmp_path, monkeypatch):
                         {**kill_switch.SWITCH, "file": str(tmp_path / "KILL_SWITCH")})
 
 
+#: The only host an offline test may talk to, and only when it says so: a
+#: server it started itself, in this process, on the loopback interface. That
+#: reaches nothing outside this machine, which is what the guard below is for.
+LOOPBACK = ("127.0.0.1", "::1", "localhost")
+
+
+def _is_loopback(address):
+    try:
+        return address[0] in LOOPBACK
+    except (TypeError, IndexError, KeyError):
+        return False
+
+
 @pytest.fixture(autouse=True)
 def no_network(request, monkeypatch):
-    """Fail fast if a non-network test tries to open a connection."""
+    """Fail fast if a non-network test tries to open a connection.
+
+    A test marked `loopback` may reach a server it started on 127.0.0.1 and
+    may still reach nothing else -- the guard is narrowed for it rather than
+    turned off, because "this test needed a socket" has never been a reason to
+    let a test reach the internet.
+    """
     if "network" in request.keywords:
         return
+    here = "loopback" in request.keywords
 
-    def guard(*args, **kwargs):
+    def guard(address=None, *args, **kwargs):
+        if here and _is_loopback(address):
+            return _connect(address, *args, **kwargs)
         raise RuntimeError("Network access attempted in an offline test")
 
-    monkeypatch.setattr(socket.socket, "connect", guard)
+    def guard_method(self, address=None, *args, **kwargs):
+        if here and _is_loopback(address):
+            return _connect_method(self, address, *args, **kwargs)
+        raise RuntimeError("Network access attempted in an offline test")
+
+    _connect, _connect_method = socket.create_connection, socket.socket.connect
+    monkeypatch.setattr(socket.socket, "connect", guard_method)
     monkeypatch.setattr(socket, "create_connection", guard)
 
 

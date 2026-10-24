@@ -325,6 +325,18 @@ def test_the_pages_say_what_this_is_for_and_take_the_words_from_the_engine(path)
     assert "from engine.browser import WHAT_THIS_IS" in page
 
 
+def test_the_promise_that_goes_with_a_signed_report_is_reviewed_too():
+    """`p6a` added a second promise, a smaller one, because the signed path
+    sends the record. A smaller promise is exactly the kind that gets written
+    in a hurry, so it goes through the same three rules."""
+    from server.promise import WHEN_SIGNED
+
+    check(WHEN_SIGNED, "WHEN_SIGNED")
+    low = WHEN_SIGNED.lower()
+    assert "your record is sent to us" in low, "it says the thing it costs"
+    assert "sends nothing" in low, "and what the free path still does"
+
+
 def test_what_this_is_draws_the_line_it_exists_to_draw():
     from engine.browser import WHAT_THIS_IS
 
