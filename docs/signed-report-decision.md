@@ -80,6 +80,43 @@ person checking it than for the person holding it is not a report anybody can
 check. `engine/render.py` now orders them by `LABELS`, which is the order they
 were already coming out in, so no existing sheet changed.
 
+## The public page (`p6b`)
+
+`GET /verify/<number>` is the page the product is actually bought for. A
+seller shows a buyer a report; the buyer, who has no reason to believe either
+the seller or us, opens it in whatever browser they already have.
+
+It is built for the least cooperative visitor there is:
+
+* **no account, no cookie, no JavaScript** -- the verdict is in the HTML that
+  comes off the server, so it can be read with scripts off and saved and shown
+  later;
+* **nothing is fetched from anywhere** -- no font, no stylesheet, no
+  analytics, so opening a report does not tell anybody it was opened beyond
+  the one request that fetched it;
+* **the signature is checked before the sheet is drawn.** A stored report that
+  does not verify is not shown with a warning beside it; it is not shown at
+  all, and neither is its sheet. Our own page is the last place a forgery
+  should be rendered legibly;
+* **it prints the command to check it elsewhere** -- the report is served as
+  JSON with its signature and public key, and the page carries a runnable
+  recipe. A page that asks to be believed is worth nothing to the person
+  reading it.
+
+### A sentence written for the wrong reader
+
+The first draft printed `WHEN_SIGNED` on this page. That sentence is addressed
+to the submitter -- "your record is sent to us" -- and this page is read by
+somebody who has no record. It is exactly the mistake `p5d` found on door one,
+and it was found the same way: by rendering the page and reading it, not by
+reading the string.
+
+So there are two sentences in `server/promise.py`: `WHEN_SIGNED` for the
+submitter, which goes beside the button in `p6c`, and
+`WHAT_THE_SIGNATURE_COVERS` for the visitor, which says the one thing that
+makes a signature worth anything to them -- that the record was measured by us
+and not worked out by the person showing them the report.
+
 ## What is still open
 
 * The pages do not yet offer a signed report, so `WHEN_SIGNED` is not printed

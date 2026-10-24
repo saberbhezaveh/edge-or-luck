@@ -337,6 +337,41 @@ def test_the_promise_that_goes_with_a_signed_report_is_reviewed_too():
     assert "sends nothing" in low, "and what the free path still does"
 
 
+def test_every_sentence_on_the_public_verification_page(monkeypatch):
+    """`p6b`. This page is read by somebody who was handed a report by a
+    stranger and has no reason to believe anybody. Every sentence on it goes
+    through the same three rules as the sheet it wraps."""
+    import datetime as dt
+
+    from server import page as pages
+    from server.issue import issue
+    from server.keys import key_from_hex
+
+    from server.promise import WHAT_THE_SIGNATURE_COVERS
+
+    for name in ("CHECKS_OUT", "DOES_NOT_CHECK_OUT", "HOW"):
+        check(getattr(pages, name), "server.page.{}".format(name))
+    check(WHAT_THE_SIGNATURE_COVERS, "WHAT_THE_SIGNATURE_COVERS")
+    low = WHAT_THE_SIGNATURE_COVERS.lower()
+    assert "your record" not in low, "this one is read by somebody with no record"
+    assert "measured by us" in low, "and it says the thing that makes it worth anything"
+    for verdict, said in pages.UNDER.items():
+        check(said, "server.page.UNDER[{}]".format(verdict))
+
+    made = issue(futures_rows(), provenance=LIVE, variants_tried=5,
+                 key=key_from_hex("22" * 32), commission=0.35,
+                 issued=dt.date(2026, 10, 24))
+    held = {"payload": made.payload, "signature": made.signature,
+            "public_key": made.public_key}
+    for name, rendered in (("the form", pages.ask_for_a_number()),
+                           ("not found", pages.not_found("2026-ZZZZ-ZZZZ-ZZZZ")),
+                           ("a tampered report", pages.tampered("2026-AAAA-BBBB-CCCC")),
+                           ("a report", pages.report(held, "http://here"))):
+        visible = re.sub(r"<(script|style|pre)\b.*?</\1>", " ", rendered, flags=re.S)
+        visible = re.sub(r"<[^>]+>", " ", visible)
+        check(visible.replace("&#x27;", "'").replace("&amp;", "&"), name)
+
+
 def test_what_this_is_draws_the_line_it_exists_to_draw():
     from engine.browser import WHAT_THIS_IS
 

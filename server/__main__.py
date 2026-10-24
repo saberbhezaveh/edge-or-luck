@@ -27,6 +27,9 @@ def main(argv=None) -> int:
     parse.add_argument("--host", default="127.0.0.1")
     parse.add_argument("--port", type=int, default=8111)
     parse.add_argument("--store", default=str(SHEETS))
+    parse.add_argument("--base", default=None,
+                       help="the address this server is reached at, for the "
+                            "copyable check-it-yourself command")
     parse.add_argument("--new-key", action="store_true",
                        help="print a fresh signing key and exit")
     args = parse.parse_args(argv)
@@ -44,7 +47,7 @@ def main(argv=None) -> int:
               file=sys.stderr)
         return 2
 
-    httpd = serve(key, Store(args.store), args.host, args.port)
+    httpd = serve(key, Store(args.store), args.host, args.port, base=args.base)
     host, port = httpd.server_address[0], httpd.server_address[1]
     print("serving on http://{}:{}  public key {}".format(host, port, public_hex(key)))
     try:

@@ -20,4 +20,20 @@ WHEN_SIGNED = (
     "own tab and sends nothing; what it cannot do is carry our signature."
 )
 
-__all__ = ["WHEN_SIGNED"]
+#: The same fact, for the other person. `WHEN_SIGNED` is addressed to the
+#: submitter -- "your record is sent to us" -- and the public page is not read
+#: by the submitter. It is read by somebody who was handed a report by a
+#: stranger, has no record of their own, and wants to know what the signature
+#: is worth. Printing the submitter's sentence there would be the mistake
+#: `p5d` found on door one: a sentence that is true on one page and addressed
+#: to nobody on the other.
+WHAT_THE_SIGNATURE_COVERS = (
+    "What the signature means: the record behind this report was sent to us "
+    "and measured by us. It was not worked out by the person showing it to you "
+    "and then signed on their word -- that is the one thing a signature on a "
+    "report like this has to rule out, and it is why the record has to come to "
+    "us at all. The numbers on the sheet are ours. What they establish and "
+    "what they do not is written on the sheet itself, in its last section."
+)
+
+__all__ = ["WHEN_SIGNED", "WHAT_THE_SIGNATURE_COVERS"]

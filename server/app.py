@@ -16,13 +16,17 @@ What this layer is careful about:
 """
 import datetime as dt
 import json
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Optional
 
 from engine.mapping import FILLS, ROUND_TRIP
 from engine.record import Unusable
+from engine.render import sheet_html
+from server import page as pages
 from server.issue import issue
-from server.keys import public_hex
+from server.keys import public_hex, verify
+from server.payload import from_payload
 from server.promise import WHEN_SIGNED
 from server.store import AlreadyIssued, NotFound, Store
 
@@ -38,8 +42,13 @@ def _problems(refused: Unusable):
     return [str(problem) for problem in refused.problems]
 
 
-def handler_for(key, store: Store, today=None):
-    """A request handler bound to one signing key and one store."""
+def handler_for(key, store: Store, today=None, base: Optional[str] = None):
+    """A request handler bound to one signing key and one store.
+
+    `base` is the address this server is reached at, and it is used for one
+    thing: printing a command a visitor can copy. It is NOT used to decide
+    anything, so a wrong one is a wrong example and never a wrong answer.
+    """
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "sheets"
@@ -64,9 +73,59 @@ def handler_for(key, store: Store, today=None):
         def _refuse(self, code, said):
             self._send(code, {"ok": False, "refused": list(said)})
 
+        def _html(self, code, text):
+            raw = text.encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            # A report is somebody's business and not a cache's.
+            self.send_header("Cache-Control", "no-store")
+            # Nothing on these pages is fetched from anywhere, so nothing on
+            # them needs to be allowed to.
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _where(self):
+            return base or "http://{}".format(self.headers.get("Host", "localhost"))
+
+        # --- the public page -------------------------------------------
+
+        def _verify(self, path, query):
+            if path == "/verify":
+                asked = urllib.parse.parse_qs(query).get("number", [""])[0].strip()
+                if not asked:
+                    return self._html(200, pages.ask_for_a_number())
+                # A clean address, so the visitor can keep the link or send it
+                # on without the form's question mark in it.
+                self.send_response(302)
+                self.send_header("Location", "/verify/{}".format(
+                    urllib.parse.quote(asked.upper(), safe="-")))
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return None
+            rest = path[len("/verify/"):]
+            wants_sheet = rest.endswith("/sheet")
+            number = rest[:-len("/sheet")] if wants_sheet else rest
+            try:
+                held = store.get(number)
+            except NotFound:
+                return self._html(404, pages.not_found(number))
+            if not verify(held["public_key"], held["payload"], held["signature"]):
+                return self._html(200, pages.tampered(number))
+            if wants_sheet:
+                payload = held["payload"]
+                return self._html(200, sheet_html(
+                    from_payload(payload), payload["number"],
+                    payload["issued"]))
+            return self._html(200, pages.report(held, self._where()))
+
         # --- routes ----------------------------------------------------
 
         def do_GET(self):
+            path, _, query = self.path.partition("?")
+            if path == "/verify" or path.startswith("/verify/"):
+                return self._verify(path, query)
             if self.path == "/key":
                 return self._send(200, {"ok": True, "public_key": public_hex(key),
                                         "when_signed": WHEN_SIGNED})
@@ -134,15 +193,18 @@ def handler_for(key, store: Store, today=None):
                 "issued": made.issued.isoformat(), "payload": made.payload,
                 "signature": made.signature, "public_key": made.public_key,
                 "sheet": made.html,
+                # The link the submitter actually uses: it is what they send
+                # to somebody who has no reason to believe them.
+                "verify": "{}/verify/{}".format(self._where(), made.number),
             })
 
     return Handler
 
 
 def serve(key, store: Store, host: str = "127.0.0.1", port: int = 0,
-          today=None) -> ThreadingHTTPServer:
+          today=None, base: Optional[str] = None) -> ThreadingHTTPServer:
     """A server, not yet serving. The caller decides on the thread."""
-    return ThreadingHTTPServer((host, port), handler_for(key, store, today))
+    return ThreadingHTTPServer((host, port), handler_for(key, store, today, base))
 
 
 __all__ = ["serve", "handler_for", "MOST_BYTES", "OURS"]
