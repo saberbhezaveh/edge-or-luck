@@ -117,6 +117,46 @@ submitter, which goes beside the button in `p6c`, and
 makes a signature worth anything to them -- that the record was measured by us
 and not worked out by the person showing them the report.
 
+## The gate (`p6c1`)
+
+`p6c` was one task: payment. It is two, and they were split on 24 October
+because one half has to exist before anything else is built on this server and
+the other half needs a Stripe account.
+
+Until the gate, anybody who could reach `/issue` could have a signed report.
+That was harmless while nothing was deployed, and it would not have stayed
+harmless: `p6d` and the keyed API are built on this server, and retrofitting a
+notion of "this request is allowed" underneath them is where things go wrong.
+
+So `POST /issue` now needs a token, and the three rules it is built on are:
+
+* **A token is minted on the server and nowhere else.** 256 bits from the
+  system's own randomness, checked against a store. There is no shape a
+  browser can compute, guess or derive -- which is `p6c`'s criterion, "a
+  tampered browser must not get a stamped sheet", at the other end from `p6a`:
+  the server measures the record, AND the browser cannot grant itself the
+  right to have it measured.
+* **We do not keep the token.** What is stored is its SHA-256, the way a
+  password is. The plaintext is returned once to whoever minted it. Our store,
+  leaked whole, hands nobody a report.
+* **A refused record does not cost a token.** It is reserved before the record
+  is measured, settled after, and released on any refusal -- including one of
+  our own bugs. Somebody whose export has a bad row has made a mistake, not a
+  purchase.
+
+It is read from `Authorization: Bearer <token>` and never from the query
+string: an address ends up in logs, in browser history and in the Referer of
+whatever it links to, so a credential in an address is a credential that has
+been copied.
+
+`p6c2` is Stripe, and it is now a small thing: a seller that calls `mint` on a
+paid order. Reading a report needs no token at all -- the public page is read
+by the person who did not buy it.
+
+What this does not do: two processes reserving the same token in the same
+millisecond. That wants a lock, and a lock is a thing to add when there are
+two processes.
+
 ## What is still open
 
 * The pages do not yet offer a signed report, so `WHEN_SIGNED` is not printed

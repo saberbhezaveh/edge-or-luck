@@ -45,3 +45,6 @@ web/dist/
 
 # issued reports: other people's sheets, kept by the server, never committed
 data/sheets/
+
+# token fingerprints. The tokens themselves are not written anywhere.
+data/tokens/

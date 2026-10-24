@@ -337,6 +337,19 @@ def test_the_promise_that_goes_with_a_signed_report_is_reviewed_too():
     assert "sends nothing" in low, "and what the free path still does"
 
 
+def test_the_sentences_the_gate_refuses_with():
+    """`p6c1`. A refusal about money is the easiest place in a product to be
+    unpleasant, and these are read by somebody who has just failed to get
+    something they may have paid for."""
+    from server import app as server_app
+
+    for name in ("NO_TOKEN", "NOT_A_TOKEN", "SPENT", "OURS"):
+        check(getattr(server_app, name), "server.app.{}".format(name))
+    assert "free report" in server_app.NO_TOKEN, (
+        "it names the thing that costs nothing rather than only the thing "
+        "that does")
+
+
 def test_every_sentence_on_the_public_verification_page(monkeypatch):
     """`p6b`. This page is read by somebody who was handed a report by a
     stranger and has no reason to believe anybody. Every sentence on it goes

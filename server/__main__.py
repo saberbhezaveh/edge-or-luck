@@ -17,9 +17,13 @@ from pathlib import Path
 from server.app import serve
 from server.keys import ENV, NoKey, key_from_environment, public_hex
 from server.store import Store
+from server.tokens import Tokens
 
 #: Beside the other things this repository keeps and does not commit.
-SHEETS = Path(__file__).resolve().parents[1] / "data" / "sheets"
+ROOT = Path(__file__).resolve().parents[1]
+SHEETS = ROOT / "data" / "sheets"
+#: Fingerprints, not tokens. See server/tokens.py.
+MINTED = ROOT / "data" / "tokens"
 
 
 def main(argv=None) -> int:
@@ -27,12 +31,21 @@ def main(argv=None) -> int:
     parse.add_argument("--host", default="127.0.0.1")
     parse.add_argument("--port", type=int, default=8111)
     parse.add_argument("--store", default=str(SHEETS))
+    parse.add_argument("--tokens", default=str(MINTED))
+    parse.add_argument("--new-token", metavar="NOTE", nargs="?", const="",
+                       help="mint one token, print it once, and exit")
     parse.add_argument("--base", default=None,
                        help="the address this server is reached at, for the "
                             "copyable check-it-yourself command")
     parse.add_argument("--new-key", action="store_true",
                        help="print a fresh signing key and exit")
     args = parse.parse_args(argv)
+
+    if args.new_token is not None:
+        # Printed once, to a terminal. What is kept is its fingerprint, so
+        # this is the only moment the token exists anywhere we can see.
+        print(Tokens(args.tokens).mint(args.new_token or None))
+        return 0
 
     if args.new_key:
         # To a terminal, once, so it can be put somewhere safe. Nothing here
@@ -47,7 +60,8 @@ def main(argv=None) -> int:
               file=sys.stderr)
         return 2
 
-    httpd = serve(key, Store(args.store), args.host, args.port, base=args.base)
+    httpd = serve(key, Store(args.store), Tokens(args.tokens),
+                  args.host, args.port, base=args.base)
     host, port = httpd.server_address[0], httpd.server_address[1]
     print("serving on http://{}:{}  public key {}".format(host, port, public_hex(key)))
     try:

@@ -29,6 +29,7 @@ from server.keys import public_hex, verify
 from server.payload import from_payload
 from server.promise import WHEN_SIGNED
 from server.store import AlreadyIssued, NotFound, Store
+from server.tokens import AlreadyUsed, NoSuchToken, Tokens
 
 #: Eight megabytes is a record of a few hundred thousand trades. Beyond that
 #: the answer is a sentence, not a bigger buffer.
@@ -37,13 +38,27 @@ MOST_BYTES = 8 * 1024 * 1024
 OURS = ("something went wrong on our side while measuring this record. "
         "Nothing was issued and nothing was kept.")
 
+#: The sentences the gate refuses with. None of them repeats the token back:
+#: a refusal that echoes a credential puts it in the caller's log as well as
+#: ours.
+NO_TOKEN = ("a signed report needs a token, sent as `Authorization: Bearer "
+            "<token>`. The free report needs nothing and is measured in your "
+            "own browser.")
+NOT_A_TOKEN = "that is not a token we issued."
+SPENT = "that token has already been used. One token is one report."
+
 
 def _problems(refused: Unusable):
     return [str(problem) for problem in refused.problems]
 
 
-def handler_for(key, store: Store, today=None, base: Optional[str] = None):
-    """A request handler bound to one signing key and one store.
+def handler_for(key, store: Store, tokens: Tokens, today=None,
+                base: Optional[str] = None):
+    """A request handler bound to one signing key, one store and one gate.
+
+    `tokens` is not optional. A server that can be started without a gate is a
+    server that will be, and the whole point of `p6c1` is that the right to a
+    signed report is granted here and cannot be granted anywhere else.
 
     `base` is the address this server is reached at, and it is used for one
     thing: printing a command a visitor can copy. It is NOT used to decide
@@ -137,33 +152,76 @@ def handler_for(key, store: Store, today=None, base: Optional[str] = None):
                     return self._refuse(404, [str(missing)])
             return self._refuse(404, ["there is nothing at {}".format(self.path)])
 
+        # --- the gate --------------------------------------------------
+
+        def _token(self):
+            """The token, from the one place it is read from.
+
+            A header and never the query string: an address ends up in logs,
+            in browser history and in the Referer of whatever it links to, and
+            a credential in an address is a credential that has been copied.
+            """
+            said = self.headers.get("Authorization") or ""
+            kind, _, token = said.partition(" ")
+            if kind.lower() != "bearer" or not token.strip():
+                return None
+            return token.strip()
+
         def do_POST(self):
-            if self.path != "/issue":
-                return self._refuse(404, ["there is nothing at {}".format(self.path)])
+            # The query string is dropped rather than matched on, so that a
+            # token somebody put in the address is refused for being absent
+            # from the header rather than for making the path unrecognisable.
+            path = self.path.partition("?")[0]
+            if path != "/issue":
+                return self._refuse(404, ["there is nothing at {}".format(path)])
+            token = self._token()
+            if token is None:
+                return self._refuse(401, [NO_TOKEN])
+            try:
+                tokens.reserve(token)
+            except NoSuchToken:
+                return self._refuse(402, [NOT_A_TOKEN])
+            except AlreadyUsed:
+                return self._refuse(402, [SPENT])
+            try:
+                return self._issue(token)
+            except BaseException:
+                # Whatever went wrong, it was not a report they received.
+                tokens.release(token)
+                raise
+
+        def _issue(self, token):
             try:
                 length = int(self.headers.get("Content-Length") or 0)
             except ValueError:
+                tokens.release(token)
                 return self._refuse(400, ["the request did not say how long it was"])
             if length <= 0:
+                tokens.release(token)
                 return self._refuse(400, ["there was no record in the request"])
             if length > MOST_BYTES:
+                tokens.release(token)
                 return self._refuse(413, [
                     "that record is {:,} bytes and this endpoint takes {:,}"
                     .format(length, MOST_BYTES)])
             try:
                 asked = json.loads(self.rfile.read(length).decode("utf-8"))
             except (UnicodeDecodeError, ValueError):
+                tokens.release(token)
                 return self._refuse(400, ["the request was not JSON"])
             if not isinstance(asked, dict):
+                tokens.release(token)
                 return self._refuse(400, ["the request was not an object"])
 
             rows = asked.get("rows")
             if not isinstance(rows, list) or not rows:
+                tokens.release(token)
                 return self._refuse(400, ["there were no rows in the request"])
             kind = asked.get("kind", ROUND_TRIP)
             provenance = asked.get("provenance")
             variants = asked.get("variants_tried")
             if provenance is None or variants is None:
+                tokens.release(token)
                 return self._refuse(400, [
                     "a record has to say where it came from and how many "
                     "versions were tried; the bar depends on the second one"])
@@ -176,17 +234,22 @@ def handler_for(key, store: Store, today=None, base: Optional[str] = None):
                              kind=kind,
                              issued=today() if today else None)
             except Unusable as refused:
+                tokens.release(token)
                 return self._refuse(400, _problems(refused))
             except (ValueError, TypeError, KeyError) as refused:
+                tokens.release(token)
                 return self._refuse(400, [str(refused)])
             except Exception:                    # noqa: BLE001 -- see OURS
+                tokens.release(token)
                 return self._refuse(500, [OURS])
 
             try:
                 store.put(made.number, made.payload, made.signature,
                           made.public_key)
             except AlreadyIssued:
+                tokens.release(token)
                 return self._refuse(500, [OURS])
+            tokens.settle(token, made.number)
 
             return self._send(200, {
                 "ok": True, "number": made.number,
@@ -201,10 +264,13 @@ def handler_for(key, store: Store, today=None, base: Optional[str] = None):
     return Handler
 
 
-def serve(key, store: Store, host: str = "127.0.0.1", port: int = 0,
-          today=None, base: Optional[str] = None) -> ThreadingHTTPServer:
+def serve(key, store: Store, tokens: Tokens, host: str = "127.0.0.1",
+          port: int = 0, today=None,
+          base: Optional[str] = None) -> ThreadingHTTPServer:
     """A server, not yet serving. The caller decides on the thread."""
-    return ThreadingHTTPServer((host, port), handler_for(key, store, today, base))
+    return ThreadingHTTPServer((host, port),
+                               handler_for(key, store, tokens, today, base))
 
 
-__all__ = ["serve", "handler_for", "MOST_BYTES", "OURS"]
+__all__ = ["serve", "handler_for", "MOST_BYTES", "OURS", "NO_TOKEN",
+           "NOT_A_TOKEN", "SPENT"]

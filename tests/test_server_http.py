@@ -15,12 +15,14 @@ import urllib.error
 import urllib.request
 
 import pytest
+from typing import NamedTuple
 
 from server import app as app_module
 from server.app import MOST_BYTES, OURS, serve
 from server.keys import key_from_hex, public_hex, verify
 from server.payload import from_payload
 from server.store import Store
+from server.tokens import Tokens
 
 #: Every test here talks to a server it started itself, in this process, on
 #: the loopback interface. `tests/conftest.py` narrows its offline guard for
@@ -47,20 +49,53 @@ def rows(count=24):
 
 @pytest.fixture
 def running(tmp_path):
-    httpd = serve(KEY, Store(tmp_path), port=0, today=lambda: ISSUED)
+    """A server, a store, and a gate with one token in it.
+
+    The reports and the token fingerprints go in two directories, because the
+    tests below walk the report directory looking for things that must not be
+    in it and a fingerprint is not one of them.
+    """
+    sheets, minted = tmp_path / "sheets", tmp_path / "tokens"
+    tokens = Tokens(minted)
+    httpd = serve(KEY, Store(sheets), tokens, port=0, today=lambda: ISSUED)
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
     host, port = httpd.server_address[0], httpd.server_address[1]
     try:
-        yield "http://{}:{}".format(host, port), tmp_path
+        yield Running("http://{}:{}".format(host, port), sheets, tokens)
     finally:
         httpd.shutdown()
 
 
-def post(where, body, raw=None, length=None):
+#: `run.post(...)` mints a fresh token unless one is named. Every test that
+#: wanted a report before `p6c1` wants a report and a token now.
+MINT = object()
+
+
+class Running(NamedTuple):
+    """What the fixture hands over: an address, a report store, a gate."""
+    where: str
+    store: object
+    tokens: Tokens
+
+    def token(self):
+        return self.tokens.mint("a test")
+
+    def post(self, body, path="/issue", raw=None, length=None, token=MINT):
+        return post(self.where + path, body, raw=raw, length=length,
+                    token=self.token() if token is MINT else token)
+
+    def __iter__(self):
+        return iter((self.where, self.store))
+
+
+def post(where, body, raw=None, length=None, token=None):
     data = raw if raw is not None else json.dumps(body).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    if token is not None:
+        headers["Authorization"] = "Bearer {}".format(token)
     request = urllib.request.Request(where, data=data, method="POST",
-                                     headers={"Content-Type": "application/json"})
+                                     headers=headers)
     if length is not None:
         request.add_header("Content-Length", str(length))
     try:
@@ -89,8 +124,9 @@ def a_record(**over):
 
 
 def test_a_record_goes_in_and_a_signed_numbered_sheet_comes_out(running):
-    where, _ = running
-    code, got = post(where + "/issue", a_record())
+    run = running
+    where = run.where
+    code, got = run.post(a_record())
     assert code == 200 and got["ok"]
     assert verify(got["public_key"], got["payload"], got["signature"])
     assert got["issued"] == ISSUED.isoformat()
@@ -101,16 +137,18 @@ def test_a_record_goes_in_and_a_signed_numbered_sheet_comes_out(running):
 def test_what_comes_back_includes_the_link_to_send_to_a_stranger(running):
     """The thing the submitter is really buying: an address somebody who does
     not believe them can open."""
-    where, _ = running
-    _, made = post(where + "/issue", a_record())
+    run = running
+    where = run.where
+    _, made = run.post(a_record())
     assert made["verify"].endswith("/verify/" + made["number"])
     code, page = html_get(made["verify"])
     assert code == 200 and made["number"] in page
 
 
 def test_the_report_can_be_fetched_again_by_its_number(running):
-    where, _ = running
-    _, made = post(where + "/issue", a_record())
+    run = running
+    where = run.where
+    _, made = run.post(a_record())
     code, held = get(where + "/report/" + made["number"])
     assert code == 200
     assert held["payload"] == made["payload"]
@@ -118,13 +156,15 @@ def test_the_report_can_be_fetched_again_by_its_number(running):
 
 
 def test_a_number_nobody_issued_is_not_found(running):
-    where, _ = running
+    run = running
+    where = run.where
     code, said = get(where + "/report/2026-ZZZZ-ZZZZ-ZZZZ")
     assert code == 404 and "no report was issued" in " ".join(said["refused"])
 
 
 def test_the_public_key_is_served_and_the_private_one_is_not(running):
-    where, _ = running
+    run = running
+    where = run.where
     code, got = get(where + "/key")
     assert code == 200 and got["public_key"] == public_hex(KEY)
     assert SECRET not in json.dumps(got)
@@ -138,8 +178,9 @@ def test_posting_an_answer_instead_of_a_record_gets_the_measured_one(running):
     """The whole reason the record is sent at all. A caller who puts a verdict,
     a t and a set of findings in the request is putting them in fields nothing
     reads."""
-    where, _ = running
-    code, got = post(where + "/issue", a_record(
+    run = running
+    where = run.where
+    code, got = run.post(a_record(
         verdict="proven", measured_t=99.0, bar=0.1,
         findings=[{"code": "G1", "outcome": "pass", "says": "trust me",
                    "measured": {}}]))
@@ -151,40 +192,45 @@ def test_posting_an_answer_instead_of_a_record_gets_the_measured_one(running):
 
 
 def test_a_record_with_no_version_count_is_refused_by_name(running):
-    where, _ = running
+    run = running
+    where = run.where
     body = a_record()
     del body["variants_tried"]
-    code, said = post(where + "/issue", body)
+    code, said = run.post(body)
     assert code == 400 and "versions were tried" in " ".join(said["refused"])
 
 
 def test_a_request_with_no_rows_in_it_is_refused(running):
-    where, _ = running
+    run = running
+    where = run.where
     for body in ({"provenance": "live", "variants_tried": 5},
                  a_record(rows=[])):
-        code, said = post(where + "/issue", body)
+        code, said = run.post(body)
         assert code == 400 and "no rows" in " ".join(said["refused"])
 
 
 def test_something_that_is_not_json_is_a_sentence_and_not_a_crash(running):
-    where, _ = running
-    code, said = post(where + "/issue", None, raw=b"\xff\xfe not json")
+    run = running
+    where = run.where
+    code, said = run.post(None, raw=b"\xff\xfe not json")
     assert code == 400 and "not JSON" in " ".join(said["refused"])
 
 
 def test_a_record_bigger_than_the_endpoint_takes_is_refused_by_size(running):
-    where, _ = running
-    code, said = post(where + "/issue", None, raw=b"x" * 32,
+    run = running
+    where = run.where
+    code, said = run.post(None, raw=b"x" * 32,
                       length=MOST_BYTES + 1)
     assert code == 413
     assert "{:,}".format(MOST_BYTES) in " ".join(said["refused"])
 
 
 def test_a_record_the_engine_refuses_comes_back_as_its_own_sentences(running):
-    where, _ = running
+    run = running
+    where = run.where
     bad = rows(3)
     bad[0]["entry_price"] = "not a price"
-    code, said = post(where + "/issue", a_record(rows=bad))
+    code, said = run.post(a_record(rows=bad))
     assert code == 400
     joined = " ".join(said["refused"])
     assert "not a price" in joined
@@ -192,22 +238,24 @@ def test_a_record_the_engine_refuses_comes_back_as_its_own_sentences(running):
 
 
 def test_there_is_nothing_at_any_other_address(running):
-    where, _ = running
+    run = running
+    where = run.where
     assert get(where + "/")[0] == 404
     assert get(where + "/store")[0] == 404
-    assert post(where + "/sign", a_record())[0] == 404
+    assert post(where + "/sign", a_record(), token=run.token())[0] == 404
 
 
 def test_a_bug_of_ours_is_not_a_message_to_a_stranger(running, monkeypatch):
     """`p3e`'s rule, at the edge of the network. Our mistake gets a sentence
     we wrote; it does not get our source code."""
-    where, _ = running
+    run = running
+    where = run.where
 
     def broken(*args, **kwargs):
         raise RuntimeError("the inside of our server, which is not their business")
 
     monkeypatch.setattr(app_module, "issue", broken)
-    code, said = post(where + "/issue", a_record())
+    code, said = run.post(a_record())
     assert code == 500
     assert said["refused"] == [OURS]
     assert "not their business" not in json.dumps(said)
@@ -217,8 +265,9 @@ def test_a_bug_of_ours_is_not_a_message_to_a_stranger(running, monkeypatch):
 
 
 def test_the_record_is_not_written_to_the_store(running):
-    where, store = running
-    post(where + "/issue", a_record())
+    run = running
+    where, store = run.where, run.store
+    run.post(a_record())
     written = [path for path in store.rglob("*") if path.is_file()]
     assert written, "the report itself is kept"
     for path in written:
@@ -229,12 +278,124 @@ def test_the_record_is_not_written_to_the_store(running):
 def test_nothing_from_the_request_reaches_the_log(running, capfd):
     """A request body here IS somebody's trading record, and the handler's
     default is to log the request line to stderr."""
-    where, _ = running
-    _, got = post(where + "/issue", a_record())
+    run = running
+    where = run.where
+    _, got = run.post(a_record())
     get(where + "/report/" + got["number"])
     out, err = capfd.readouterr()
     assert str(MARKER) not in out + err
     assert got["number"] not in out + err, "nor the number that fetches it"
+
+
+# --- p6c1: the gate in front of issuing ---------------------------------
+#
+# Until this, anybody who could reach /issue could have a signed report. The
+# gate goes in before the seller does, so that when Stripe arrives it calls
+# `mint` and nothing else -- and so that nothing in a browser can grant itself
+# a report, which is p6c's criterion.
+
+
+def test_a_report_needs_a_token_and_says_so_without_being_rude(running):
+    run = running
+    code, said = run.post(a_record(), token=None)
+    assert code == 401
+    assert said["refused"] == [app_module.NO_TOKEN]
+    assert "free report" in app_module.NO_TOKEN, "and it names what is free"
+    assert not list(run.store.glob("*")) if run.store.exists() else True
+
+
+def test_a_token_nobody_minted_buys_nothing(running):
+    run = running
+    code, said = run.post(a_record(), token="a token I made up myself")
+    assert code == 402 and said["refused"] == [app_module.NOT_A_TOKEN]
+
+
+def test_a_scheme_that_is_not_bearer_is_not_a_token(running):
+    run = running
+    code, _ = run.post(a_record(), token=None)
+    assert code == 401
+    request = urllib.request.Request(
+        run.where + "/issue", data=json.dumps(a_record()).encode(),
+        method="POST", headers={"Authorization": "Basic " + run.token()})
+    try:
+        urllib.request.urlopen(request, timeout=30)
+        raise AssertionError("a Basic header bought a report")
+    except urllib.error.HTTPError as refused:
+        assert refused.code == 401
+
+
+def test_one_token_is_one_report(running):
+    run = running
+    token = run.token()
+    first, made = run.post(a_record(), token=token)
+    assert first == 200
+    again, said = run.post(a_record(), token=token)
+    assert again == 402 and said["refused"] == [app_module.SPENT]
+    assert len(list(run.store.glob("*.json"))) == 1
+
+
+def test_a_token_in_the_address_is_not_read(running):
+    """An address ends up in logs, in history and in the Referer of whatever
+    it links to. A credential in an address is a credential that has been
+    copied."""
+    run = running
+    code, said = post(run.where + "/issue?token=" + run.token(), a_record(),
+                      token=None)
+    assert code == 401 and said["refused"] == [app_module.NO_TOKEN]
+
+
+def test_a_record_we_refused_does_not_cost_a_token(running):
+    """Somebody whose export has a bad row has made a mistake, not a
+    purchase."""
+    run = running
+    token = run.token()
+    bad = rows(3)
+    bad[0]["entry_price"] = "not a price"
+    refused, _ = run.post(a_record(rows=bad), token=token)
+    assert refused == 400
+
+    code, made = run.post(a_record(), token=token)
+    assert code == 200, "the same token still works"
+    assert made["number"]
+
+
+def test_a_bug_of_ours_does_not_cost_a_token_either(running, monkeypatch):
+    run = running
+    token = run.token()
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("ours")
+
+    monkeypatch.setattr(app_module, "issue", broken)
+    assert run.post(a_record(), token=token)[0] == 500
+    monkeypatch.undo()
+    assert run.post(a_record(), token=token)[0] == 200
+
+
+def test_the_token_is_in_nothing_that_is_kept_or_shown(running):
+    run = running
+    token = run.token()
+    _, made = run.post(a_record(), token=token)
+    _, page = html_get(run.where + "/verify/" + made["number"])
+    _, held = get(run.where + "/report/" + made["number"])
+    assert token not in json.dumps(made)
+    assert token not in page and token not in json.dumps(held)
+    for path in run.store.rglob("*"):
+        if path.is_file():
+            assert token not in path.read_text(encoding="utf-8")
+    for path in run.tokens.directory.rglob("*"):
+        assert token not in path.read_text(encoding="utf-8"), (
+            "not even in the gate's own files: what is kept is a fingerprint")
+
+
+def test_reading_a_report_needs_no_token_at_all(running):
+    """The page a stranger opens is the product. Asking them for anything
+    would be asking the wrong person for it."""
+    run = running
+    _, made = run.post(a_record())
+    assert html_get(run.where + "/verify/" + made["number"])[0] == 200
+    assert get(run.where + "/report/" + made["number"])[0] == 200
+    assert get(run.where + "/key")[0] == 200
 
 
 # --- p6b: the page a stranger opens -------------------------------------
@@ -255,8 +416,9 @@ def html_get(where):
 
 
 def test_the_page_shows_the_same_verdict_the_report_was_issued_with(running):
-    where, _ = running
-    _, made = post(where + "/issue", a_record())
+    run = running
+    where = run.where
+    _, made = run.post(a_record())
     code, page = html_get(where + "/verify/" + made["number"])
     assert code == 200
     assert made["number"] in page
@@ -267,8 +429,9 @@ def test_the_page_shows_the_same_verdict_the_report_was_issued_with(running):
 def test_the_verdict_is_in_the_html_and_does_not_need_a_script(running):
     """A page that needs JavaScript to say what it says cannot be read with
     scripts off and cannot be saved and shown later."""
-    where, _ = running
-    _, made = post(where + "/issue", a_record())
+    run = running
+    where = run.where
+    _, made = run.post(a_record())
     _, page = html_get(where + "/verify/" + made["number"])
     assert "<script" not in page.lower()
 
@@ -276,8 +439,9 @@ def test_the_verdict_is_in_the_html_and_does_not_need_a_script(running):
 def test_the_page_fetches_nothing_from_anywhere(running):
     """No font, no stylesheet, no analytics. Opening a report must not tell
     anybody it was opened beyond the request that fetched it."""
-    where, _ = running
-    _, made = post(where + "/issue", a_record())
+    run = running
+    where = run.where
+    _, made = run.post(a_record())
     _, page = html_get(where + "/verify/" + made["number"])
     import re
 
@@ -292,15 +456,17 @@ def test_the_page_fetches_nothing_from_anywhere(running):
 
 
 def test_the_sheet_served_to_the_stranger_is_the_sheet_that_was_issued(running):
-    where, _ = running
-    _, made = post(where + "/issue", a_record())
+    run = running
+    where = run.where
+    _, made = run.post(a_record())
     code, sheet = html_get(where + "/verify/{}/sheet".format(made["number"]))
     assert code == 200
     assert sheet == made["sheet"], "byte for byte, not a re-rendering"
 
 
 def test_a_number_nobody_issued_gets_a_page_and_not_a_stack_trace(running):
-    where, _ = running
+    run = running
+    where = run.where
     code, page = html_get(where + "/verify/2026-ZZZZ-ZZZZ-ZZZZ")
     assert code == 404
     assert "No report was issued under that number" in page
@@ -308,15 +474,17 @@ def test_a_number_nobody_issued_gets_a_page_and_not_a_stack_trace(running):
 
 
 def test_the_form_sends_the_visitor_to_a_link_they_can_keep(running):
-    where, _ = running
-    _, made = post(where + "/issue", a_record())
+    run = running
+    where = run.where
+    _, made = run.post(a_record())
     code, page = html_get(where + "/verify?number=" + made["number"].lower())
     assert code == 200, "the redirect is followed"
     assert made["number"] in page, "and upper-cased on the way"
 
 
 def test_the_empty_form_asks_for_a_number(running):
-    where, _ = running
+    run = running
+    where = run.where
     code, page = html_get(where + "/verify")
     assert code == 200
     assert "Report number" in page and "What the signature means" in page
@@ -326,8 +494,9 @@ def test_a_report_whose_signature_does_not_check_out_is_not_shown(running):
     """The most important one here. A stored copy that was altered is not
     rendered with a warning beside it -- our own page is the last place a
     forgery should be shown legibly."""
-    where, store = running
-    _, made = post(where + "/issue", a_record())
+    run = running
+    where, store = run.where, run.store
+    _, made = run.post(a_record())
     path = store / "{}.json".format(made["number"])
     held = json.loads(path.read_text(encoding="utf-8"))
     held["payload"]["trade_count"] = 2400
@@ -345,8 +514,9 @@ def test_a_report_whose_signature_does_not_check_out_is_not_shown(running):
 def test_the_page_says_how_to_check_it_without_the_page(running):
     """The whole claim. A page that asks to be believed instead is worth
     nothing to the person reading it."""
-    where, _ = running
-    _, made = post(where + "/issue", a_record())
+    run = running
+    where = run.where
+    _, made = run.post(a_record())
     _, page = html_get(where + "/verify/" + made["number"])
     assert made["public_key"] in page
     assert made["signature"] in page
@@ -359,8 +529,9 @@ def test_the_public_page_is_not_addressed_to_the_submitter(running):
     one page and addressed to nobody on the other. Whoever opens this link was
     handed a report by a stranger. They have no record, so nothing here may
     say "your record"."""
-    where, _ = running
-    _, made = post(where + "/issue", a_record())
+    run = running
+    where = run.where
+    _, made = run.post(a_record())
     for which in ("/verify/" + made["number"], "/verify"):
         _, page = html_get(where + which)
         assert "your record" not in page.lower(), which
@@ -368,8 +539,9 @@ def test_the_public_page_is_not_addressed_to_the_submitter(running):
 
 
 def test_nothing_on_the_public_page_gives_away_the_record(running):
-    where, _ = running
-    _, made = post(where + "/issue", a_record())
+    run = running
+    where = run.where
+    _, made = run.post(a_record())
     _, page = html_get(where + "/verify/" + made["number"])
     assert str(MARKER) not in page
 
@@ -388,8 +560,9 @@ def test_the_link_opens_in_a_fresh_browser_and_shows_the_same_verdict(running):
     allowed to need them."""
     from playwright.sync_api import sync_playwright
 
-    where, _ = running
-    _, made = post(where + "/issue", a_record())
+    run = running
+    where = run.where
+    _, made = run.post(a_record())
     issued_verdict = from_payload(made["payload"]).verdict
 
     asked = []
