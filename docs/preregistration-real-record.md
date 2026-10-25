@@ -1,0 +1,124 @@
+# Pre-registration: putting a real record through the pipeline
+
+**Written before any line of the code it describes, and before one byte of
+anybody's trading data was fetched.** Tasks `pra` (this document) and
+`prb` (doing it). 25 October 2026.
+
+## Why this exists
+
+Two thousand four hundred and thirty tests pass and **not one of them has seen
+a record that real money made**. Every file in `tests/` is one we wrote. A
+pipeline that has only ever read its author's own fixtures is a pipeline whose
+author's assumptions have never been contradicted.
+
+`G3` -- the first stamped sheet for a real record -- has been blocked since
+the project began, on `p2b`, on a stranger handing over a redacted futures
+statement, because nobody here can open the account that would produce one. Crypto
+was built before the B2B phase specifically to get around that
+(`docs/cost-model-crypto.md`), and then the same wall: a crypto export still
+belongs to somebody who has to give it to you.
+
+On-chain perpetuals do not have that wall. Every fill and **every funding
+payment** of every address is public and needs no authentication: the
+`userFills` and `userFunding` endpoints take a wallet address and nothing
+else. That is exactly the pair this project could not otherwise obtain --
+`docs/cost-model-crypto.md` says in so many words that funding "is in no
+export we have seen" and must come from a ledger the submitter joins by hand.
+Here both halves are public.
+
+## What is being asked
+
+**Not** whether any trader is good. The question is:
+
+> Does this pipeline read a record that real money made, and what does it get
+> wrong?
+
+The deliverable is **the list of things that broke**, published whatever its
+length, including the case where it is empty.
+
+## What this is not, and the line that is not crossed
+
+These are strangers' records. The data is public because the system they chose
+to trade on publishes it; reading it to test software is ordinary. Writing
+down what our sheet thinks of an identified person is not, and is not what this
+is for.
+
+So, fixed in advance:
+
+* **No signed report is issued for any address.** Not one. The server is not
+  involved.
+* **No sheet produced here is shown to anyone or published anywhere.**
+* **No document or commit of ours attaches a verdict to an address.** The
+  manifest records the addresses -- they are public, and reproducing this
+  requires them -- together with the fill count and whether the pipeline
+  handled the record. Verdicts are reported only as a count across the whole
+  set, never per address.
+* Nothing is fetched beyond fills and funding for the stated window. No
+  balances, no positions, no identity lookups of any kind.
+
+## How the records are chosen -- fixed here, executed later
+
+The selection rule has to be mechanical, and it has to not select on outcome.
+A leaderboard would select winners, which would be a fine way to test the
+happy path and a bad way to find out what breaks.
+
+1. **Venue:** Hyperliquid. Chosen because fills and funding are both public
+   and unauthenticated, which no other venue surveyed offers.
+2. **Enumeration:** subscribe to the public `trades` stream for **BTC** and
+   collect the `users` field -- the two wallet addresses of each trade -- for
+   **ten minutes**, beginning at the first **00:00 UTC** that falls after this
+   document is committed. The window is in the future at the moment of
+   writing, so it cannot have been chosen for what it contains.
+3. **Order:** keep the distinct addresses in the order they first appear.
+4. **Take the first 25.**
+5. **Then, and only then, a usability filter that is not about outcome:** keep
+   those with **at least 50 fills** in the 180 days before the window. Fewer
+   than that is not a record; the sheet would say so and we would learn
+   nothing about the pipeline. **The number dropped is reported.**
+6. **From what remains, take the first 10** in the order from step 3. Fewer
+   than 10 is reported as fewer than 10, and we do not go looking for more.
+
+**The declared bias:** an address that trades more often is more likely to
+appear in a ten-minute window. This selects for activity. It does not select
+for profit, which is the bias that would matter, and the activity bias is
+stated rather than removed because removing it would need a census we cannot
+take.
+
+## The new decision this forces: funding, across paired positions
+
+The fills are fills, so `engine/pairing.py` turns them into closed positions,
+and the funding payments then have to be attributed to those positions. A
+payment belongs to a coin and a moment and carries the position size at that
+moment; a paired position occupies an interval. The rule, fixed here:
+
+> **Each funding payment is split across the lots open in that coin at that
+> moment, in proportion to their size.** A payment that finds no open lot at
+> its moment is **reported, not dropped**.
+
+This is the same shape as the commission split `engine/pairing.py` already
+does, and it is a decision of ours in exactly the way the pairing rule is --
+so a record whose verdict moves with it is `funding-attribution`-sensitive and
+gets no grade, on the same terms as `p5e`'s pairing clause and `p7b`'s session
+boundary.
+
+## One look
+
+As with `docs/preregistration-calibration.md`: the window is fetched **once**
+and frozen by hash in a manifest. If our code crashes we may fix it and re-run
+against the stored data -- the data is not re-rolled, only the code is fixed.
+**We do not choose another window because this one was inconvenient.**
+
+## What "it worked" would mean
+
+Nothing, on its own. If nothing breaks we will say so, and say that a first
+attempt at reading real data that finds no fault is more likely to mean our
+checks are weak than that our code is strong. The manifest is what makes that
+checkable by somebody else: the addresses and the hashes are in it, and anyone
+can fetch the same records and compare.
+
+## Scope
+
+Crypto perpetuals on one venue. This validates `engine/markets/crypto.py`,
+`engine/pairing.py` and the reading path against real data. It says nothing
+about the futures model, which remains unchecked against any real statement.
+**`p2b` stays open.**
