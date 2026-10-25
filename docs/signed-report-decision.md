@@ -157,6 +157,65 @@ What this does not do: two processes reserving the same token in the same
 millisecond. That wants a lock, and a lock is a thing to add when there are
 two processes.
 
+## The history (`p6d`)
+
+A sheet issued in March says what was true in March, and a product that can
+only say that is a product somebody buys once. What makes it worth renewing is
+the SEQUENCE -- four inspections over fourteen months, and what the verdict
+did. And a sequence is only worth looking at if the past cannot be edited on
+the way.
+
+That ran straight into what this design gave up: **we do not keep the record,
+so how do we know a renewal is the same record?**
+
+The weak answer is to take the submitter's word -- they name the earlier
+report and the sheet says they said so. It is weak in the direction that
+matters: somebody could hang a poor record off a good one's history, and the
+history is the thing being shown.
+
+What is done instead keeps nothing and checks something. Each report stores a
+**hash chain over its trades** -- sixty-four characters -- and how many trades
+it was computed over. A renewal has to contain those trades, unchanged, as its
+beginning: recompute the chain over the first N trades of the new record and
+it must come out at the stored root. Two properties fall out, and both are the
+product:
+
+* the history is **append-only** -- once a report has been issued on a period,
+  that period cannot be revised underneath it;
+* we store sixty-four characters per report and not one trade.
+
+The order is ours and not the file's: trades are sorted by exit time before
+they are chained, so a platform that exports newest-first and one that exports
+oldest-first give the same root. A trade whose exit falls *inside* an
+already-reported period lands in the middle of the chain and breaks it, which
+is correct -- that is a change to a report somebody has already been shown.
+
+### What it cannot tell apart, and what it therefore does not say
+
+A broker restating a fill breaks the chain exactly like a submitter deleting
+one. We cannot distinguish them, and we keep no copy to say *where* the two
+records differ. So a broken chain is a NOTE and not a refusal: the record in
+front of us is a record and gets its report, the earlier report is untouched,
+and the sentence (`server/issue.DID_NOT_CONTINUE`) says that this is often the
+broker, that we cannot say which it was, and nothing else. A number that
+looked like "the first 412 matched" would have been invented -- locating the
+divergence needs a root per trade, which we do not store -- so `continues()`
+returns a bool and only a bool.
+
+### Walking the chain
+
+Backwards by the `continues` field *inside each signed payload*, so a link
+cannot be added, removed or redirected after issue. Forwards by a small file
+beside the report naming its successor -- a **hint and never a proof**, since
+it is not signed, so the successor is shown only once its own signed payload
+names this report back. A report whose signature does not check out ends the
+walk rather than being skipped: a history is worth as much as its weakest
+link, and skipping a bad one quietly would hide the thing a reader came for.
+
+The public page prints the chain oldest-first and says which report is the
+newest -- so somebody handed last spring's number learns that a later one
+exists. That cuts against the seller and is the point.
+
 ## What is still open
 
 * The pages do not yet offer a signed report, so `WHEN_SIGNED` is not printed

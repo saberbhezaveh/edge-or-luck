@@ -115,9 +115,17 @@ def rows_from_csv(text: str):
 
 
 class Measured(NamedTuple):
-    """What measuring a record produces. `under_lifo` only for a fill file."""
+    """What measuring a record produces.
+
+    `under_lifo` only for a fill file. `record` is the trades the sheet was
+    computed from -- the browser has no use for it, and the server fingerprints
+    them so that a later report can be shown to be the same record grown
+    (`server/continuity.py`, task `p6d`). It is carried here rather than
+    rebuilt there, so that the trades fingerprinted are the trades measured.
+    """
     sheet: object
     under_lifo: Optional[object] = None
+    record: Optional[object] = None
 
 
 def measure_rows(rows, provenance: str, variants_tried: int,
@@ -138,9 +146,10 @@ def measure_rows(rows, provenance: str, variants_tried: int,
     if kind == FILLS:
         under_fifo, under_lifo = inspected_both_ways(
             rows, model, provenance, int(variants_tried), extras_for)
-        return Measured(under_fifo, under_lifo)
+        return Measured(under_fifo, under_lifo,
+                        as_record(rows, provenance, int(variants_tried), FIFO))
     record = read(rows, provenance=provenance, variants_tried=int(variants_tried))
-    return Measured(inspect(record, model, extras_for))
+    return Measured(inspect(record, model, extras_for), None, record)
 
 
 def sheet_from_csv(text: str, variants_tried: int, provenance: str = LIVE,
@@ -299,8 +308,9 @@ def sheet_from_fills(text: str, columns: Mapping[str, str], variants_tried: int,
             return json.dumps({"ok": False,
                                "refused": [str(problem) for problem in problems]})
         _, left_open, opened = pair(fills, FIFO)
-        under_fifo, under_lifo = measure_rows(mapped, provenance, variants_tried,
-                                              market, commission, FILLS)
+        measured = measure_rows(mapped, provenance, variants_tried,
+                                market, commission, FILLS)
+        under_fifo, under_lifo = measured.sheet, measured.under_lifo
     except Unusable as refused:
         return json.dumps({"ok": False,
                            "refused": [str(problem) for problem in refused.problems]})

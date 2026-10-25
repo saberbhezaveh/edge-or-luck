@@ -23,7 +23,7 @@ from typing import Optional
 from engine.mapping import FILLS, ROUND_TRIP
 from engine.record import Unusable
 from engine.render import sheet_html
-from server import page as pages
+from server import history, page as pages
 from server.issue import issue
 from server.keys import public_hex, verify
 from server.payload import from_payload
@@ -133,7 +133,8 @@ def handler_for(key, store: Store, tokens: Tokens, today=None,
                 return self._html(200, sheet_html(
                     from_payload(payload), payload["number"],
                     payload["issued"]))
-            return self._html(200, pages.report(held, self._where()))
+            return self._html(200, pages.report(held, self._where(),
+                                                history.chain(store, number)))
 
         # --- routes ----------------------------------------------------
 
@@ -218,6 +219,16 @@ def handler_for(key, store: Store, tokens: Tokens, today=None,
                 tokens.release(token)
                 return self._refuse(400, ["there were no rows in the request"])
             kind = asked.get("kind", ROUND_TRIP)
+            # A renewal names the report it grows out of. The claim is checked
+            # against that report's stored hash chain, never taken on trust.
+            previous = None
+            claimed = asked.get("continues")
+            if claimed:
+                try:
+                    previous = store.get(str(claimed))["payload"]
+                except NotFound as missing:
+                    tokens.release(token)
+                    return self._refuse(400, [str(missing)])
             provenance = asked.get("provenance")
             variants = asked.get("variants_tried")
             if provenance is None or variants is None:
@@ -231,7 +242,7 @@ def handler_for(key, store: Store, tokens: Tokens, today=None,
                              variants_tried=variants, key=key,
                              market=asked.get("market", "cme_futures"),
                              commission=asked.get("commission"),
-                             kind=kind,
+                             kind=kind, previous=previous,
                              issued=today() if today else None)
             except Unusable as refused:
                 tokens.release(token)
@@ -250,12 +261,17 @@ def handler_for(key, store: Store, tokens: Tokens, today=None,
                 tokens.release(token)
                 return self._refuse(500, [OURS])
             tokens.settle(token, made.number)
+            # Only once it is stored, and only when the claim held: the index
+            # is how an older report's page finds the newer one.
+            if made.payload.get("continues"):
+                store.link(made.payload["continues"], made.number)
 
             return self._send(200, {
                 "ok": True, "number": made.number,
                 "issued": made.issued.isoformat(), "payload": made.payload,
                 "signature": made.signature, "public_key": made.public_key,
                 "sheet": made.html,
+                "continues": made.payload.get("continues"),
                 # The link the submitter actually uses: it is what they send
                 # to somebody who has no reason to believe them.
                 "verify": "{}/verify/{}".format(self._where(), made.number),

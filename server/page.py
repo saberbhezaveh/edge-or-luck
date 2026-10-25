@@ -52,6 +52,30 @@ DOES_NOT_CHECK_OUT = (
     "means our own stored copy has been altered, and until we know how, the "
     "only honest thing this page can show you is this sentence.")
 
+#: What a history is worth saying about it. A sequence of verdicts is the one
+#: thing a single report cannot show, and it is the thing a buyer most wants:
+#: a record that went from NOT PASSED to PASSED as it grew belonged to
+#: somebody who was early rather than wrong, and one that went the other way
+#: is exactly what a seller would rather you did not see.
+HISTORY = (
+    "This record has been inspected more than once. Each report below was "
+    "issued on the trades up to its date, and each one had to contain the "
+    "report before it unchanged -- a report that dropped or revised an "
+    "earlier trade would not be in this list. The last column is how far the "
+    "record was past the bar that applied to it, where one times the bar is "
+    "the least that passes: it moves even in a run of reports that all say "
+    "the same word.")
+
+#: Printed on a report that is not the end of its own chain.
+SUPERSEDED = (
+    "A later report has been issued on this record. This page still shows "
+    "what was true on the date above, which is what it is for -- but if you "
+    "were given this number today, the newer one is the one to ask for.")
+
+#: And on the newest one, so that "there is no later report" is something the
+#: page says rather than something a reader has to infer from its absence.
+NEWEST = "This is the most recent report issued on this record."
+
 HOW = (
     "You do not have to take this page's word for any of it. The report is "
     "served as JSON at the address below, with the signature and the public "
@@ -91,6 +115,11 @@ STYLE = """\
  pre{background:#f6f7f9;border:1px solid #e3e7ed;padding:12px;overflow-x:auto;
      white-space:pre-wrap;word-break:break-all}
  iframe{width:100%;height:80vh;border:1px solid #d5dae2;background:#fff}
+ table{border-collapse:collapse;width:100%;font-size:14px;margin:0 0 12px}
+ th,td{text-align:left;padding:7px 10px;border-bottom:1px solid #e3e7ed}
+ th{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:#5b6372}
+ td.n{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+ tr.here{background:#f6f7f9;font-weight:600}
  label{display:block;margin:0 0 10px}
  input{font:inherit;padding:7px 9px;border:1px solid #aab3c0;width:22em;
        font-family:ui-monospace,Menlo,monospace}
@@ -144,7 +173,43 @@ def tampered(number: str) -> str:
                                                     _e(DOES_NOT_CHECK_OUT))))
 
 
-def report(held: Mapping, base: str) -> str:
+def _multiple(one) -> str:
+    """How far past its bar that report was, as the sheet's own gauge says it.
+
+    Added after looking at a real chain: three reports in a row all said NOT
+    PASSED, so a column of verdicts said nothing about which way the record
+    was going. This moves while the word does not.
+    """
+    if not one.bar or one.measured_t is None:
+        return "not measured"
+    return "{:.2f}x".format(abs(one.measured_t) / one.bar)
+
+
+def _history(history) -> str:
+    """The chain, oldest first, with this one marked. Empty for a chain of one."""
+    if len(history) < 2:
+        return ""
+    rows = []
+    for one in history:
+        rows.append(
+            "<tr{here}><td class=\"n\">{number}</td><td>{issued}</td>"
+            "<td>{trades}</td><td>{last}</td><td>{verdict}</td>"
+            "<td>{share}</td></tr>".format(
+                here=" class=\"here\"" if one.is_this_one else "",
+                number=("{}" if one.is_this_one else
+                        "<a href=\"/verify/{0}\">{0}</a>").format(_e(one.number)),
+                issued=_e(one.issued), trades=_e("{:,}".format(one.trade_count)),
+                last=_e(one.last_trade),
+                verdict=_e(STAMP.get(one.verdict, one.verdict).upper()),
+                share=_e(_multiple(one))))
+    return ("<h2>This record's reports</h2><p>{}</p>"
+            "<table><thead><tr><th>report</th><th>issued</th><th>trades</th>"
+            "<th>last trade</th><th>verdict</th><th>against the bar</th>"
+            "</tr></thead>"
+            "<tbody>{}</tbody></table>").format(_e(HISTORY), "".join(rows))
+
+
+def report(held: Mapping, base: str, history=()) -> str:
     """One issued report, checked before it is drawn."""
     payload, signature = held["payload"], held["signature"]
     public_key = held["public_key"]
@@ -164,6 +229,8 @@ def report(held: Mapping, base: str) -> str:
         "{trades} closed trades &nbsp;·&nbsp; {first} to {last}</p>"
         "</div>"
         "<p class=\"small\">{covers}</p>"
+        "{standing}"
+        "{history}"
         "<h2>The report</h2>"
         "<iframe src=\"/verify/{number}/sheet\" title=\"the inspection sheet\""
         " loading=\"eager\"></iframe>"
@@ -181,10 +248,16 @@ def report(held: Mapping, base: str) -> str:
         market=_e(payload["market"]), trades=_e("{:,}".format(payload["trade_count"])),
         first=_e(payload["first_trade"]), last=_e(payload["last_trade"]),
         covers=_e(WHAT_THE_SIGNATURE_COVERS), how=_e(HOW),
+        history=_history(history),
+        standing=("<p class=\"bad\">{}</p>".format(_e(SUPERSEDED))
+                  if history and not history[-1].is_this_one
+                  else ("<p class=\"small\">{}</p>".format(_e(NEWEST))
+                        if len(history) > 1 else "")),
         recipe=_e(RECIPE.format(base=base, number=number)),
         key=_e(public_key), signature=_e(signature))
     return _document("Report {}".format(number), body)
 
 
 __all__ = ["ask_for_a_number", "not_found", "report", "tampered",
-           "CHECKS_OUT", "DOES_NOT_CHECK_OUT", "HOW", "UNDER"]
+           "CHECKS_OUT", "DOES_NOT_CHECK_OUT", "HOW", "UNDER", "HISTORY",
+           "SUPERSEDED", "NEWEST"]

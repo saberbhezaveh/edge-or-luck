@@ -337,6 +337,16 @@ def test_the_promise_that_goes_with_a_signed_report_is_reviewed_too():
     assert "sends nothing" in low, "and what the free path still does"
 
 
+def test_the_sentence_a_broken_chain_gets():
+    """`p6d`. A renewal whose earlier trades no longer match is the one place
+    in this product where it is tempting to imply somebody is cheating. The
+    honest reading is usually a broker restating a fill, and we keep no copy
+    to tell them apart, so the sentence says neither."""
+    from server.issue import DID_NOT_CONTINUE
+
+    check(DID_NOT_CONTINUE.format("2026-AAAA-BBBB-CCCC"), "DID_NOT_CONTINUE")
+
+
 def test_the_sentences_the_gate_refuses_with():
     """`p6c1`. A refusal about money is the easiest place in a product to be
     unpleasant, and these are read by somebody who has just failed to get
@@ -362,7 +372,8 @@ def test_every_sentence_on_the_public_verification_page(monkeypatch):
 
     from server.promise import WHAT_THE_SIGNATURE_COVERS
 
-    for name in ("CHECKS_OUT", "DOES_NOT_CHECK_OUT", "HOW"):
+    for name in ("CHECKS_OUT", "DOES_NOT_CHECK_OUT", "HOW", "HISTORY",
+                 "SUPERSEDED", "NEWEST"):
         check(getattr(pages, name), "server.page.{}".format(name))
     check(WHAT_THE_SIGNATURE_COVERS, "WHAT_THE_SIGNATURE_COVERS")
     low = WHAT_THE_SIGNATURE_COVERS.lower()

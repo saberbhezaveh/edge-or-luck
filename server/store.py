@@ -62,6 +62,26 @@ class Store:
         except FileNotFoundError:
             raise NotFound("no report was issued under {}".format(number))
 
+    # --- which report grew out of which --------------------------------
+    #
+    # A hint and never a proof. The successor's own payload carries a SIGNED
+    # `continues`, and that is what `server/history.py` checks; this file only
+    # says where to look, so that an old report's page can find the later one
+    # without reading every report ever issued.
+
+    def _next_path(self, number: str) -> Path:
+        return self._path(number).with_suffix(".next")
+
+    def link(self, previous: str, successor: str) -> None:
+        self.directory.mkdir(parents=True, exist_ok=True)
+        self._next_path(previous).write_text(str(successor), encoding="utf-8")
+
+    def next_after(self, number: str) -> Optional[str]:
+        try:
+            return self._next_path(number).read_text(encoding="utf-8").strip()
+        except (FileNotFoundError, NotFound):
+            return None
+
     def holds(self, number: str) -> bool:
         try:
             return self._path(number).exists()

@@ -19,22 +19,34 @@ same HTML, byte for byte, is a payload with the whole sheet in it, and a
 payload with nothing but the fields below is a payload with nothing else.
 """
 import datetime as dt
-from typing import Mapping
+from typing import Mapping, Optional
 
 from engine.sheet import Finding, Sheet
 
 #: The keys the signature is over, besides the sheet's own.
 ISSUE = ("number", "issued")
 
-VERSION = 1
+#: 2 since `p6d`: `continues` and `trades_root`, which are what make a
+#: history possible. They are inside the signature, so a link in a chain
+#: cannot be added, removed or redirected after the fact.
+VERSION = 2
 
 
-def as_payload(sheet: Sheet, number: str, issued: dt.date) -> Mapping:
-    """The signable, storable form. Dates become text; tuples become lists."""
+def as_payload(sheet: Sheet, number: str, issued: dt.date,
+               trades_root: str, continues: Optional[str] = None) -> Mapping:
+    """The signable, storable form. Dates become text; tuples become lists.
+
+    `trades_root` is the hash chain over the trades (`server/continuity.py`):
+    sixty-four characters that let a later report prove it is this record
+    grown, and that are not a trade. `continues` is the number of the report
+    this one grew out of, or nothing.
+    """
     return {
         "version": VERSION,
         "number": str(number),
         "issued": issued.isoformat(),
+        "trades_root": str(trades_root),
+        "continues": str(continues) if continues else None,
         "market": sheet.market,
         "provenance": sheet.provenance,
         "symbol_count": int(sheet.symbol_count),

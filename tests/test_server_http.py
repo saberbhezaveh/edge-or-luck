@@ -588,3 +588,96 @@ def test_the_link_opens_in_a_fresh_browser_and_shows_the_same_verdict(running):
     assert "What this report does not establish" in inside, "the sheet itself"
     assert all(url.startswith(where) for url in asked), asked
     assert str(MARKER) not in shown + inside
+
+
+# --- p6d: the same record, later ----------------------------------------
+
+
+def growing(count=24):
+    """Trades on consecutive days, so that a longer record really is the
+    shorter one with more on the end."""
+    out = []
+    for day in range(count):
+        when = dt.date(2025, 6, 1) + dt.timedelta(days=day)
+        out.append({
+            "symbol": "ESZ5", "direction": "long" if day % 3 else "short",
+            "entry_at": "{} 09:35".format(when), "exit_at": "{} 11:05".format(when),
+            "entry_price": MARKER,
+            "exit_price": MARKER + (6.0 if day % 3 else -5.0),
+            "size": 1, "stop_price": 5307.25,
+        })
+    return out
+
+
+def test_a_record_inspected_again_later_is_linked_to_the_first_report(running):
+    run = running
+    _, first = run.post(a_record(rows=growing(24)))
+    _, second = run.post(a_record(rows=growing(30), continues=first["number"]))
+    assert second["continues"] == first["number"]
+    assert verify(second["public_key"], second["payload"], second["signature"])
+    assert second["payload"]["trade_count"] == 30
+
+
+def test_the_older_report_says_a_later_one_exists_and_lists_both(running):
+    """The point of the whole task: a verdict over time, and a reader who was
+    handed last spring's number finding out there is a newer one."""
+    run = running
+    _, first = run.post(a_record(rows=growing(24)))
+    _, second = run.post(a_record(rows=growing(30), continues=first["number"]))
+
+    _, old_page = html_get(run.where + "/verify/" + first["number"])
+    assert "A later report has been issued" in old_page
+    assert second["number"] in old_page, "and it links to it"
+    assert "This record's reports" in old_page
+
+    _, new_page = html_get(run.where + "/verify/" + second["number"])
+    assert "most recent report issued on this record" in new_page
+    assert first["number"] in new_page
+
+
+def test_a_single_report_is_not_given_a_history_table(running):
+    run = running
+    _, only = run.post(a_record(rows=growing(24)))
+    _, page = html_get(run.where + "/verify/" + only["number"])
+    assert "This record's reports" not in page
+    assert "A later report has been issued" not in page
+
+
+def test_a_renewal_that_revised_its_past_is_issued_and_not_linked(running):
+    run = running
+    _, first = run.post(a_record(rows=growing(24)))
+    changed = growing(30)
+    del changed[7]
+    code, second = run.post(a_record(rows=changed, continues=first["number"]))
+    assert code == 200
+    assert second["continues"] is None
+
+    _, page = html_get(run.where + "/verify/" + second["number"])
+    assert "This record's reports" not in page, "it is a chain of one"
+    assert first["number"] in second["sheet"], "but the sheet says what was claimed"
+
+    _, old_page = html_get(run.where + "/verify/" + first["number"])
+    assert "A later report has been issued" not in old_page, "the first is untouched"
+
+
+def test_continuing_a_report_nobody_issued_is_refused_and_costs_nothing(running):
+    run = running
+    token = run.token()
+    code, said = run.post(a_record(continues="2026-ZZZZ-ZZZZ-ZZZZ"), token=token)
+    assert code == 400 and "no report was issued" in " ".join(said["refused"])
+    assert run.post(a_record(), token=token)[0] == 200, "the token survived"
+
+
+def test_nothing_of_the_record_is_in_the_thing_that_links_them(running):
+    """What links two reports is sixty-four characters. The period the record
+    covers is on the sheet, because the sheet says what it covers; a price and
+    the moment a trade closed are not."""
+    run = running
+    _, first = run.post(a_record(rows=growing(24)))
+    run.post(a_record(rows=growing(30), continues=first["number"]))
+    for path in run.store.rglob("*"):
+        if path.is_file():
+            text = path.read_text(encoding="utf-8")
+            assert str(MARKER) not in text
+            assert "09:35" not in text and "11:05" not in text
+            assert "entry_at" not in text and "exit_price" not in text
