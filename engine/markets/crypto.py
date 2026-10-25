@@ -68,7 +68,11 @@ BPS = 10_000.0
 
 #: `extras` keys this model reads.
 FEES_PAID = "fees_paid"
-FUNDING_PAID = "funding_paid"
+#: The same word the submitted file's column is mapped to
+#: (`engine.record.OPTIONAL`), so that one name is used from the header the
+#: submitter picked all the way to the cost. A second name for one quantity is
+#: a place for the two to drift apart.
+FUNDING_PAID = "funding"
 SPREAD_BPS = "spread_bps"
 STYLE = "style"
 
@@ -96,6 +100,9 @@ class _CryptoCost(CostModel):
 
     currency = "USDT"
     charges_funding = False
+
+    charged_how = "as your venue charged it, a share of what you traded"
+    adds_its_own_fees = False
 
     #: It never closes. The day the clustered error groups by is therefore a
     #: choice of ours, which is what `engine/sessions.py` and the

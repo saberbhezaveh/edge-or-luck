@@ -61,6 +61,8 @@ WHAT_WE_NEED = (
     ("stop_price", "the stop-loss price, if the file has one at all (optional)"),
     ("commission", "what the broker charged for the trade, if the file has it "
                    "at all (optional)"),
+    ("funding", "what the position paid in funding while it was held -- "
+                "perpetuals only, and only if the file has it (optional)"),
 )
 
 # Headers seen on real exports, normalised. Not a guess the model makes and not
@@ -79,7 +81,11 @@ KNOWN = {
                 "close date time"),
     "direction": ("direction", "side", "type", "action", "buy sell", "b s",
                   "long short", "position", "market pos", "order type",
-                  "trade type"),
+                  "trade type",
+                  # A closed-position export of a perpetual names the leg that
+                  # closed it. Nothing else in a trading file is called this,
+                  # so it is safe where a bare "fee" is not.
+                  "closing direction", "close direction"),
     "entry_price": ("entry price", "open price", "entry", "open", "price",
                     "avg entry price", "average entry", "price open"),
     "exit_price": ("exit price", "close price", "exit", "close",
@@ -92,6 +98,16 @@ KNOWN = {
     # and charging the wrong one twice is worse than asking.
     "commission": ("commission", "commissions", "comm", "ib commission",
                    "commission fees", "total commission", "brokerage"),
+    # NOT "fee" or "fees". A crypto venue calls its charge a fee and it is the
+    # whole of the cost there, so mapping it would be right -- but on a
+    # futures export "Fees" is as likely to be the exchange's, which the model
+    # charges separately, and charging it twice is worse than asking. The
+    # lookup does not know which market a file is from. So a crypto submitter
+    # points at their fee column by hand, which is one click in a step they
+    # were already going to confirm, and nobody is double-charged by a guess.
+    "funding": ("funding", "funding fee", "funding fees", "funding paid",
+                "funding cost", "funding payment", "funding payments",
+                "total funding"),
 }
 
 # --- the fill schema, for the exports that give one row per execution ----

@@ -244,11 +244,11 @@ def test_the_cost_models_declared_assumptions():
         "a perpetual, crossing": (CryptoPerpetualCost(), RoundTrip(
             "BTCUSDT", Leg(60000.0, 0.5, BUY, moment),
             Leg(61000.0, 0.5, SELL, later),
-            {"fees_paid": 36.3, "funding_paid": 42.0, "spread_bps": 1.0})),
+            {"fees_paid": 36.3, "funding": 42.0, "spread_bps": 1.0})),
         "a perpetual, resting": (CryptoPerpetualCost(), RoundTrip(
             "BTCUSDT", Leg(60000.0, 0.5, BUY, moment),
             Leg(61000.0, 0.5, SELL, later),
-            {"fees_paid": 36.3, "funding_paid": 42.0, "spread_bps": 1.0,
+            {"fees_paid": 36.3, "funding": 42.0, "spread_bps": 1.0,
              "style": "passive"})),
         "a perpetual, locked": (CryptoSpotCost(), RoundTrip(
             "BTCUSDT", Leg(60000.0, 0.5, BUY, moment),
@@ -283,8 +283,8 @@ def test_the_sentences_a_crypto_record_can_be_refused_with():
                      Leg(60000.0, 0.5, BUY, when.datetime(2025, 6, 2, 9, 35)),
                      Leg(61000.0, 0.5, SELL, when.datetime(2025, 6, 5, 11, 5)), {})
     for leave_out in ({"fees_paid": 1.0, "spread_bps": 1.0},
-                      {"funding_paid": 1.0, "spread_bps": 1.0},
-                      {"fees_paid": 1.0, "funding_paid": 1.0}):
+                      {"funding": 1.0, "spread_bps": 1.0},
+                      {"fees_paid": 1.0, "funding": 1.0}):
         bare = RoundTrip(trip.symbol, trip.entry, trip.exit, leave_out)
         try:
             CryptoPerpetualCost().round_trip(bare)

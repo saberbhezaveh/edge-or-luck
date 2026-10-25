@@ -242,6 +242,7 @@ def handler_for(key, store: Store, tokens: Tokens, today=None,
                              variants_tried=variants, key=key,
                              market=asked.get("market", "cme_futures"),
                              commission=asked.get("commission"),
+                             spread_bps=asked.get("spread_bps"),
                              kind=kind, previous=previous,
                              issued=today() if today else None)
             except Unusable as refused:

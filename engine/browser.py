@@ -83,7 +83,7 @@ def _market_futures(commission: Optional[float]) -> Tuple[object, Callable]:
     return CMEFuturesCost(), (lambda trade: dict(extras))
 
 
-def _market_crypto(commission: Optional[float], spread_bps: Optional[float],
+def _market_crypto(spread_bps: Optional[float],
                    perpetual: bool) -> Tuple[object, Callable]:
     """Crypto, where every figure in the cost is the submitter's own.
 
@@ -96,11 +96,20 @@ def _market_crypto(commission: Optional[float], spread_bps: Optional[float],
     model = CryptoPerpetualCost() if perpetual else CryptoSpotCost()
 
     def extras_for(trade):
+        # The fee is NOT taken from the page here, the way the futures
+        # commission is. On a futures export the commission is one rate a
+        # trader knows off by heart; a crypto fee is per fill, it differs
+        # between the two legs when one was a maker and the other a taker,
+        # and every crypto export carries it. So it comes out of the file --
+        # `engine.checks.to_frame` puts the mapped commission column in ahead
+        # of anything we supply -- and a file without one is unpriced, which
+        # is what `p3e` decided happens when we do not know something.
+        #
+        # Funding is per position and could never have been one number for a
+        # whole record, so it comes off the trade too.
         extras = {}
         if spread_bps is not None:
             extras[SPREAD_BPS] = float(spread_bps)
-        if commission is not None:
-            extras[FEES_PAID] = float(commission)
         funding = trade.extras.get(FUNDING_PAID) if trade.extras else None
         if funding not in (None, ""):
             extras[FUNDING_PAID] = float(funding)
@@ -112,9 +121,9 @@ def _market_crypto(commission: Optional[float], spread_bps: Optional[float],
 MARKETS: Mapping[str, Callable[..., Tuple[object, Callable]]] = {
     "cme_futures": lambda commission, spread_bps=None: _market_futures(commission),
     "crypto_perpetual": lambda commission, spread_bps=None: _market_crypto(
-        commission, spread_bps, True),
+        spread_bps, True),
     "crypto_spot": lambda commission, spread_bps=None: _market_crypto(
-        commission, spread_bps, False),
+        spread_bps, False),
 }
 
 
@@ -291,7 +300,8 @@ def sheet_from_mapping(text: str, columns: Mapping[str, str], variants_tried: in
                        provenance: str = LIVE, market: str = "cme_futures",
                        commission: Optional[float] = None,
                        report_number: str = "PREVIEW",
-                       issued: Optional[dt.date] = None) -> str:
+                       issued: Optional[dt.date] = None,
+                       spread_bps: Optional[float] = None) -> str:
     """The file, under the names the submitter confirmed. JSON out.
 
     `columns` is our name -> the file's header, as the page showed it and the
@@ -319,7 +329,8 @@ def sheet_from_mapping(text: str, columns: Mapping[str, str], variants_tried: in
             "A column we were told to read as a number does not hold one: "
             "{}".format(refused)]})
     try:
-        measured = measure_rows(mapped, provenance, variants_tried, market, commission)
+        measured = measure_rows(mapped, provenance, variants_tried, market,
+                                commission, ROUND_TRIP, spread_bps)
         return json.dumps({"ok": True,
                            "sheet": sheet_html(measured.sheet, report_number, issued)})
     except Unusable as refused:
@@ -331,7 +342,8 @@ def sheet_from_fills(text: str, columns: Mapping[str, str], variants_tried: int,
                      provenance: str = LIVE, market: str = "cme_futures",
                      commission: Optional[float] = None,
                      report_number: str = "PREVIEW",
-                     issued: Optional[dt.date] = None) -> str:
+                     issued: Optional[dt.date] = None,
+                     spread_bps: Optional[float] = None) -> str:
     """An export of single executions, paired into closed positions. JSON out.
 
     Three things go out beside the sheet, and none of them is optional:
@@ -366,7 +378,7 @@ def sheet_from_fills(text: str, columns: Mapping[str, str], variants_tried: int,
                                "refused": [str(problem) for problem in problems]})
         _, left_open, opened = pair(fills, FIFO)
         measured = measure_rows(mapped, provenance, variants_tried,
-                                market, commission, FILLS)
+                                market, commission, FILLS, spread_bps)
         under_fifo, under_lifo = measured.sheet, measured.under_lifo
     except Unusable as refused:
         return json.dumps({"ok": False,

@@ -181,14 +181,14 @@ def test_a_one_sided_book_cannot_be_mirrored_and_says_so():
 
 def test_c1_reports_what_was_charged_and_what_share_of_the_gross_it_was():
     frame, _ = frame_of(spread_out())
-    found = c1_costs(frame)
+    found = c1_costs(frame, MODEL)
     assert found.outcome == PASS
     assert found.measured["cost_total"] == pytest.approx(float(frame["cost"].sum()))
 
 
 def test_c1_does_not_pass_when_a_trade_could_not_be_priced():
     record = record_of(spread_out(6))
-    found = c1_costs(to_frame(record, MODEL, extras_for=None))
+    found = c1_costs(to_frame(record, MODEL, extras_for=None), MODEL)
     assert found.outcome == NOT_RUN
 
 

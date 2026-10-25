@@ -53,8 +53,16 @@ luck — six questions, no file.</p>
       <option value="backtest">the output of a backtest</option></select></label>
   <label>versions tried <input type="number" id="variants" value="1" min="1"
                                style="width:5em"></label>
-  <label>commission a side <input type="number" id="commission" step="0.01" min="0"
-                                  placeholder="from the file" style="width:8em"></label>
+  <label>market <select id="market">
+      <option value="cme_futures">CME futures</option>
+      <option value="crypto_perpetual">a crypto perpetual</option>
+      <option value="crypto_spot">crypto, spot</option></select></label>
+  <label id="commission-field">commission a side
+    <input type="number" id="commission" step="0.01" min="0"
+           placeholder="from the file" style="width:8em"></label>
+  <label id="spread-field" class="hidden">spread you crossed, in basis points
+    <input type="number" id="spread_bps" step="0.1" min="0"
+           placeholder="e.g. 1" style="width:6em"></label>
   <p class="hint">Versions tried means how many variants of this idea you tested
   before the one in this file. It is the number that sets the bar this record has
   to clear, and a higher count raises it, because the best of several tries looks
@@ -62,6 +70,16 @@ luck — six questions, no file.</p>
   <p class="hint">A backtest can be inspected and the sheet comes back VOID — not
   as a penalty, but because look-ahead leaves no trace in prices, so nothing in a
   backtest can be checked by us or by anybody else.</p>
+  <p class="hint hidden" id="crypto-hint">For a perpetual, map the column that
+  holds what each position paid in <b>funding</b>. It is not in your trade
+  export — it is a separate record in your transaction ledger, and it is the
+  part of the cost that grows while you hold rather than stopping when you
+  trade. Without it the sheet comes back with its cost lines unmeasured rather
+  than with a cost we made up. The fee comes from your file's own fee column:
+  in this market your venue is your broker, so there is no published rate that
+  would be true of your fills. If you do not know what spread you crossed,
+  leave that box empty — the sheet will say the cost could not be measured
+  rather than inventing one for you.</p>
 </fieldset>
 
 <fieldset id="mapping" class="hidden"><legend>which column is which</legend>
@@ -123,7 +141,8 @@ look_at_csv(js.__csv)
 };
 
 window.sheetFrom = (text, columns, variants, provenance, commission,
-                    number = "PREVIEW", issued = null) => {
+                    number = "PREVIEW", issued = null,
+                    market = "cme_futures", spreadBps = null) => {
   globalThis.__csv = text;
   globalThis.__columns = JSON.stringify(columns);
   globalThis.__variants = String(variants);
@@ -132,12 +151,16 @@ window.sheetFrom = (text, columns, variants, provenance, commission,
                              || commission === "") ? "" : String(commission);
   globalThis.__number = number;
   globalThis.__issued = issued || new Date().toISOString().slice(0, 10);
+  globalThis.__market = market;
+  globalThis.__spread = (spreadBps === null || spreadBps === undefined
+                         || spreadBps === "") ? "" : String(spreadBps);
   return run(`
 from engine.browser import sheet_from_mapping
 import datetime as dt, json, js
 sheet_from_mapping(js.__csv, json.loads(js.__columns), int(js.__variants),
-                   provenance=js.__provenance,
+                   provenance=js.__provenance, market=js.__market,
                    commission=(float(js.__commission) if js.__commission else None),
+                   spread_bps=(float(js.__spread) if js.__spread else None),
                    report_number=js.__number,
                    issued=dt.date.fromisoformat(js.__issued))
 `);
@@ -147,7 +170,8 @@ sheet_from_mapping(js.__csv, json.loads(js.__columns), int(js.__variants),
 // the pairing rule, the verdict under the other rule, and the share left open --
 // the page is not allowed to show the sheet without them.
 window.fillsFrom = (text, columns, variants, provenance, commission,
-                    number = "PREVIEW", issued = null) => {
+                    number = "PREVIEW", issued = null,
+                    market = "cme_futures", spreadBps = null) => {
   globalThis.__csv = text;
   globalThis.__columns = JSON.stringify(columns);
   globalThis.__variants = String(variants);
@@ -156,12 +180,16 @@ window.fillsFrom = (text, columns, variants, provenance, commission,
                              || commission === "") ? "" : String(commission);
   globalThis.__number = number;
   globalThis.__issued = issued || new Date().toISOString().slice(0, 10);
+  globalThis.__market = market;
+  globalThis.__spread = (spreadBps === null || spreadBps === undefined
+                         || spreadBps === "") ? "" : String(spreadBps);
   return run(`
 from engine.browser import sheet_from_fills
 import datetime as dt, json, js
 sheet_from_fills(js.__csv, json.loads(js.__columns), int(js.__variants),
-                 provenance=js.__provenance,
+                 provenance=js.__provenance, market=js.__market,
                  commission=(float(js.__commission) if js.__commission else None),
+                 spread_bps=(float(js.__spread) if js.__spread else None),
                  report_number=js.__number,
                  issued=dt.date.fromisoformat(js.__issued))
 `);
@@ -271,7 +299,8 @@ byId("go").addEventListener("click", () => {
   const fills = looked !== null && looked.pairing_decides;
   const answer = JSON.parse((fills ? window.fillsFrom : window.sheetFrom)(
     text, columns, byId("variants").value, byId("provenance").value,
-    byId("commission").value));
+    byId("commission").value, "PREVIEW", null,
+    byId("market").value, byId("spread_bps").value));
   if (!answer.ok) {
     sentences(answer.refused);
     status("we could not inspect it. It was never sent anywhere.");
@@ -285,6 +314,19 @@ byId("go").addEventListener("click", () => {
   frame.srcdoc = answer.sheet;
   status("done. Your file was never sent anywhere.");
 });
+
+// Which market a record is from decides which question is worth asking. A
+// futures commission is one rate a trader knows; a crypto fee is on every
+// fill and is in their file already, and what they have to be asked for
+// instead is the spread, which no export carries.
+const marketChanged = () => {
+  const crypto = byId("market").value.startsWith("crypto");
+  byId("commission-field").classList.toggle("hidden", crypto);
+  byId("spread-field").classList.toggle("hidden", !crypto);
+  byId("crypto-hint").classList.toggle("hidden", !crypto);
+};
+byId("market").addEventListener("change", marketChanged);
+marketChanged();
 
 byId("file").disabled = false;
 status("ready — pick a CSV");

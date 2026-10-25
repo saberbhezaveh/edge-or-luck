@@ -106,6 +106,19 @@ class CostModel:
     #: every market that came before crypto supplied its own.
     supplies_its_own_day = True
 
+    #: How this market charges, as C1 says it on the sheet. It was a
+    #: hard-coded sentence until crypto arrived, where it was simply false:
+    #: a venue's fee IS a share of what was traded. A line on the sheet that
+    #: is true of one market and not another belongs to the market.
+    charged_how = "per unit, not as a share of notional"
+
+    #: Does the model add fees of its own on top of whatever the file's
+    #: commission column said? CME's exchange and NFA fees are added, so a
+    #: broker figure that already included them is counted twice and C1 says
+    #: so. A crypto venue's fee is the whole charge and nothing goes on top,
+    #: so that warning would be a warning about nothing.
+    adds_its_own_fees = True
+
     #: Columns of the submitted file this market needs carried through to the
     #: trade untouched, beyond the ones every record has. A perpetual needs
     #: the funding its position paid, which is a number no rate of ours can

@@ -275,7 +275,7 @@ def test_a_record_whose_file_carried_the_commission_says_so_on_the_sheet():
     frame = to_frame(record, CMEFuturesCost(), lambda trade: {"spread_ticks": ONE_TICK})
     assert frame["priced"].all()
     assert frame["commission_in_file"].all()
-    found = c1_costs(frame)
+    found = c1_costs(frame, CMEFuturesCost())
     assert found.outcome == PASS
     assert "your broker's own figure" in found.says
     assert "counted twice" in found.says
@@ -286,7 +286,7 @@ def test_without_the_column_the_model_still_refuses_to_pick_a_commission():
     record = read(futures_rows(), provenance=LIVE, variants_tried=12)
     frame = to_frame(record, CMEFuturesCost(), lambda trade: {"spread_ticks": ONE_TICK})
     assert not any(frame["priced"])
-    assert c1_costs(frame).outcome == NOT_RUN
+    assert c1_costs(frame, CMEFuturesCost()).outcome == NOT_RUN
 
 
 # --- the assumption on the sheet, and what happens if it is wrong --------
@@ -317,7 +317,7 @@ def a_record(count=24):
 
 
 def test_the_sheet_says_the_spread_was_assumed_and_how_big_the_assumption_is():
-    found = c1_costs(to_frame(a_record(), CMEFuturesCost(), full_extras))
+    found = c1_costs(to_frame(a_record(), CMEFuturesCost(), full_extras), CMEFuturesCost())
     assert "IT WAS NOT MEASURED" in found.says
     assert "three quarters of the whole cost" in found.says
     assert found.measured["assumptions"] >= 1
@@ -329,17 +329,17 @@ def test_the_line_is_there_for_every_futures_record_and_cannot_be_dropped():
     for ticks in (ONE_TICK, 2.0, 4.0):
         frame = to_frame(a_record(6), CMEFuturesCost(),
                          lambda trade: {"spread_ticks": ticks, "commission": 0.35})
-        assert "not measured" in c1_costs(frame).says.lower()
+        assert "not measured" in c1_costs(frame, CMEFuturesCost()).says.lower()
 
 
 def test_a_locked_book_and_a_resting_order_each_say_what_was_assumed():
     locked = to_frame(a_record(6), CMEFuturesCost(),
                       lambda t: {"spread_ticks": 0.0, "commission": 0.35})
-    assert "taken as locked" in c1_costs(locked).says
+    assert "taken as locked" in c1_costs(locked, CMEFuturesCost()).says
     resting = to_frame(a_record(6), CMEFuturesCost(),
                        lambda t: {"spread_ticks": ONE_TICK, "commission": 0.35,
                                   "style": PASSIVE})
-    said = c1_costs(resting).says
+    said = c1_costs(resting, CMEFuturesCost()).says
     assert "taken as resting" in said
     assert "makes a record look best" in said
 

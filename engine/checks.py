@@ -260,7 +260,7 @@ def g3_mirror(frame, value: str) -> Finding:
 
 # --- the five checks -------------------------------------------------------
 
-def c1_costs(frame) -> Finding:
+def c1_costs(frame, model) -> Finding:
     """What was charged, and -- since it changes how much to trust the figure --
     whether the broker's own commission came out of the file or a rate did."""
     unpriced = int((~frame["priced"]).sum())
@@ -271,8 +271,9 @@ def c1_costs(frame) -> Finding:
     charged = float(frame["cost"].sum())
     gross = float(frame["gross"].sum())
     share = (charged / gross * 100) if gross > 0 else float("nan")
-    says = ("Cost was charged per unit, not as a share of notional: {:.2f} in total."
-            .format(charged))
+    says = ("Cost was charged {}: {:.2f} in total."
+            .format(getattr(model, "charged_how",
+                            "per unit, not as a share of notional"), charged))
     # Every assumption the model made, once each, in the order they appeared.
     # This is not decoration and it is not optional: a cost that was assumed and
     # a cost that was measured are different kinds of number, and the person
@@ -284,11 +285,14 @@ def c1_costs(frame) -> Finding:
     for line in said:
         says += " " + line
     from_file = bool(frame["commission_in_file"].all()) if len(frame) else False
-    if from_file:
+    if from_file and getattr(model, "adds_its_own_fees", True):
         says += (" The commission is your broker's own figure, out of your file. "
                  "Exchange and regulatory fees were added on top of it, so if your "
                  "broker's figure already included them they are counted twice -- "
                  "which overstates the cost and never understates it.")
+    elif from_file:
+        says += (" The fee is your venue's own figure, out of your file, and "
+                 "nothing of ours was added on top of it.")
     return Finding("C1", PASS, says,
                    {"cost_total": charged, "gross_total": gross, "cost_share_pct": share,
                     "commission_from_file": 1.0 if from_file else 0.0,
@@ -453,7 +457,7 @@ def inspect(record: Record, model, extras_for=None,
         g1,
         g2_luck_floor(frame, record, value),
         g3_mirror(frame, value),
-        c1_costs(frame),
+        c1_costs(frame, model),
         c2_survives_cost(frame, value),
         c3_beats_doing_nothing(frame, record, value),
         c4_clustering(frame, record, value),

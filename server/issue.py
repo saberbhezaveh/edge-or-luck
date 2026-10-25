@@ -60,6 +60,7 @@ class Issued:
 
 def issue(rows: Sequence[Mapping], *, provenance: str, variants_tried: int,
           key, market: str = "cme_futures", commission: Optional[float] = None,
+          spread_bps: Optional[float] = None,
           kind: str = ROUND_TRIP, issued: Optional[dt.date] = None,
           number: Optional[str] = None,
           previous: Optional[Mapping] = None) -> Issued:
@@ -82,7 +83,7 @@ def issue(rows: Sequence[Mapping], *, provenance: str, variants_tried: int,
     number = tracking_number(issued) if number is None else number
 
     measured = measure_rows(rows, provenance, variants_tried, market,
-                            commission, kind)
+                            commission, kind, spread_bps)
     sheet, trades = measured.sheet, measured.record.trades
     root = root_of_trades(trades)
 

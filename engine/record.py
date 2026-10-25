@@ -40,7 +40,16 @@ FROM_FILE = "from_file"
 
 COLUMNS = ("symbol", "entry_at", "exit_at", "direction",
            "entry_price", "exit_price", "size")
-OPTIONAL = ("stop_price", "commission")
+#: Offered on every file and required on none. `funding` is here for the
+#: perpetuals (`p7c`): it is a cost the position paid for being held, it is in
+#: no venue's trade export -- it lives in a separate ledger -- and no rate of
+#: ours can reconstruct it, so the only way it reaches a sheet is a column the
+#: submitter joined on and mapped.
+OPTIONAL = ("stop_price", "commission", "funding")
+
+#: Optional columns that are money and are read as money. A column mapped
+#: here and holding text is a sentence, not a crash.
+NUMERIC_OPTIONAL = ("funding",)
 
 _DIRECTION_WORDS = {
     "long": LONG, "buy": LONG, "b": LONG, "bought": LONG, "1": LONG,
@@ -259,6 +268,19 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
         if commission is not None:
             with_commission += 1
         extras = {name: row[name] for name in extras_columns if name in row}
+        # The optional money columns are read as money here rather than by
+        # whichever market model happens to want them: a model that did its
+        # own float() would turn a mis-mapped column into a crash instead of
+        # the sentence `read` writes for every other column in the file.
+        for name in NUMERIC_OPTIONAL:
+            if name not in extras_columns:
+                continue
+            value = _number(row.get(name), "the {}".format(name), number,
+                            problems, allow_blank=True)
+            if value is None:
+                extras.pop(name, None)
+            else:
+                extras[name] = value
         trades.append(Trade(symbol, entry_at, exit_at, direction,
                             entry_price, exit_price, size, stop_price, commission,
                             extras))
