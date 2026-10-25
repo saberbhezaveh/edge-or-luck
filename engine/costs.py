@@ -99,6 +99,19 @@ class CostModel:
     market = ""
     currency = ""
 
+    #: Does this market hand us a day? A stock market opens and closes, and a
+    #: futures contract has a daily settlement; crypto has neither, so the day
+    #: the clustered error groups by has to be chosen, and a chosen day needs
+    #: the falsification clause in `engine/sessions.py`. Default True, because
+    #: every market that came before crypto supplied its own.
+    supplies_its_own_day = True
+
+    #: Columns of the submitted file this market needs carried through to the
+    #: trade untouched, beyond the ones every record has. A perpetual needs
+    #: the funding its position paid, which is a number no rate of ours can
+    #: reconstruct; `engine.record.read` is handed this as `extras_columns`.
+    carries = ()
+
     def round_trip(self, trip: RoundTrip) -> Cost:
         raise NotImplementedError
 

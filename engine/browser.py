@@ -16,7 +16,9 @@ import io
 import json
 from typing import Callable, Mapping, NamedTuple, Optional, Tuple
 
-from engine.checks import inspect
+from dataclasses import replace
+
+from engine.checks import inspect, inspected_every_boundary
 from engine.mapping import (FILL_NEEDED, FILL_WANTED, FILLS, ROUND_TRIP, WANTED,
                             NotConfirmed, Unmappable, apply, fills_missing,
                             headers_of, obvious, obvious_fills, shape, told,
@@ -24,6 +26,8 @@ from engine.mapping import (FILL_NEEDED, FILL_WANTED, FILLS, ROUND_TRIP, WANTED,
 from engine.pairing import (FIFO, LIFO, MOST_LEFT_OPEN, as_record,
                             inspected_both_ways, open_share, pair, read_fills,
                             too_much_left_open)
+from engine.markets.crypto import (FEES_PAID, FUNDING_PAID, SPREAD_BPS,
+                                  CryptoPerpetualCost, CryptoSpotCost)
 from engine.markets.futures import CMEFuturesCost, ONE_TICK
 from engine.record import BACKTEST, LIVE, Unusable, read
 from engine.render import sheet_html
@@ -79,8 +83,38 @@ def _market_futures(commission: Optional[float]) -> Tuple[object, Callable]:
     return CMEFuturesCost(), (lambda trade: dict(extras))
 
 
+def _market_crypto(commission: Optional[float], spread_bps: Optional[float],
+                   perpetual: bool) -> Tuple[object, Callable]:
+    """Crypto, where every figure in the cost is the submitter's own.
+
+    There is no table of rates in `engine/markets/crypto.py` and no default
+    here either: the venue is the broker, so the fee is whatever their export
+    says it was, and the spread has no exchange minimum to fall back on. What
+    this does is carry the page's spread figure and lift the funding off each
+    trade -- funding is per position and cannot be one number for a record.
+    """
+    model = CryptoPerpetualCost() if perpetual else CryptoSpotCost()
+
+    def extras_for(trade):
+        extras = {}
+        if spread_bps is not None:
+            extras[SPREAD_BPS] = float(spread_bps)
+        if commission is not None:
+            extras[FEES_PAID] = float(commission)
+        funding = trade.extras.get(FUNDING_PAID) if trade.extras else None
+        if funding not in (None, ""):
+            extras[FUNDING_PAID] = float(funding)
+        return extras
+
+    return model, extras_for
+
+
 MARKETS: Mapping[str, Callable[..., Tuple[object, Callable]]] = {
-    "cme_futures": _market_futures,
+    "cme_futures": lambda commission, spread_bps=None: _market_futures(commission),
+    "crypto_perpetual": lambda commission, spread_bps=None: _market_crypto(
+        commission, spread_bps, True),
+    "crypto_spot": lambda commission, spread_bps=None: _market_crypto(
+        commission, spread_bps, False),
 }
 
 
@@ -130,7 +164,8 @@ class Measured(NamedTuple):
 
 def measure_rows(rows, provenance: str, variants_tried: int,
                  market: str = "cme_futures", commission: Optional[float] = None,
-                 kind: str = ROUND_TRIP) -> Measured:
+                 kind: str = ROUND_TRIP,
+                 spread_bps: Optional[float] = None) -> Measured:
     """Mapped rows in, the sheet out. THE path every sheet is made by.
 
     The page in the reader's tab and the server that signs a report both come
@@ -142,14 +177,36 @@ def measure_rows(rows, provenance: str, variants_tried: int,
     if market not in MARKETS:
         raise ValueError("no cost model for {!r}; this page knows {}".format(
             market, ", ".join(sorted(MARKETS))))
-    model, extras_for = MARKETS[market](commission)
+    model, extras_for = MARKETS[market](commission, spread_bps)
     if kind == FILLS:
         under_fifo, under_lifo = inspected_both_ways(
             rows, model, provenance, int(variants_tried), extras_for)
-        return Measured(under_fifo, under_lifo,
-                        as_record(rows, provenance, int(variants_tried), FIFO))
-    record = read(rows, provenance=provenance, variants_tried=int(variants_tried))
-    return Measured(inspect(record, model, extras_for), None, record)
+        paired = as_record(rows, provenance, int(variants_tried), FIFO)
+        return Measured(_with_boundary(under_fifo, paired, model, extras_for),
+                        under_lifo, paired)
+    record = read(rows, provenance=provenance, variants_tried=int(variants_tried),
+                  extras_columns=model.carries)
+    sheet = inspect(record, model, extras_for)
+    return Measured(_with_boundary(sheet, record, model, extras_for), None, record)
+
+
+def _with_boundary(sheet, record, model, extras_for):
+    """The session-boundary clause, for a market that has no session.
+
+    `docs/preregistration-day-boundary.md` applies to a market that does not
+    hand us a day. Where one does -- a stock market opens and closes, a
+    futures contract settles -- the day is not our choice and there is nothing
+    to falsify, so nothing is added and nothing is said.
+    """
+    if model.supplies_its_own_day:
+        return sheet
+    checked, _ = inspected_every_boundary(record, model, extras_for)
+    return replace(
+        sheet,
+        notes=tuple(sheet.notes) + tuple(n for n in checked.notes
+                                         if n not in sheet.notes),
+        sensitive=sheet.sensitive + tuple(n for n in checked.sensitive
+                                          if n not in sheet.sensitive))
 
 
 def sheet_from_csv(text: str, variants_tried: int, provenance: str = LIVE,

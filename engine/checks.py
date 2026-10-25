@@ -33,6 +33,8 @@ from engine.costs import (COMMISSION_TOTAL, MissingInput, OutOfRange, RoundTrip,
 from engine.costs import BUY, SELL, Leg
 from engine.record import ABSENT, BACKTEST, LONG, Problem, Record, Unusable
 from engine.gates import g1_provenance, voided
+from engine.sessions import (BOUNDARIES, CHOSEN, NAMED, SAYS, SENSITIVE_SAYS,
+                             session_of)
 from engine.sheet import FAIL, NOT_RUN, NOTE, PASS, Finding, Sheet
 
 BASIS_POINTS = 10_000
@@ -104,7 +106,8 @@ def _unreadable(code, test):
                     "one_grouping_error": test.get("se_by", NAN)})
 
 
-def to_frame(record: Record, model, extras_for=None) -> Table:
+def to_frame(record: Record, model, extras_for=None,
+             boundary: int = CHOSEN) -> Table:
     """The submitted trades, priced, in the shape the measured functions expect.
 
     `extras_for(trade)` supplies what the market's cost model needs and the
@@ -162,7 +165,7 @@ def to_frame(record: Record, model, extras_for=None) -> Table:
         taken_on_faith = model.assumptions(trip) if priced else ()
         rows.append({
             "symbol": trade.symbol,
-            "date": trade.entry_at.date(),
+            "date": session_of(trade.entry_at, boundary),
             "direction": "LONG" if trade.direction == LONG else "SHORT",
             "gross": gross,
             "cost": cost,
@@ -426,7 +429,8 @@ def a2_self_reported(record: Record) -> Finding:
 
 # --- the whole sheet -------------------------------------------------------
 
-def inspect(record: Record, model, extras_for=None) -> Sheet:
+def inspect(record: Record, model, extras_for=None,
+            boundary: int = CHOSEN) -> Sheet:
     """Every line, in order, for one submitted record.
 
     A backtest never reaches the measurements: G1 stops the sheet, because a
@@ -440,7 +444,7 @@ def inspect(record: Record, model, extras_for=None) -> Sheet:
     if record.provenance == BACKTEST:
         return voided(record, model.market)
 
-    frame = to_frame(record, model, extras_for)
+    frame = to_frame(record, model, extras_for, boundary)
     value = _value_column(record)
 
     g1 = g1_provenance(record)
@@ -478,6 +482,30 @@ def inspect(record: Record, model, extras_for=None) -> Sheet:
     )
 
 
+def inspected_every_boundary(record: Record, model, extras_for=None):
+    """The sheet, and the two sheets that exist in order to disagree with it.
+
+    `docs/preregistration-day-boundary.md` in code. For a market with no
+    session of its own, the day used to group the clustered error is a choice
+    of ours; the sheet is issued under the chosen boundary, the same record is
+    measured under the other two, and if the verdict is not the same under all
+    three the record is `session boundary`-sensitive and gets no grade.
+
+    Returns the sheet and a mapping of every boundary to its own, because the
+    interesting thing is usually not the flag but how far the record moved.
+    """
+    made = {hour: inspect(record, model, extras_for, hour) for hour in BOUNDARIES}
+    sheet = made[CHOSEN]
+    if sheet.provenance == BACKTEST:
+        return sheet, made
+    agreed = len({one.verdict for one in made.values()}) == 1
+    sheet = replace(sheet,
+                    notes=tuple(sheet.notes) + (SAYS if agreed else SENSITIVE_SAYS,))
+    if not agreed:
+        sheet = replace(sheet, sensitive=sheet.sensitive + (NAMED,))
+    return sheet, made
+
+
 def inspected_two_ways(record: Record, model, extras_for, otherwise, named: str):
     """The sheet, and the sheet under a different assumption of ours.
 
@@ -507,7 +535,8 @@ def how_far_it_moved(first: Sheet, other: Sheet) -> Mapping[str, Optional[float]
 
 
 __all__ = [
-    "to_frame", "measure", "both_sides", "inspect", "inspected_two_ways", "how_far_it_moved",
+    "to_frame", "measure", "both_sides", "inspect", "inspected_two_ways",
+    "inspected_every_boundary", "how_far_it_moved",
     "g2_luck_floor", "g3_mirror",
     "c1_costs", "c2_survives_cost", "c3_beats_doing_nothing", "c4_clustering", "c5_one_name",
     "a1_sample", "a2_self_reported",

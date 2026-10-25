@@ -43,6 +43,7 @@ from engine import gates, pairing, record as record_module
 from engine.checks import (a1_sample, a2_self_reported, c1_costs, c2_survives_cost,
                            c3_beats_doing_nothing, c4_clustering, c5_one_name,
                            g2_luck_floor, g3_mirror, inspect, to_frame)
+from engine.markets.crypto import CryptoPerpetualCost, CryptoSpotCost
 from engine.markets.futures import CMEFuturesCost, ONE_TICK
 from engine.markets.us_equity import PASSIVE, USEquityCost
 from engine.record import BACKTEST, LIVE, read
@@ -240,6 +241,19 @@ def test_the_cost_models_declared_assumptions():
             "AAPL", Leg(182.40, 100, BUY, when.datetime(2025, 3, 12, 10, 30)),
             Leg(184.10, 100, SELL, when.datetime(2025, 3, 12, 15, 45)),
             {"spread": 0.01})),
+        "a perpetual, crossing": (CryptoPerpetualCost(), RoundTrip(
+            "BTCUSDT", Leg(60000.0, 0.5, BUY, moment),
+            Leg(61000.0, 0.5, SELL, later),
+            {"fees_paid": 36.3, "funding_paid": 42.0, "spread_bps": 1.0})),
+        "a perpetual, resting": (CryptoPerpetualCost(), RoundTrip(
+            "BTCUSDT", Leg(60000.0, 0.5, BUY, moment),
+            Leg(61000.0, 0.5, SELL, later),
+            {"fees_paid": 36.3, "funding_paid": 42.0, "spread_bps": 1.0,
+             "style": "passive"})),
+        "a perpetual, locked": (CryptoSpotCost(), RoundTrip(
+            "BTCUSDT", Leg(60000.0, 0.5, BUY, moment),
+            Leg(61000.0, 0.5, SELL, later),
+            {"fees_paid": 36.3, "spread_bps": 0.0})),
     }
     for where, (model, trip) in trips.items():
         for line in model.assumptions(trip):
@@ -247,6 +261,42 @@ def test_the_cost_models_declared_assumptions():
 
 
 # --- the sentences the reader hands back when a file is wrong -----------
+
+
+def test_the_two_sentences_about_a_day_we_chose():
+    """`p7b`. One of them tells a submitter their verdict rests on a line we
+    drew, which is as close as this product comes to bad news about its own
+    method -- so it is reviewed like everything else."""
+    from engine.sessions import SAYS, SENSITIVE_SAYS
+
+    check(SAYS, "sessions.SAYS")
+    check(SENSITIVE_SAYS, "sessions.SENSITIVE_SAYS")
+    assert "ours and not yours" in SENSITIVE_SAYS, "the fault is ours and is named"
+
+
+def test_the_sentences_a_crypto_record_can_be_refused_with():
+    """The three things this market will not invent."""
+    from engine.costs import BUY, SELL, Leg, MissingInput, RoundTrip
+    import datetime as when
+
+    trip = RoundTrip("BTCUSDT",
+                     Leg(60000.0, 0.5, BUY, when.datetime(2025, 6, 2, 9, 35)),
+                     Leg(61000.0, 0.5, SELL, when.datetime(2025, 6, 5, 11, 5)), {})
+    for leave_out in ({"fees_paid": 1.0, "spread_bps": 1.0},
+                      {"funding_paid": 1.0, "spread_bps": 1.0},
+                      {"fees_paid": 1.0, "funding_paid": 1.0}):
+        bare = RoundTrip(trip.symbol, trip.entry, trip.exit, leave_out)
+        try:
+            CryptoPerpetualCost().round_trip(bare)
+        except MissingInput as refused:
+            check(str(refused), "a crypto refusal")
+        else:
+            raise AssertionError("it priced a trip it was missing an input for")
+    bad = RoundTrip("BTCUSD_PERP", trip.entry, trip.exit, {})
+    try:
+        CryptoPerpetualCost().round_trip(bad)
+    except MissingInput as refused:
+        check(str(refused), "an inverse contract")
 
 
 def test_every_refusal_sentence_a_file_can_earn():
