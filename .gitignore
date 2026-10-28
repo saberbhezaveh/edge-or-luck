@@ -48,3 +48,9 @@ data/sheets/
 
 # token fingerprints. The tokens themselves are not written anywhere.
 data/tokens/
+
+# other people's public trading records, fetched once for `prb`. The MANIFEST
+# -- addresses, counts and hashes -- is committed with the report; the records
+# themselves are not ours to put in a repository.
+data/real_record/*.json
+!data/real_record/manifest.json

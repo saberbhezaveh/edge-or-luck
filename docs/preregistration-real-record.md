@@ -122,3 +122,36 @@ Crypto perpetuals on one venue. This validates `engine/markets/crypto.py`,
 `engine/pairing.py` and the reading path against real data. It says nothing
 about the futures model, which remains unchecked against any real statement.
 **`p2b` stays open.**
+
+---
+
+## Amendment 1 — which instant the rule resolved to
+
+Added 25 October 2026, immediately after the commit it refers to. This changes
+nothing: it records the arithmetic the rule above already determined, so that
+nobody has to recompute it later or wonder which midnight was meant.
+
+The document was committed as `34741d4` at **2026-10-25 05:30:49 UTC**. The
+first 00:00 UTC after that is:
+
+> **2026-10-26 00:00:00 UTC**, running to **00:10:00 UTC**.
+
+That instant is what `analysis/real_record/plan.py` holds and what the fetch
+waits for. If the fetch does not run then -- a machine asleep, a network out --
+the window is NOT moved to the next convenient midnight. A missed window is
+recorded as missed and the next one is chosen by the same rule applied to the
+commit that records the miss, so that the choice stays as blind as it was.
+
+## Amendment 2 — the raw data is stored before anything is read out of it
+
+Added 25 October 2026, before the fetch was written.
+
+The venue's exact field names for a user's fills were not established from any
+source we could read; what is documented is the endpoint, not its response
+schema. So the fetch stores the **raw JSON exactly as it arrives**, hashes it,
+and a separate step maps it into the record schema.
+
+The reason is `one look`. If the mapping is wrong -- a field spelled
+differently, a sign convention the other way round -- we fix the mapping and
+re-run it against the stored bytes. Refetching because our reader was wrong
+would be re-rolling a window we promised to roll once.

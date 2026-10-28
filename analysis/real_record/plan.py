@@ -11,6 +11,7 @@ pre-registered number that can be edited without a commit is not
 pre-registered -- the argument `analysis/candidates.py` already makes for the
 published R-squared it is scored against.
 """
+import datetime as dt
 
 #: The venue. Chosen because fills AND funding are both public and need no
 #: authentication, which no other venue surveyed offers.
@@ -23,6 +24,15 @@ COIN = "BTC"
 #: Minutes of the public `trades` stream to collect addresses from, starting
 #: at the first 00:00 UTC after the document was committed.
 WINDOW_MINUTES = 10
+
+#: Which midnight that resolved to. The document was committed as 34741d4 at
+#: 2026-10-25 05:30:49 UTC, so the first 00:00 UTC after it is the one below.
+#: Amendment 1 of the document records the same arithmetic. A missed window is
+#: recorded as missed and NOT moved to the next convenient midnight.
+WINDOW_STARTS = dt.datetime(2026, 10, 26, 0, 0, 0, tzinfo=dt.timezone.utc)
+
+#: The commit the window was measured from, so the arithmetic is checkable.
+FROM_COMMIT = "34741d4"
 
 #: Distinct addresses taken, in the order they first appear.
 ADDRESSES_TAKEN = 25
@@ -56,5 +66,5 @@ NOT_DONE = (
     "shown to anyone, and no document or commit attaches a verdict to an "
     "address. Verdicts are reported only as a count across the whole set.")
 
-__all__ = ["VENUE", "COIN", "WINDOW_MINUTES", "ADDRESSES_TAKEN", "HISTORY_DAYS",
+__all__ = ["VENUE", "COIN", "WINDOW_MINUTES", "WINDOW_STARTS", "FROM_COMMIT", "ADDRESSES_TAKEN", "HISTORY_DAYS",
            "FEWEST_FILLS", "RECORDS_WANTED", "NAMED", "FUNDING_RULE", "NOT_DONE"]
