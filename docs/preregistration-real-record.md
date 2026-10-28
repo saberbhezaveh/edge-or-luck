@@ -155,3 +155,32 @@ The reason is `one look`. If the mapping is wrong -- a field spelled
 differently, a sign convention the other way round -- we fix the mapping and
 re-run it against the stored bytes. Refetching because our reader was wrong
 would be re-rolling a window we promised to roll once.
+
+## Amendment 3 — the first window was missed, and the second is chosen the same way
+
+Added 28 October 2026.
+
+**The window fixed in amendment 1 -- 2026-10-26 00:00:00 to 00:10:00 UTC --
+was not run.** The machine that had to be at it was not. Nothing was fetched;
+`data/real_record/` did not exist afterwards. The miss is recorded in commit
+`d0b0ac4`, made at **2026-10-28 01:45:44 UTC**, which also landed the fetch
+code the missed window was written for.
+
+Amendment 1 said what happens now, and it said it before this could happen:
+the window is not moved to the next convenient midnight, it is chosen again by
+the same rule applied to the commit that records the miss. Applying it:
+
+> **2026-10-29 00:00:00 UTC**, running to **00:10:00 UTC**.
+
+Nothing else changes. Ten minutes, the same coin, the first 25 distinct
+addresses, the 50-fill filter, the first 10 that survive it.
+
+**Why not simply take tonight.** Tonight would be sooner and nobody would
+know. That is the whole of the objection: a window chosen after a miss, by
+whoever missed it, for whatever evening suits, is a window that was chosen --
+and the one property this selection has to have is that it was not. The rule
+costs a day and keeps the thing it was written to keep.
+
+**If this one is missed too**, the same paragraph applies again, and will keep
+applying. A sequence of misses is not a reason to relax the rule; it is a
+reason to say out loud how many there have been. This is miss number one.

@@ -25,14 +25,24 @@ COIN = "BTC"
 #: at the first 00:00 UTC after the document was committed.
 WINDOW_MINUTES = 10
 
-#: Which midnight that resolved to. The document was committed as 34741d4 at
-#: 2026-10-25 05:30:49 UTC, so the first 00:00 UTC after it is the one below.
-#: Amendment 1 of the document records the same arithmetic. A missed window is
-#: recorded as missed and NOT moved to the next convenient midnight.
-WINDOW_STARTS = dt.datetime(2026, 10, 26, 0, 0, 0, tzinfo=dt.timezone.utc)
+#: Which midnight the rule resolved to. A missed window is recorded as missed
+#: and NOT moved to the next convenient midnight: it is chosen again by the
+#: same rule, applied to the commit that recorded the miss. So this constant
+#: moves only together with `FROM_COMMIT`, and the document's amendments say
+#: why each time.
+#:
+#: Miss 1: the window from 34741d4 (2026-10-26 00:00 UTC) was not run. The
+#: miss is commit d0b0ac4 at 2026-10-28 01:45:44 UTC; the first 00:00 UTC
+#: after it is the one below. Amendment 3 records the same arithmetic.
+WINDOW_STARTS = dt.datetime(2026, 10, 29, 0, 0, 0, tzinfo=dt.timezone.utc)
 
 #: The commit the window was measured from, so the arithmetic is checkable.
-FROM_COMMIT = "34741d4"
+FROM_COMMIT = "d0b0ac4"
+
+#: How many windows have been missed. Kept because a rule that costs a day
+#: each time is a rule somebody will want to relax, and the number of times it
+#: has already cost a day is the argument against relaxing it.
+MISSED = 1
 
 #: Distinct addresses taken, in the order they first appear.
 ADDRESSES_TAKEN = 25
@@ -66,5 +76,5 @@ NOT_DONE = (
     "shown to anyone, and no document or commit attaches a verdict to an "
     "address. Verdicts are reported only as a count across the whole set.")
 
-__all__ = ["VENUE", "COIN", "WINDOW_MINUTES", "WINDOW_STARTS", "FROM_COMMIT", "ADDRESSES_TAKEN", "HISTORY_DAYS",
+__all__ = ["VENUE", "COIN", "WINDOW_MINUTES", "WINDOW_STARTS", "FROM_COMMIT", "MISSED", "ADDRESSES_TAKEN", "HISTORY_DAYS",
            "FEWEST_FILLS", "RECORDS_WANTED", "NAMED", "FUNDING_RULE", "NOT_DONE"]

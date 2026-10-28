@@ -14,9 +14,9 @@ import re
 from pathlib import Path
 
 from analysis.real_record.plan import (ADDRESSES_TAKEN, COIN, FEWEST_FILLS,
-                                       FUNDING_RULE, HISTORY_DAYS, NAMED,
-                                       NOT_DONE, RECORDS_WANTED, VENUE,
-                                       WINDOW_MINUTES)
+                                       FROM_COMMIT, FUNDING_RULE, HISTORY_DAYS,
+                                       MISSED, NAMED, NOT_DONE, RECORDS_WANTED,
+                                       VENUE, WINDOW_MINUTES, WINDOW_STARTS)
 
 ROOT = Path(__file__).resolve().parents[1]
 PREREGISTERED = ROOT / "docs" / "preregistration-real-record.md"
@@ -51,6 +51,28 @@ def test_every_number_in_the_code_is_a_number_in_the_document():
     assert "at least {} fills".format(FEWEST_FILLS) in text, FEWEST_FILLS
     assert "first {}".format(RECORDS_WANTED) in text, RECORDS_WANTED
     assert WINDOW_MINUTES == 10 and HISTORY_DAYS == 180
+
+
+def test_the_window_in_the_code_is_the_window_in_the_document():
+    """The one constant that is allowed to move, and only for one reason. It
+    moves with `FROM_COMMIT`, and the document has to say the same instant --
+    otherwise "we did not choose the window" is a claim with nothing behind
+    it."""
+    text = said()
+    assert WINDOW_STARTS.strftime("%Y-%m-%d %H:%M:%S UTC") in text, WINDOW_STARTS
+    assert FROM_COMMIT in text, FROM_COMMIT
+    assert WINDOW_STARTS.tzinfo is not None, "a naive instant is not an instant"
+
+
+def test_a_missed_window_is_counted_and_the_count_is_in_the_document():
+    """A rule that costs a day each time is a rule somebody will want to
+    relax. How many days it has already cost is the argument against."""
+    text = said()
+    assert MISSED >= 0
+    if MISSED:
+        assert "miss number" in text.lower(), (
+            "a miss is recorded in the document, not only in a constant")
+        assert "not moved to the next convenient midnight" in text
 
 
 def test_the_funding_rule_is_quoted_from_the_document_word_for_word():
