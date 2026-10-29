@@ -215,3 +215,13 @@ Two things make it defensible, and they should be checked rather than taken:
 
 If a reader thinks that reasoning is too comfortable, the cost of disagreeing
 is one day, and the record of exactly what was done is in this paragraph.
+
+### The window that follows from miss two
+
+The miss is commit `da1a2e7`, made at **2026-10-29 23:53:57 UTC**. The first
+00:00 UTC after it is:
+
+> **2026-10-30 00:00:00 UTC**, running to **00:10:00 UTC**.
+
+Nothing else changes: ten minutes, the same coin, the first 25 distinct
+addresses, the 50-fill filter, the first 10 that survive it.

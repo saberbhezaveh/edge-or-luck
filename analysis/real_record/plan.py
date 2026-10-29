@@ -32,17 +32,22 @@ WINDOW_MINUTES = 10
 #: why each time.
 #:
 #: Miss 1: the window from 34741d4 (2026-10-26 00:00 UTC) was not run. The
-#: miss is commit d0b0ac4 at 2026-10-28 01:45:44 UTC; the first 00:00 UTC
-#: after it is the one below. Amendment 3 records the same arithmetic.
-WINDOW_STARTS = dt.datetime(2026, 10, 29, 0, 0, 0, tzinfo=dt.timezone.utc)
+#: miss is commit d0b0ac4 at 2026-10-28 01:45:44 UTC, and amendment 3 took
+#: 2026-10-29 00:00 UTC from it.
+#: Miss 2: that one was not run either. The miss is commit da1a2e7 at
+#: 2026-10-29 23:53:57 UTC; the first 00:00 UTC after it is the one below.
+#: Amendment 4 records the same arithmetic AND discloses that this commit
+#: landed seven minutes before a midnight, which is a convenient outcome and
+#: is therefore stated rather than left to be noticed.
+WINDOW_STARTS = dt.datetime(2026, 10, 30, 0, 0, 0, tzinfo=dt.timezone.utc)
 
 #: The commit the window was measured from, so the arithmetic is checkable.
-FROM_COMMIT = "d0b0ac4"
+FROM_COMMIT = "da1a2e7"
 
 #: How many windows have been missed. Kept because a rule that costs a day
 #: each time is a rule somebody will want to relax, and the number of times it
 #: has already cost a day is the argument against relaxing it.
-MISSED = 1
+MISSED = 2
 
 #: Distinct addresses taken, in the order they first appear.
 ADDRESSES_TAKEN = 25
