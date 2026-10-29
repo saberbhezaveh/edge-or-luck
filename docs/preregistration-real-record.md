@@ -184,3 +184,34 @@ costs a day and keeps the thing it was written to keep.
 **If this one is missed too**, the same paragraph applies again, and will keep
 applying. A sequence of misses is not a reason to relax the rule; it is a
 reason to say out loud how many there have been. This is miss number one.
+
+## Amendment 4 — miss number two
+
+Added 29 October 2026, within minutes of learning of it.
+
+**The window fixed in amendment 3 -- 2026-10-29 00:00:00 to 00:10:00 UTC --
+was not run either.** Nothing was fetched. `data/real_record/` still does not
+exist. This commit records the miss; the window that follows from it is set in
+the commit after this one, which is bookkeeping only and does not move it.
+
+This is **miss number two**, and the count is in `plan.MISSED` because a rule
+that costs a day every time is a rule somebody will eventually want to relax.
+
+**A disclosure about the timing of this commit, because it matters more than
+the miss does.** It is being made at roughly 23:53 UTC, which is seven minutes
+before a midnight -- so the rule hands back a window tonight rather than
+tomorrow. That is a convenient outcome and the convenience was visible in
+advance, so it has to be said rather than left for somebody to notice.
+
+Two things make it defensible, and they should be checked rather than taken:
+
+1. **The commit is being made at the first moment it could be.** The miss was
+   learned of, and access to the machine regained, minutes before this. Waiting
+   would have been the choice; acting now is the absence of one.
+2. **Convenience is not the property being guarded.** What the rule protects
+   against is choosing a window *for what it contains*, and no window's
+   contents can be known before it happens. Tonight's midnight is as blind as
+   tomorrow's.
+
+If a reader thinks that reasoning is too comfortable, the cost of disagreeing
+is one day, and the record of exactly what was done is in this paragraph.
