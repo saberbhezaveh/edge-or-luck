@@ -111,7 +111,8 @@ def _side(value, row, problems):
     return None
 
 
-def read_fills(rows: Sequence[Mapping]) -> Tuple[List[Fill], List[Problem]]:
+def read_fills(rows: Sequence[Mapping],
+               rebates_are_real: bool = False) -> Tuple[List[Fill], List[Problem]]:
     """Each row as one execution, with every problem collected rather than the first.
 
     Rows the broker's own status column calls anything other than filled --
@@ -162,7 +163,8 @@ def read_fills(rows: Sequence[Mapping]) -> Tuple[List[Fill], List[Problem]]:
         if len(problems) != before:
             continue
         fills.append(Fill(symbol, at, side, abs(size), price,
-                          None if commission is None else abs(commission)))
+                          None if commission is None else
+                          (commission if rebates_are_real else abs(commission))))
 
     if problems:
         raise Unusable(problems)
@@ -242,14 +244,15 @@ def open_share(left_open: float, opened: float) -> float:
 
 
 def as_record(rows: Sequence[Mapping], provenance: str, variants_tried: int,
-              rule: str = FIFO, stop_rule=None) -> Record:
+              rule: str = FIFO, stop_rule=None,
+              rebates_are_real: bool = False) -> Record:
     """Fill rows to a Record, through the same reader every other file goes through.
 
     The closed positions are handed to `engine.record.read`, so the stop ladder,
     the all-or-nothing commission rule and every problem sentence are the same
     ones a closed-position export gets. Nothing is special-cased for fills.
     """
-    fills, notes = read_fills(rows)
+    fills, notes = read_fills(rows, rebates_are_real)
     paired, left_open, opened = pair(fills, rule)
     if not paired:
         raise Unusable(notes + [Problem(None, (
@@ -287,9 +290,10 @@ def inspected_both_ways(rows, model, provenance, variants_tried, extras_for=None
     from engine.checks import inspect
 
     made = {}
+    real = getattr(model, "rebates_are_real", False)
     for rule in RULES:
         made[rule] = inspect(
-            as_record(rows, provenance, variants_tried, rule, stop_rule),
+            as_record(rows, provenance, variants_tried, rule, stop_rule, real),
             model, extras_for)
     under_fifo, under_lifo = made[FIFO], made[LIFO]
     if under_fifo.verdict != under_lifo.verdict:
@@ -301,3 +305,78 @@ def inspected_both_ways(rows, model, provenance, variants_tried, extras_for=None
 __all__ = ["FIFO", "LIFO", "RULES", "BUY", "SELL", "MOST_LEFT_OPEN", "inspected_both_ways",
            "FILL_COLUMNS", "FILL_OPTIONAL", "FILLED", "Fill",
            "read_fills", "pair", "open_share", "as_record", "too_much_left_open"]
+
+
+# --- funding, across the positions pairing invented ----------------------
+#
+# Pre-registered in `docs/preregistration-real-record.md` before any record was
+# fetched, and implemented here rather than in a study because a perpetual
+# submitted as fills is a thing the product takes (`p7c` recorded the gap).
+#
+# The problem: a funding payment belongs to a coin and a MOMENT, and carries
+# the position size at that moment. A paired position occupies an INTERVAL.
+# Nothing in the file says which of our positions a payment belongs to --
+# because our positions are ours, invented by the pairing rule.
+
+UNATTRIBUTED = "unattributed"
+
+
+def with_funding(rows, payments, into: str = "funding"):
+    """Closed positions, each carrying the funding it was open for.
+
+    `payments` is `(symbol, at, paid)`, where `paid` is POSITIVE for funding
+    the position paid out and negative for funding it received.
+
+    The rule, fixed in advance: each payment is split across the lots open in
+    that coin at that moment, in proportion to their size. A payment that
+    finds no open lot at its moment is REPORTED, not dropped -- it is funding
+    somebody really paid, on a position our rule did not reconstruct, and
+    quietly discarding it would make a record look better than it was.
+
+    Returns `(rows, notes)`. The rows are the ones handed in, each with the
+    funding added under `into`; the notes say what could not be placed.
+    """
+    out = [dict(row) for row in rows]
+    by_symbol = {}
+    for row in out:
+        row[into] = 0.0
+        by_symbol.setdefault(row["symbol"], []).append(row)
+    loose, loose_total = 0, 0.0
+
+    for symbol, at, paid in payments:
+        open_then = [row for row in by_symbol.get(symbol, ())
+                     if row["entry_at"] <= at <= row["exit_at"]]
+        total = sum(float(row["size"]) for row in open_then)
+        if not open_then or total <= 0:
+            # Not dropped. A position that was open at that moment and never
+            # closed inside this file is not a position we have, and the
+            # funding it paid is still funding that was paid.
+            loose += 1
+            loose_total += float(paid)
+            continue
+        for row in open_then:
+            row[into] += float(paid) * float(row["size"]) / total
+
+    notes = []
+    if loose:
+        # WHICH WAY it moves the record depends on the sign, and the first
+        # version of this sentence asserted one direction. On the real
+        # records the orphaned totals were NEGATIVE -- funding received, not
+        # paid -- so leaving them out made those records look WORSE, and the
+        # sentence was confidently wrong about its own arithmetic. It is
+        # computed now instead of assumed.
+        direction = ("worse" if loose_total < 0 else
+                     "better" if loose_total > 0 else "neither better nor worse")
+        notes.append(Problem(None, (
+            "{:,} funding payment{} totalling {:,.2f} could not be placed on "
+            "any closed position: {} while nothing this file closes was open "
+            "in that market. {} left out of the cost, which makes this record "
+            "look {} than it was, and this sentence is the whole of what we "
+            "can do about it"
+            .format(loose, "" if loose == 1 else "s", loose_total,
+                    "it fell" if loose == 1 else "they fell",
+                    "It is" if loose == 1 else "They are", direction))))
+    return out, notes
+
+
+__all__ = __all__ + ["with_funding", "UNATTRIBUTED"]

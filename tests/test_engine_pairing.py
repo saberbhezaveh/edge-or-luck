@@ -10,6 +10,7 @@ import datetime as dt
 
 import pytest
 
+from engine import pairing
 from engine.markets.futures import CMEFuturesCost, ONE_TICK
 from engine.pairing import (FIFO, FILLED, LIFO, MOST_LEFT_OPEN, Fill, as_record,
                             inspected_both_ways, open_share, pair, read_fills,
@@ -365,3 +366,94 @@ def test_the_fill_schema_does_not_read_a_price_as_an_entry():
     headers = ["Contract", "B/S", "Fill Time", "Filled Qty", "Avg Fill Price"]
     assert obvious_fills(headers).columns["price"] == "Avg Fill Price"
     assert "entry_price" not in obvious(headers).columns
+
+
+# --- funding, across the positions this module invented ------------------
+#
+# `docs/preregistration-real-record.md`, fixed before any record was fetched.
+# A payment belongs to a coin and a MOMENT and carries the position size then;
+# a paired position occupies an INTERVAL; and nothing in anybody's file says
+# which of our positions a payment belongs to, because our positions are ours.
+
+
+def at(day, hour=0):
+    return dt.datetime(2025, 6, day, hour)
+
+
+def held(symbol, opened, closed, size):
+    return {"symbol": symbol, "entry_at": at(opened), "exit_at": at(closed),
+            "size": size}
+
+
+def test_a_payment_is_split_across_what_was_open_in_proportion_to_size():
+    rows = [held("BTC", 1, 3, 2), held("BTC", 2, 4, 6)]
+    out, notes = pairing.with_funding(rows, [("BTC", at(2, 12), 8.0)])
+    assert [one["funding"] for one in out] == [2.0, 6.0]
+    assert notes == []
+
+
+def test_a_payment_only_reaches_the_market_it_was_charged_in():
+    rows = [held("BTC", 1, 9, 1), held("ETH", 1, 9, 1)]
+    out, _ = pairing.with_funding(rows, [("ETH", at(2), 3.0)])
+    assert [one["funding"] for one in out] == [0.0, 3.0]
+
+
+def test_a_payment_outside_a_position_reaches_nothing_in_it():
+    rows = [held("BTC", 5, 6, 1)]
+    out, notes = pairing.with_funding(rows, [("BTC", at(2), 1.0)])
+    assert out[0]["funding"] == 0.0
+    assert notes, "and it is not silently gone"
+
+
+def test_funding_that_fits_nowhere_is_reported_rather_than_dropped():
+    """It is funding somebody really paid, on a position our rule did not
+    reconstruct. Discarding it quietly would make a record look better than
+    it was -- the one direction a cost may not be wrong in."""
+    rows = [held("BTC", 1, 2, 1)]
+    out, notes = pairing.with_funding(rows, [("BTC", at(8), 4.0),
+                                             ("BTC", at(9), 1.0)])
+    said = str(notes[0])
+    assert "2 funding payments" in said and "5.00" in said
+    assert "makes this record look better than it was" in said
+
+
+def test_which_way_the_orphans_move_the_record_is_computed_not_assumed():
+    """The first version of this sentence asserted that leaving them out made
+    the record look BETTER. On the real records the orphaned totals were
+    negative -- funding RECEIVED -- so it made them look worse, and the
+    sentence was confidently wrong about its own arithmetic."""
+    rows = [held("BTC", 1, 2, 1)]
+    _, paid = pairing.with_funding(rows, [("BTC", at(8), 4.0)])
+    _, got = pairing.with_funding(rows, [("BTC", at(8), -4.0)])
+    assert "look better than it was" in str(paid[0])
+    assert "look worse than it was" in str(got[0])
+
+
+def test_one_stray_payment_is_a_payment_and_not_a_payments():
+    rows = [held("BTC", 1, 2, 1)]
+    _, notes = pairing.with_funding(rows, [("BTC", at(8), 4.0)])
+    said = str(notes[0])
+    assert "1 funding payment totalling" in said and "it fell" in said
+    assert "It is left out" in said
+
+
+def test_funding_received_stays_received():
+    """A short in a market where longs are paying is PAID to hold. The sign
+    is carried, not flattened."""
+    rows = [held("BTC", 1, 9, 1)]
+    out, _ = pairing.with_funding(rows, [("BTC", at(2), -7.0)])
+    assert out[0]["funding"] == -7.0
+
+
+def test_every_position_starts_at_nothing_rather_than_at_absent():
+    """A position that was never charged funding was charged nothing, which
+    is a number. Absent would make the cost model refuse the record."""
+    rows = [held("BTC", 1, 2, 1)]
+    out, _ = pairing.with_funding(rows, [])
+    assert out[0]["funding"] == 0.0
+
+
+def test_the_rows_handed_in_are_not_changed_underneath_the_caller():
+    rows = [held("BTC", 1, 2, 1)]
+    pairing.with_funding(rows, [("BTC", at(1, 12), 1.0)])
+    assert "funding" not in rows[0]

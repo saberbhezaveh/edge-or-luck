@@ -119,6 +119,15 @@ class CostModel:
     #: so that warning would be a warning about nothing.
     adds_its_own_fees = True
 
+    #: Can a fee in this market really be NEGATIVE? A broker that writes its
+    #: costs as negative numbers is using a sign convention, and `read_fills`
+    #: takes the absolute value so that convention cannot make a cost look
+    #: like income. A crypto venue that pays its makers is not using a
+    #: convention: on the first real records inspected, several addresses were
+    #: 95-100% maker and WERE paid to trade. The column alone cannot tell the
+    #: two apart. The market can, so the market says.
+    rebates_are_real = False
+
     #: Columns of the submitted file this market needs carried through to the
     #: trade untouched, beyond the ones every record has. A perpetual needs
     #: the funding its position paid, which is a number no rate of ours can

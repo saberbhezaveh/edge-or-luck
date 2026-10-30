@@ -61,7 +61,7 @@ class TestSpotContract(CostModelContract):
 
 def test_the_cost_is_the_fee_the_spread_and_the_bill_for_holding_it():
     cost = CryptoPerpetualCost().round_trip(a_trip())
-    assert set(cost.parts) == {"fees", "spread", "funding"}
+    assert set(cost.parts) == {"fees", "rebates", "spread", "funding"}
     assert cost.parts["fees"] == pytest.approx(36.3)
     assert cost.parts["funding"] == pytest.approx(42.0)
     # Half the spread on each leg, measured from the mid, so a round trip that
@@ -151,10 +151,27 @@ def test_a_stablecoin_quoted_pair_is_priced(symbol):
     assert CryptoPerpetualCost().point_value(symbol) == 1.0
 
 
-def test_a_negative_fee_is_not_a_fee():
-    for bad in ({FEES_PAID: -1.0}, {SPREAD_BPS: -1.0}):
-        with pytest.raises(ValueError):
-            CryptoPerpetualCost().round_trip(a_trip(**bad))
+def test_a_negative_fee_is_a_rebate_and_is_charged_as_one():
+    """On the first real records inspected, several addresses were 95-100%
+    maker: the venue PAID them to trade. A model that refused a negative fee
+    would have been refusing the truth. It goes under its own name, so "a fee
+    is never negative" stays true as a guard."""
+    cost = CryptoPerpetualCost().round_trip(a_trip(**{FEES_PAID: -12.5}))
+    assert cost.parts["fees"] == 0.0
+    assert cost.parts["rebates"] == pytest.approx(-12.5)
+    assert cost.total == pytest.approx(sum(cost.parts.values()))
+
+
+def test_a_record_that_was_paid_more_than_it_paid_has_a_cost_below_zero():
+    cost = CryptoPerpetualCost().round_trip(
+        a_trip(**{FEES_PAID: -100.0, FUNDING_PAID: -50.0, SPREAD_BPS: 0.0}))
+    assert cost.total == pytest.approx(-150.0)
+
+
+def test_a_negative_spread_is_still_not_a_spread():
+    """A rebate is money. A spread narrower than nothing is not a thing."""
+    with pytest.raises(ValueError):
+        CryptoPerpetualCost().round_trip(a_trip(**{SPREAD_BPS: -1.0}))
 
 
 def test_a_record_older_than_the_mechanism_we_checked_is_refused():

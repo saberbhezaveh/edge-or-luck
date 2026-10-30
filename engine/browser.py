@@ -190,7 +190,8 @@ def measure_rows(rows, provenance: str, variants_tried: int,
     if kind == FILLS:
         under_fifo, under_lifo = inspected_both_ways(
             rows, model, provenance, int(variants_tried), extras_for)
-        paired = as_record(rows, provenance, int(variants_tried), FIFO)
+        paired = as_record(rows, provenance, int(variants_tried), FIFO,
+                           None, getattr(model, "rebates_are_real", False))
         return Measured(_with_boundary(under_fifo, paired, model, extras_for),
                         under_lifo, paired)
     record = read(rows, provenance=provenance, variants_tried=int(variants_tried),

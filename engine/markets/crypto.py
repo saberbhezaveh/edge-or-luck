@@ -102,6 +102,7 @@ class _CryptoCost(CostModel):
     charges_funding = False
 
     charged_how = "as your venue charged it, a share of what you traded"
+    rebates_are_real = True
     adds_its_own_fees = False
 
     #: It never closes. The day the clustered error groups by is therefore a
@@ -162,13 +163,20 @@ class _CryptoCost(CostModel):
                     "{} is outside the window this model was checked for "
                     "({} to today)".format(leg.at.date(), COVERS_FROM))
 
-        parts = {"fees": 0.0, "spread": 0.0}
+        parts = {"fees": 0.0, "rebates": 0.0, "spread": 0.0}
         if self.charges_funding:
             parts["funding"] = 0.0
         if trip.entry.size == 0 and trip.exit.size == 0:
             return Cost(0.0, self.currency, parts)
 
-        parts["fees"] = self._fees(trip)
+        # One figure out of the file, in two parts. A venue that pays its
+        # makers hands back a NEGATIVE fee, and on the first real records
+        # inspected several addresses were 95-100% maker -- paid to trade.
+        # Splitting it keeps "a fee is never negative" true as a guard while
+        # letting a rebate be what it is, under its own name, on the sheet.
+        net = self._fees(trip)
+        parts["fees"] = max(net, 0.0)
+        parts["rebates"] = min(net, 0.0)
         parts["spread"] = self._spread(trip)
         if self.charges_funding:
             parts["funding"] = self._funding(trip)
@@ -192,10 +200,13 @@ class _CryptoCost(CostModel):
                 "there is no published number that would be true of your "
                 "fills. Your trade export carries the fee on every fill -- that "
                 "column is the figure, for both legs together".format(trip.symbol))
-        fees = float(trip.extras[FEES_PAID])
-        if fees < 0:
-            raise ValueError("a negative fee is not a fee: {!r}".format(fees))
-        return fees
+        # NOT forced positive. `engine.record` takes the absolute value of a
+        # commission column, because a broker writing costs as negatives is a
+        # sign convention; here a negative really is money received, and the
+        # two cannot be told apart from the column alone. So the crypto path
+        # takes its figure through `fees_paid`, which is never absolute-valued,
+        # and a file's `commission` column still goes the old way.
+        return float(trip.extras[FEES_PAID])
 
     def _spread(self, trip: RoundTrip) -> float:
         if SPREAD_BPS not in trip.extras:

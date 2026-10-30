@@ -63,8 +63,14 @@ class CostModelContract:
     def test_fee_and_spread_parts_are_not_negative(self):
         cost = self.model().round_trip(self.trip())
         for name, value in cost.parts.items():
-            if "carry" in name or "funding" in name or "swap" in name:
-                continue          # financing really can be paid TO the holder
+            if ("carry" in name or "funding" in name or "swap" in name
+                    or "rebate" in name):
+                # Financing really can be paid TO the holder, and so can a
+                # maker rebate: on the first real crypto records inspected,
+                # several addresses were 95-100% maker and were PAID to
+                # trade. A guard that forbade that would have been a guard
+                # against the truth.
+                continue
             assert value >= 0, "{} came out negative at {}".format(name, value)
 
     # --- size ------------------------------------------------------------
