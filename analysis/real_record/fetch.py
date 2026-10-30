@@ -57,6 +57,14 @@ BACKOFF = (1, 3, 8, 20)
 #: A fills page comes back capped; the next page starts after the last fill.
 PAGE_SAFETY = 50          # pages, so a bad `time` field cannot loop for ever
 
+#: Days per slice. The second run walked the whole 180 days in both
+#: directions and still came home with 15 days of fills for an active address
+#: and no rate-limit refusals to blame -- so the cap is on what the venue will
+#: serve for ONE range, not on what it holds. `analysis/pbc/fetch.py` hit the
+#: same wall and the same answer: ask for the range in slices, so a cap on one
+#: slice cannot hide the slice before it.
+SLICE_DAYS = 15
+
 MILLISECONDS = 1000
 
 
@@ -246,8 +254,19 @@ def _key(one) -> str:
     return json.dumps(one, sort_keys=True, separators=(",", ":"))
 
 
-def _walk(kind: str, address: str, since: int, until: int,
-          **how) -> Tuple[List, List[str]]:
+def _slices(since: int, until: int, days: int = None):
+    """The range, in pieces, newest first so a cut-short run keeps the end."""
+    days = SLICE_DAYS if days is None else days
+    step = days * 86400 * MILLISECONDS
+    end = until
+    while end > since:
+        start = max(since, end - step)
+        yield start, end
+        end = start - 1
+
+
+def _walk_range(kind: str, address: str, since: int, until: int,
+                **how) -> Tuple[List, List[str]]:
     """Page a time range in BOTH directions and take the union.
 
     The first version walked forward from `startTime`, advancing past the last
@@ -305,6 +324,18 @@ def _walk(kind: str, address: str, since: int, until: int,
                 end = back
         else:
             said.append("{}: stopped after {} pages".format(direction, PAGE_SAFETY))
+    return list(found.values()), said
+
+
+def _walk(kind: str, address: str, since: int, until: int,
+          **how) -> Tuple[List, List[str]]:
+    """The whole range, a slice at a time, so one slice's cap hides nothing."""
+    found, said = {}, []
+    for start, end in _slices(since, until):
+        part, trouble = _walk_range(kind, address, start, end, **how)
+        said.extend(trouble)
+        for one in part:
+            found.setdefault(_key(one), one)
     out = sorted(found.values(),
                  key=lambda one: one.get("time") if isinstance(one, dict) else 0)
     return out, said

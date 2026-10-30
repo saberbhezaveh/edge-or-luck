@@ -286,3 +286,48 @@ against a real record.**
 If that distinction is too convenient, the test of it is simple: nothing about
 *which* records are inspected can differ between the two runs, and the
 addresses in both manifests can be compared.
+
+## Amendment 6 — run two fixed the funding and did not fix the fills
+
+Added 30 October 2026.
+
+**Funding is fixed.** Paging it took 500 to as many as 22,950 payments, and
+**0 of 25 records now have funding that fails to reach their fills** — against
+14 of 25 before. That was the finding that would have made the whole exercise
+meaningless, and it is closed.
+
+**The fills are not fixed, and the reason is not ours.** Walking the full 180
+days in both directions returned, for most records, the same slice as before
+and sometimes slightly less: **21 of 25 still cover less than 90% of the days
+asked for**, several under 5%. Crucially, **records with no rate-limit
+refusals at all are among the shortest**, so being throttled is not the cause.
+The four records that cover the whole window are the four with the fewest
+fills.
+
+That is the signature of a cap on what the venue will serve **for one range**,
+not of a history that runs out. `analysis/pbc/fetch.py` met the same wall in
+the calibration study and its amendment 3 took the same way out: **ask for the
+range in slices**, so a cap on one slice cannot hide the slice before it. Run
+three asks in 15-day slices, newest first.
+
+### Re-asking is not re-rolling, and this is the second time
+
+To be explicit, because it will happen again: **the history may be re-asked as
+many times as our reader needs fixing. The selection may not be re-run at
+all.** An address and a millisecond range are fixed facts and the venue's
+answer about them does not change with asking; which 25 addresses are
+inspected was decided once, in a ten-minute window that is over, and is read
+off disk every time.
+
+Both manifests so far are committed — `docs/real-record-manifest-run-1.json`
+and `-run-2.json` — so the address lists can be compared across every run and
+the claim above checked rather than believed.
+
+### If slicing does not fix it either
+
+Then the honest conclusion is that **the venue will not serve 180 days of
+fills for an active address**, and the records we inspect are the recent
+period the venue does serve. That is not a hidden subset: it is a shorter
+window, the sheet prints the period it covers, and the report will say for how
+many records the period was shorter than asked for and why. What it will not
+do is quietly treat fifteen days as if it were a hundred and eighty.

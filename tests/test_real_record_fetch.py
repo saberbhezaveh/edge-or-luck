@@ -348,7 +348,10 @@ def test_the_history_window_is_the_pre_registered_one(tmp_path):
         return 200, "[]"
 
     fetch.history([A], into=tmp_path, post=post, sleep=lambda _: None)
-    span = (asked[0]["endTime"] - asked[0]["startTime"]) / 1000 / 86400
+    # Asked for in slices now, so the window is the union rather than one
+    # request: the oldest start to the newest end.
+    span = (max(one["endTime"] for one in asked)
+            - min(one["startTime"] for one in asked)) / 1000 / 86400
     assert span == pytest.approx(plan.HISTORY_DAYS, abs=0.01)
 
 
@@ -449,3 +452,43 @@ def test_the_real_stream_speaks_to_a_real_socket(tmp_path):
     finally:
         module.SOCKET = old
     assert got["addresses"] == ["0xaaa", "0xbbb", "0xccc"], got
+
+
+# --- and a cap on one range must not hide the range before it -----------
+
+
+def test_the_range_is_asked_for_in_slices():
+    """The second real run walked 180 days in both directions and still came
+    home with fifteen days of fills for an active address, with no rate-limit
+    refusals to blame. So the cap is on what the venue will serve for ONE
+    range. analysis/pbc/fetch.py hit the same wall and took the same way out."""
+    day = 86400 * 1000
+    cut = []
+
+    def post(url, payload):
+        cut.append((payload["startTime"], payload["endTime"]))
+        return 200, "[]"
+
+    fetch.fills_of(A, 0, 180 * day, post=post, sleep=lambda _: None)
+    spans = {(end - start) // day for start, end in cut}
+    assert max(spans) <= fetch.SLICE_DAYS, spans
+    assert len(cut) >= 180 // fetch.SLICE_DAYS, "the whole range is covered"
+
+
+def test_the_slices_cover_the_range_exactly_once_and_newest_first():
+    day = 86400 * 1000
+    cut = list(fetch._slices(0, 100 * day, days=30))
+    assert cut[0][1] == 100 * day, "the newest slice first"
+    assert cut[-1][0] == 0, "and the oldest reaches the start"
+    for (_, later_end), (earlier_start, _) in zip(cut, cut[1:]):
+        assert earlier_start < later_end, "no gap and no overlap"
+
+
+def test_a_cap_on_one_slice_does_not_hide_an_older_one():
+    """The whole point. The venue serves the newest two of whatever range it
+    is asked for; without slicing, everything older than those two is lost."""
+    day = 86400 * 1000
+    held = [{"time": n * day, "tid": n} for n in range(1, 60)]
+    post, _ = venue(held, cap=2, newest_first=True)
+    out, _ = fetch.fills_of(A, 0, 60 * day, post=post, sleep=lambda _: None)
+    assert len(out) == len(held), "{} of {}".format(len(out), len(held))
