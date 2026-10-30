@@ -331,3 +331,49 @@ period the venue does serve. That is not a hidden subset: it is a shorter
 window, the sheet prints the period it covers, and the report will say for how
 many records the period was shorter than asked for and why. What it will not
 do is quietly treat fifteen days as if it were a hundred and eighty.
+
+## Amendment 7 — slicing changed nothing, so that is the venue's answer
+
+Added 30 October 2026. **This closes the fetching and freezes the data.**
+
+Run three asked for the same 180 days in fifteen-day slices. The spans came
+back **identical to run two, to the tenth of a day**: 15.2, 1.3, 20.0, 12.2,
+6.8 and so on, record for record. Asking for May on its own returns nothing
+for an address whose fills begin in October.
+
+So it is not a cap on one range. **The venue serves only a recent slice of
+fills for an active address**, and the whole window for a quiet one — the four
+records that cover all 180 days have 1,790, 5,107, 10,950 and 11,953 fills,
+and every truncated one is busier. What the exact rule is we do not know, and
+we are not going to guess at it in a document.
+
+**Three runs is where this stops.** Two different methods returning the same
+spans is the venue answering, not our reader failing, and a fourth attempt
+would be fishing.
+
+### What this means for the records we inspect
+
+Each record is a **contiguous, real, recent period** of somebody's trading,
+with funding that overlaps it in 24 of the 25. That is what the sheet needs.
+The sheet already prints the period it covers, so a fifteen-day record is
+reported as a fifteen-day record. **Twenty-one of twenty-five cover less than
+90% of the days we asked for, and the report will say so.**
+
+The one record whose funding does not reach its fills will come back
+**unpriced**, with C1 saying why. That is the product working, not failing,
+and it stays in the set.
+
+### A finding that matters more than the spans
+
+**Re-asking does not return the same record.** Between runs two and three the
+counts moved — 13,603 to 12,117, 19,738 to 14,000, 8,365 to 5,768 — and the
+ones that shrank are the ones where rate-limit refusals bit. Our fill counts
+are therefore partly an artefact of our own fetching, and **a sheet computed
+on this data could not be reproduced by fetching again.**
+
+That is survivable only because of a decision made before any of this: the raw
+answers are stored exactly as they arrived and hashed. The reference is
+`docs/real-record-manifest-run-3.json` and the bytes under it, not the venue.
+Anybody checking this work checks it against those hashes.
+
+**The data is now frozen. Run three is the data.**
