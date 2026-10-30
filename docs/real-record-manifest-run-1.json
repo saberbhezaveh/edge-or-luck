@@ -1,0 +1,257 @@
+{
+ "days": 180,
+ "from_commit": "da1a2e7",
+ "records": [
+  {
+   "address": "0x7af0b7a51c6bbf3970a5d0c79fc958f3d5ec58b7",
+   "fills": 15508,
+   "funding": 500,
+   "said": [],
+   "sha256": "bfd9424c966621cd86536b7f6a46d7d4fefa75bfeb82ea8ed09d38c847a86bce"
+  },
+  {
+   "address": "0xaca2d79168f9e9072c089e5f7d6eb0daefc13915",
+   "fills": 12142,
+   "funding": 500,
+   "said": [],
+   "sha256": "fdef414daf41dc22d6fd04e1faf8c59fdb8f77ed734c7da024e118b1e8b86761"
+  },
+  {
+   "address": "0xa59362891a6910c0d16171ac10ad43ba994bbcde",
+   "fills": 14749,
+   "funding": 500,
+   "said": [],
+   "sha256": "b01b2ea2dcea0b144417c5fc710d1426285f9886d95e36d95aad6cc394a9f966"
+  },
+  {
+   "address": "0x2392d6e9cab81a18adf20ffb6c0db4cb40988d6c",
+   "fills": 14483,
+   "funding": 500,
+   "said": [
+    "page 3: attempt 1: status 429 body 'null'",
+    "page 5: attempt 1: status 429 body 'null'",
+    "page 5: attempt 2: status 429 body 'null'",
+    "page 7: attempt 1: status 429 body 'null'",
+    "attempt 1: status 429 body 'null'",
+    "attempt 2: status 429 body 'null'"
+   ],
+   "sha256": "fc9add2f083def7b4a21e042ac6f53b040baa9379182472d8de4d91caeb7b5c4"
+  },
+  {
+   "address": "0x0d2637f4b304e4d2a86078eef60efcf4daf1168d",
+   "fills": 1793,
+   "funding": 500,
+   "said": [
+    "page 0: attempt 1: status 429 body 'null'",
+    "page 0: attempt 2: status 429 body 'null'",
+    "page 0: attempt 3: status 429 body 'null'",
+    "page 0: attempt 4: status 429 body 'null'"
+   ],
+   "sha256": "cfbebfdfb97b9f7d31d8c8c62f187099af99219fe4c43978469c2452baf455a0"
+  },
+  {
+   "address": "0x34705cb69ac83cd65d4710259151665ab0ce6fa6",
+   "fills": 12891,
+   "funding": 500,
+   "said": [],
+   "sha256": "105f8ee6c4337dc28b8071090db6a5c9bffbe8e1dab7ece34f4a3fc0c988e2f7"
+  },
+  {
+   "address": "0x706bb519b05b7dc01d048af9a5e29d1ef5d6d9e3",
+   "fills": 15130,
+   "funding": 500,
+   "said": [],
+   "sha256": "67bc43fc21008c490e77173a3b5e9e43038846dd1e1ce3d9bb6260a77da4e7ce"
+  },
+  {
+   "address": "0x1070f53b35f8850f4dbb96e388e63f33d14443f3",
+   "fills": 15692,
+   "funding": 500,
+   "said": [],
+   "sha256": "93ea819a63d1eb453ad65be916b971b151cd235ac09eb88b4cbb47375ababc0d"
+  },
+  {
+   "address": "0xd87001d548507c158ea781ca2d3770df055fe570",
+   "fills": 10947,
+   "funding": 500,
+   "said": [
+    "page 6: attempt 1: status 429 body 'null'",
+    "page 6: attempt 2: status 429 body 'null'",
+    "page 6: attempt 3: status 429 body 'null'",
+    "page 6: attempt 4: status 429 body 'null'"
+   ],
+   "sha256": "07619780b4326ada9b069f1ed86fde2c96b8678bb4a2433bebe0c9f5f331cee0"
+  },
+  {
+   "address": "0x262000d4546c0d10adf6378148fb6dd4feb8cf43",
+   "fills": 16090,
+   "funding": 500,
+   "said": [],
+   "sha256": "77410b4bd8296556c58f3c7aa30df271e0a3610b6cbe1ec550079a024ef4edd6"
+  },
+  {
+   "address": "0x31dea2516beee92135b96f464eeec3cf292a13f2",
+   "fills": 17151,
+   "funding": 500,
+   "said": [
+    "page 9: attempt 1: status 429 body 'null'"
+   ],
+   "sha256": "1ac18c1fbb87afffbb5c4ab8054397de55bddec63995164c84ee72fc03ddda7c"
+  },
+  {
+   "address": "0x953cb34f310cdef2ec0351e8c20e87bd53bd3bce",
+   "fills": 14778,
+   "funding": 500,
+   "said": [
+    "page 0: attempt 1: status 429 body 'null'",
+    "page 0: attempt 2: status 429 body 'null'",
+    "page 0: attempt 3: status 429 body 'null'",
+    "page 1: attempt 1: status 429 body 'null'",
+    "page 3: attempt 1: status 429 body 'null'",
+    "page 3: attempt 2: status 429 body 'null'",
+    "page 3: attempt 3: status 429 body 'null'",
+    "page 4: attempt 1: status 429 body 'null'",
+    "page 4: attempt 2: status 429 body 'null'",
+    "page 6: attempt 1: status 429 body 'null'"
+   ],
+   "sha256": "0f0b9fa16841936cebaef7a1e2786eb3c6ce3d0f61ad0680c4008eeb980f16ad"
+  },
+  {
+   "address": "0xa886bc185eb8d0e4367932c83c59c213f623bd98",
+   "fills": 15131,
+   "funding": 500,
+   "said": [],
+   "sha256": "e119b306b0bd8c9a29b2b4473ab40c54832e63ab28b783274b7714ecb360c413"
+  },
+  {
+   "address": "0x60e9e40e343343d4d1b51f66ede8b07bf448e7a0",
+   "fills": 5078,
+   "funding": 308,
+   "said": [],
+   "sha256": "89aa60f4705c3434f6e82492c3d663f576ca1ecdc048b35fd8d20423597d5a7e"
+  },
+  {
+   "address": "0x72d73fea74d7ff40c3e5a70e17f5b1aaf47dfc26",
+   "fills": 15051,
+   "funding": 324,
+   "said": [],
+   "sha256": "4a316219c9176d2618b59d43c53cec657b9dd1e254912920e1c5b8aa7f1ed646"
+  },
+  {
+   "address": "0xabfae5ef417fec83a63dcdbff5a13f71d09045c5",
+   "fills": 14000,
+   "funding": 353,
+   "said": [
+    "page 4: attempt 1: status 429 body 'null'",
+    "page 7: attempt 1: status 429 body 'null'",
+    "page 7: attempt 2: status 429 body 'null'",
+    "page 7: attempt 3: status 429 body 'null'",
+    "page 7: attempt 4: status 429 body 'null'",
+    "page 7: attempt 5: status 429 body 'null'",
+    "attempt 1: status 429 body 'null'",
+    "attempt 2: status 429 body 'null'"
+   ],
+   "sha256": "a243b4f8e0d07e78bb603c7c3b69b390f3646aa64f3623845b11d3d99fb70cfd"
+  },
+  {
+   "address": "0x82b409e6c2e617929cf22bd7e4b08564c207abc1",
+   "fills": 16763,
+   "funding": 318,
+   "said": [],
+   "sha256": "2b77d7374e21483cd9002cc391b02d94c7e557331859422c0d8651ff2015fdca"
+  },
+  {
+   "address": "0xdd84ce1adcb3a4908db61a1dfa3353c3974c5a2b",
+   "fills": 11874,
+   "funding": 500,
+   "said": [
+    "page 6: attempt 1: status 429 body 'null'",
+    "attempt 1: status 429 body 'null'",
+    "attempt 2: status 429 body 'null'",
+    "attempt 3: status 429 body 'null'",
+    "attempt 4: status 429 body 'null'"
+   ],
+   "sha256": "a023045ac20b6f945db9e115d860ae7c198a3a9b47a82d216f50c371d7b4b310"
+  },
+  {
+   "address": "0x7f084616e706833fabb26a4578c001e73f1a8613",
+   "fills": 14365,
+   "funding": 500,
+   "said": [
+    "page 0: attempt 1: status 429 body 'null'",
+    "page 0: attempt 2: status 429 body 'null'",
+    "page 1: attempt 1: status 429 body 'null'"
+   ],
+   "sha256": "f61c13b7afc30aebf7a056cc44b712272fcff7e816b6c9410135f2559d0d7a6c"
+  },
+  {
+   "address": "0xd071d6d6ea52f5aa34b79e47f908ee48c8215837",
+   "fills": 20902,
+   "funding": 500,
+   "said": [],
+   "sha256": "3e1096a34d74f45f3ad1fcd7153d83b486ce171de78643f4b552be6d4cc882eb"
+  },
+  {
+   "address": "0x72d0b1f98fd9cdd4e46976edd86857b0266a62ea",
+   "fills": 21514,
+   "funding": 500,
+   "said": [
+    "page 5: attempt 1: status 429 body 'null'",
+    "page 7: attempt 1: status 429 body 'null'",
+    "page 8: attempt 1: status 429 body 'null'"
+   ],
+   "sha256": "5c86a9df0788148362f68265a773d9ba23cf2667ae293776e753795cdea1a3e8"
+  },
+  {
+   "address": "0x9266865bb6afb4c4f618544dd3b8c970f17aa664",
+   "fills": 12317,
+   "funding": 500,
+   "said": [
+    "page 1: attempt 1: status 429 body 'null'",
+    "page 1: attempt 2: status 429 body 'null'",
+    "page 3: attempt 1: status 429 body 'null'",
+    "page 4: attempt 1: status 429 body 'null'",
+    "page 4: attempt 2: status 429 body 'null'",
+    "page 4: attempt 3: status 429 body 'null'",
+    "page 5: attempt 1: status 429 body 'null'",
+    "page 5: attempt 2: status 429 body 'null'",
+    "page 5: attempt 3: status 429 body 'null'",
+    "page 5: attempt 4: status 429 body 'null'"
+   ],
+   "sha256": "2955bec209fa5012ffdc5f9f5a8ea93f40de06f9412a946d8e6d8294ad325ba8"
+  },
+  {
+   "address": "0x6a072733f7249e6b794cae88c6d3cc7eb756a93c",
+   "fills": 12846,
+   "funding": 500,
+   "said": [],
+   "sha256": "ca3ec8d52ef48f72188c0186613063153ed594e4771ebb3856f406f0f60fd737"
+  },
+  {
+   "address": "0x850362c2fcfee55962be453e01a6c4d9b813276f",
+   "fills": 17190,
+   "funding": 500,
+   "said": [
+    "attempt 1: status 429 body 'null'",
+    "attempt 2: status 429 body 'null'"
+   ],
+   "sha256": "8285e7cf2f0e07700bd7d0edba845680fa42923e03d7e8fce32d43a33ad4972e"
+  },
+  {
+   "address": "0x0fd468a73084daa6ea77a9261e40fdec3e67e0c7",
+   "fills": 21222,
+   "funding": 387,
+   "said": [
+    "page 2: attempt 1: status 429 body 'null'",
+    "page 2: attempt 2: status 429 body 'null'",
+    "page 4: attempt 1: status 429 body 'null'",
+    "page 4: attempt 2: status 429 body 'null'",
+    "page 4: attempt 3: status 429 body 'null'",
+    "page 5: attempt 1: status 429 body 'null'",
+    "page 5: attempt 2: status 429 body 'null'"
+   ],
+   "sha256": "094cf0822db7acf624eecbf0877f9f6a5957d508c367ae270365ff79aada63e8"
+  }
+ ],
+ "window": "2026-10-30T00:00:00+00:00"
+}

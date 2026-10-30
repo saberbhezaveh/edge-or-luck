@@ -28,6 +28,7 @@ which is the whole of the argument for the shape of `_post` below.
 import datetime as dt
 import hashlib
 import json
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -43,8 +44,11 @@ INFO = "https://api.hyperliquid.xyz/info"
 SOCKET = "wss://api.hyperliquid.xyz/ws"
 
 #: Seconds between info requests. The endpoint is public and free and we are
-#: asking it for a favour; this is slower than it has to be on purpose.
-PACE = 0.35
+#: asking it for a favour. The first run at 0.35 earned 63 rate-limit
+#: refusals across 25 addresses and exhausted every retry on one page, so a
+#: record came back short because we were refused rather than because it was
+#: short. Slower.
+PACE = 1.0
 
 #: Attempts per request, and how long to wait after each failure.
 TRIES = 5
@@ -230,45 +234,117 @@ def _live_stream(url: str, subscription: Mapping, until: dt.datetime):
 # --- stage two: what those addresses did ---------------------------------
 
 
-def fills_of(address: str, since: int, until: int, **how) -> Tuple[List, List[str]]:
-    """Every fill in the window, paged, raw. Our shapes come later."""
-    out, said, start = [], [], since
-    for page in range(PAGE_SAFETY):
-        answer, trouble = ask({"type": "userFillsByTime", "user": address,
-                               "startTime": start, "endTime": until}, **how)
-        said.extend("page {}: {}".format(page, one) for one in trouble)
-        if answer is None:
-            break
-        if not isinstance(answer, list):
-            said.append("page {}: expected a list, got {}".format(
-                page, type(answer).__name__))
-            break
-        out.extend(answer)
-        if len(answer) == 0:
-            break
-        times = [one.get("time") for one in answer if isinstance(one, dict)]
-        times = [one for one in times if isinstance(one, (int, float))]
-        if not times:
-            said.append("page {}: no readable time field, so paging stops here "
-                        "rather than guessing".format(page))
-            break
-        ahead = int(max(times)) + 1
-        if ahead <= start:
-            break
-        start = ahead
-    else:
-        said.append("stopped after {} pages".format(PAGE_SAFETY))
+def _key(one) -> str:
+    """What makes two records the same record.
+
+    A fill carries `tid`, which is the venue's own unique id. A funding
+    payment carries nothing of the kind, so the whole thing is its own key.
+    Either way the point is that the two passes below can overlap freely.
+    """
+    if isinstance(one, dict) and one.get("tid") is not None:
+        return "tid:{}".format(one["tid"])
+    return json.dumps(one, sort_keys=True, separators=(",", ":"))
+
+
+def _walk(kind: str, address: str, since: int, until: int,
+          **how) -> Tuple[List, List[str]]:
+    """Page a time range in BOTH directions and take the union.
+
+    The first version walked forward from `startTime`, advancing past the last
+    record of each page. On real data that returned fifteen days of a
+    hundred-and-eighty-day request and then stopped -- and reported a count,
+    which read as success. Whether the endpoint answers oldest-first from
+    `startTime`, or hands back the most recent slice of the range, or caps the
+    total, is not something any source we could read states.
+
+    So this does not model it. It walks forward by `startTime` until a pass
+    stops adding anything, then walks backward by `endTime` until the same,
+    and unions the two by `_key`. Whichever way the venue answers, one of the
+    passes moves; if both stop early, `coverage()` says so instead of a count
+    pretending to be an answer.
+    """
+    found, said = {}, []
+    for direction in ("forward", "backward"):
+        start, end = since, until
+        for page in range(PAGE_SAFETY):
+            answer, trouble = ask({"type": kind, "user": address,
+                                   "startTime": start, "endTime": end}, **how)
+            said.extend("{} page {}: {}".format(direction, page, one)
+                        for one in trouble)
+            if answer is None:
+                break
+            if not isinstance(answer, list):
+                said.append("{} page {}: expected a list, got {}".format(
+                    direction, page, type(answer).__name__))
+                break
+            for one in answer:
+                found.setdefault(_key(one), one)
+            if not answer:
+                break                    # the range is empty; this pass is done
+            times = [one.get("time") for one in answer if isinstance(one, dict)]
+            times = [one for one in times if isinstance(one, (int, float))]
+            if not times:
+                said.append("{} page {}: no readable time field, so this pass "
+                            "stops rather than guessing".format(direction, page))
+                break
+            # A pass ends when its bound stops moving, not when it stops
+            # learning: a venue that hands back the newest slice gives the
+            # backward pass the SAME page it just gave the forward one, and a
+            # "nothing new, stop" rule ended it there -- which is how the
+            # first real run came home with fifteen days of a hundred and
+            # eighty. The bounds only ever narrow, so this still terminates.
+            if direction == "forward":
+                ahead = int(max(times)) + 1
+                if ahead <= start:
+                    break
+                start = ahead
+            else:
+                back = int(min(times)) - 1
+                if back >= end:
+                    break
+                end = back
+        else:
+            said.append("{}: stopped after {} pages".format(direction, PAGE_SAFETY))
+    out = sorted(found.values(),
+                 key=lambda one: one.get("time") if isinstance(one, dict) else 0)
     return out, said
 
 
+def fills_of(address: str, since: int, until: int, **how) -> Tuple[List, List[str]]:
+    """Every fill in the window, raw. Our shapes come later."""
+    return _walk("userFillsByTime", address, since, until, **how)
+
+
 def funding_of(address: str, since: int, until: int, **how) -> Tuple[List, List[str]]:
-    answer, said = ask({"type": "userFunding", "user": address,
-                        "startTime": since, "endTime": until}, **how)
-    if answer is None:
-        return [], said
-    if not isinstance(answer, list):
-        return [], said + ["expected a list, got {}".format(type(answer).__name__)]
-    return answer, said
+    """Every funding payment in the window.
+
+    This used to be ONE request. The venue caps at 500, and twenty-one of
+    twenty-five records came back at exactly 500 -- the oldest 500, ending
+    months before the fills we had. In fourteen of them the funding and the
+    fills did not overlap at all, so every position would have been unpriced
+    and nothing would have said why.
+    """
+    return _walk("userFunding", address, since, until, **how)
+
+
+def coverage(records: List, since: int, until: int) -> Mapping:
+    """How much of what we asked for we actually got.
+
+    The thing the first run lacked. A count reads as an answer: "15,508 fills"
+    looks like a complete history and was fifteen days of a hundred and eighty.
+    A span cannot be read that way.
+    """
+    times = [one.get("time") for one in records if isinstance(one, dict)]
+    times = [one for one in times if isinstance(one, (int, float))]
+    asked = (until - since) / MILLISECONDS / 86400.0
+    if not times:
+        return {"count": 0, "days": 0.0, "asked_days": round(asked, 1),
+                "covered": 0.0, "first": None, "last": None}
+    got = (max(times) - min(times)) / MILLISECONDS / 86400.0
+    return {"count": len(records), "days": round(got, 1),
+            "asked_days": round(asked, 1),
+            "covered": round(got / asked, 3) if asked else 0.0,
+            "first": int(min(times)), "last": int(max(times))}
 
 
 def _digest(thing) -> str:
@@ -294,10 +370,18 @@ def history(addresses: Iterable[str], ends: dt.datetime = None,
                "fills": fills, "funding": funding}
         (into / "{}.json".format(address)).write_text(
             json.dumps(raw, sort_keys=True), encoding="utf-8")
+        on_fills = coverage(fills, since, until)
+        on_funding = coverage(funding, since, until)
         manifest["records"].append({
             "address": address,
-            "fills": len(fills),
-            "funding": len(funding),
+            "fills": on_fills,
+            "funding": on_funding,
+            # The question that decides whether this record can be priced at
+            # all: a position can only be charged funding it was open for.
+            "they_overlap": bool(
+                on_fills["first"] is not None and on_funding["first"] is not None
+                and on_fills["first"] <= on_funding["last"]
+                and on_funding["first"] <= on_fills["last"]),
             "sha256": _digest(raw),
             # Kept, never swallowed: a record that came back short because the
             # endpoint refused us is not a record that is short.
@@ -309,6 +393,15 @@ def history(addresses: Iterable[str], ends: dt.datetime = None,
 
 
 def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if "--history" in argv:
+        # Stage two again, on the addresses the window already chose. The
+        # selection is not re-run and cannot be: it is read off disk.
+        held = json.loads((HERE / "addresses.json").read_text(encoding="utf-8"))
+        print("re-asking for the history of the addresses chosen at {}".format(
+            held["window"]))
+        return _stage_two(held["addresses"])
+
     print("window: {} for {} minutes on {}".format(
         plan.WINDOW_STARTS.isoformat(), plan.WINDOW_MINUTES, plan.COIN))
     waiting = (plan.WINDOW_STARTS - _now()).total_seconds()
@@ -322,14 +415,26 @@ def main(argv=None) -> int:
     for line in got.get("said", ()):
         print("  note:", line)
 
-    taken = got["addresses"][:plan.ADDRESSES_TAKEN]
+    return _stage_two(got["addresses"])
+
+
+def _stage_two(addresses) -> int:
+    taken = list(addresses)[:plan.ADDRESSES_TAKEN]
     print("taking the first {}, and asking for {} days of each".format(
         len(taken), plan.HISTORY_DAYS))
     manifest = history(taken)
-    kept = [one for one in manifest["records"] if one["fills"] >= plan.FEWEST_FILLS]
+    kept = [one for one in manifest["records"]
+            if one["fills"]["count"] >= plan.FEWEST_FILLS]
     print("{} of {} have at least {} fills; {} dropped".format(
         len(kept), len(manifest["records"]), plan.FEWEST_FILLS,
         len(manifest["records"]) - len(kept)))
+    # A count is not coverage, which is the lesson of the first run.
+    thin = [one for one in manifest["records"] if one["fills"]["covered"] < 0.9]
+    apart = [one for one in manifest["records"] if not one["they_overlap"]]
+    print("{} of {} cover less than 90% of the days asked for".format(
+        len(thin), len(manifest["records"])))
+    print("{} of {} have fills and funding that do not overlap at all".format(
+        len(apart), len(manifest["records"])))
     print("written to {}".format(HERE))
     return 0
 

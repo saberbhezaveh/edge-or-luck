@@ -153,6 +153,31 @@ WINDOW = plan.WINDOW_STARTS
 INSIDE = fetch._ms(WINDOW - dt.timedelta(days=3))
 
 
+def venue(records, cap=2, newest_first=False, funding=None):
+    """A fake endpoint that answers from a FIXED set, the way one really does.
+
+    The first version of these tests used a queue of canned replies, which a
+    one-directional walker drained in order. A walker that makes two passes
+    drains it differently, and the tests started failing for reasons that had
+    nothing to do with the code. A fake that is a function of the request --
+    filter by the range, cap the page -- cannot do that, and it is also the
+    only kind that can model the thing the real run exposed: a venue that
+    hands back the newest slice of a range rather than the oldest.
+    """
+    asked = []
+
+    def post(url, payload):
+        asked.append(payload)
+        held = (records if payload["type"] == "userFillsByTime"
+                else (records if funding is None else funding))
+        inside = [one for one in held
+                  if payload["startTime"] <= one["time"] <= payload["endTime"]]
+        inside.sort(key=lambda one: one["time"], reverse=newest_first)
+        return 200, json.dumps(inside[:cap])
+
+    return post, asked
+
+
 def pages(*answers):
     answers = list(answers)
     asked = []
@@ -164,32 +189,62 @@ def pages(*answers):
     return post, asked
 
 
-def test_fills_are_paged_until_the_venue_runs_out():
-    post, asked = pages([{"time": 10}, {"time": 20}], [{"time": 30}], [])
-    out, said = fetch.fills_of(A, 0, 99, post=post, sleep=lambda _: None)
-    assert [one["time"] for one in out] == [10, 20, 30]
+SOME = [{"time": 100 * n, "tid": n} for n in range(1, 9)]
+
+
+@pytest.mark.parametrize("newest_first", [False, True])
+def test_everything_in_the_range_comes_back_whichever_way_it_is_served(newest_first):
+    """THE BUG THE FIRST REAL RUN FOUND, both ways round.
+
+    Walking forward only, a venue that hands back the newest slice of the
+    range returned fifteen days of a hundred-and-eighty-day request and then
+    stopped -- and reported a count, which reads as success. Neither pass
+    assumes which way the venue answers, so both shapes come back whole.
+    """
+    post, asked = venue(SOME, cap=2, newest_first=newest_first)
+    out, said = fetch.fills_of(A, 0, 10_000, post=post, sleep=lambda _: None)
+    assert [one["time"] for one in out] == [one["time"] for one in SOME]
     assert said == []
-    assert [one["startTime"] for one in asked] == [0, 21, 31], (
-        "each page starts after the last fill of the one before")
+    assert len(asked) > 2, "it really did have to page"
 
 
-def test_paging_never_walks_backwards():
-    """A page whose last fill is older than where we started is not a next
-    page, and following it would be a loop. Caught by a test that used fake
-    timestamps against a real window -- the guard fired, correctly."""
-    post, asked = pages([{"time": 10}], [{"time": 20}])
-    out, said = fetch.fills_of(A, INSIDE, INSIDE + 99, post=post,
-                               sleep=lambda _: None)
-    assert len(asked) == 1 and len(out) == 1
+def test_the_two_passes_do_not_double_count_what_they_both_see():
+    post, _ = venue(SOME, cap=99)
+    out, _ = fetch.fills_of(A, 0, 10_000, post=post, sleep=lambda _: None)
+    assert len(out) == len(SOME), "the same fill seen twice is one fill"
+
+
+def test_a_funding_record_has_no_id_so_the_whole_record_is_its_identity():
+    payments = [{"time": 100, "delta": {"usdc": "-1"}},
+                {"time": 100, "delta": {"usdc": "-2"}}]
+    post, _ = venue(payments, cap=99)
+    out, _ = fetch.funding_of(A, 0, 1000, post=post, sleep=lambda _: None)
+    assert len(out) == 2, "two payments in the same second are two payments"
+
+
+def test_funding_is_paged_too():
+    """It used to be ONE request. The venue caps at 500, and twenty-one of
+    twenty-five records came back at exactly 500 -- the OLDEST 500, ending
+    months before the fills we had."""
+    payments = [{"time": 100 * n, "delta": {"usdc": "-1"}} for n in range(1, 9)]
+    post, asked = venue(payments, cap=2)
+    out, _ = fetch.funding_of(A, 0, 10_000, post=post, sleep=lambda _: None)
+    assert len(out) == len(payments)
+    assert all(one["type"] == "userFunding" for one in asked)
 
 
 def test_paging_stops_rather_than_looping_when_the_time_field_is_unreadable():
     """The venue's field names were never established from a source we could
     read. A reader that guessed here would spin for ever."""
-    post, _ = pages([{"notime": 1}], [{"notime": 2}])
+    answers = [[{"notime": 1, "tid": 1}], [{"notime": 2, "tid": 2}]]
+
+    def post(url, payload):
+        return 200, json.dumps(answers[0] if payload["startTime"] == 0
+                               else answers[1])
+
     out, said = fetch.fills_of(A, 0, 99, post=post, sleep=lambda _: None)
-    assert len(out) == 1
     assert "no readable time field" in " ".join(said)
+    assert len(out) <= 2
 
 
 def test_something_that_is_not_a_list_is_reported_and_not_iterated():
@@ -204,6 +259,43 @@ def test_funding_comes_back_raw():
     out, said = fetch.funding_of(A, 0, 99, post=post, sleep=lambda _: None)
     assert out[0]["delta"]["usdc"] == "-2" and said == []
     assert asked[0]["type"] == "userFunding"
+
+
+# --- a count is not coverage --------------------------------------------
+
+
+def test_coverage_says_how_much_of_the_window_came_back():
+    """The check the first run did not have. "15,508 fills" looked like a
+    complete history and was fifteen days of a hundred and eighty."""
+    day = 86400 * 1000
+    got = fetch.coverage([{"time": 0}, {"time": 15 * day}], 0, 180 * day)
+    assert got["count"] == 2 and got["days"] == 15.0
+    assert got["asked_days"] == 180.0
+    assert got["covered"] == pytest.approx(15 / 180, abs=0.001)
+
+
+def test_coverage_of_nothing_is_nothing_rather_than_an_error():
+    got = fetch.coverage([], 0, 1000)
+    assert got["count"] == 0 and got["covered"] == 0.0
+    assert got["first"] is None
+
+
+def test_the_manifest_says_whether_the_funding_reaches_the_fills(tmp_path):
+    """In fourteen of twenty-five records on the first real run it did not,
+    so every position would have been unpriced and nothing would have said
+    why."""
+    day = 86400 * 1000
+
+    window = fetch._ms(plan.WINDOW_STARTS)
+    post, _ = venue([{"time": window - day, "tid": 1}], cap=99,
+                    funding=[{"time": window - 179 * day,
+                              "delta": {"usdc": "-1"}}])
+
+    manifest = fetch.history([A], into=tmp_path, post=post, sleep=lambda _: None)
+    one = manifest["records"][0]
+    assert one["they_overlap"] is False, (
+        "fills at the end of the window and funding at the start do not meet")
+    assert one["fills"]["count"] == 1 and one["funding"]["count"] == 1
 
 
 # --- what is stored -----------------------------------------------------
@@ -223,14 +315,15 @@ def test_nothing_is_asked_for_beyond_fills_and_funding(tmp_path):
 
 
 def test_the_raw_answer_is_what_is_stored_and_it_is_hashed(tmp_path):
-    post, _ = pages([{"time": INSIDE, "px": "60000", "oddly": "named"}], [],
-                    [{"time": INSIDE + 1, "delta": {"usdc": "-1"}}])
+    post, _ = venue([{"time": INSIDE, "px": "60000", "oddly": "named", "tid": 1}],
+                    cap=99,
+                    funding=[{"time": INSIDE + 1, "delta": {"usdc": "-1"}}])
     manifest = fetch.history([A], into=tmp_path, post=post, sleep=lambda _: None)
 
     raw = json.loads((tmp_path / "0xAAA.json").read_text())
     assert raw["fills"][0]["oddly"] == "named", "stored as it arrived"
     one = manifest["records"][0]
-    assert one["fills"] == 1 and one["funding"] == 1
+    assert one["fills"]["count"] == 1 and one["funding"]["count"] == 1
     assert len(one["sha256"]) == 64
     assert one["sha256"] == fetch._digest(raw)
     assert manifest["from_commit"] == plan.FROM_COMMIT
@@ -242,7 +335,7 @@ def test_a_record_that_came_back_short_because_we_were_refused_says_so(tmp_path)
 
     manifest = fetch.history([A], into=tmp_path, post=post, sleep=lambda _: None)
     one = manifest["records"][0]
-    assert one["fills"] == 0
+    assert one["fills"]["count"] == 0
     assert "503" in " ".join(one["said"]), (
         "a record that is short because we were refused is not a short record")
 
@@ -265,22 +358,20 @@ def test_the_history_window_is_the_pre_registered_one(tmp_path):
 class Pretend(BaseHTTPRequestHandler):
     """Enough of the info endpoint to drive `_post` over a real socket."""
 
-    served = False
+    FILLS = [{"time": 0, "coin": "BTC", "px": "60000", "tid": 1}]
+    FUNDING = [{"time": 0, "delta": {"usdc": "-1.5"}}]
 
     def log_message(self, *args, **kwargs):
         pass
 
     def do_POST(self):
         asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        if asked["type"] == "userFillsByTime" and not self.served:
-            Pretend.served = True
-            body = json.dumps([{"time": asked["startTime"] + 5,
-                                "coin": "BTC", "px": "60000"}])
-        elif asked["type"] == "userFunding":
-            body = json.dumps([{"time": asked["startTime"] + 6,
-                                "delta": {"usdc": "-1.5"}}])
-        else:
-            body = "[]"
+        # A fixed answer, filtered by the range: a server that invents a new
+        # record per request would never stop paging.
+        held = (self.FILLS if asked["type"] == "userFillsByTime"
+                else self.FUNDING)
+        body = json.dumps([one for one in held
+                           if asked["startTime"] <= one["time"] <= asked["endTime"]])
         raw = body.encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -290,7 +381,9 @@ class Pretend(BaseHTTPRequestHandler):
 
 
 def test_the_real_post_speaks_to_a_real_server(tmp_path, monkeypatch):
-    Pretend.served = False
+    window = fetch._ms(plan.WINDOW_STARTS)
+    Pretend.FILLS = [{"time": window - 5, "coin": "BTC", "px": "60000", "tid": 1}]
+    Pretend.FUNDING = [{"time": window - 6, "delta": {"usdc": "-1.5"}}]
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), Pretend)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     monkeypatch.setattr(fetch, "INFO", "http://127.0.0.1:{}/info".format(
@@ -299,8 +392,8 @@ def test_the_real_post_speaks_to_a_real_server(tmp_path, monkeypatch):
         manifest = fetch.history([A], into=tmp_path, sleep=lambda _: None)
     finally:
         httpd.shutdown()
-    assert manifest["records"][0]["fills"] == 1
-    assert manifest["records"][0]["funding"] == 1
+    assert manifest["records"][0]["fills"]["count"] == 1
+    assert manifest["records"][0]["funding"]["count"] == 1
     assert manifest["records"][0]["said"] == []
 
 

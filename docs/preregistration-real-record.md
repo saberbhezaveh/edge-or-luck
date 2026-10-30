@@ -225,3 +225,64 @@ The miss is commit `da1a2e7`, made at **2026-10-29 23:53:57 UTC**. The first
 
 Nothing else changes: ten minutes, the same coin, the first 25 distinct
 addresses, the 50-fill filter, the first 10 that survive it.
+
+## Amendment 5 — first contact, and what it broke
+
+Added 30 October 2026, immediately after the first run.
+
+**The window ran.** 2,797 addresses traded in the ten minutes; the first 25
+were taken; all 25 had at least 50 fills, so none was dropped by the usability
+filter. The selection is **done and is not touched again**.
+
+Then the pipeline never got to run, because **the fetch was wrong in two ways
+and both of them looked like success**.
+
+### What broke
+
+**1. Funding was truncated at 500 and nothing said so.** `funding_of` made one
+request. The venue caps the answer, and **21 of the 25 records came back at
+exactly 500** — the OLDEST 500, which for the first record ended on
+2026-08-08, eighty-three days before the window.
+
+**2. Fills were truncated too, in the opposite direction, and nothing said
+so.** A 180-day request returned spans of **0.1 to 180 days**, mostly a small
+fraction: 15,508 fills covering fifteen days. The forward-only pager advanced
+past the last fill of each page and stopped. The records that *did* cover the
+full window are the ones with the FEWEST fills, which is the signature of a
+cap being hit rather than of history running out.
+
+**3. Therefore, in 14 of the 25 records the fills and the funding do not
+overlap at all.** Every position in those records would have been charged no
+funding, come back unpriced, and said nothing about why — on the one market
+this project built specifically because funding is the cost nobody counts.
+
+**4. Sixty-three rate-limit refusals**, and one page that exhausted all five
+retries, so one record is short because we were refused. That part worked as
+designed: the reason is in the manifest.
+
+**The common thread is worth more than any of the four.** The manifest
+reported a COUNT. "15,508 fills" reads as a complete history. It was fifteen
+days of a hundred and eighty, and no number in the file contradicted it. The
+manifest now reports **coverage** — days returned against days asked for — and
+whether the funding reaches the fills at all, because a span cannot be
+misread as success the way a count can.
+
+The document said in advance that a first contact with real data which found
+no fault would more likely mean our checks were weak. It found four, all in
+the fetcher, none yet in the product. **The product has still not been tested
+against a real record.**
+
+### What is being re-run, and what is not
+
+* **The selection is NOT re-run.** The ten-minute window happened once. The 25
+  addresses are fixed and are read off disk.
+* **The history for those same addresses IS re-asked**, over the same fixed
+  interval in milliseconds. This is not a second roll of anything: an address
+  and a time range are fixed, and the venue's answer about them is a fact that
+  does not change. What changes is only that we now ask for all of it.
+* The first run's manifest is committed before the second overwrites it, so
+  the before and after are both on the record.
+
+If that distinction is too convenient, the test of it is simple: nothing about
+*which* records are inspected can differ between the two runs, and the
+addresses in both manifests can be compared.
