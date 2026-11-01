@@ -84,23 +84,45 @@ def signals_per_day(n, days):
     return n / days
 
 
-def economic_threshold(per_r_bps, cost_bps, n, days, target=None):
-    """The |r| at which this form would earn the benchmark, under our own caps.
+def needed_net_bps(n, days, target=None):
+    """What one trade must KEEP, in basis points of its own notional, for a form
+    firing this often to earn the benchmark under our own caps.
+
+    The economic question whole, and in the unit it is asked in: if you take
+    `trades` positions a year, each at `max_position_pct` of equity, and each
+    keeps x bps, the year earns trades * max_position_pct * x. Set that equal to
+    the benchmark and solve for x.
 
     Derived end to end: the firing rate comes from the form's own n and days, the
     position size and the trade cap from the Risk Engine's config, and the target
     from the benchmark gate G2 is already defined against. Nothing here is a
-    number chosen for this task.
+    number chosen for this task -- and, as docs/economic-bar-without-r.md sets
+    out, NO STOP APPEARS IN IT. The stop entered only through the unit the
+    research quoted its own figures in.
+
+    NaN when the form does not fire often enough for a rate to be read.
     """
     target = RULES["benchmark_annual_return"] if target is None else target
-    if not per_r_bps or per_r_bps <= 0:
-        return float("nan")
     per_day = min(signals_per_day(n, days), RISK["overtrading"]["max_trades_per_day"])
     if per_day <= 0:
         return float("nan")
     trades = per_day * SESSIONS_PER_YEAR
-    needed_net = target / (trades * RISK["max_position_pct"]) * BASIS_POINTS
-    return (needed_net + cost_bps) / per_r_bps
+    return target / (trades * RISK["max_position_pct"]) * BASIS_POINTS
+
+
+def economic_threshold(per_r_bps, cost_bps, n, days, target=None):
+    """The same bar divided into R and raised by the cost -- for the GROSS R
+    figures the research quotes, which is what this module compares it against.
+
+    Unchanged in value, deliberately: `reproduce_phase_8.py --strict` is the gate
+    on the task that split this function in two. **The engine must not use it.**
+    A net measurement compared against this bar is charged its cost twice, which
+    is what engine/checks.py did until 1 November 2026 -- see section 3 of
+    docs/economic-bar-without-r.md.
+    """
+    if not per_r_bps or per_r_bps <= 0:
+        return float("nan")
+    return (needed_net_bps(n, days, target) + cost_bps) / per_r_bps
 
 
 def power_gap(required_r, economic_r, days_held, obtainable=None):

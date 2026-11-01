@@ -13,7 +13,7 @@ import pytest
 
 from analysis import stopping
 from analysis.robustness import expected_best_t, sidak_threshold
-from analysis.stopping import (ALIVE, NOTED, NOTHING, economic_threshold,
+from analysis.stopping import (ALIVE, NOTED, NOTHING, economic_threshold, needed_net_bps,
                                evidence, power_gap, should_stop, state)
 
 TRIALS = 353
@@ -191,3 +191,19 @@ def test_the_binding_bar_changes_no_verdict_already_reached():
                           one["net_bps"], TRIALS)
         assert before == NOTHING
         assert state(one, TRIALS)["evidence"] == NOTHING
+
+
+def test_splitting_the_bar_in_two_did_not_change_its_value():
+    """The 1 November 2026 split: analysis/ still compares a GROSS R against a
+    bar that carries the cost, and that is right here. The engine uses the bps
+    half instead. See docs/economic-bar-without-r.md."""
+    per_r, cost, n, days = 85.0, 10.0, 32_930, 1_063
+    assert economic_threshold(per_r, cost, n, days) == pytest.approx(
+        (needed_net_bps(n, days) + cost) / per_r)
+
+
+def test_what_a_trade_must_keep_does_not_depend_on_any_stop():
+    """needed_net_bps takes no stop and cannot be made to take one."""
+    import math
+    assert needed_net_bps(32_930, 1_063) > 0
+    assert math.isnan(needed_net_bps(0, 1_000))

@@ -18,7 +18,7 @@ from engine.markets.betting import (ADDITIVE, BET_EXTRAS, COVERS_FROM, METHODS,
                                     PROPORTIONAL, BettingCost, decimal_of,
                                     fair_probability, implied, other_method, trade_row)
 from engine.record import ABSENT, LIVE, read
-from engine.sheet import NOT_RUN, PASS
+from engine.sheet import FAIL, NOT_RUN, PASS
 
 PLACED = dt.datetime(2025, 9, 14, 13, 0)
 SETTLED = dt.datetime(2025, 9, 14, 16, 20)
@@ -249,7 +249,12 @@ def test_the_odds_reach_the_model_out_of_the_file_and_not_from_us():
 
 def test_a_betting_record_is_measured_on_the_stake_and_never_in_r():
     """A bet has no stop, so R is not defined. The engine falls back on its own
-    and A1 says it did -- nothing invents a stop at the stake."""
+    and A1 says it did -- nothing invents a stop at the stake.
+
+    C3 used to be NOT_RUN here and that was a defect of ours, not a property of
+    betting: the economic bar is in basis points of notional, which for a bet is
+    its stake. Corrected 1 November 2026; docs/transferability-limit.md carries
+    the retraction of the claim that rested on it."""
     record = read(bets(), provenance=LIVE, variants_tried=4,
                   extras_columns=BET_EXTRAS)
     assert record.stops == ABSENT
@@ -257,7 +262,10 @@ def test_a_betting_record_is_measured_on_the_stake_and_never_in_r():
     assert all(missing(value) for value in frame["net_r"])
     sheet = inspect(record, BettingCost())
     assert "basis points" in sheet.by_code("A1").says
-    assert sheet.by_code("C3").outcome == NOT_RUN
+    c3 = sheet.by_code("C3")
+    assert c3.outcome in (PASS, FAIL)
+    assert "basis points" in c3.says
+    assert c3.measured["measured"] == pytest.approx(float(frame["net_bps"].mean()))
 
 
 def test_a_won_bet_makes_the_money_the_odds_say():

@@ -3,7 +3,7 @@
 NOTHING HERE DOES NEW ARITHMETIC. Every number comes from the modules the
 research was measured with -- `sweep_report.cluster_test` for the two-way
 standard error, `sweep_report.mirror` for the two sides, `robustness` for the
-bar and the luck floor, `stopping.economic_threshold` for what beats doing
+bar and the luck floor, `stopping.needed_net_bps` for what beats doing
 nothing. This module turns a submitted record into the frame those functions
 expect, calls them, and dresses each answer as a Finding.
 
@@ -26,7 +26,7 @@ from math import ceil, isnan
 from analysis.clustering import (FEWEST_FOR_A_SHAPE, SIDES, cluster_stats,
                                  reads_as_beta)
 from analysis.robustness import expected_best_t, required_effect, sidak_threshold
-from analysis.stopping import economic_threshold
+from analysis.stopping import needed_net_bps
 from engine.table import NAN, Table, missing
 from engine.costs import (COMMISSION_TOTAL, MissingInput, OutOfRange, RoundTrip,
                           in_bps, in_r)
@@ -193,6 +193,9 @@ def to_frame(record: Record, model, extras_for=None,
 
 # --- the value the tests are run on --------------------------------------
 
+NOTIONAL = "net_bps"   # the unit C3 is always asked in
+
+
 def _value_column(record: Record) -> str:
     """R where there were stops, basis points where there were not.
 
@@ -201,7 +204,7 @@ def _value_column(record: Record) -> str:
     makes it ten times too small. Without stops that conversion is impossible,
     so the sheet falls back to basis points and A1 says it did.
     """
-    return "net_bps" if record.stops == ABSENT else "net_r"
+    return NOTIONAL if record.stops == ABSENT else "net_r"
 
 
 # --- the gates below G1 ----------------------------------------------------
@@ -320,25 +323,35 @@ def c3_beats_doing_nothing(frame, record: Record, value: str) -> Finding:
     The caps inside the bar -- position size, trades per day, the benchmark --
     are this project's own risk policy and not the submitter's, so the line
     says under whose caps it was measured.
+
+    **This line is in basis points of notional whatever unit the rest of the
+    sheet is in, and `value` is deliberately not used.** Until 1 November 2026
+    it refused to run without stops, on the grounds that the bar was expressed
+    in R. It was not: the bar is derived entirely in bps and the division by the
+    average stop width was a unit conversion for a research figure. Worse, in R
+    it is not the same quantity -- dividing each trade by its own stop weights
+    tight-stopped trades up, which means something for the statistical lines and
+    nothing for "did this beat holding the market", a question about money
+    against capital. And the old comparison put a net measurement against a bar
+    that already carried the cost, charging it twice. All three are set out in
+    docs/economic-bar-without-r.md, which was written before this code.
     """
-    if value != "net_r":
-        return Finding("C3", NOT_RUN,
-                       "Without stops there is no R, and this bar is expressed in R.")
     if not frame["priced"].all():
         return Finding("C3", NOT_RUN, "Not every trade could be priced.")
-    test = measure(frame, value)
+    test = measure(frame, NOTIONAL)
     if test is None:
         return Finding("C3", NOT_RUN, "There were no priced trades to read.")
-    per_r_bps = float(frame["stop_bps"].mean())
-    cost_bps = float((frame["gross_bps"] - frame["net_bps"]).mean())
     days = int(frame["date"].nunique())
-    needed = economic_threshold(per_r_bps, cost_bps, test["n"], days)
+    needed = needed_net_bps(test["n"], days)
     got = float(test["mean"])
     if isnan(needed):
         return Finding("C3", NOT_RUN, "This record does not trade often enough to "
                                       "compare against holding the market.")
-    says = ("To earn the benchmark under our own position caps this record would have "
-            "to average {:.4f}R a trade. It averages {:+.4f}R.").format(needed, got)
+    # Both sides are NET of cost: the bar is what a trade has to keep, and the
+    # measurement is what it kept. Neither carries a cost term.
+    says = ("To earn the benchmark under our own position caps, trading as often as this "
+            "record trades, every trade would have to keep {:.1f} basis points of the "
+            "money it put on the table. This one keeps {:+.1f}.").format(needed, got)
     return Finding("C3", PASS if got >= needed else FAIL, says,
                    {"economic_bar": needed, "measured": got, "under_our_caps": 1.0})
 

@@ -35,6 +35,11 @@ def test_it_says_the_futures_question_has_no_route_not_merely_no_answer_yet():
 def test_it_keeps_the_two_things_that_do_transfer_separate_from_the_thresholds():
     assert "That is a software result, not a" in TEXT
     assert "C3 and G3 cannot run" in TEXT
+    # ... and the dated correction that takes half of it back, which is not
+    # deletable: C3 never needed a stop, so the lesson stands on G3 alone.
+    assert "CORRECTION, 1 November 2026" in TEXT
+    assert "survives on G3 alone" in TEXT
+    assert "not reproducible from the" in TEXT
 
 
 @pytest.mark.parametrize("quoted,key", [

@@ -99,11 +99,13 @@ class Sheet:
     measured_t: Optional[float] = None
     bar: Optional[float] = None
     trades_needed: Optional[int] = None
-    # Choices of ours that the verdict turned out to depend on -- the session
-    # boundary for a 24-hour market, the rule that paired fills into trades. A
-    # record listed here still has a verdict; it gets no GRADE, because a number
-    # that moves when we change a convention is our artefact and not a property
-    # of the record.
+    # EVERY REASON A GRADE IS WITHHELD. Most are choices of ours that the verdict
+    # turned out to depend on -- the session boundary for a 24-hour market, the
+    # rule that paired fills into trades -- and a number that moves when we
+    # change a convention is our artefact, not a property of the record. One is
+    # not a sensitivity at all: too much of the record never closed inside the
+    # file, so the measured part does not stand for the record. The sheet says
+    # which kind each name is; a record listed here still has a verdict.
     sensitive: Tuple[str, ...] = ()
     # What reading the file forced us to tell the submitter: the stops it did
     # not have, the commission on only some rows, the share left open. They are

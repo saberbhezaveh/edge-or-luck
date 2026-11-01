@@ -85,7 +85,11 @@ def test_no_stop_anywhere_is_accepted_and_declared_not_refused():
     assert record.stops == ABSENT
     assert not record.usable_in_r
     assert "no stop price" in str(record.notes[0])
-    assert "each of them says so on its own line" in str(record.notes[0])
+    # The note used to promise that the checks needing a stop would be skipped.
+    # Since 1 November 2026 none is: the record is measured against position
+    # size throughout, and the note has to say that instead of the old promise.
+    assert "measured against the size of the position" in str(record.notes[0])
+    assert "No check is skipped" in str(record.notes[0])
 
 
 def test_a_stop_rule_fills_the_gap_and_says_how_many_it_filled():

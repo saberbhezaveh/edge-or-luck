@@ -20,6 +20,7 @@ import numpy as np
 import pytest
 
 from analysis.robustness import expected_best_t, sidak_threshold, total_trials
+from analysis.stopping import needed_net_bps
 from engine.table import missing
 from engine.checks import (measure, a1_sample, a2_self_reported, c1_costs, c2_survives_cost,
                            c3_beats_doing_nothing, c4_clustering, c5_one_name,
@@ -207,11 +208,66 @@ def test_an_edge_that_survives_its_cost_passes_c2():
 # --- C3: the economic bar -----------------------------------------------
 
 
-def test_the_economic_bar_is_not_read_without_stops_because_it_is_in_r():
+def test_the_economic_bar_runs_without_stops_because_it_was_never_in_r():
+    """The correction of 1 November 2026. docs/economic-bar-without-r.md."""
     frame, record = frame_of(spread_out(stop=None))
     found = c3_beats_doing_nothing(frame, record, "net_bps")
-    assert found.outcome == NOT_RUN
-    assert "R" in found.says
+    assert found.outcome in (PASS, FAIL)
+    assert "basis points" in found.says
+
+
+def test_taking_the_stops_away_does_not_change_the_economic_bar():
+    """THE test of the whole correction: the same trades judged with stops and
+    without must get the same economic answer, because the stop was never part
+    of the question. If this ever fails, C3 has gone back into R."""
+    with_stops, record_a = frame_of(spread_out())
+    without, record_b = frame_of(spread_out(stop=None))
+    a = c3_beats_doing_nothing(with_stops, record_a, "net_r")
+    b = c3_beats_doing_nothing(without, record_b, "net_bps")
+    assert a.outcome == b.outcome
+    assert a.measured["economic_bar"] == pytest.approx(b.measured["economic_bar"])
+    assert a.measured["measured"] == pytest.approx(b.measured["measured"])
+
+
+def test_the_bar_is_the_measured_function_and_the_measurement_is_money():
+    """Both sides pinned to what they claim to be: the bar to stopping's own
+    number, and the measurement to basis points of notional."""
+    frame, record = frame_of(spread_out())
+    found = c3_beats_doing_nothing(frame, record, "net_r")
+    test = measure(frame, "net_bps")
+    days = len({row["date"] for row in frame.rows})
+    assert found.measured["economic_bar"] == pytest.approx(needed_net_bps(test["n"], days))
+    assert found.measured["measured"] == pytest.approx(float(frame["net_bps"].mean()))
+
+
+def test_the_cost_is_charged_once_and_only_on_the_measured_side():
+    """Until 1 November 2026 the bar carried + cost_bps while the measurement was
+    net of cost, so every record paid its costs twice. A dearer spread must move
+    what the record kept and must NOT move the bar."""
+    cheap, record = frame_of(spread_out())
+    dear = to_frame(record, MODEL, lambda trade: {"spread": 0.40})
+    a = c3_beats_doing_nothing(cheap, record, "net_r")
+    b = c3_beats_doing_nothing(dear, record, "net_r")
+    assert b.measured["measured"] < a.measured["measured"]
+    assert b.measured["economic_bar"] == pytest.approx(a.measured["economic_bar"])
+
+
+def test_the_r_route_asks_a_different_question_when_stops_vary():
+    """Why the unit was not merely cosmetic. Dividing each trade by its own stop
+    and then averaging weights tight-stopped trades up -- and in this record it
+    weights them up by 80%, in the generous direction, which is the direction a
+    cost figure is never allowed to move."""
+    rows = []
+    for i in range(24):
+        moved = 1.70 + JITTER[i % len(JITTER)]
+        rows.append(row(symbol="ABCDEF"[i % 6], day=3 + (i % 18),
+                        exit=182.40 + moved, stop=180.50 if i % 2 else 173.00))
+    frame, record = frame_of(rows)
+    money = float(frame["net_bps"].mean())
+    in_r_route = measure(frame, "net_r")["mean"] * float(frame["stop_bps"].mean())
+    assert in_r_route > money * 1.5
+    found = c3_beats_doing_nothing(frame, record, "net_r")
+    assert found.measured["measured"] == pytest.approx(money)
 
 
 def test_the_economic_bar_says_whose_caps_it_used():

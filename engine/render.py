@@ -29,6 +29,7 @@ import datetime as dt
 import html
 from typing import Optional
 
+from engine.pairing import LEFT_OPEN
 from engine.sheet import (ADVISORIES, CHECKS, FAIL, GATES, NOT_PROVEN, NOT_RUN, NOTE,
                           PASS, PROVEN, Sheet, VOID, counts)
 
@@ -385,10 +386,21 @@ def sheet_html(sheet: Sheet, report_number: str, issued: Optional[dt.date] = Non
         if sheet.verdict == NOT_PROVEN:
             summary.append(NOT_PASSED_MEANS)
         if sheet.sensitive:
-            summary.append("THIS RECORD IS ISSUED NO GRADE. Its verdict changed when "
-                           "we changed our own assumption about {}, so the number "
-                           "would be ours and not yours."
-                           .format(", ".join(sheet.sensitive)))
+            # Two kinds of withholding, and one sentence for each, because the
+            # old single sentence said "its verdict changed when we changed our
+            # own assumption" about a record whose verdict had not changed at
+            # all -- it was simply mostly unfinished. A sheet that names the
+            # wrong cause is as bad as a broken rule.
+            moved = [name for name in sheet.sensitive if name != LEFT_OPEN]
+            if moved:
+                summary.append("THIS RECORD IS ISSUED NO GRADE. Its verdict changed when "
+                               "we changed our own assumption about {}, so the number "
+                               "would be ours and not yours.".format(", ".join(moved)))
+            if LEFT_OPEN in sheet.sensitive:
+                summary.append("THIS RECORD IS ISSUED NO GRADE. Too much of what you "
+                               "opened was still open at the end of the file, so the "
+                               "part we could measure does not stand for the record. "
+                               "The share is in the notes below.")
     parts.append(
         '<div class="verdict"><div class="stamp {kind}"><b>{stamp}</b><span>{under}</span></div>'
         '<div class="tally">{summary}{counts}</div></div>'

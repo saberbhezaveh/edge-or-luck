@@ -90,6 +90,19 @@ currency and nothing needs a price we do not have.
 
 ## 3. What is structurally missing, and cannot be fixed by code
 
+> **CORRECTION, 1 November 2026. This whole section was wrong, and it was our
+> arithmetic that was wrong, not the data.** C3's bar was never expressed in R:
+> it is derived entirely in basis points of notional and the division by the
+> average stop width was a unit conversion for a research figure. C3 now runs
+> on a stopless record, so it ran on **25 of 25** (10 pass, 15 fail), and the
+> two records that failed no line came out **PROVEN**. The same re-run then
+> found that the sheet's own 10% open-volume promise was never enforced, which
+> takes the grade off one of those two. **Nobody is graded even so: 0 of 25.**
+> `docs/economic-bar-without-r.md` is the whole account, including the
+> disclosure that the defect was noticed only after seeing those two records.
+> Everything below is left exactly as it was published.
+
+
 **C3 — "better than doing nothing" — did not run on a single one of the 25.**
 The bar is expressed in R, R needs a stop, and **no exchange fill export
 carries a stop price**. The sheet says so on its own face: all 25 carry the
@@ -118,11 +131,13 @@ product says it rather than hiding it, but it says it on every such record.
 
 ## 5. The verdicts, as counts, with their caveats attached
 
-| | |
-|---|---|
-| NOT PASSED | 25 of 25 |
-| Gradeable | 0 of 25 |
-| Boundary-sensitive | 0 of 25 |
+| | as published 30 Oct | after the C3 correction |
+|---|---|---|
+| NOT PASSED | 25 of 25 | 23 of 25 |
+| PASSED | 0 of 25 | **2 of 25** |
+| Gradeable | 0 of 25 | **0 of 25** |
+| Boundary-sensitive | 0 of 25 | 1 of 25 |
+| No grade: volume left open | not enforced | 8 of 25 |
 
 Line by line, across the 25: **G1** passed 25. **G2** (luck floor) failed 4.
 **G3** (direction mirror) failed 14. **C1** passed 25. **C2** (survives its

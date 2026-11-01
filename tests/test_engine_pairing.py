@@ -12,10 +12,13 @@ import pytest
 
 from engine import pairing
 from engine.markets.futures import CMEFuturesCost, ONE_TICK
-from engine.pairing import (FIFO, FILLED, LIFO, MOST_LEFT_OPEN, Fill, as_record,
-                            inspected_both_ways, open_share, pair, read_fills,
-                            too_much_left_open)
+from engine.browser import FILLS, ROUND_TRIP, _withheld_for_open_volume, measure_rows
+from engine.pairing import (FIFO, FILLED, LEFT_OPEN, LIFO, MOST_LEFT_OPEN, Fill,
+                            as_record, inspected_both_ways, open_share, pair,
+                            read_fills, too_much_left_open)
+from engine.render import sheet_html
 from engine.record import FROM_FILE, LIVE, LONG, SHORT, Unusable
+from engine.sheet import ADVISORIES, CHECKS, GATES, PASS, Finding, Sheet
 
 DAY = dt.datetime(2025, 6, 2, 9, 30)
 
@@ -116,6 +119,87 @@ def test_the_record_says_what_was_left_open_and_that_it_flatters_not_harms():
     assert "still open at the end" in said
     assert "flatters a record rather than harming it" in said
     assert "PROVISIONAL" in said
+
+
+def _many_fills(pairs=14, left_open=0):
+    """Enough closed round trips for a sheet, plus buys nobody ever sold."""
+    rows = []
+    for i in range(pairs):
+        minute = 60 * i
+        move = 6.0 if i % 3 else -5.0
+        rows.append(fill(minute, "buy", 1, 5300.0))
+        rows.append(fill(minute + 30, "sell", 1, 5300.0 + move))
+    for j in range(left_open):
+        rows.append(fill(10_000 + j, "buy", 1, 5300.0))
+    return rows
+
+
+def test_a_record_mostly_still_open_is_issued_no_grade_and_not_only_told_so():
+    """The promise the sheet has always made, kept since 1 November 2026.
+
+    The share was computed, printed in a note and handed to the page from the
+    day pairing was written, and `Sheet.gradeable` never saw it -- so a record
+    with a quarter of its volume still open could come out PROVEN and gradeable
+    while its own note promised it no grade above 10%. Found by the first real
+    record that ever reached PROVEN.
+    """
+    kept = measure_rows(_many_fills(), LIVE, 1, "cme_futures", 0.35, FILLS).sheet
+    assert LEFT_OPEN not in kept.sensitive
+
+    thin = measure_rows(_many_fills(left_open=10), LIVE, 1,
+                        "cme_futures", 0.35, FILLS).sheet
+    assert LEFT_OPEN in thin.sensitive
+
+
+def _cleared_sheet():
+    """A sheet that passed every line, built rather than found.
+
+    Needed because no synthetic record reaches PROVEN, and `gradeable is False`
+    on a record that is NOT_PROVEN anyway proves nothing -- the same trap as the
+    risk-engine guards that had never once fired.
+    """
+    codes = list(GATES) + list(CHECKS) + list(ADVISORIES)
+    return Sheet(market="cme_futures", symbol_count=3, trade_count=400,
+                 first_trade=DAY, last_trade=DAY, variants_tried=1,
+                 provenance=LIVE, measured_t=4.0, bar=3.0,
+                 findings=[Finding(code, PASS, "fine") for code in codes])
+
+
+def test_the_open_share_is_what_takes_the_grade_off_a_record_that_cleared():
+    """The property that matters, on a sheet that would otherwise be graded."""
+    cleared = _cleared_sheet()
+    assert cleared.verdict == "proven" and cleared.gradeable is True
+    withheld = _withheld_for_open_volume(cleared, (4.0, 10.0))
+    assert withheld.verdict == "proven", "the verdict is not what changes"
+    assert withheld.gradeable is False
+    assert withheld.sensitive == (LEFT_OPEN,)
+    assert _withheld_for_open_volume(cleared, (0.5, 10.0)).gradeable is True
+
+
+def test_the_open_share_withholds_a_grade_through_the_round_trip_door_too():
+    """A caller that paired the fills itself -- the real-record study does, so
+    it can attach a funding ledger -- hands the share in. Without that the study
+    was measuring on a path the product does not have."""
+    rows, left_open, opened = pair(read_fills(_many_fills(left_open=10))[0], FIFO)
+    closed = measure_rows(rows, LIVE, 1, "cme_futures", 0.35, ROUND_TRIP).sheet
+    withheld = measure_rows(rows, LIVE, 1, "cme_futures", 0.35, ROUND_TRIP,
+                            None, (left_open, opened)).sheet
+    assert LEFT_OPEN not in closed.sensitive, "nothing else can know the share"
+    assert LEFT_OPEN in withheld.sensitive
+    assert withheld.gradeable is False
+
+
+def test_the_sheet_does_not_blame_the_open_share_on_a_verdict_that_moved():
+    """Two kinds of withholding, two sentences. The old single sentence said the
+    verdict changed when we changed an assumption, which is false of a record
+    that is simply unfinished -- and a report that names the wrong cause is as
+    bad as a broken rule."""
+    thin = measure_rows(_many_fills(left_open=10), LIVE, 1,
+                        "cme_futures", 0.35, FILLS).sheet
+    page = sheet_html(thin, "PREVIEW", dt.date(2026, 11, 1))
+    assert "ISSUED NO GRADE" in page
+    assert "still open at the end of the file" in page
+    assert "changed our own assumption" not in page
 
 
 def test_a_file_in_which_nothing_closed_is_refused_with_a_sentence():

@@ -23,7 +23,7 @@ from engine.mapping import (FILL_NEEDED, FILL_WANTED, FILLS, ROUND_TRIP, WANTED,
                             NotConfirmed, Unmappable, apply, fills_missing,
                             headers_of, obvious, obvious_fills, shape, told,
                             why_not_readable)
-from engine.pairing import (FIFO, LIFO, MOST_LEFT_OPEN, as_record,
+from engine.pairing import (FIFO, LEFT_OPEN, LIFO, MOST_LEFT_OPEN, as_record,
                             inspected_both_ways, open_share, pair, read_fills,
                             too_much_left_open)
 from engine.markets.crypto import (FEES_PAID, FUNDING_PAID, SPREAD_BPS,
@@ -174,7 +174,8 @@ class Measured(NamedTuple):
 def measure_rows(rows, provenance: str, variants_tried: int,
                  market: str = "cme_futures", commission: Optional[float] = None,
                  kind: str = ROUND_TRIP,
-                 spread_bps: Optional[float] = None) -> Measured:
+                 spread_bps: Optional[float] = None,
+                 open_volume=None) -> Measured:
     """Mapped rows in, the sheet out. THE path every sheet is made by.
 
     The page in the reader's tab and the server that signs a report both come
@@ -192,12 +193,44 @@ def measure_rows(rows, provenance: str, variants_tried: int,
             rows, model, provenance, int(variants_tried), extras_for)
         paired = as_record(rows, provenance, int(variants_tried), FIFO,
                            None, getattr(model, "rebates_are_real", False))
-        return Measured(_with_boundary(under_fifo, paired, model, extras_for),
+        sheet = _with_boundary(under_fifo, paired, model, extras_for)
+        fills, _ = read_fills(rows, getattr(model, "rebates_are_real", False))
+        _, left_open, opened = pair(fills, FIFO)
+        return Measured(_withheld_for_open_volume(sheet, (left_open, opened)),
                         under_lifo, paired)
     record = read(rows, provenance=provenance, variants_tried=int(variants_tried),
                   extras_columns=model.carries)
     sheet = inspect(record, model, extras_for)
-    return Measured(_with_boundary(sheet, record, model, extras_for), None, record)
+    sheet = _withheld_for_open_volume(_with_boundary(sheet, record, model, extras_for),
+                                      open_volume)
+    return Measured(sheet, None, record)
+
+
+def _withheld_for_open_volume(sheet, open_volume):
+    """The sheet's own promise about open volume, kept.
+
+    `open_volume` is `(left_open, opened)` or None. The fill path works it out
+    from the file. A caller that paired the fills itself -- the real-record
+    study pairs them so it can attach a funding ledger the fill path has no
+    place for -- hands it in, so that the rule lives here once instead of being
+    re-stated wherever somebody happens to know the share.
+
+    Every fill-built record carries the sentence "The threshold above which we
+    issue no grade is 10%". Until 1 November 2026 nothing enforced it. The share
+    was computed, printed in a note and handed to the page -- and `Sheet.gradeable`
+    never saw it, so a record with 28% of what it opened still open could come
+    out PROVEN and gradeable while its own note promised it no grade. A promise
+    on the sheet that the code does not keep is worse than no promise.
+
+    Found by the first real record that ever reached PROVEN; section 7 of
+    docs/economic-bar-without-r.md.
+    """
+    if not open_volume:
+        return sheet
+    left_open, opened = open_volume
+    if not too_much_left_open(left_open, opened):
+        return sheet
+    return replace(sheet, sensitive=sheet.sensitive + (LEFT_OPEN,))
 
 
 def _with_boundary(sheet, record, model, extras_for):

@@ -39,6 +39,15 @@ RESOLVED_PRICES = (0.0, 0.5, 1.0)
 UNPRICED_ACTIVITY = ("SPLIT", "MERGE", "CONVERSION")
 
 # The two lines this venue cannot run, and the only words that set them aside.
+# A pre-registration is not edited after the fact, so the C3 clause stays where
+# it is -- but as of 1 November 2026 it is DEAD and cannot fire: C3 no longer
+# refuses a stopless record, because its bar was never in R
+# (docs/economic-bar-without-r.md). The sentence it matches no longer exists in
+# engine/checks.py. Consequence, written down in
+# docs/transferability-limit.md rather than left to be discovered: pbc's
+# 339/1,348 split is not reproducible from the frozen bytes with today's engine.
+# The published result stands as computed and is not re-run -- its one look is
+# spent. A test pins that this clause is dead, so nobody reads it as live.
 SET_ASIDE = {
     "G3": "One half of the book has fewer than",
     "C3": "Without stops there is no R",

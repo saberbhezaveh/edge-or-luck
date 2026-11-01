@@ -85,8 +85,11 @@ def one_record(raw) -> dict:
         # session-boundary clause (`p7b`) runs on these records the way it
         # would on a submitted one. The first version of this study called
         # `inspect` and quietly skipped a pre-registered falsification.
+        # The open share goes in, because this study pairs the fills itself and
+        # so takes the round-trip door, where nothing else could know it. The
+        # rule that withholds a grade above 10% lives in the seam, not here.
         measured = measure_rows(charged, LIVE, VARIANTS, MARKET, None,
-                                ROUND_TRIP, SPREAD)
+                                ROUND_TRIP, SPREAD, (left_open, opened))
         sheet = measured.sheet
         told["verdict"] = sheet.verdict
         told["gradeable"] = sheet.gradeable

@@ -128,3 +128,75 @@ The pre-registration permits this re-run: *"If our code crashes we may fix it
 and re-run against the stored data — the data is not re-rolled, only the code is
 fixed"* (`docs/preregistration-real-record.md`, "One look"). The window is not
 re-fetched and the selection is not re-run.
+
+---
+
+# 7. What the re-run gave, and the second defect it exposed
+
+Added after the re-run of 1 November 2026, against the frozen bytes and the
+same 25 addresses. Everything above was committed first (`2af48e6`).
+
+**The prediction held: C3 ran on 25 of 25** — 10 pass, 15 fail. No other line
+moved by a single record (G1 25 pass, G2 21/4, G3 11/14, C1 25 pass, C2 14/11,
+C4 6/19, C5 8 pass 12 fail 5 not_run, A1 18 note 7 fail, A2 25 note — all
+identical to `prb`).
+
+**And the two records that failed nothing came out PROVEN.** The first two in
+the project's life. That is the number section 6 said would be reported in the
+same sentence as the disclosure, so here it is in that sentence: *this change
+was made after knowing those two existed, and it made them PROVEN.*
+
+**Then the same run found the second defect, and it took the grade off one of
+them.**
+
+Every fill-built record carries this note, and has since the day pairing was
+written: *"The threshold above which we issue no grade is 10%, and it is
+PROVISIONAL."* The share was computed. It was printed in the note. It was
+handed to the page as `too_much_left_open`. **And nothing ever read it back.**
+`Sheet.gradeable` is `verdict == PROVEN and share_of_bar is not None and not
+sensitive`, and the open share was in none of those. So the newly PROVEN
+record — 28% of its opened volume never closed inside the file — came out
+**gradeable**, holding a sheet that promised it no grade.
+
+A promise on the sheet that the code does not keep is worse than no promise,
+and this one had been sitting there since before any market existed. It took a
+record actually reaching PROVEN to show it, which is the whole argument for
+running the product against real records rather than fixtures.
+
+Fixed in the same task: the open share now travels in `Sheet.sensitive`, the
+list of every reason a grade is withheld, under its own name, **with its own
+sentence** — the existing one said *"its verdict changed when we changed our
+own assumption"*, which is false of a record whose verdict did not change and
+is simply unfinished. A sheet that names the wrong cause is as bad as a broken
+rule; that mistake has been made four times in this project and is the reason
+the sentence was split rather than reused.
+
+The rule lives in one place (`engine.browser._withheld_for_open_volume`, on the
+seam every sheet is made through). The real-record study pairs its own fills so
+it can attach a funding ledger, so it takes the round-trip door and hands the
+share in — otherwise it would have been measuring on a path the product does
+not have.
+
+## The result, final
+
+| | `prb`, 30 Oct | now |
+|---|---|---|
+| read end to end | 25 of 25 | 25 of 25 |
+| C3 | not run on 25 | **pass 10, fail 15** |
+| PROVEN | 0 | **2** |
+| **gradeable** | 0 | **0** |
+| no grade: volume left open | — | **8** |
+| no grade: session boundary | 0 | 1 |
+
+**Still nobody is graded.** One of the two PROVEN records is held back because
+a quarter of it never closed; the other because its verdict moves when the day
+boundary moves, which is the pre-registered falsification clause of `p7b`
+firing on real data for the first time. The clause was written before any of
+this data existed, and it bit the one record that would otherwise have been the
+first graded record in the project's history. That is what a falsification
+clause is for.
+
+**And the two generous inputs are unchanged:** the spread is still zero and the
+variant count is still one, both supplied by us because no submitter exists,
+both in the direction that flatters. A PROVEN verdict under those inputs is not
+a PROVEN verdict under honest ones.

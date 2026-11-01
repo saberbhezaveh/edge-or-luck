@@ -19,6 +19,7 @@ from analysis.pbc.positions import records, resolution
 from engine.checks import inspect
 from engine.markets.prediction import PolymarketCost
 from engine.record import LIVE, read
+from engine.sheet import FAIL, PASS
 
 DOC = Path(__file__).resolve().parents[1] / "docs" / "preregistration-calibration.md"
 TEXT = DOC.read_text()
@@ -66,15 +67,34 @@ def _record(edge, n=400, seed=1):
 
 
 def test_a_strong_record_is_not_proven_by_the_sheet_and_that_is_why_amendment_2_exists():
+    """Amendment 2's conclusion survives, on ONE leg instead of two.
+
+    It said a venue with no stops and no short side can never say PROVEN,
+    because C3 and G3 cannot run. C3's half was our own defect, corrected on
+    1 November 2026, so it runs now. G3's half is a real property of a market
+    where everybody only buys, and it alone still holds the verdict back."""
     sheet = inspect(_record(0.15), PolymarketCost())
     assert sheet.verdict == "not_proven"
-    assert {f.code for f in sheet.not_run} == {"G3", "C3"}
+    assert {f.code for f in sheet.not_run} == {"G3"}
+    assert sheet.by_code("C3").outcome in (PASS, FAIL)
 
 
 def test_the_separator_passes_a_strong_record_and_says_which_lines_it_set_aside():
     sheet = inspect(_record(0.15), PolymarketCost())
     assert study.passed(sheet)
-    assert sorted(study.set_aside(sheet)) == ["C3", "G3"]
+    assert sorted(study.set_aside(sheet)) == ["G3"]
+
+
+def test_the_c3_clause_of_the_preregistered_separator_is_dead_and_not_pretending():
+    """The pre-registration's C3 clause is left in place -- a pre-registration is
+    not edited after the fact -- but it can no longer fire, because the sentence
+    it matches no longer exists. A clause that cannot fire has to be known to be
+    dead rather than read as live; this is the same lesson as the guards that had
+    never fired in the risk engine."""
+    from engine import checks
+    source = inspect_source(checks)
+    assert design.SET_ASIDE["C3"] not in source
+    assert design.SET_ASIDE["G3"] in source
 
 
 def test_the_separator_does_not_pass_a_record_with_no_edge():
@@ -522,3 +542,8 @@ def test_two_writers_aiming_at_one_path_do_not_rename_the_same_temporary(tmp_pat
     rows = list(fetch.read_lines(target))
     assert len(rows) == 400, "the file that survives is one writer's, whole"
     assert len({r["x"] for r in rows}) == 1
+
+
+def inspect_source(module):
+    from inspect import getsource
+    return getsource(module)

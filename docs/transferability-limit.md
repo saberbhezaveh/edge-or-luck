@@ -79,6 +79,28 @@ plan around.** Task `p3d` exists because of this sentence.
   that shape inherits it** — sports betting, long-only spot crypto, any record
   without stop prices. Amendment 2 to the calibration pre-registration is where
   this was first written down, and `pbz` is where it has to be answered.
+
+  **CORRECTION, 1 November 2026 — half of this bullet is wrong, and the half
+  that is wrong was our arithmetic, not the market's shape.** C3 never needed a
+  stop: its bar is derived entirely in basis points of notional and the division
+  by the average stop width was a unit conversion for a research figure quoted
+  in R (`docs/economic-bar-without-r.md`). C3 now runs on a record with no
+  stops, including a betting record, where it is measured against the stake.
+  **So the conclusion survives on G3 alone:** a market with no short side still
+  cannot hold the mirror up, so it still cannot say PROVEN — but "C3 cannot run"
+  was never true of any market, and the sentence above should have read "G3
+  cannot run, and C3 could not run because of a defect in us". The count
+  *1,687 wallets set aside on C3* is a fact about the code of 18 October 2026
+  and about nothing else.
+
+  **And one consequence that must be written down rather than discovered
+  later:** `pbc`'s separator was *every line runnable on this market passed*,
+  and that set of lines was taken to exclude C3. Under today's code C3 is
+  runnable there, so **`pbc`'s 339 / 1,348 split is not reproducible from the
+  frozen bytes with the current engine**. The published result stands as it was
+  computed; it is not re-run, because the one look it was allowed is spent. Any
+  future re-reading of that data is a different study and needs its own
+  pre-registration.
 - **One measured number about this venue only:** the verdict flipped under LIFO
   for 105 of 1,687 records (6.2%). That is a fact about Polymarket records, and
   about nothing else.

@@ -17,7 +17,7 @@ from engine.markets.prediction import (KALSHI_SCHEDULE_FROM, MAKER, NOTHING_BEFO
                                        POLYMARKET_REST_FROM, TABLE_IN_FORCE_FROM, TAKER,
                                        KalshiCost, PolymarketCost, fee)
 from engine.record import ABSENT, LIVE, read
-from engine.sheet import NOT_RUN, PASS
+from engine.sheet import FAIL, NOT_RUN, PASS
 
 NOW = dt.datetime(2026, 10, 5, 14, 0)
 LATER = dt.datetime(2026, 10, 5, 19, 30)
@@ -317,7 +317,11 @@ def test_the_whole_sheet_comes_out_for_a_polymarket_record():
     sheet = inspect(record, PolymarketCost())
     assert [f.code for f in sheet.findings] == [
         "G1", "G2", "G3", "C1", "C2", "C3", "C4", "C5", "A1", "A2"]
-    assert sheet.by_code("C3").outcome == NOT_RUN, "no stop, so no R and no R bar"
+    # C3 used to be NOT_RUN here on the grounds that there is no stop, hence no
+    # R. The bar was never in R (docs/economic-bar-without-r.md, 1 Nov 2026), so
+    # it runs, measured against the money put on the market.
+    assert sheet.by_code("C3").outcome in (PASS, FAIL)
+    assert "basis points" in sheet.by_code("C3").says
     said = sheet.by_code("C1").says
     assert "crossed the book" in said, "the taker assumption is declared"
     assert "held to the result" in said

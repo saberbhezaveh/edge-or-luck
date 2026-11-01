@@ -13,7 +13,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "pass",
-   "C3": "not_run",
+   "C3": "pass",
    "C4": "fail",
    "C5": "fail",
    "G1": "pass",
@@ -27,9 +27,11 @@
   "payments": 1901,
   "priced": "pass",
   "record": 0,
-  "sensitive": [],
+  "sensitive": [
+   "volume left open"
+  ],
   "sheet_notes": [
-   "13872 of 13872 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "13872 of 13872 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 8,
@@ -51,7 +53,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "fail",
-   "C3": "not_run",
+   "C3": "fail",
    "C4": "pass",
    "C5": "not_run",
    "G1": "pass",
@@ -67,7 +69,7 @@
   "record": 1,
   "sensitive": [],
   "sheet_notes": [
-   "11078 of 11078 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "11078 of 11078 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 1,
@@ -89,7 +91,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "pass",
-   "C3": "not_run",
+   "C3": "pass",
    "C4": "fail",
    "C5": "fail",
    "G1": "pass",
@@ -105,7 +107,7 @@
   "record": 2,
   "sensitive": [],
   "sheet_notes": [
-   "13424 of 13424 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "13424 of 13424 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 8,
@@ -127,7 +129,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "pass",
-   "C3": "not_run",
+   "C3": "pass",
    "C4": "fail",
    "C5": "fail",
    "G1": "pass",
@@ -141,9 +143,11 @@
   "payments": 2311,
   "priced": "pass",
   "record": 3,
-  "sensitive": [],
+  "sensitive": [
+   "volume left open"
+  ],
   "sheet_notes": [
-   "12611 of 12611 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "12611 of 12611 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 8,
@@ -165,7 +169,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "fail",
-   "C3": "not_run",
+   "C3": "fail",
    "C4": "pass",
    "C5": "fail",
    "G1": "pass",
@@ -186,7 +190,7 @@
   "record": 4,
   "sensitive": [],
   "sheet_notes": [
-   "861 of 861 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "861 of 861 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 7,
@@ -208,7 +212,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "pass",
-   "C3": "not_run",
+   "C3": "pass",
    "C4": "fail",
    "C5": "fail",
    "G1": "pass",
@@ -222,9 +226,11 @@
   "payments": 22989,
   "priced": "pass",
   "record": 5,
-  "sensitive": [],
+  "sensitive": [
+   "volume left open"
+  ],
   "sheet_notes": [
-   "10323 of 10323 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "10323 of 10323 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 38,
@@ -246,7 +252,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "pass",
-   "C3": "not_run",
+   "C3": "fail",
    "C4": "fail",
    "C5": "pass",
    "G1": "pass",
@@ -262,7 +268,7 @@
   "record": 6,
   "sensitive": [],
   "sheet_notes": [
-   "12115 of 12115 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "12115 of 12115 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 2,
@@ -284,7 +290,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "pass",
-   "C3": "not_run",
+   "C3": "pass",
    "C4": "fail",
    "C5": "fail",
    "G1": "pass",
@@ -298,9 +304,11 @@
   "payments": 1554,
   "priced": "pass",
   "record": 7,
-  "sensitive": [],
+  "sensitive": [
+   "volume left open"
+  ],
   "sheet_notes": [
-   "13514 of 13514 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "13514 of 13514 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 9,
@@ -322,7 +330,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "fail",
-   "C3": "not_run",
+   "C3": "fail",
    "C4": "fail",
    "C5": "pass",
    "G1": "pass",
@@ -338,7 +346,7 @@
   "record": 8,
   "sensitive": [],
   "sheet_notes": [
-   "10682 of 10682 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "10682 of 10682 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 61,
@@ -360,7 +368,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "pass",
-   "C3": "not_run",
+   "C3": "pass",
    "C4": "fail",
    "C5": "fail",
    "G1": "pass",
@@ -374,9 +382,11 @@
   "payments": 1802,
   "priced": "pass",
   "record": 9,
-  "sensitive": [],
+  "sensitive": [
+   "volume left open"
+  ],
   "sheet_notes": [
-   "11864 of 11864 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "11864 of 11864 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 7,
@@ -398,7 +408,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "pass",
-   "C3": "not_run",
+   "C3": "fail",
    "C4": "fail",
    "C5": "pass",
    "G1": "pass",
@@ -417,7 +427,7 @@
   "record": 10,
   "sensitive": [],
   "sheet_notes": [
-   "8885 of 8885 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "8885 of 8885 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 14,
@@ -439,7 +449,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "pass",
-   "C3": "not_run",
+   "C3": "pass",
    "C4": "pass",
    "C5": "pass",
    "G1": "pass",
@@ -453,15 +463,17 @@
   "payments": 799,
   "priced": "pass",
   "record": 11,
-  "sensitive": [],
+  "sensitive": [
+   "volume left open"
+  ],
   "sheet_notes": [
-   "14094 of 14094 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "14094 of 14094 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 3,
   "to": "2026-10-29",
   "trades": 14094,
-  "verdict": "not_proven"
+  "verdict": "proven"
  },
  {
   "broke": [],
@@ -477,7 +489,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "pass",
-   "C3": "not_run",
+   "C3": "pass",
    "C4": "fail",
    "C5": "pass",
    "G1": "pass",
@@ -493,7 +505,7 @@
   "record": 12,
   "sensitive": [],
   "sheet_notes": [
-   "12425 of 12425 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "12425 of 12425 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 8,
@@ -515,7 +527,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "fail",
-   "C3": "not_run",
+   "C3": "fail",
    "C4": "fail",
    "C5": "fail",
    "G1": "pass",
@@ -535,7 +547,7 @@
   "record": 13,
   "sensitive": [],
   "sheet_notes": [
-   "4925 of 4925 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "4925 of 4925 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 24,
@@ -557,7 +569,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "fail",
-   "C3": "not_run",
+   "C3": "fail",
    "C4": "fail",
    "C5": "not_run",
    "G1": "pass",
@@ -573,7 +585,7 @@
   "record": 14,
   "sensitive": [],
   "sheet_notes": [
-   "13625 of 13625 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "13625 of 13625 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 1,
@@ -595,7 +607,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "fail",
-   "C3": "not_run",
+   "C3": "fail",
    "C4": "pass",
    "C5": "not_run",
    "G1": "pass",
@@ -611,7 +623,7 @@
   "record": 15,
   "sensitive": [],
   "sheet_notes": [
-   "14329 of 14329 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "14329 of 14329 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 1,
@@ -633,7 +645,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "pass",
-   "C3": "not_run",
+   "C3": "fail",
    "C4": "fail",
    "C5": "not_run",
    "G1": "pass",
@@ -649,7 +661,7 @@
   "record": 16,
   "sensitive": [],
   "sheet_notes": [
-   "16777 of 16777 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "16777 of 16777 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 1,
@@ -671,7 +683,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "fail",
-   "C3": "not_run",
+   "C3": "fail",
    "C4": "fail",
    "C5": "fail",
    "G1": "pass",
@@ -690,7 +702,7 @@
   "record": 17,
   "sensitive": [],
   "sheet_notes": [
-   "11018 of 11018 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "11018 of 11018 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 18,
@@ -712,7 +724,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "pass",
-   "C3": "not_run",
+   "C3": "pass",
    "C4": "fail",
    "C5": "pass",
    "G1": "pass",
@@ -726,9 +738,11 @@
   "payments": 2119,
   "priced": "pass",
   "record": 18,
-  "sensitive": [],
+  "sensitive": [
+   "volume left open"
+  ],
   "sheet_notes": [
-   "12339 of 12339 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "12339 of 12339 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 7,
@@ -750,7 +764,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "fail",
-   "C3": "not_run",
+   "C3": "fail",
    "C4": "pass",
    "C5": "pass",
    "G1": "pass",
@@ -766,7 +780,7 @@
   "record": 19,
   "sensitive": [],
   "sheet_notes": [
-   "19232 of 19232 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "19232 of 19232 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 9,
@@ -788,7 +802,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "fail",
-   "C3": "not_run",
+   "C3": "fail",
    "C4": "fail",
    "C5": "fail",
    "G1": "pass",
@@ -804,7 +818,7 @@
   "record": 20,
   "sensitive": [],
   "sheet_notes": [
-   "13503 of 13503 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "13503 of 13503 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 6,
@@ -826,7 +840,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "fail",
-   "C3": "not_run",
+   "C3": "fail",
    "C4": "fail",
    "C5": "fail",
    "G1": "pass",
@@ -843,9 +857,11 @@
   "payments": 12477,
   "priced": "pass",
   "record": 21,
-  "sensitive": [],
+  "sensitive": [
+   "volume left open"
+  ],
   "sheet_notes": [
-   "3491 of 3491 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "3491 of 3491 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 23,
@@ -867,7 +883,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "fail",
-   "C3": "not_run",
+   "C3": "fail",
    "C4": "fail",
    "C5": "fail",
    "G1": "pass",
@@ -886,7 +902,7 @@
   "record": 22,
   "sensitive": [],
   "sheet_notes": [
-   "10337 of 10337 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "10337 of 10337 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 2,
@@ -908,7 +924,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "pass",
-   "C3": "not_run",
+   "C3": "pass",
    "C4": "pass",
    "C5": "pass",
    "G1": "pass",
@@ -924,15 +940,17 @@
   "payments": 736,
   "priced": "pass",
   "record": 23,
-  "sensitive": [],
+  "sensitive": [
+   "session boundary"
+  ],
   "sheet_notes": [
-   "14769 of 14769 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
-   "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
+   "14769 of 14769 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
+   "This market has no session of its own, so the day used to group the clustered error is ours. THE VERDICT CHANGES WITH IT: measured with the day starting at 00:00, 08:00 and 16:00, this record does not reach the same answer every time. A verdict that rests on where we put a line is ours and not yours, so no grade is issued. The pre-registration (docs/preregistration-day-boundary.md) said this would happen before any record was seen."
   ],
   "symbols": 3,
   "to": "2026-10-29",
   "trades": 14769,
-  "verdict": "not_proven"
+  "verdict": "proven"
  },
  {
   "broke": [],
@@ -948,7 +966,7 @@
    "A2": "note",
    "C1": "pass",
    "C2": "pass",
-   "C3": "not_run",
+   "C3": "fail",
    "C4": "fail",
    "C5": "not_run",
    "G1": "pass",
@@ -964,7 +982,7 @@
   "record": 24,
   "sensitive": [],
   "sheet_notes": [
-   "21000 of 21000 trades have no stop price. Without it we cannot measure against what you risked, so the checks that need that are not run, and each of them says so on its own line.",
+   "21000 of 21000 trades have no stop price. Without it we cannot measure against what you risked, so every line below is measured against the size of the position instead, and says so where it matters. No check is skipped for want of a stop.",
    "This market has no session of its own, so the day used to group the clustered error is ours: it starts at 00:00, which is where the venues put their own daily candle and their funding settlement. The same measurement was run with the day starting at 08:00 and at 16:00, and the verdict was the same under all three. Your file's timestamps do not say which zone they are in, so 00:00 means 00:00 as your file is written."
   ],
   "symbols": 1,

@@ -49,6 +49,16 @@ BUY, SELL = "buy", "sell"
 # docs/preregistration-fill-pairing.md.
 MOST_LEFT_OPEN = 0.10
 
+# The reason a grade is withheld when that threshold is crossed. It travels in
+# `Sheet.sensitive`, which is the list of reasons no grade is issued -- not all
+# of them are sensitivities to an assumption of ours, and the sheet says which
+# kind each one is. Added 1 November 2026: the share had been computed, printed
+# and handed to the page since the day pairing was written, and NOTHING read it
+# back, so a record with 28% of its volume still open came out PROVEN and
+# gradeable while its own note promised it no grade. The first real record ever
+# to reach PROVEN is what showed this.
+LEFT_OPEN = "volume left open"
+
 FILL_COLUMNS = ("symbol", "at", "side", "size", "price")
 FILL_OPTIONAL = ("commission", "status")
 # An Interactive Brokers execution report splits the stamp in two: Trade Date
@@ -302,7 +312,8 @@ def inspected_both_ways(rows, model, provenance, variants_tried, extras_for=None
     return under_fifo, under_lifo
 
 
-__all__ = ["FIFO", "LIFO", "RULES", "BUY", "SELL", "MOST_LEFT_OPEN", "inspected_both_ways",
+__all__ = ["FIFO", "LIFO", "RULES", "BUY", "SELL", "MOST_LEFT_OPEN", "LEFT_OPEN",
+           "inspected_both_ways",
            "FILL_COLUMNS", "FILL_OPTIONAL", "FILLED", "Fill",
            "read_fills", "pair", "open_share", "as_record", "too_much_left_open"]
 
