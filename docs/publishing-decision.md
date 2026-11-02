@@ -82,3 +82,49 @@ not here while it was built.
 
 That needs the network, because it fetches the pinned Pyodide core from npm —
 so it runs on the Mac and not in either of the AI's machines.
+
+---
+
+## 5. The built bundle was driven in a real browser before anybody was asked to host it
+
+2 November 2026. Not the bundle a test builds — **the eight files that would be
+published**, copied off the Mac and served by a plain HTTP server, opened in
+Chromium with every request counted.
+
+| | |
+|---|---|
+| requests to load the page | **7**, all of them local: the page, five Pyodide files, `app.zip` |
+| status line after load | `ready — pick a CSV` |
+| **requests while measuring a record** | **0** |
+| status line after measuring | `done. Your file was never sent anywhere.` |
+
+The record was a 24-trade futures CSV handed to the page's own file input,
+mapped through the page's own confirmation step and measured by its own button.
+The sheet came back in its iframe with its ten lines and the standing
+disclosure paragraph on it — read out of the iframe, because letting a browser
+load the sheet is not the same as reading the string.
+
+**So the privacy promise holds on the artifact itself**, which is what `p5c`
+proved about a bundle and this proves about the bytes that go up.
+
+## 6. What a host has to do, and the one decision inside it
+
+The requirements are small and worth stating so the choice is made on them
+rather than on a landing page:
+
+* serve `.wasm` as `application/wasm` and a 9.6 MB file without complaining;
+* serve plain static files — no build step, no server-side anything, no
+  redirects needed;
+* nothing else. Pyodide here needs no `SharedArrayBuffer`, so the
+  cross-origin-isolation headers are not required. A plain file server was
+  enough for the run above.
+
+Cloudflare Pages, Netlify and GitHub Pages all do this; **the free tiers change
+and I have not verified today's terms, so that part is Saber's to check.**
+
+**The decision hiding inside the choice:** GitHub Pages publishes from a
+repository, and pointing it at *this* repository would make the whole project
+public — every pre-registration, every result, the research that failed and the
+corrections. That may be something to do deliberately one day. It is not
+something to do by accident while looking for a URL. **If GitHub Pages, then a
+separate repository containing `web/dist` and nothing else.**
