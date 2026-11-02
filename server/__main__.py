@@ -7,6 +7,12 @@ signs reports that can never be checked again, and nothing would go wrong
 until somebody tried to check one.
 
     python -m server --new-key        # prints a key, signs nothing, stores nothing
+
+The B2B door is a different server and is started separately, BECAUSE IT HAS NO
+SIGNING KEY AND MUST NOT BE GIVEN ONE (`ppb`, docs/batch-api-decision.md):
+
+    python -m server --batch --port 8112
+    python -m server --new-api-key "a prop firm"    # printed once, never again
 """
 import argparse
 import os
@@ -14,7 +20,9 @@ import secrets
 import sys
 from pathlib import Path
 
+from server.apikeys import Keys
 from server.app import serve
+from server.batch_api import serve as serve_batch
 from server.keys import ENV, NoKey, key_from_environment, public_hex
 from server.store import Store
 from server.tokens import Tokens
@@ -24,6 +32,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SHEETS = ROOT / "data" / "sheets"
 #: Fingerprints, not tokens. See server/tokens.py.
 MINTED = ROOT / "data" / "tokens"
+#: Fingerprints, not keys. See server/apikeys.py.
+API_KEYS = ROOT / "data" / "api_keys"
 
 
 def main(argv=None) -> int:
@@ -39,7 +49,36 @@ def main(argv=None) -> int:
                             "copyable check-it-yourself command")
     parse.add_argument("--new-key", action="store_true",
                        help="print a fresh signing key and exit")
+    parse.add_argument("--api-keys", default=str(API_KEYS))
+    parse.add_argument("--new-api-key", metavar="LABEL",
+                       help="mint one API key for the batch door, print it "
+                            "once, and exit")
+    parse.add_argument("--batch", action="store_true",
+                       help="serve the keyed batch door, which has no signing "
+                            "key and cannot issue a report")
     args = parse.parse_args(argv)
+
+    if args.new_api_key:
+        # Printed once, to a terminal. What is kept is its fingerprint, so this
+        # is the only moment the key exists anywhere we can see it.
+        print(Keys(args.api_keys).mint(args.new_api_key))
+        return 0
+
+    if args.batch:
+        # No signing key is read, not even if one is in the environment: this
+        # door cannot sign, and starting it must not depend on the secret that
+        # would let it.
+        httpd = serve_batch(Keys(args.api_keys), args.host, args.port)
+        host, port = httpd.server_address[0], httpd.server_address[1]
+        print("batch door on http://{}:{}  (no signing key; POST /batch)"
+              .format(host, port))
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            httpd.server_close()
+        return 0
 
     if args.new_token is not None:
         # Printed once, to a terminal. What is kept is its fingerprint, so
