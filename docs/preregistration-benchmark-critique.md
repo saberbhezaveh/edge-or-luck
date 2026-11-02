@@ -170,3 +170,66 @@ Two specific traps, named in advance:
 Nothing is sent to any author for comment before publication and nothing is
 withheld after it. If an author shows our arithmetic is wrong, the correction
 is published in the same place with the same prominence.
+
+---
+
+## Amendment 1 — how the candidates are enumerated, and how the papers are read
+### Committed 2 November 2026, before any candidate list was produced and before any paper was read
+
+Two things §2 left executable only in principle.
+
+### 1.1 The enumeration
+
+The universe in §2.1 is "papers on arXiv with an evaluation of an LLM or agent
+trading a financial market". That is a description, not a procedure. The
+procedure, fixed here:
+
+* **Four queries, written from the task and not from any result**, run as web
+  searches:
+  1. `LLM agent stock trading benchmark return baseline`
+  2. `large language model trading agent backtest Sharpe baseline arXiv`
+  3. `LLM portfolio management agent benchmark evaluation returns`
+  4. `AI agent trading benchmark outperforms buy-and-hold`
+* From each, **the first four distinct arXiv identifiers in the order
+  returned**. Not the most cited, not the most relevant-looking: the order the
+  search gives.
+* Deduplicate by identifier, keep only arXiv (a versioned document that a
+  reader can fetch at the same version we did), and **cap the list at ten**.
+* **The candidate list is committed before any paper is read**, so a candidate
+  cannot be dropped later for being inconvenient. A candidate that fails a
+  filter in §2.2 is recorded with the filter it failed.
+
+If the queries return fewer than three usable candidates the whole exercise is
+reported as that, and no fifth query is invented.
+
+### 1.2 How the papers are read, and a route that was tried and refused
+
+§6 forbids using any fact that came from a summary, "including an AI reading of
+it". **That clause binds this project's own tools, and it bit immediately.**
+
+In this session the AI has no page-fetching tool of its own. The only route to
+a page is a subagent, whose output is prose it wrote after reading — which is
+exactly what §6 excludes. It was tried: the subagent fetched
+`arxiv.org/pdf/2510.02209` successfully, and reported that the PDF had been
+**converted to text inside the fetch and no file was left behind**, so nothing
+of the paper reached the AI except the subagent's own words.
+
+That route is therefore refused for facts, and the refusal is recorded here
+rather than quietly worked around:
+
+* **The PDFs are downloaded by the user, in a browser, into a folder on his
+  machine, and the AI reads them itself** — its file reader renders PDF pages.
+  A quotation in `mzb` or `mzc` comes from a page the AI has looked at.
+* The subagent's earlier survey stands as what §6 already says it is: the
+  reason the rule could be written about papers that exist, and **not a source
+  of any fact.**
+* One further reason to keep it that way, observed in the same test: the text
+  extracted from that PDF arrived with an unrelated block of instructions
+  appended to it, which the subagent said it ignored. Fetched text is input,
+  not instruction — and a fact laundered through a reader that has just been
+  handed someone else's instructions is worth even less than an ordinary
+  summary.
+
+**Nothing in `mzb` or `mzc` may cite a paper the AI has not read as a file.**
+If a PDF cannot be obtained, that candidate is UNCOMPUTABLE under §5.4 and is
+reported, not replaced.
