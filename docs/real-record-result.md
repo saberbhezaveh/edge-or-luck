@@ -102,6 +102,24 @@ currency and nothing needs a price we do not have.
 > disclosure that the defect was noticed only after seeing those two records.
 > Everything below is left exactly as it was published.
 
+> **AND A LINE OF OUR OWN THAT WE CROSSED, 2 November 2026.** The
+> pre-registration's one unconditional rule was: *no signed report, no sheet
+> shown to anybody, and NO VERDICT ATTACHED TO AN ADDRESS -- verdicts reported
+> only as counts across the set.* `docs/real-record-study.json` was committed
+> with one row per record carrying that record's verdict and its index into
+> `data/real_record/manifest.json`; on 1 November the manifest itself was
+> committed too, by a blanket `git add -A` in a repository whose `.gitignore`
+> has a deliberate carve-out for exactly that file. **Those two files together
+> attach a verdict to a wallet address, which is the thing the document
+> forbade before the first byte was fetched.** The repository has no remote and
+> has never been pushed, so nothing left the machine -- which is luck, not a
+> defence. `docs/real-record-study.json` is removed from the repository as of
+> this correction; the per-set counts below are the published result, which is
+> all the pre-registration ever allowed. The manifest stays, because it carries
+> the hashes the work is checked against and on its own it attaches no verdict
+> to anybody. A test now refuses any committed file that pairs a verdict with a
+> record, so this cannot be done again by accident.
+
 
 **C3 — "better than doing nothing" — did not run on a single one of the 25.**
 The bar is expressed in R, R needs a stop, and **no exchange fill export

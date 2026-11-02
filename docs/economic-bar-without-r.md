@@ -199,7 +199,9 @@ clause is for.
 **Run on both machines, and the same bytes came out.** The study was computed
 once in the Linux VM (Python 3.10, pandas 2) and once on the Mac (Python 3.13,
 pandas 3), and `data/real_record/study.json` has the same SHA-256 both times:
-`63a485f6...`. That is not a result about the records, it is a check on us --
+`63a485f6...` (that file stays out of the repository -- see the correction of
+2 November in `docs/real-record-result.md`: it carries one verdict per record
+and the pre-registration allows verdicts only as counts across the set). That is not a result about the records, it is a check on us --
 and it is the first time the engine's independence from numpy and pandas
 (`p4c`) has been demonstrated on a whole real study rather than on a
 reproduction harness. Full suite on the Mac: 2,495 passed, 32 skipped.

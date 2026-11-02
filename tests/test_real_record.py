@@ -13,6 +13,8 @@ inconvenient.
 import re
 from pathlib import Path
 
+import pytest
+
 from analysis.real_record.plan import (ADDRESSES_TAKEN, COIN, FEWEST_FILLS,
                                        FROM_COMMIT, FUNDING_RULE, HISTORY_DAYS,
                                        MISSED, NAMED, NOT_DONE, RECORDS_WANTED,
@@ -128,3 +130,60 @@ def test_it_says_what_it_does_not_validate():
     text = said()
     assert "`p2b` stays open" in text
     assert "says nothing about the futures model" in text
+
+
+# --- the one unconditional line of the pre-registration -------------------
+
+
+def test_no_committed_file_pairs_a_verdict_with_a_record():
+    """`no verdict attached to an address -- counts across the set only`.
+
+    Crossed on 2 November 2026 and corrected the same day. The study's output
+    has one row per record carrying that record's verdict and its index into
+    the manifest; the manifest has the addresses in that order. Either file
+    alone is harmless and the two together are the thing the document forbade
+    before the first byte was fetched. They arrived in the repository two days
+    apart, the second by a blanket `git add -A` in a tree whose .gitignore has
+    a deliberate carve-out for exactly that file.
+
+    So this is not left to memory. Every file git is tracking under docs/ and
+    data/ is read, and any JSON that carries a verdict for a record fails here.
+    """
+    import json
+    import subprocess
+
+    root = Path(__file__).resolve().parents[1]
+    try:
+        listed = subprocess.run(
+            ["git", "ls-files", "docs", "data"], cwd=root, check=True,
+            capture_output=True, text=True).stdout.split()
+    except (OSError, subprocess.CalledProcessError):      # pragma: no cover
+        pytest.skip("no git here to ask what is committed")
+    assert listed, "git listed nothing, so this test proves nothing"
+
+    told = ("verdict", "gradeable", "lines", "share_of_bar")
+
+    def carries_one(thing):
+        if isinstance(thing, dict):
+            if any(name in thing for name in told):
+                return True
+            return any(carries_one(value) for value in thing.values())
+        if isinstance(thing, list):
+            return any(carries_one(value) for value in thing)
+        return False
+
+    for name in listed:
+        if not name.endswith(".json"):
+            continue
+        path = root / name
+        if not path.exists():
+            continue
+        try:
+            held = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        assert not carries_one(held), (
+            "{} is committed and carries a verdict per record. The "
+            "pre-registration allows verdicts only as counts across the set, "
+            "because the manifest beside it turns a record number into a "
+            "wallet address.".format(name))
