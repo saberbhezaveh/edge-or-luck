@@ -196,6 +196,14 @@ this data existed, and it bit the one record that would otherwise have been the
 first graded record in the project's history. That is what a falsification
 clause is for.
 
+**Run on both machines, and the same bytes came out.** The study was computed
+once in the Linux VM (Python 3.10, pandas 2) and once on the Mac (Python 3.13,
+pandas 3), and `data/real_record/study.json` has the same SHA-256 both times:
+`63a485f6...`. That is not a result about the records, it is a check on us --
+and it is the first time the engine's independence from numpy and pandas
+(`p4c`) has been demonstrated on a whole real study rather than on a
+reproduction harness. Full suite on the Mac: 2,495 passed, 32 skipped.
+
 **And the two generous inputs are unchanged:** the spread is still zero and the
 variant count is still one, both supplied by us because no submitter exists,
 both in the direction that flatters. A PROVEN verdict under those inputs is not
