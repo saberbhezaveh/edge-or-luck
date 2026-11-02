@@ -139,3 +139,44 @@ when a submitter does it: publishing because the plan said to, after the
 evidence stopped supporting the plan.
 
 Saber decides. The options as put to him are recorded in the plan entry.
+
+---
+
+## 7. The decision, taken 2 November 2026
+
+Saber was given the three options and handed the choice back. So, stated
+plainly:
+
+**Path T closes. `mzc` and `mzd` are not done and will not be done as written.**
+
+What takes their place is three sentences rather than a report:
+
+1. **Where this project would have claimed the argument, it cites
+   `arXiv:2605.16895` instead.** The claim "published AI-trading results do not
+   survive their own trading costs" is not ours to make first, and the only
+   place it was written down as ours was the pre-registration that set out to
+   test it.
+2. **Risk number three — "our credibility is zero" — is better answered by
+   their paper than by ours would have been.** A position paper with a
+   reproduction harness, by ten authors across six institutions, arguing the
+   premise our product rests on, is an external citation we could not have
+   bought. Path T existed to produce exactly that effect and it now exists
+   without us.
+3. **Our measured spread distribution is offered as an input to their P5, and
+   nothing more.** Their equation (1) needs an `s_t`; `docs/cost-model.md` has
+   one that was measured rather than assumed — 1,993 real NBBO quotes, median
+   half-spread 0.89 bps, 0.22 bps for SPY against 6.35 bps for the thinnest
+   name, and 2.79× the rest of the day in the first bar of the session. If
+   there is ever a reason to publish it, it is published as an addition to
+   their protocol with their citation on it, not as a finding of ours.
+
+**What would change this:** a selected claim whose reported advantage is large
+enough that their 35-of-40 coverage matrix does not already cover it, or a
+market their reproduction did not touch where we hold measured costs and they
+hold none. Neither is in the candidate list, and looking for one *after*
+reading their paper would be searching for a gap to fit a plan into — which is
+the thing this project refuses.
+
+The nine unread candidates stay unread. That is recorded rather than tidied
+away: the exercise stopped because its premise went, not because the papers
+ran out.
