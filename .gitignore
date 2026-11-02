@@ -54,3 +54,6 @@ data/tokens/
 # themselves are not ours to put in a repository.
 data/real_record/*.json
 !data/real_record/manifest.json
+
+# Third-party papers, read but never redistributed.
+data/benchmark_papers/
