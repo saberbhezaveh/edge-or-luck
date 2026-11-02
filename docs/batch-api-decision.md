@@ -92,9 +92,12 @@ paragraph added to the sheet arrives here without anybody remembering to do it.
 
 ## 6. What this does not do
 
-No ranking and no statistic across records: `ppc`, and section 5 of
-`docs/batch-decision.md` says why it cannot be done by sorting a list of 500
-verdicts. No pagination, no job queue, no webhooks — 4.8 seconds does not need
+No ranking by default. The group report arrived with `ppc` and is **opt-in**
+(`"group": true`), because a list of verdicts and a group report are different
+claims: the second carries the bar the *caller's own* search has to clear,
+which nothing on an individual sheet knows about. Section 5 of
+`docs/batch-decision.md` is why it could never have been a sort of this list,
+and `docs/group-report-decision.md` is what it does instead. No pagination, no job queue, no webhooks — 4.8 seconds does not need
 them, and the measurement is the argument.
 
 ## 7. Running it

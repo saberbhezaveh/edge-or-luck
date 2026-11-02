@@ -331,3 +331,35 @@ def test_this_door_cannot_sign_and_has_nothing_to_sign_with(running):
         assert "server.keys" not in line, "the private key is not reachable here"
         assert "server.issue" not in line, "nothing here can make a report"
         assert "server.store" not in line, "and there is nowhere to keep one"
+
+
+# --- the group report, opt-in ---------------------------------------------
+
+
+def test_there_is_no_group_report_unless_it_was_asked_for(running):
+    code, said = running.post(a_batch(3), key=running.key())
+    assert code == 200 and "group" not in said
+
+
+def test_the_group_report_carries_the_bar_the_callers_own_search_has_to_clear(
+        running):
+    """The thing no individual sheet knows about: choosing the best of n
+    records is n looks of the caller's own."""
+    from analysis.robustness import expected_best_t, sidak_threshold
+    code, said = running.post(a_batch(4, group=True), key=running.key())
+    assert code == 200
+    out = said["group"]
+    assert out["looked_at"] == 4
+    assert out["selection_bar"] == pytest.approx(sidak_threshold(4))
+    assert out["best_by_luck_alone"] == pytest.approx(expected_best_t(4))
+    assert "4 looks of your own" in out["says"]
+    assert sum(out["counts"].values()) == 4
+    assert "could not settle it" in out["not_a_prediction"]
+
+
+def test_the_group_report_never_becomes_a_leaderboard(running):
+    code, said = running.post(a_batch(3, group=True), key=running.key())
+    out = said["group"]
+    for word in ("score", "band", "grade", "rating", "winner", "top"):
+        assert word not in out
+    assert "ladder of goodness" in out["why_failures_are_not_ranked"]

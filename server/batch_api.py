@@ -16,6 +16,10 @@
   rows, 28.8 MiB and 4.8 seconds. Calls per minute would be the wrong unit by
   three orders of magnitude.
 
+* THE GROUP REPORT IS OPT-IN (`"group": true`). A list of verdicts and a group
+  report are different claims: the second carries the bar the CALLER'S own
+  search has to clear, which nothing on an individual sheet knows about.
+
 * THE DISCLOSURES TRAVEL. Every sentence that cannot be taken off the rendered
   sheet is in the answer, read from the same constants the sheet renders from,
   so a seventh paragraph added to DOES_NOT_ESTABLISH arrives here without
@@ -27,6 +31,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Optional
 
 from engine.batch import FILLS, ROUND_TRIP, counts, grouped, inspect_many
+from engine.group import report as group_report
 from engine.record import LIVE as LIVE_RECORD
 from engine.render import DOES_NOT_ESTABLISH, NOT_PASSED_MEANS
 from server.apikeys import (MOST_RECORDS_PER_WINDOW, WINDOW_SECONDS, Keys,
@@ -97,8 +102,15 @@ def _record(one):
     return told
 
 
-def _answer(told):
-    return {
+def _answer(told, as_a_group=False):
+    """Per record, and -- only if the caller asked -- as a group.
+
+    Opt-in, because a group report is a different claim from a list of
+    verdicts: it carries the bar the CALLER'S own search has to clear, which
+    nothing on an individual sheet knows about. `ppc`,
+    docs/group-report-decision.md.
+    """
+    answered = {
         "ok": True,
         "counts": dict(counts(told)),
         "records": [_record(one) for one in told],
@@ -110,6 +122,9 @@ def _answer(told):
         "not_passed_means": NOT_PASSED_MEANS,
         "limits": _limits(),
     }
+    if as_a_group:
+        answered["group"] = group_report(told)
+    return answered
 
 
 def handler_for(keys: Keys):
@@ -249,7 +264,7 @@ def handler_for(keys: Keys):
                 return self._refuse(400, [str(refused)])
             except Exception:                       # noqa: BLE001 -- see OURS
                 return self._refuse(500, [OURS])
-            return self._send(200, _answer(told))
+            return self._send(200, _answer(told, bool(asked.get("group"))))
 
     return Handler
 
