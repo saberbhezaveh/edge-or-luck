@@ -213,7 +213,8 @@ def test_the_page_asks_which_market_and_asks_the_right_question_for_it():
     # And the hint says where funding lives, because that is the one thing a
     # submitter will not have in the file they first reach for.
     assert "separate record in your transaction ledger" in page
-    assert 'byId("market").value, byId("spread_bps").value' in page
+    assert 'byId("market").value, byId("spread_bps").value' in page  # noqa: E501
+    assert 'byId("spread_cents").value' in page, "and the stock field beside it"
 
 
 # --- and in the browser ---------------------------------------------------

@@ -259,6 +259,7 @@ def handler_for(keys: Keys):
                     commission=asked.get("commission"),
                     kind=asked.get("kind", ROUND_TRIP),
                     spread_bps=asked.get("spread_bps"),
+                    spread_cents=asked.get("spread_cents"),
                     provenance=asked.get("provenance", LIVE_RECORD))
             except ValueError as refused:
                 return self._refuse(400, [str(refused)])

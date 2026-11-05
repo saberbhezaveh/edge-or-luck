@@ -29,6 +29,7 @@ from engine.pairing import (FIFO, LEFT_OPEN, LIFO, MOST_LEFT_OPEN, as_record,
 from engine.markets.crypto import (FEES_PAID, FUNDING_PAID, SPREAD_BPS,
                                   CryptoPerpetualCost, CryptoSpotCost)
 from engine.markets.futures import CMEFuturesCost, ONE_TICK
+from engine.markets.us_equity import USEquityCost
 from engine.record import BACKTEST, LIVE, Unusable, read
 from engine.render import sheet_html
 
@@ -83,6 +84,39 @@ def _market_futures(commission: Optional[float]) -> Tuple[object, Callable]:
     return CMEFuturesCost(), (lambda trade: dict(extras))
 
 
+def _market_us_equity(spread_cents: Optional[float]) -> Tuple[object, Callable]:
+    """US listed equities -- for a record that is not one of ours.
+
+    The model was the first implementation of the cost interface and is already
+    general: it invents no spread, takes the commission out of the file, and
+    refuses a date its published rates were never checked for. What it did not
+    have was a DOOR, so until now the page could not read the commonest kind of
+    record there is. Three things are decided here.
+
+    THE SPREAD IS IN CENTS AND IN ITS OWN FIELD. The crypto door asks for basis
+    points; this one asks for cents, because that is the unit a US equity
+    trader observes and the unit our own measurement came back in -- a median
+    of one cent (docs/cost-model.md). They are not the same number and they do
+    not share a parameter: one cent on a $300 share is 0.33 bps, so a unit read
+    wrong here would understate the cost threefold, which is the one direction
+    a cost error is never allowed to take. `p1h` was a week ago and it was a
+    unit mistaken for a question.
+
+    NO DEFAULT. Without a spread the trade is unpriced and C1 reports how many,
+    which is what `p3e` settled for everything we do not know. Zero would be
+    the most flattering number on offer.
+
+    AND THE ORDER STYLE IS NOT OFFERED. The model will charge no spread at all
+    for a resting order, which is true of a patient trader and is also a
+    one-click way to make any record look better. It stays `aggressive`, both
+    legs crossing, and the sheet carries the model's own sentence saying so.
+    """
+    extras = {}
+    if spread_cents is not None:
+        extras["spread"] = float(spread_cents) / 100.0
+    return USEquityCost(), (lambda trade: dict(extras))
+
+
 def _market_crypto(spread_bps: Optional[float],
                    perpetual: bool) -> Tuple[object, Callable]:
     """Crypto, where every figure in the cost is the submitter's own.
@@ -118,12 +152,18 @@ def _market_crypto(spread_bps: Optional[float],
     return model, extras_for
 
 
+#: Every market takes the same three keyword figures and reads the ones that
+#: mean something to it. They are passed BY NAME at the one call site, so a
+#: spread in cents can never arrive where a spread in basis points was meant.
 MARKETS: Mapping[str, Callable[..., Tuple[object, Callable]]] = {
-    "cme_futures": lambda commission, spread_bps=None: _market_futures(commission),
-    "crypto_perpetual": lambda commission, spread_bps=None: _market_crypto(
-        spread_bps, True),
-    "crypto_spot": lambda commission, spread_bps=None: _market_crypto(
-        spread_bps, False),
+    "cme_futures": lambda commission=None, spread_bps=None, spread_cents=None:
+        _market_futures(commission),
+    "crypto_perpetual": lambda commission=None, spread_bps=None, spread_cents=None:
+        _market_crypto(spread_bps, True),
+    "crypto_spot": lambda commission=None, spread_bps=None, spread_cents=None:
+        _market_crypto(spread_bps, False),
+    "us_equity": lambda commission=None, spread_bps=None, spread_cents=None:
+        _market_us_equity(spread_cents),
 }
 
 
@@ -175,7 +215,8 @@ def measure_rows(rows, provenance: str, variants_tried: int,
                  market: str = "cme_futures", commission: Optional[float] = None,
                  kind: str = ROUND_TRIP,
                  spread_bps: Optional[float] = None,
-                 open_volume=None) -> Measured:
+                 open_volume=None,
+                 spread_cents: Optional[float] = None) -> Measured:
     """Mapped rows in, the sheet out. THE path every sheet is made by.
 
     The page in the reader's tab and the server that signs a report both come
@@ -187,7 +228,9 @@ def measure_rows(rows, provenance: str, variants_tried: int,
     if market not in MARKETS:
         raise ValueError("no cost model for {!r}; this page knows {}".format(
             market, ", ".join(sorted(MARKETS))))
-    model, extras_for = MARKETS[market](commission, spread_bps)
+    model, extras_for = MARKETS[market](commission=commission,
+                                        spread_bps=spread_bps,
+                                        spread_cents=spread_cents)
     if kind == FILLS:
         under_fifo, under_lifo = inspected_both_ways(
             rows, model, provenance, int(variants_tried), extras_for)
@@ -335,7 +378,8 @@ def sheet_from_mapping(text: str, columns: Mapping[str, str], variants_tried: in
                        commission: Optional[float] = None,
                        report_number: str = "PREVIEW",
                        issued: Optional[dt.date] = None,
-                       spread_bps: Optional[float] = None) -> str:
+                       spread_bps: Optional[float] = None,
+                       spread_cents: Optional[float] = None) -> str:
     """The file, under the names the submitter confirmed. JSON out.
 
     `columns` is our name -> the file's header, as the page showed it and the
@@ -364,7 +408,8 @@ def sheet_from_mapping(text: str, columns: Mapping[str, str], variants_tried: in
             "{}".format(refused)]})
     try:
         measured = measure_rows(mapped, provenance, variants_tried, market,
-                                commission, ROUND_TRIP, spread_bps)
+                                commission, ROUND_TRIP, spread_bps,
+                                spread_cents=spread_cents)
         return json.dumps({"ok": True,
                            "sheet": sheet_html(measured.sheet, report_number, issued)})
     except Unusable as refused:
@@ -377,7 +422,8 @@ def sheet_from_fills(text: str, columns: Mapping[str, str], variants_tried: int,
                      commission: Optional[float] = None,
                      report_number: str = "PREVIEW",
                      issued: Optional[dt.date] = None,
-                     spread_bps: Optional[float] = None) -> str:
+                     spread_bps: Optional[float] = None,
+                     spread_cents: Optional[float] = None) -> str:
     """An export of single executions, paired into closed positions. JSON out.
 
     Three things go out beside the sheet, and none of them is optional:
@@ -412,7 +458,8 @@ def sheet_from_fills(text: str, columns: Mapping[str, str], variants_tried: int,
                                "refused": [str(problem) for problem in problems]})
         _, left_open, opened = pair(fills, FIFO)
         measured = measure_rows(mapped, provenance, variants_tried,
-                                market, commission, FILLS, spread_bps)
+                                market, commission, FILLS, spread_bps,
+                                spread_cents=spread_cents)
         under_fifo, under_lifo = measured.sheet, measured.under_lifo
     except Unusable as refused:
         return json.dumps({"ok": False,

@@ -108,6 +108,7 @@ def inspect_many(rows: Sequence[Mapping], id_column: str, *,
                  commission: Optional[float] = None,
                  kind: str = ROUND_TRIP,
                  spread_bps: Optional[float] = None,
+                 spread_cents: Optional[float] = None,
                  provenance: str = LIVE) -> List[Outcome]:
     """Every record in `rows`, measured, in order of first appearance.
 
@@ -138,14 +139,15 @@ def inspect_many(rows: Sequence[Mapping], id_column: str, *,
             clean = [{n: v for n, v in row.items() if n != variants_column}
                      for row in mine]
         told.append(_one(key, clean, count, market, commission, kind,
-                         spread_bps, provenance))
+                         spread_bps, provenance, spread_cents))
     return told
 
 
-def _one(key, mine, count, market, commission, kind, spread_bps, provenance) -> Outcome:
+def _one(key, mine, count, market, commission, kind, spread_bps, provenance,
+         spread_cents=None) -> Outcome:
     try:
         measured = measure_rows(mine, provenance, count, market, commission,
-                                kind, spread_bps)
+                                kind, spread_bps, spread_cents=spread_cents)
     except Unusable as refused:
         return Outcome(key, len(mine), variants_tried=count,
                        refused=tuple(str(one) for one in refused.problems))

@@ -54,6 +54,7 @@ luck — six questions, no file.</p>
   <label>versions tried <input type="number" id="variants" value="1" min="1"
                                style="width:5em"></label>
   <label>market <select id="market">
+      <option value="us_equity">US stocks</option>
       <option value="cme_futures">CME futures</option>
       <option value="crypto_perpetual">a crypto perpetual</option>
       <option value="crypto_spot">crypto, spot</option></select></label>
@@ -62,6 +63,13 @@ luck — six questions, no file.</p>
            placeholder="from the file" style="width:8em"></label>
   <label id="spread-field" class="hidden">spread you crossed, in basis points
     <input type="number" id="spread_bps" step="0.1" min="0"
+           placeholder="e.g. 1" style="width:6em"></label>
+  <!-- Cents, not basis points, and in its own input: that is the unit a US
+       equity trader observes, and one cent on a $300 share is a third of a
+       basis point. Two units in one box would be a cost read wrong in the one
+       direction a cost may never be read wrong. -->
+  <label id="cents-field" class="hidden">spread you crossed, in cents a share
+    <input type="number" id="spread_cents" step="0.1" min="0"
            placeholder="e.g. 1" style="width:6em"></label>
   <p class="hint">Versions tried means how many variants of this idea you tested
   before the one in this file. It is the number that sets the bar this record has
@@ -80,6 +88,15 @@ luck — six questions, no file.</p>
   would be true of your fills. If you do not know what spread you crossed,
   leave that box empty — the sheet will say the cost could not be measured
   rather than inventing one for you.</p>
+  <p class="hint hidden" id="stock-hint">Most US brokers charge no commission
+  now, so the cost of a stock trade is almost all spread: on the trades we
+  measured ourselves the median was <b>one cent</b> a share, from a fifth of a
+  cent on the largest names to six cents on the thinnest. Put in the spread you
+  actually crossed if you know it. If you leave it empty the sheet comes back
+  with its cost lines unmeasured rather than with a cost we invented, and if
+  your file has a commission column we read it from there. Both legs are
+  charged the spread: an order that rested and was taken paid none of it, so
+  this can overstate what you paid and never understate it.</p>
 </fieldset>
 
 <fieldset id="mapping" class="hidden"><legend>which column is which</legend>
@@ -142,7 +159,8 @@ look_at_csv(js.__csv)
 
 window.sheetFrom = (text, columns, variants, provenance, commission,
                     number = "PREVIEW", issued = null,
-                    market = "cme_futures", spreadBps = null) => {
+                    market = "cme_futures", spreadBps = null,
+                    spreadCents = null) => {
   globalThis.__csv = text;
   globalThis.__columns = JSON.stringify(columns);
   globalThis.__variants = String(variants);
@@ -154,6 +172,8 @@ window.sheetFrom = (text, columns, variants, provenance, commission,
   globalThis.__market = market;
   globalThis.__spread = (spreadBps === null || spreadBps === undefined
                          || spreadBps === "") ? "" : String(spreadBps);
+  globalThis.__cents = (spreadCents === null || spreadCents === undefined
+                        || spreadCents === "") ? "" : String(spreadCents);
   return run(`
 from engine.browser import sheet_from_mapping
 import datetime as dt, json, js
@@ -161,6 +181,7 @@ sheet_from_mapping(js.__csv, json.loads(js.__columns), int(js.__variants),
                    provenance=js.__provenance, market=js.__market,
                    commission=(float(js.__commission) if js.__commission else None),
                    spread_bps=(float(js.__spread) if js.__spread else None),
+                   spread_cents=(float(js.__cents) if js.__cents else None),
                    report_number=js.__number,
                    issued=dt.date.fromisoformat(js.__issued))
 `);
@@ -171,7 +192,8 @@ sheet_from_mapping(js.__csv, json.loads(js.__columns), int(js.__variants),
 // the page is not allowed to show the sheet without them.
 window.fillsFrom = (text, columns, variants, provenance, commission,
                     number = "PREVIEW", issued = null,
-                    market = "cme_futures", spreadBps = null) => {
+                    market = "cme_futures", spreadBps = null,
+                    spreadCents = null) => {
   globalThis.__csv = text;
   globalThis.__columns = JSON.stringify(columns);
   globalThis.__variants = String(variants);
@@ -183,6 +205,8 @@ window.fillsFrom = (text, columns, variants, provenance, commission,
   globalThis.__market = market;
   globalThis.__spread = (spreadBps === null || spreadBps === undefined
                          || spreadBps === "") ? "" : String(spreadBps);
+  globalThis.__cents = (spreadCents === null || spreadCents === undefined
+                        || spreadCents === "") ? "" : String(spreadCents);
   return run(`
 from engine.browser import sheet_from_fills
 import datetime as dt, json, js
@@ -190,6 +214,7 @@ sheet_from_fills(js.__csv, json.loads(js.__columns), int(js.__variants),
                  provenance=js.__provenance, market=js.__market,
                  commission=(float(js.__commission) if js.__commission else None),
                  spread_bps=(float(js.__spread) if js.__spread else None),
+                 spread_cents=(float(js.__cents) if js.__cents else None),
                  report_number=js.__number,
                  issued=dt.date.fromisoformat(js.__issued))
 `);
@@ -300,7 +325,8 @@ byId("go").addEventListener("click", () => {
   const answer = JSON.parse((fills ? window.fillsFrom : window.sheetFrom)(
     text, columns, byId("variants").value, byId("provenance").value,
     byId("commission").value, "PREVIEW", null,
-    byId("market").value, byId("spread_bps").value));
+    byId("market").value, byId("spread_bps").value,
+    byId("spread_cents").value));
   if (!answer.ok) {
     sentences(answer.refused);
     status("we could not inspect it. It was never sent anywhere.");
@@ -320,10 +346,19 @@ byId("go").addEventListener("click", () => {
 // fill and is in their file already, and what they have to be asked for
 // instead is the spread, which no export carries.
 const marketChanged = () => {
-  const crypto = byId("market").value.startsWith("crypto");
-  byId("commission-field").classList.toggle("hidden", crypto);
+  const market = byId("market").value;
+  const crypto = market.startsWith("crypto");
+  const stock = market === "us_equity";
+  // A futures commission is one rate a trader knows by heart; a crypto fee is
+  // on every fill and is already in their file; a US stock usually has no
+  // commission at all and is almost pure spread. So each market asks its own
+  // question, in its own unit, and never in a box that means something else
+  // somewhere else.
+  byId("commission-field").classList.toggle("hidden", crypto || stock);
   byId("spread-field").classList.toggle("hidden", !crypto);
+  byId("cents-field").classList.toggle("hidden", !stock);
   byId("crypto-hint").classList.toggle("hidden", !crypto);
+  byId("stock-hint").classList.toggle("hidden", !stock);
 };
 byId("market").addEventListener("change", marketChanged);
 marketChanged();
