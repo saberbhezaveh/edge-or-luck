@@ -142,3 +142,42 @@ public — every pre-registration, every result, the research that failed and th
 corrections. That may be something to do deliberately one day. It is not
 something to do by accident while looking for a URL. **If GitHub Pages, then a
 separate repository containing `web/dist` and nothing else.**
+
+---
+
+## 7. The first real deployment, and the one header that stopped it
+
+5 November 2026. The bundle went up on Cloudflare's direct upload and the page
+**never started**. Not slowly — never. It served, it drew, it listed its
+markets, and the status line said `loading the engine…` for ever.
+
+One line in the console:
+
+> `TypeError: Failed to execute 'compile' on 'WebAssembly': Incorrect response
+> MIME type. Expected 'application/wasm'.`
+
+Measured rather than guessed, by asking the host what it was sending:
+
+| file | served as |
+|---|---|
+| `index.html` | `text/html` |
+| `app.zip` | `application/zip` |
+| `pyodide/python_stdlib.zip` | `application/zip` |
+| **`pyodide/pyodide.asm.wasm`** | **`application/octet-stream`** |
+
+Everything was right except the one file a browser is strict about. **Section 6
+listed `application/wasm` first among the things a host has to do, and it is
+the thing that broke** — which is the argument for writing requirements down
+before choosing, and no argument at all for trusting that a host meets them.
+
+**The fix belongs in the bundle, not in a note to whoever uploads it.**
+`web/build.py` now writes a `_headers` file into `web/dist`, generated from the
+`.wasm` files actually in the output rather than from a list — a list would go
+stale the first time the runtime adds a file, and the failure it causes is a
+blank page with one line in a console nobody opens. Cloudflare reads `_headers`
+from the root of the assets directory; a host that ignores it is not harmed by
+its presence.
+
+What this cost: one upload and one console read. What it would have cost after
+the link had been sent to anybody: every one of them seeing a page that loads
+and then does nothing at all, and no reason to tell us.

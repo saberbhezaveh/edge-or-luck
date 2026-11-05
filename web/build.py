@@ -79,6 +79,40 @@ def pyodide_core(into: Path, archive: Path = None):
             print("  {:22s} {:>10,} bytes".format(name, (into / name).stat().st_size))
 
 
+#: One header, and it is not a nicety: a browser REFUSES to compile WebAssembly
+#: that did not arrive as `application/wasm`, so a host that serves the runtime
+#: as `application/octet-stream` does not make the page slower, it makes the
+#: page never start. Measured on the first real deployment (5 November 2026,
+#: Cloudflare direct upload): every other file was typed correctly and that one
+#: was not, the console said "Incorrect response MIME type. Expected
+#: 'application/wasm'", and the engine sat at "loading" for ever.
+#:
+#: `_headers` is the file Cloudflare reads for this (Pages and Workers static
+#: assets both). A host that ignores it is not harmed by its presence.
+HEADERS = "_headers"
+
+
+def headers_file(into: Path, root: Path):
+    """Say the type of every .wasm we shipped -- found, never listed.
+
+    The paths come from what is actually in the output, for the same reason
+    the engine's file list does: a hand-written one goes stale the first time
+    the runtime adds a file, and the failure it causes is a blank page.
+    """
+    wasm = sorted(path.relative_to(root).as_posix()
+                  for path in root.rglob("*.wasm"))
+    if not wasm:
+        return
+    lines = []
+    for name in wasm:
+        lines.append("/" + name)
+        lines.append("  Content-Type: application/wasm")
+    (into / HEADERS).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("  {:22s} {:>10,} bytes  ({})".format(
+        HEADERS, (into / HEADERS).stat().st_size,
+        ", ".join(wasm)))
+
+
 def app_zip(target: Path, names):
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zipped:
         for name in list(names) + list(DATA):
@@ -107,6 +141,8 @@ def main(argv=None):
     for page in sorted(HERE.glob("*.html")):
         shutil.copy(page, out / page.name)
         print("  {:22s} {:>10,} bytes".format(page.name, page.stat().st_size))
+
+    headers_file(out, out)
 
     total = sum(path.stat().st_size for path in out.rglob("*") if path.is_file())
     print("\n{} -> {:,} bytes on disk".format(out, total))
