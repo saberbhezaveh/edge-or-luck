@@ -107,6 +107,20 @@ load the sheet is not the same as reading the string.
 **So the privacy promise holds on the artifact itself**, which is what `p5c`
 proved about a bundle and this proves about the bytes that go up.
 
+**Run again on 5 November, after `p8a`, with a record of stocks** — the kind
+the page could not read until that task:
+
+| | |
+|---|---|
+| choosing "US stocks" | hides the commission box and the basis-points box, shows the cents box and the stock hint |
+| requests to load | **7**, all local |
+| **requests while measuring** | **0** |
+| the sheet | ten lines, the standing disclosure, the model's own "both legs crossing the spread" sentence, and **nothing unpriced** |
+
+One cent a share, entered in the stock field, priced all 24 trades. The same
+page with the field left empty comes back with its cost lines unmeasured
+instead, which is the behaviour `p3e` settled and a test pins.
+
 ## 6. What a host has to do, and the one decision inside it
 
 The requirements are small and worth stating so the choice is made on them
