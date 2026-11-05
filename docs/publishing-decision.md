@@ -181,3 +181,41 @@ its presence.
 What this cost: one upload and one console read. What it would have cost after
 the link had been sent to anybody: every one of them seeing a page that loads
 and then does nothing at all, and no reason to tell us.
+
+## 8. `_headers` was not enough, so the page stopped asking
+
+The bundle was re-uploaded with `_headers` and the runtime was **still** served
+as `application/octet-stream`. Cloudflare's own documentation says a custom
+header "overrides what Cloudflare ordinarily sends" but says nothing about
+`Content-Type`, which it sets from the extension at upload time — and on this
+path it did not recognise `.wasm`.
+
+That could have been answered by trying another host. It was answered in the
+page instead, because **a page must not depend on a host's MIME table**:
+
+```js
+WebAssembly.instantiateStreaming = async (source, ...rest) => {
+  const answer = await source;
+  try { return await streaming(answer, ...rest); }
+  catch (refused) {
+    const bytes = await (await fetch(answer.url)).arrayBuffer();
+    return WebAssembly.instantiate(bytes, ...rest);
+  }
+};
+```
+
+Streaming is still tried first, so a host that types the file correctly pays
+nothing. A host that does not costs one extra download of 9.6 MB — **a page
+that starts twice as slowly is a page that starts.** It is in both doors,
+because somebody who lands on door one first would have met the same blank
+page.
+
+**Measured, not argued:** the bundle was served by a server told to call the
+runtime `application/octet-stream` — the condition that actually happened —
+and the page came up, read a record of stocks and produced its sheet, with the
+runtime fetched twice and **zero requests while measuring**. A browser test now
+holds that: `tests/test_browser_port.py::test_the_page_starts_even_where_the_host_mistypes_the_runtime`,
+against a fixture whose whole job is to be the host that does not listen.
+
+`_headers` stays. It is right where it is honoured and harmless where it is
+not. It is simply no longer load-bearing.

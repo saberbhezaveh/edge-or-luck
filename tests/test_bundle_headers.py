@@ -80,3 +80,33 @@ def test_the_build_writes_it_at_the_root_of_the_output(build):
     source = inspect.getsource(build.main)
     assert "headers_file(out, out)" in source
     assert build.HEADERS == "_headers"
+
+
+# --- and the page's own refusal to depend on a host ----------------------
+
+
+def _pages():
+    return {name: (ROOT / "web" / name).read_text(encoding="utf-8")
+            for name in ("index.html", "door-one.html")}
+
+
+def test_both_pages_fall_back_when_the_runtime_arrives_mistyped():
+    """`_headers` asks a host politely. This does not ask.
+
+    The fallback is in BOTH doors, because door one loads the same runtime and
+    a visitor who lands there first would meet the same blank page.
+    """
+    for name, page in _pages().items():
+        assert "instantiateStreaming" in page, name
+        assert "compileStreaming" in page, name
+        assert "arrayBuffer()" in page, name
+        assert "must not depend on a host's MIME table" in page, name
+
+
+def test_the_fast_path_is_still_tried_first():
+    """Re-fetching 9.6 MB is the price of a host that mistypes it, and is not
+    a price anybody else should pay."""
+    for name, page in _pages().items():
+        streaming = page.index("return await streaming(")
+        fallback = page.index("await fetch(answer.url)")
+        assert streaming < fallback, name

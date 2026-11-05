@@ -121,6 +121,12 @@ def _free_port():
         return sock.getsockname()[1]
 
 
+#: Where `built` put the bundle, so a second server can serve the SAME files
+#: with a different opinion about their types. A module global rather than a
+#: changed fixture contract, because every other test here wants the URL.
+_BUILT_AT = {}
+
+
 @pytest.fixture(scope="module")
 def built(tmp_path_factory):
     pytest.importorskip("playwright.sync_api")
@@ -129,6 +135,7 @@ def built(tmp_path_factory):
                             "--out", str(out)], cwd=ROOT, capture_output=True, text=True)
     assert built.returncode == 0, built.stderr[-3000:]
 
+    _BUILT_AT["dist"] = out
     port = _free_port()
     handler = type("Quiet", (SimpleHTTPRequestHandler,),
                    {"log_message": lambda *a, **k: None,
@@ -151,6 +158,61 @@ def served(built):
 @pytest.fixture(scope="module")
 def door_one(built):
     return built + "door-one.html"
+
+
+@pytest.fixture(scope="module")
+def mistyped(built):
+    """The same bundle, served by a host that calls WebAssembly a blob.
+
+    Not hypothetical: the first host this product was published to served
+    `pyodide.asm.wasm` as `application/octet-stream`, and a browser REFUSES to
+    compile WebAssembly that did not arrive as `application/wasm`, so the page
+    loaded, drew itself and never started. `_headers` asks a host to do better
+    and this fixture is the host that does not listen.
+    """
+    out = _BUILT_AT["dist"]
+
+    class Wrong(SimpleHTTPRequestHandler):
+        def log_message(self, *a, **k):
+            pass
+
+        def guess_type(self, path):
+            if str(path).endswith(".wasm"):
+                return "application/octet-stream"
+            return SimpleHTTPRequestHandler.guess_type(self, path)
+
+    port = _free_port()
+    server = ThreadingHTTPServer(("127.0.0.1", port),
+                                 lambda *a, **k: Wrong(*a, directory=str(out), **k))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield "http://127.0.0.1:{}/index.html".format(port)
+    finally:
+        server.shutdown()
+
+
+@pytest.mark.skipif(not RUN, reason=WHY)
+def test_the_page_starts_even_where_the_host_mistypes_the_runtime(mistyped):
+    """The guard that can fire, on the condition that actually happened.
+
+    A page must not depend on a host's MIME table. Without the fallback in the
+    page this times out -- which is exactly what a visitor would have seen,
+    forever, with one line in a console they will never open.
+    """
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as play:
+        browser = play.chromium.launch()
+        page = browser.new_page()
+        page.goto(mistyped)
+        page.wait_for_function("window.ready === true", timeout=180000)
+        asked = page.evaluate(
+            "performance.getEntriesByType('resource')"
+            ".filter(e => e.name.endsWith('.wasm')).length")
+        browser.close()
+
+    assert asked >= 2, "the refused streaming attempt and the re-fetched bytes"
 
 
 @pytest.mark.skipif(not RUN, reason=WHY)

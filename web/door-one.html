@@ -65,6 +65,31 @@ not traded for long.</p>
 // inspection page loads, because the bar it quotes is the research's own
 // sidak_threshold and a number computed twice is a number that will disagree
 // with itself one day.
+// A page must not depend on a host's MIME table. A browser REFUSES to compile
+// WebAssembly that did not arrive as `application/wasm`, and the first host we
+// published to served the runtime as `application/octet-stream` -- so the page
+// loaded, drew itself, and sat at "loading the engine" for ever, with one line
+// in a console nobody opens. `_headers` asks politely; this does not ask.
+//
+// The fast path is still the fast path: streaming is tried first and the bytes
+// are only re-fetched when the browser refused the type. Cost when that
+// happens, measured on this bundle: the 9.6 MB runtime is downloaded twice.
+// A page that starts twice as slowly is a page that starts.
+for (const name of ["instantiateStreaming", "compileStreaming"]) {
+  const streaming = WebAssembly[name];
+  if (!streaming) continue;
+  WebAssembly[name] = async (source, ...rest) => {
+    const answer = await source;
+    try {
+      return await streaming(answer, ...rest);
+    } catch (refused) {
+      const bytes = await (await fetch(answer.url)).arrayBuffer();
+      return WebAssembly[name === "compileStreaming" ? "compile" : "instantiate"](
+        bytes, ...rest);
+    }
+  };
+}
+
 import { loadPyodide } from "./pyodide/pyodide.mjs";
 
 const status = (text) => { document.getElementById("status").textContent = text; };
