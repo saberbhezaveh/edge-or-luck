@@ -219,3 +219,33 @@ against a fixture whose whole job is to be the host that does not listen.
 
 `_headers` stays. It is right where it is honoured and harmless where it is
 not. It is simply no longer load-bearing.
+
+## 9. It is up, and it works
+
+**<https://flat-sky-673e.qebraq-general.workers.dev>** — 5 November 2026. No
+name, no domain, exactly as section 1 decided.
+
+Driven on the live site, not on a copy of it:
+
+| | |
+|---|---|
+| the engine | **ready** — `ready — pick a CSV` |
+| the runtime | fetched **twice**: streaming refused by the type, bytes re-fetched, compiled |
+| a record of 24 stock trades at one cent | a sheet, 15,824 characters |
+| **requests while measuring it** | **0** |
+| the sheet | NOT PASSED, every trade priced, the standing disclosure, the model's "both legs crossing the spread" |
+
+**The host still serves the runtime as `application/octet-stream`.** Nothing
+was fixed at the host; the page stopped caring.
+
+## 10. What is still not true, and is now a task
+
+`G2` reads: *a stranger, with no help, gets a sheet.* Publishing was the half
+that was missing from the plan; **the other half is a person, and it has
+not happened.** Everything measured above was measured by the people who built
+it, which is the one group the gate is not about.
+
+So that half is `p5g` rather than an assumption: the link goes to one person
+who had no hand in this, nobody helps them, and either a sheet comes out or we
+learn where it stops. Until then `G2` stays shut, and the fact that every task
+before it is finished is not the same thing as its criterion being met.
