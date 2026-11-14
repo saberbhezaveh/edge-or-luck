@@ -725,6 +725,74 @@ def test_the_page_asks_which_way_round_the_dates_are_and_uses_the_answer(served)
     assert "2026-03-02" in inside
 
 
+# --- p5l: a comma, and a file that is not commas at all -----------------
+
+
+@pytest.mark.skipif(not RUN, reason=WHY)
+def test_the_page_reads_a_european_export_and_asks_when_a_comma_is_either(served):
+    """Two files, in the real page.
+
+    The first is what a European export actually is: semicolons between the
+    columns, commas inside the numbers. Read as commas it looked like a
+    one-column file, and `40,5` read as 405 before that. Nothing should be
+    asked about it -- `40,5` can only be a decimal comma -- and the sheet
+    should say how it was read.
+
+    The second has `1,000` and nothing to settle it, so the page must ask, and
+    must not produce a sheet until it is answered.
+    """
+    from playwright.sync_api import sync_playwright
+
+    european = ("symbol;entry_at;exit_at;direction;entry_price;exit_price;size\n"
+                "NOTREAL;2026-03-02 10:05;2026-03-02 11:16;long;40,5;40,95;100\n"
+                "NOTREAL;2026-03-03 10:05;2026-03-03 11:16;long;41,1;41,6;100\n")
+    either = ('symbol,entry_at,exit_at,direction,entry_price,exit_price,size\n'
+              'NOTREAL,2026-03-02 10:05,2026-03-02 11:16,long,"1,000","2,000",100\n')
+
+    broke = []
+    with sync_playwright() as play:
+        browser = play.chromium.launch()
+        page = browser.new_page()
+        page.on("pageerror", lambda error: broke.append(str(error)))
+        page.goto(served)
+        page.wait_for_function("window.ready === true", timeout=180000)
+        page.select_option("#market", "us_equity")
+        page.fill("#spread_cents", "1")
+
+        page.set_input_files("#file", files=[{
+            "name": "export.csv", "mimeType": "text/csv",
+            "buffer": european.encode()}])
+        page.wait_for_selector("#mapping:not(.hidden)", timeout=30000)
+        asked_about_the_good_one = page.is_visible("#number-format-field")
+        page.click("#go")
+        page.wait_for_selector("#out iframe", timeout=60000)
+        inside = " ".join(
+            page.frame_locator("#out iframe").locator("body").inner_text().split())
+
+        page.set_input_files("#file", files=[{
+            "name": "either.csv", "mimeType": "text/csv", "buffer": either.encode()}])
+        page.wait_for_selector("#mapping:not(.hidden)", timeout=30000)
+        asked = page.is_visible("#number-format-field")
+        offered = page.eval_on_selector_all(
+            "#number_format option", "all => all.map(one => one.value)")
+        page.click("#go")
+        page.wait_for_selector("#out .said", timeout=30000)
+        refused = " ".join(page.text_content("#out").split())
+        page.select_option("#number_format", "comma")
+        page.click("#go")
+        page.wait_for_selector("#out iframe", timeout=60000)
+        browser.close()
+
+    assert broke == [], broke
+    assert asked_about_the_good_one is False
+    assert "read as 1.000,50" in inside
+    # 40,5 and 40,95 were read as a price of forty and a half, not 405.
+    assert "405" not in inside
+    assert asked
+    assert sorted(offered) == ["", "comma", "dot"], offered
+    assert "either a thousand or it is one" in refused
+
+
 # --- p5e: an export of single fills, and the decision inside it ---------
 #
 # A fill is not a trade. To measure anything these have to be paired up, and

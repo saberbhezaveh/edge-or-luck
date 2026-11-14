@@ -32,9 +32,12 @@ from engine.markets.crypto import (FEES_PAID, FUNDING_PAID, SPREAD_BPS,
 from engine.markets.futures import CMEFuturesCost, ONE_TICK
 from engine.markets.us_equity import USEquityCost
 from engine.record import (BACKTEST, EXAMPLE, LIVE, Problem, Unusable, read,
-                           settled_order)
+                           settled_order, settled_separator)
 from engine.dates import BOTH
+from engine.numbers import AMBIGUOUS as COMMA_AMBIGUOUS
+from engine.numbers import DOT, WRITTEN_AS, as_number
 from engine.render import sheet_html
+from engine.sheet import VOID
 
 #: The sentence the free tier is sold on, and the way to check it. One copy,
 #: because a promise written twice is a promise that will disagree with itself.
@@ -170,6 +173,35 @@ MARKETS: Mapping[str, Callable[..., Tuple[object, Callable]]] = {
 }
 
 
+#: The characters a trading export is separated by. Comma first, because it
+#: is what this reader always assumed and it wins a tie.
+DELIMITERS = (",", ";", "\t", "|")
+
+
+def delimiter(text: str) -> str:
+    """Which character separates this file's columns.
+
+    A fact about the file rather than a choice about how to read it: the one
+    that splits the header line into more than one column, with the comma
+    winning a tie. Semicolons are what a spreadsheet exports in every place
+    that writes `40,5` for forty and a half -- the same places that write
+    03/02/2026 for the third of February -- so a reader that assumed commas
+    saw a one-column file and said something untrue about it. Task `p5l`.
+    """
+    lines = text.splitlines()
+    first = lines[0] if lines else ""
+    wide = {}
+    for one in DELIMITERS:
+        wide[one] = len(next(csv.reader([first], delimiter=one), []))
+    most = max(wide.values(), default=0)
+    if most <= 1:
+        return ","
+    for one in DELIMITERS:
+        if wide[one] == most:
+            return one
+    return ","
+
+
 def cells_from_csv(text: str):
     """CSV text to rows of trimmed strings, under the file's own headers.
 
@@ -178,7 +210,7 @@ def cells_from_csv(text: str):
     record, and `read` says so much better than a float conversion would.
     """
     out = []
-    for row in csv.DictReader(io.StringIO(text)):
+    for row in csv.DictReader(io.StringIO(text), delimiter=delimiter(text)):
         out.append({name.strip(): str(value).strip()
                     for name, value in row.items()
                     if name is not None and value is not None
@@ -195,26 +227,69 @@ def header_row(text: str):
     reads the header line itself, which is the only place the duplication is
     still visible. Task `p5j`.
     """
-    for row in csv.reader(io.StringIO(text)):
+    for row in csv.reader(io.StringIO(text), delimiter=delimiter(text)):
         return tuple(cell.strip() for cell in row)
     return ()
 
 
+def _above_the_header(text: str):
+    """A line above the row of column names, which some statements have.
+
+    A reader takes the first line as the header. If a later line is WIDER
+    than the first, the first was not the header -- and the extra cells of
+    every row were being dropped in silence, which left the file looking
+    like it had one column and no fills in it. Task `p5l`.
+    """
+    lines = list(csv.reader(io.StringIO(text), delimiter=delimiter(text)))
+    if not lines:
+        return None
+    width = len(lines[0])
+    wider = max((len(line) for line in lines[1:]), default=width)
+    if wider <= width:
+        return None
+    return ("The first line of this file has {} and a later line has "
+            "{}. The first line is read as the row of column names, so there is "
+            "something above that row -- an account number or a title, which "
+            "some brokers put at the top of a statement. Delete whatever is "
+            "above the row of column names and send the file again."
+            .format("1 column" if width == 1 else "{} columns".format(width),
+                    wider))
+
+
 def _refused_for_two_of_a_name(text: str):
     """The refusal, as the answer the seam hands back, or None."""
+    above = _above_the_header(text)
+    if above is not None:
+        return json.dumps({"ok": False, "refused": [above]})
     headers = header_row(text)
     if not repeated(headers):
         return None
     return json.dumps({"ok": False, "refused": [two_of_a_name(headers)]})
 
 
-def as_numbers(rows):
+def as_numbers(rows, decimal=DOT):
     """The columns `read` is entitled to refuse as text, turned into floats.
 
     By OUR names, so this runs after a mapping and never before one.
+
+    `decimal` says which character is the decimal point, settled from the
+    whole file by the caller. It used to be a bare `float()` here, which
+    refused `$40.51` with a Python exception for a sentence; and `read`,
+    reached by every other path, used to delete commas, which turned `40,5`
+    into 405. `engine/numbers.py` is the argument.
     """
-    return [{name: (float(value) if name in NUMBERS else value)
-             for name, value in row.items()} for row in rows]
+    def one(name, value):
+        # An absent cell stays absent. `apply` fills a column the file does
+        # not have with None, and turning that into a number produced
+        # `could not convert string to float: 'None'` -- a Python exception
+        # shown to a submitter whose only crime was a total line at the foot
+        # of a statement. `read` has a sentence for an empty cell.
+        if name not in NUMBERS or value is None or str(value).strip() == "":
+            return value
+        return as_number(value, decimal)
+
+    return [{name: one(name, value) for name, value in row.items()}
+            for row in rows]
 
 
 def rows_from_csv(text: str):
@@ -224,10 +299,18 @@ def rows_from_csv(text: str):
     file carrying two columns called `entry_price` loses one of them in exactly
     the same silent way.
     """
+    above = _above_the_header(text)
+    if above is not None:
+        raise Unusable([Problem(None, above)])
     headers = header_row(text)
     if repeated(headers):
         raise Unusable([Problem(None, two_of_a_name(headers))])
-    return as_numbers(cells_from_csv(text))
+    rows = cells_from_csv(text)
+    decimal, _, refused = settled_separator(
+        [row.get(name) for row in rows for name in NUMBERS])
+    if refused:
+        raise Unusable([Problem(None, refused)])
+    return as_numbers(rows, decimal)
 
 
 class Measured(NamedTuple):
@@ -250,7 +333,8 @@ def measure_rows(rows, provenance: str, variants_tried: int,
                  spread_bps: Optional[float] = None,
                  open_volume=None,
                  spread_cents: Optional[float] = None,
-                 date_order=None) -> Measured:
+                 date_order=None, number_format=None,
+                 also_say=()) -> Measured:
     """Mapped rows in, the sheet out. THE path every sheet is made by.
 
     The page in the reader's tab and the server that signs a report both come
@@ -259,6 +343,12 @@ def measure_rows(rows, provenance: str, variants_tried: int,
     turned down, and a test that catches the divergence afterwards is worse
     than not having the divergence.
     """
+    # Sentences the caller settled before the rows got here. The mapped path
+    # turns cells into numbers before `read` sees them, so a disclosure about
+    # HOW they were read -- which character was the decimal point -- cannot
+    # be worked out by the reader any more and travels with them instead. It
+    # goes on the sheet rather than only on the page, because the sheet is
+    # what gets screenshotted.
     if market not in MARKETS:
         raise ValueError("no cost model for {!r}; this page knows {}".format(
             market, ", ".join(sorted(MARKETS))))
@@ -268,22 +358,31 @@ def measure_rows(rows, provenance: str, variants_tried: int,
     if kind == FILLS:
         under_fifo, under_lifo = inspected_both_ways(
             rows, model, provenance, int(variants_tried), extras_for,
-            date_order=date_order)
+            date_order=date_order, number_format=number_format)
         paired = as_record(rows, provenance, int(variants_tried), FIFO,
                            None, getattr(model, "rebates_are_real", False),
-                           date_order)
+                           date_order, number_format)
         sheet = _with_boundary(under_fifo, paired, model, extras_for)
         fills, _ = read_fills(rows, getattr(model, "rebates_are_real", False),
-                              date_order)
+                              date_order, number_format)
         _, left_open, opened = pair(fills, FIFO)
-        return Measured(_withheld_for_open_volume(sheet, (left_open, opened)),
-                        under_lifo, paired)
+        sheet = _withheld_for_open_volume(sheet, (left_open, opened))
+        return Measured(_also_said(sheet, also_say), under_lifo, paired)
     record = read(rows, provenance=provenance, variants_tried=int(variants_tried),
-                  extras_columns=model.carries, date_order=date_order)
+                  extras_columns=model.carries, date_order=date_order,
+                  number_format=number_format)
     sheet = inspect(record, model, extras_for)
     sheet = _withheld_for_open_volume(_with_boundary(sheet, record, model, extras_for),
                                       open_volume)
-    return Measured(sheet, None, record)
+    return Measured(_also_said(sheet, also_say), None, record)
+
+
+def _also_said(sheet, lines):
+    """Notes the caller settled, on the sheet. Never on a voided one."""
+    lines = tuple(line for line in lines if line)
+    if not lines or not sheet.notes and sheet.verdict == VOID:
+        return sheet
+    return replace(sheet, notes=tuple(sheet.notes) + lines)
 
 
 def _withheld_for_open_volume(sheet, open_volume):
@@ -394,6 +493,7 @@ def look_at_csv(text: str) -> str:
     if kind == ROUND_TRIP:
         guess, wanted, missing, says = obvious(headers), WANTED, None, []
         dated_columns = ("entry_at", "exit_at")
+        numeric_columns = NUMBERS
     elif kind == FILLS:
         # A fill is not a trade, and pairing them is a decision rather than a
         # reading -- which is why the page is told `kind` and says so out loud
@@ -405,6 +505,7 @@ def look_at_csv(text: str) -> str:
         # shown in case a time column is there under a name we do not know.
         says = [NO_TIME_OF_DAY] if "at" in missing else []
         dated_columns = ("at", "date")
+        numeric_columns = ("price", "size", "commission")
     else:
         return json.dumps({"ok": False, "kind": kind,
                            "refused": [why_not_readable(kind)]})
@@ -425,9 +526,25 @@ def look_at_csv(text: str) -> str:
         # asking. A control with no explanation beside it gets a shrug and a
         # click, and this one decides which month a trade happened in.
         says = list(says) + [refused]
+    # And the same for the decimal point, which decides whether a cell is a
+    # thousand or one.
+    numbers = [row.get(guess.columns[name])
+               for name in numeric_columns if name in guess.columns
+               for row in rows]
+    which, pointed, no_point = settled_separator(numbers)
+    if no_point and no_point != COMMA_AMBIGUOUS:
+        # Not the question but the other refusal: a file that contradicts
+        # itself about its own numbers cannot be read at all, so a mapping
+        # screen for it would be a dead end.
+        return json.dumps({"ok": False, "refused": [no_point]})
+    if pointed:
+        says = list(says) + [pointed]
+    if no_point:
+        says = list(says) + [no_point]
     return json.dumps({
         "ok": True, "kind": kind, "rows": len(rows), "headers": headers,
         "ask_date_order": bool(refused),
+        "ask_number_format": bool(no_point),
         "columns": dict(guess.columns),
         "missing": list(guess.missing) if missing is None else missing,
         "unused": list(guess.unused(headers)),
@@ -445,7 +562,7 @@ def sheet_from_mapping(text: str, columns: Mapping[str, str], variants_tried: in
                        issued: Optional[dt.date] = None,
                        spread_bps: Optional[float] = None,
                        spread_cents: Optional[float] = None,
-                       date_order=None) -> str:
+                       date_order=None, number_format=None) -> str:
     """The file, under the names the submitter confirmed. JSON out.
 
     `columns` is our name -> the file's header, as the page showed it and the
@@ -468,7 +585,15 @@ def sheet_from_mapping(text: str, columns: Mapping[str, str], variants_tried: in
         # the ones they took away, which is why the mapping is rebuilt from
         # what came back rather than patched over our own guess.
         agreed = told(dict(columns), headers)
-        mapped = as_numbers(apply(rows, agreed))
+        placed = apply(rows, agreed)
+        # Which character is the decimal point, from the whole file, before a
+        # single cell is turned into a number. `engine/numbers.py`.
+        decimal, pointed, no_point = settled_separator(
+            [one.get(name) for one in placed for name in NUMBERS],
+            number_format)
+        if no_point:
+            return json.dumps({"ok": False, "refused": [no_point]})
+        mapped = as_numbers(placed, decimal)
     except (Unmappable, NotConfirmed) as refused:
         return json.dumps({"ok": False, "refused": [str(refused)]})
     except (TypeError, ValueError) as refused:
@@ -479,7 +604,9 @@ def sheet_from_mapping(text: str, columns: Mapping[str, str], variants_tried: in
         measured = measure_rows(mapped, provenance, variants_tried, market,
                                 commission, ROUND_TRIP, spread_bps,
                                 spread_cents=spread_cents,
-                                date_order=date_order)
+                                date_order=date_order,
+                                number_format=number_format,
+                                also_say=(pointed,))
         return json.dumps({"ok": True,
                            "sheet": sheet_html(measured.sheet, report_number, issued)})
     except Unusable as refused:
@@ -494,7 +621,7 @@ def sheet_from_fills(text: str, columns: Mapping[str, str], variants_tried: int,
                      issued: Optional[dt.date] = None,
                      spread_bps: Optional[float] = None,
                      spread_cents: Optional[float] = None,
-                     date_order=None) -> str:
+                     date_order=None, number_format=None) -> str:
     """An export of single executions, paired into closed positions. JSON out.
 
     Three things go out beside the sheet, and none of them is optional:
@@ -517,7 +644,14 @@ def sheet_from_fills(text: str, columns: Mapping[str, str], variants_tried: int,
     headers = list(headers_of(rows))
     try:
         agreed = told(dict(columns), headers, FILL_WANTED)
-        mapped = as_numbers(apply(rows, agreed))
+        placed = apply(rows, agreed)
+        decimal, pointed, no_point = settled_separator(
+            [one.get(name) for one in placed
+             for name in ("price", "size", "commission")],
+            number_format)
+        if no_point:
+            return json.dumps({"ok": False, "refused": [no_point]})
+        mapped = as_numbers(placed, decimal)
     except (Unmappable, NotConfirmed) as refused:
         return json.dumps({"ok": False, "refused": [str(refused)]})
     except (TypeError, ValueError) as refused:
@@ -533,12 +667,15 @@ def sheet_from_fills(text: str, columns: Mapping[str, str], variants_tried: int,
         # refusal. Those notes reach the sheet through `as_record` below,
         # which reads the same fills again. Found in `p5k`, when the
         # date-order disclosure became the second thing to travel that way.
-        fills, _ = read_fills(mapped, date_order=date_order)
+        fills, _ = read_fills(mapped, date_order=date_order,
+                              number_format=number_format)
         _, left_open, opened = pair(fills, FIFO)
         measured = measure_rows(mapped, provenance, variants_tried,
                                 market, commission, FILLS, spread_bps,
                                 spread_cents=spread_cents,
-                                date_order=date_order)
+                                date_order=date_order,
+                                number_format=number_format,
+                                also_say=(pointed,))
         under_fifo, under_lifo = measured.sheet, measured.under_lifo
     except Unusable as refused:
         return json.dumps({"ok": False,

@@ -36,7 +36,8 @@ from dataclasses import dataclass, replace
 from typing import List, Mapping, Optional, Sequence, Tuple
 
 from engine.record import (ABSENT, LIVE, LONG, SHORT, Problem, Record, Unusable,
-                           _moment, _number, read, settled_order)
+                           _moment, _number, read, settled_order,
+                           settled_separator)
 from engine.dates import EITHER
 
 FIFO, LIFO = "fifo", "lifo"
@@ -124,7 +125,8 @@ def _side(value, row, problems):
 
 def read_fills(rows: Sequence[Mapping],
                rebates_are_real: bool = False,
-               date_order=None) -> Tuple[List[Fill], List[Problem]]:
+               date_order=None,
+               number_format=None) -> Tuple[List[Fill], List[Problem]]:
     """Each row as one execution, with every problem collected rather than the first.
 
     Rows the broker's own status column calls anything other than filled --
@@ -157,6 +159,16 @@ def read_fills(rows: Sequence[Mapping],
         order, dated = EITHER, None
     if dated:
         notes.append(Problem(None, dated))
+    # And which character is the decimal point, for the reason
+    # `engine/numbers.py` gives. A fill file is read the same way a
+    # closed-position file is.
+    decimal, pointed, no_point = settled_separator(
+        [row.get(name) for row in rows for name in ("price", "size", "commission")],
+        number_format)
+    if no_point:
+        problems.append(Problem(None, no_point))
+    elif pointed:
+        notes.append(Problem(None, pointed))
 
     fills: List[Fill] = []
     skipped = 0
@@ -176,12 +188,14 @@ def read_fills(rows: Sequence[Mapping],
             stamp = row.get("at")
         at = _moment(stamp, "the time", number, problems, order)
         side = _side(row.get("side"), number, problems)
-        price = _number(row.get("price"), "the price", number, problems)
+        price = _number(row.get("price"), "the price", number, problems,
+                        decimal=decimal)
         # Some exports write the quantity signed AND carry a side column. The
         # magnitude is taken and the side column decides the direction.
-        size = _number(row.get("size"), "the size", number, problems)
+        size = _number(row.get("size"), "the size", number, problems,
+                       decimal=decimal)
         commission = _number(row.get("commission"), "the commission", number,
-                             problems, allow_blank=True)
+                             problems, allow_blank=True, decimal=decimal)
         if price is not None and price <= 0:
             problems.append(Problem(number, "the price is {}, which is not a price"
                                     .format(price)))
@@ -272,14 +286,16 @@ def open_share(left_open: float, opened: float) -> float:
 
 def as_record(rows: Sequence[Mapping], provenance: str, variants_tried: int,
               rule: str = FIFO, stop_rule=None,
-              rebates_are_real: bool = False, date_order=None) -> Record:
+              rebates_are_real: bool = False, date_order=None,
+              number_format=None) -> Record:
     """Fill rows to a Record, through the same reader every other file goes through.
 
     The closed positions are handed to `engine.record.read`, so the stop ladder,
     the all-or-nothing commission rule and every problem sentence are the same
     ones a closed-position export gets. Nothing is special-cased for fills.
     """
-    fills, notes = read_fills(rows, rebates_are_real, date_order)
+    fills, notes = read_fills(rows, rebates_are_real, date_order,
+                              number_format)
     paired, left_open, opened = pair(fills, rule)
     if not paired:
         raise Unusable(notes + [Problem(None, (
@@ -307,7 +323,8 @@ def too_much_left_open(left_open: float, opened: float) -> bool:
 
 
 def inspected_both_ways(rows, model, provenance, variants_tried, extras_for=None,
-                        stop_rule=None, date_order=None):
+                        stop_rule=None, date_order=None,
+                        number_format=None):
     """The sheet under FIFO, and the LIFO sheet it has to agree with.
 
     The falsification clause of the pre-registration, in code: if the two
@@ -321,7 +338,7 @@ def inspected_both_ways(rows, model, provenance, variants_tried, extras_for=None
     for rule in RULES:
         made[rule] = inspect(
             as_record(rows, provenance, variants_tried, rule, stop_rule, real,
-                      date_order),
+                      date_order, number_format),
             model, extras_for)
     under_fifo, under_lifo = made[FIFO], made[LIFO]
     if under_fifo.verdict != under_lifo.verdict:

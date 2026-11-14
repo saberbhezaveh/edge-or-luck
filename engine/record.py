@@ -28,6 +28,11 @@ from typing import List, Mapping, Optional, Sequence
 
 from engine.dates import (AMBIGUOUS, BOTH, EITHER, FORMATS, contradictory,
                           order_in, slashed, why)
+from engine.numbers import (AMBIGUOUS as COMMA_AMBIGUOUS, COMMA, DOT,
+                            EITHER as EITHER_SEPARATOR, NONE as NO_SEPARATOR,
+                            as_number)
+from engine.numbers import contradictory as comma_contradictory
+from engine.numbers import separator_in, why as comma_why, written
 
 LONG, SHORT = "long", "short"
 DIRECTIONS = (LONG, SHORT)
@@ -66,6 +71,17 @@ OPTIONAL = ("stop_price", "commission", "funding")
 #: Optional columns that are money and are read as money. A column mapped
 #: here and holding text is a sentence, not a crash.
 NUMERIC_OPTIONAL = ("funding",)
+
+#: Columns read as numbers, which is also the set the decimal point is
+#: settled from. `engine.browser.NUMBERS` is the same list for the mapped
+#: path; this one is the reader's own.
+NUMBERS = ("entry_price", "exit_price", "size", "stop_price", "commission")
+
+#: The cells a trade cannot be without. A row with none of them is not a
+#: trade at all -- no threshold, no counting of empty columns: a real trade
+#: row always has at least one time or one price in it, and a statement's
+#: total line has neither.
+NOT_A_TRADE = ("entry_at", "exit_at", "entry_price", "exit_price")
 
 _DIRECTION_WORDS = {
     "long": LONG, "buy": LONG, "b": LONG, "bought": LONG, "1": LONG,
@@ -135,14 +151,21 @@ class Record:
         return self.stops in (PER_TRADE, RULE)
 
 
-def _number(value, what, row, problems, allow_blank=False):
+def _number(value, what, row, problems, allow_blank=False, decimal=DOT):
+    """One cell as a number. `decimal` says which character is the point.
+
+    This used to read a cell by deleting every comma in it, which turned
+    `40,5` out of a European export into 405 without a word. `engine/numbers`
+    is the argument; the reading is settled from the whole file by
+    `settled_separator` before this is called, exactly as the date order is.
+    """
     if value is None or str(value).strip() == "":
         if allow_blank:
             return None
         problems.append(Problem(row, "{} is empty".format(what)))
         return None
     try:
-        return float(str(value).replace(",", "").replace("$", "").strip())
+        return as_number(value, decimal)
     except ValueError:
         problems.append(Problem(row, "{} is {!r}, which is not a number".format(what, value)))
         return None
@@ -220,8 +243,33 @@ def settled_order(values, told=None):
     return order, why(order, evidence), None
 
 
+def settled_separator(values, told=None):
+    """Which character is the decimal point in this file, or a refusal.
+
+    The same shape as `settled_order`, for the same reason: a comma is the
+    thousands separator in one convention and the decimal point in the other,
+    one cell usually cannot say which, and the file usually can.
+    """
+    if not any(written(value) for value in values):
+        return DOT, None, None
+    which, evidence = separator_in(values)
+    if which == NO_SEPARATOR:
+        return DOT, None, comma_contradictory(evidence)
+    if which == EITHER_SEPARATOR:
+        if told is None:
+            return DOT, None, COMMA_AMBIGUOUS
+        return told, comma_why(told, None), None
+    # Only a comma needs explaining. A file of plain dotted numbers made no
+    # choice worth a line on the sheet, and a sheet that reports every
+    # non-decision teaches people to skip the ones that matter.
+    if which == COMMA or any("," in str(value) for value in values):
+        return which, comma_why(which, evidence), None
+    return which, None, None
+
+
 def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
-         stop_rule=None, extras_columns=(), date_order=None) -> Record:
+         stop_rule=None, extras_columns=(), date_order=None,
+         number_format=None) -> Record:
     """Turn a broker export into a record, or refuse it with sentences.
 
     `rows` are already column-mapped: each is a mapping with the names in
@@ -268,6 +316,15 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
     order, dated, refused = settled_order(
         [row.get(name) for row in rows for name in ("entry_at", "exit_at")],
         date_order)
+    # And which character is the decimal point, from every numeric cell at
+    # once, for the reason `engine/numbers.py` gives.
+    decimal, pointed, no_point = settled_separator(
+        [row.get(name) for row in rows
+         for name in NUMBERS + tuple(NUMERIC_OPTIONAL)],
+        number_format)
+    if no_point:
+        problems.append(Problem(None, no_point))
+        pointed = None
     if refused:
         # Collected, NOT raised here. A submitter with a nine-hundred-row
         # file is entitled to every problem in it at once, which is the
@@ -284,6 +341,22 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
     with_commission = 0
     for number, row in enumerate(rows, start=1):
         before = len(problems)
+        # A row with no times and no prices in it is not a trade, and the
+        # commonest one is the total line at the foot of a statement. It used
+        # to reach the number reader and come back as `could not convert
+        # string to float`. It is named here instead, with the thing to do
+        # about it -- and it is NOT dropped quietly: the trade count sets the
+        # bar this record is measured against, so a row this report decided
+        # to ignore is a row its submitter has to know about.
+        if not any(str(row.get(name) or "").strip() for name in NOT_A_TRADE):
+            problems.append(Problem(number, (
+                "this row has no times and no prices in it, so it is not a "
+                "trade. If it is a total or subtotal line at the foot of a "
+                "statement, delete that line and send the file again -- a row "
+                "that is not a trade cannot be read as one, and leaving it out "
+                "without saying so is not something this report does"
+            )))
+            continue
         symbol = str(row.get("symbol", "")).strip()
         if not symbol:
             problems.append(Problem(number, "the symbol is empty"))
@@ -292,18 +365,21 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
         exit_at = _moment(row.get("exit_at"), "the exit time", number,
                           problems, order)
         direction = _direction(row.get("direction"), number, problems)
-        entry_price = _number(row.get("entry_price"), "the entry price", number, problems)
-        exit_price = _number(row.get("exit_price"), "the exit price", number, problems)
-        size = _number(row.get("size"), "the size", number, problems)
+        entry_price = _number(row.get("entry_price"), "the entry price", number, problems,
+                           decimal=decimal)
+        exit_price = _number(row.get("exit_price"), "the exit price", number, problems,
+                           decimal=decimal)
+        size = _number(row.get("size"), "the size", number, problems,
+                           decimal=decimal)
         stop_price = _number(row.get("stop_price"), "the stop price", number,
-                             problems, allow_blank=True)
+                             problems, allow_blank=True, decimal=decimal)
         # Brokers disagree on the sign: NinjaTrader writes a commission
         # positive, an Interactive Brokers flex query writes it negative. The
         # magnitude is taken, so a genuine rebate -- which no retail futures
         # export reports -- would be read as a charge. That error can only make
         # a record look worse, which is the direction a cost may be wrong in.
         commission = _number(row.get("commission"), "the commission", number,
-                             problems, allow_blank=True)
+                             problems, allow_blank=True, decimal=decimal)
         if commission is not None:
             commission = abs(commission)
 
@@ -341,7 +417,7 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
             if name not in extras_columns:
                 continue
             value = _number(row.get(name), "the {}".format(name), number,
-                            problems, allow_blank=True)
+                            problems, allow_blank=True, decimal=decimal)
             if value is None:
                 extras.pop(name, None)
             else:
@@ -358,6 +434,8 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
     # the sheet rather than in a comment.
     if dated:
         notes.append(Problem(None, dated))
+    if pointed:
+        notes.append(Problem(None, pointed))
     if with_stop == len(trades):
         stops = PER_TRADE
     elif stop_rule is not None:

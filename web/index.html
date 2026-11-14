@@ -118,6 +118,8 @@ luck — six questions, no file.</p>
        than a copy here that can drift from the one doing the reading. -->
   <p class="decided hidden" id="date-order-field">The dates in this file are
   written <select id="date_order"><option value="">&mdash; pick one &mdash;</option></select></p>
+  <p class="decided hidden" id="number-format-field">The numbers in this file are
+  written <select id="number_format"><option value="">&mdash; pick one &mdash;</option></select></p>
   <div class="decided hidden" id="said"></div>
   <p><button id="go">That is right — inspect it</button></p>
 </fieldset>
@@ -216,13 +218,18 @@ document.getElementById("what").textContent =
 
 // And so do the two ways round a slashed date can be read: one vocabulary,
 // in engine/dates.py, rather than a copy of the two strings in this file.
-for (const [value, label] of Object.entries(JSON.parse(pyodide.runPython(
-    `from engine.dates import READ_AS\nimport json\njson.dumps(READ_AS)`)))) {
-  const option = document.createElement("option");
-  option.value = value;
-  option.textContent = label;
-  byId("date_order").appendChild(option);
-}
+const choices = (into, source) => {
+  for (const [value, label] of Object.entries(JSON.parse(pyodide.runPython(source)))) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    byId(into).appendChild(option);
+  }
+};
+choices("date_order",
+        `from engine.dates import READ_AS\nimport json\njson.dumps(READ_AS)`);
+choices("number_format",
+        `from engine.numbers import WRITTEN_AS\nimport json\njson.dumps(WRITTEN_AS)`);
 
 // The record crosses as a global rather than inside interpolated source: a
 // file is somebody's record and has no business being spliced into code.
@@ -240,7 +247,8 @@ look_at_csv(js.__csv)
 window.sheetFrom = (text, columns, variants, provenance, commission,
                     number = "PREVIEW", issued = null,
                     market = "cme_futures", spreadBps = null,
-                    spreadCents = null, dateOrder = null) => {
+                    spreadCents = null, dateOrder = null,
+                    numberFormat = null) => {
   globalThis.__csv = text;
   globalThis.__columns = JSON.stringify(columns);
   globalThis.__variants = String(variants);
@@ -255,6 +263,7 @@ window.sheetFrom = (text, columns, variants, provenance, commission,
   globalThis.__cents = (spreadCents === null || spreadCents === undefined
                         || spreadCents === "") ? "" : String(spreadCents);
   globalThis.__dates = dateOrder ? String(dateOrder) : "";
+  globalThis.__numbers = numberFormat ? String(numberFormat) : "";
   return run(`
 from engine.browser import sheet_from_mapping
 import datetime as dt, json, js
@@ -264,6 +273,7 @@ sheet_from_mapping(js.__csv, json.loads(js.__columns), int(js.__variants),
                    spread_bps=(float(js.__spread) if js.__spread else None),
                    spread_cents=(float(js.__cents) if js.__cents else None),
                    date_order=(js.__dates or None),
+                   number_format=(js.__numbers or None),
                    report_number=js.__number,
                    issued=dt.date.fromisoformat(js.__issued))
 `);
@@ -275,7 +285,8 @@ sheet_from_mapping(js.__csv, json.loads(js.__columns), int(js.__variants),
 window.fillsFrom = (text, columns, variants, provenance, commission,
                     number = "PREVIEW", issued = null,
                     market = "cme_futures", spreadBps = null,
-                    spreadCents = null, dateOrder = null) => {
+                    spreadCents = null, dateOrder = null,
+                    numberFormat = null) => {
   globalThis.__csv = text;
   globalThis.__columns = JSON.stringify(columns);
   globalThis.__variants = String(variants);
@@ -290,6 +301,7 @@ window.fillsFrom = (text, columns, variants, provenance, commission,
   globalThis.__cents = (spreadCents === null || spreadCents === undefined
                         || spreadCents === "") ? "" : String(spreadCents);
   globalThis.__dates = dateOrder ? String(dateOrder) : "";
+  globalThis.__numbers = numberFormat ? String(numberFormat) : "";
   return run(`
 from engine.browser import sheet_from_fills
 import datetime as dt, json, js
@@ -299,6 +311,7 @@ sheet_from_fills(js.__csv, json.loads(js.__columns), int(js.__variants),
                  spread_bps=(float(js.__spread) if js.__spread else None),
                  spread_cents=(float(js.__cents) if js.__cents else None),
                  date_order=(js.__dates or None),
+                 number_format=(js.__numbers or None),
                  report_number=js.__number,
                  issued=dt.date.fromisoformat(js.__issued))
 `);
@@ -411,6 +424,9 @@ const readRows = (name, csv) => {
   // reason: it is a guess of ours and they are the ones who can settle it.
   byId("date-order-field").classList.toggle("hidden", !looked.ask_date_order);
   if (!looked.ask_date_order) byId("date_order").value = "";
+  byId("number-format-field").classList.toggle(
+    "hidden", !looked.ask_number_format);
+  if (!looked.ask_number_format) byId("number_format").value = "";
   byId("mapping").classList.remove("hidden");
   status(looked.rows.toLocaleString() + " rows read in this tab. Check the mapping.");
 };
@@ -446,7 +462,8 @@ byId("go").addEventListener("click", () => {
     text, columns, byId("variants").value, byId("provenance").value,
     byId("commission").value, "PREVIEW", null,
     byId("market").value, byId("spread_bps").value,
-    byId("spread_cents").value, byId("date_order").value));
+    byId("spread_cents").value, byId("date_order").value,
+    byId("number_format").value));
   if (!answer.ok) {
     sentences(answer.refused);
     status("we could not inspect it. It was never sent anywhere.");
