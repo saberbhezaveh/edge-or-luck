@@ -22,7 +22,8 @@ from engine.checks import inspect, inspected_every_boundary
 from engine.mapping import (FILL_NEEDED, FILL_WANTED, FILLS, NO_TIME_OF_DAY,
                             ROUND_TRIP, WANTED, NotConfirmed, Unmappable, apply,
                             fills_missing, headers_of, obvious, obvious_fills,
-                            repeated, shape, told, two_of_a_name,
+                            nothing_we_know, repeated, shape, told,
+                            two_of_a_name,
                             why_not_readable)
 from engine.pairing import (FIFO, LEFT_OPEN, LIFO, MOST_LEFT_OPEN, as_record,
                             inspected_both_ways, open_share, pair, read_fills,
@@ -507,8 +508,11 @@ def look_at_csv(text: str) -> str:
         dated_columns = ("at", "date")
         numeric_columns = ("price", "size", "commission")
     else:
+        # Naming what was wanted and what was recognised. The old sentence
+        # said neither, and 20 of the 29 real exports measured in `p5n` got it.
         return json.dumps({"ok": False, "kind": kind,
-                           "refused": [why_not_readable(kind)]})
+                           "refused": [nothing_we_know(
+                               headers, header_row(text))]})
     # Which way round this file writes its dates, from the columns we think
     # hold them. Asked here rather than at the end, because a submitter who
     # has to be asked should be asked in the same breath as the mapping --

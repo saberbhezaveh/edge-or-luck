@@ -190,7 +190,13 @@ def repeated(headers: Sequence[str]) -> Tuple[str, ...]:
     (metatrader4.com, terminal_account_history). Found by the survey in
     `analysis/mapping_survey.py`, task `p5j`.
     """
-    counted = Counter(_flat(header) for header in headers)
+    # A blank header is not a name, so two of them are not the same name
+    # twice. Real files have them -- a trailing separator on the header line,
+    # a spacer column -- and refusing those files produced a sentence that
+    # named nothing at all: "the same column name more than once: .". Found
+    # in `p5n`, on DEGIRO's and Directa's own exports. A blank column is
+    # instead one we will not read, which the page already lists.
+    counted = Counter(_flat(header) for header in headers if _flat(header))
     return tuple(sorted(name for name, many in counted.items() if many > 1))
 
 
@@ -532,8 +538,94 @@ NO_TIME_OF_DAY = (
 )
 
 
+#: Words for the fill schema's names, which `WHAT_WE_NEED` does not cover --
+#: it is written for the closed-position columns and goes to a model.
+FILL_IN_WORDS = {
+    "symbol": "the instrument",
+    "side": "whether the row bought or sold",
+    "size": "how much was filled",
+    "price": "the price it filled at",
+    "at": "when it filled",
+}
+
+
+def _in_words(names, words=None) -> str:
+    """Our column names as the words a submitter was shown for them."""
+    said = dict(WHAT_WE_NEED) if words is None else dict(words)
+    out = []
+    for name in names:
+        says = said.get(name, name)
+        says = says.split(" -- ")[0].split("(")[0]
+        out.append(says.split(":")[0].strip() if ":" in says else says.strip())
+    if len(out) < 2:
+        return "".join(out)
+    return ", ".join(out[:-1]) + " and " + out[-1]
+
+
+def looks_like_prose(headers: Sequence[str]) -> bool:
+    """Whether the row we read as column names reads like a line of text.
+
+    Directa puts `Conto : CONTO COGNOME NOME` above the table and pads it
+    with commas to the table's width, so the width check in
+    `engine.browser` cannot see it. One filled cell and the rest blank is not
+    a row of column names, and saying so is a suggestion inside a refusal
+    rather than a guess that changes a number.
+    """
+    filled = [header for header in headers if str(header).strip()]
+    return len(headers) > 2 and len(filled) < 2
+
+
+def nothing_we_know(headers: Sequence[str], raw=None) -> str:
+    """Why this file could not be read, naming what was looked for.
+
+    The sentence this replaces said "we could not find an entry and an exit in
+    this file's columns, and nothing in it looks like a fill either" -- which
+    20 of the 29 real exports measured in `p5n` received, and which tells their
+    submitter nothing: not which columns were wanted, not which of theirs were
+    recognised, and not that their file may not be a record of trades at all.
+    """
+    said = []
+    for guess, needed, shaped, words in (
+            (obvious(headers), COLUMNS, "closed positions, one row a trade",
+             None),
+            (obvious_fills(headers), FILL_NEEDED + ("at",),
+             "single fills, one row an execution", FILL_IN_WORDS)):
+        found = [name for name in needed if name in guess.columns]
+        lost = [name for name in needed if name not in guess.columns]
+        if not lost:
+            continue
+        if not found:
+            said.append("As {} we need {}, and none of those is in this file."
+                        .format(shaped, _in_words(needed, words)))
+        else:
+            said.append("As {} we found {}, and could not find {}."
+                        .format(shaped, _in_words(found, words),
+                                _in_words(lost, words)))
+    named = [str(header).strip() for header in headers if str(header).strip()]
+    said.append("This file's columns are: {}. If one of them is a column we "
+                "were looking for, it is not under a name we know -- point at "
+                "it yourself on this page.".format(", ".join(named))
+                if named else
+                "This file's header row has no column names in it at all.")
+    if looks_like_prose(headers if raw is None else raw):
+        said.append("The first line of this file does not look like a row of "
+                    "column names: one cell is filled and the rest are blank. "
+                    "Some brokers put an account line or a title above the "
+                    "table. If yours did, delete everything above the row of "
+                    "column names and send it again.")
+    said.append("And if this file is not a record of trades -- a list of "
+                "deposits, dividends, interest or fees -- then this report has "
+                "nothing to say about it, which is no fault of the file.")
+    return "We could not read this file as a record of trades. " + " ".join(said)
+
+
 def why_not_readable(kind: str) -> str:
-    """One sentence for a submitter whose file is the wrong shape."""
+    """One sentence for a submitter whose file is the wrong shape.
+
+    The UNREADABLE case is better answered by `nothing_we_know`, which has
+    the headers to say something useful about; this stays for a caller that
+    has only the kind.
+    """
     if kind == FILLS:
         return ("This file lists single fills, one row for each time something was "
                 "bought or sold, rather than closed positions. A fill is not a "
@@ -553,5 +645,6 @@ __all__ = ["WANTED", "ASKED", "LOOKED_UP", "GUESSED", "WHAT_WE_NEED", "KNOWN",
            "NO_TIME_OF_DAY",
            "why_not_readable",
            "Guess", "NotConfirmed", "Unmappable",
+           "nothing_we_know", "looks_like_prose",
            "headers_of", "obvious", "question", "read_answer", "told", "confirm",
            "apply", "repeated", "two_of_a_name"]

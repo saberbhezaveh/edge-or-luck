@@ -107,10 +107,12 @@ def test_a_file_with_no_evidence_is_not_guessed_at():
     assert separator_in(["1,000", "2,000"]) == (EITHER, None)
 
 
-def test_a_file_that_rules_out_both_readings_is_named_as_such():
+def test_a_file_that_rules_out_both_readings_names_both_cells():
+    """Both, because a submitter looking for the inconsistency needs both.
+    Saxo Bank's own export does this inside ONE column (`p5n`)."""
     which, evidence = separator_in(["1,234,567", "40,5"])
     assert which == NONE
-    assert evidence == "40,5"
+    assert evidence == ("1,234,567", "40,5")
 
 
 def test_a_file_of_plain_numbers_asks_nothing_and_says_nothing():

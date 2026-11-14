@@ -449,9 +449,20 @@ def test_the_file_is_looked_at_before_anything_is_measured():
 
 
 def test_a_file_that_is_neither_says_so():
+    """And says what it looked for, which it did not until `p5n`: twenty of
+    the twenty-nine real exports measured there got one sentence that told
+    them nothing."""
     looked = json.loads(look_at_csv("a,b,c\n1,2,3\n"))
     assert not looked["ok"]
-    assert "could not find an entry and an exit" in " ".join(looked["refused"])
+    said = " ".join(" ".join(looked["refused"]).split())
+    assert "could not read this file as a record of trades" in said
+    # what was wanted, both ways round
+    assert "closed positions" in said and "single fills" in said
+    assert "when the position was opened" in said
+    # and the file's own columns, so they can point at one themselves
+    assert "This file's columns are: a, b, c" in said
+    # and that the file may simply not be a record of trades
+    assert "no fault of the file" in said
 
 
 def test_an_empty_file_is_not_a_record():

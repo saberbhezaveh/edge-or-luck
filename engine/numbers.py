@@ -130,9 +130,14 @@ def separator_in(values):
         if allows == left or not (left - allows):
             continue
         narrowed = left & allows
+        if not narrowed:
+            # Both cells are named: one of them ruled out a reading and the
+            # other rules out the one that was left, and a submitter looking
+            # for the inconsistency needs both. Saxo Bank's own export does
+            # this inside ONE column -- `-2379,35` on a trade and `1.83` on a
+            # dividend (`p5n`).
+            return NONE, (evidence, str(value).strip())
         left, evidence = narrowed, str(value).strip()
-        if not left:
-            return NONE, evidence
     if len(left) == 1:
         return next(iter(left)), evidence
     return EITHER, None
@@ -195,10 +200,15 @@ AMBIGUOUS = (
 
 
 def contradictory(evidence) -> str:
+    first, second = (evidence if isinstance(evidence, tuple)
+                     else (evidence, evidence))
     return ("The numbers in this file cannot all be written the same way: {} "
-            "rules out both readings between them. One file, two conventions, "
-            "and nothing here can tell which cells are in which -- so it is "
-            "refused rather than half read.".format(evidence))
+            "and {} rule out both readings between them -- one of them is only "
+            "a number if the comma is the decimal point, the other only if the "
+            "dot is. Nothing here can tell which cells are in which "
+            "convention, so the file is refused rather than half read. If it "
+            "was put together from two exports, send them separately."
+            .format(first, second))
 
 
 __all__ = ["DOT", "COMMA", "EITHER", "NONE", "WRITTEN_AS", "MONEY", "possible",
