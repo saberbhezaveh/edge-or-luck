@@ -38,7 +38,8 @@ from typing import List, Mapping, Optional, Sequence, Tuple
 from engine.record import (ABSENT, LIVE, LONG, SHORT, Problem, Record, Unusable,
                            _moment, _number, read, settled_order,
                            settled_separator)
-from engine.dates import EITHER
+from engine.dates import (EITHER, about_the_offset, no_year, offset_in,
+                          two_digit_year)
 
 FIFO, LIFO = "fifo", "lifo"
 RULES = (FIFO, LIFO)
@@ -271,6 +272,12 @@ def read_fills(rows: Sequence[Mapping],
     # paired in.
     stamps = [row.get("at") for row in rows] + [row.get("date") for row in rows]
     order, dated, refused = settled_order(stamps, date_order)
+    short_year = two_digit_year(stamps)
+    if short_year:
+        problems.append(Problem(None, no_year(short_year)))
+    zoned = offset_in(stamps)
+    if zoned:
+        notes.append(Problem(None, about_the_offset(zoned)))
     if refused:
         # Collected rather than raised, for the reason `engine.record.read`
         # gives where it does the same: every problem in the file at once.

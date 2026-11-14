@@ -32,7 +32,8 @@ from engine.mapping import (FILL_WANTED, FILLS, ROUND_TRIP, apply, headers_of,
                             told)
 from engine.pairing import MOST_LEFT_OPEN, inspected_both_ways
 from engine.render import sheet_html
-from engine.record import Unusable
+from engine.dates import DAY_FIRST
+from engine.record import Unusable, _moment
 from tests.equivalence_records import REFUSED, shapes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -901,6 +902,43 @@ def test_a_statement_with_no_time_of_day_is_read_and_the_page_says_whose_order(s
     assert "carried no time of day" in inside
     assert "with the rows reversed inside each date" in inside
     assert "2 of 2 trades" in inside
+
+
+# --- p5p: the same date, read the same way in the browser ---------------
+
+
+@pytest.mark.skipif(not RUN, reason=WHY)
+def test_the_browser_reads_the_awkward_stamps_the_same_way_this_check_does(served):
+    """The cross-version worry, pinned where it would bite.
+
+    `datetime.fromisoformat` learned to read a trailing `Z` in Python 3.11.
+    This check runs on whatever Python is here, the Mac runs 3.13 and the page
+    runs Pyodide 3.14 -- so an engine that left the offset to the standard
+    library would read a file one way here and another in the reader's tab.
+    The offset is stripped by `engine/dates.py` instead, and this asserts the
+    browser agrees with this process, stamp for stamp.
+    """
+    from playwright.sync_api import sync_playwright
+
+    stamps = ["2024-04-18T18:09:12Z", "2023-06-02 16:06:47-04:00",
+              "20230522", "02-Apr-2025", "19-12-2022", "18.01.2025 15:18:55",
+              "May 5, 2020, 10:10:57 PM", "23/12/24"]
+    here = []
+    for one in stamps:
+        problems = []
+        got = _moment(one, "the time", 1, problems, DAY_FIRST)
+        here.append(None if problems else got.isoformat())
+
+    with sync_playwright() as play:
+        browser = play.chromium.launch()
+        page = browser.new_page()
+        page.goto(served)
+        page.wait_for_function("window.ready === true", timeout=180000)
+        there = page.evaluate(
+            "([cells]) => window.momentsFor(cells)", [stamps])
+        browser.close()
+
+    assert json.loads(there) == here
 
 
 # --- p5e: an export of single fills, and the decision inside it ---------

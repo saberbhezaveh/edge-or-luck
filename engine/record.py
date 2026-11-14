@@ -26,8 +26,10 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import List, Mapping, Optional, Sequence
 
-from engine.dates import (AMBIGUOUS, BOTH, EITHER, FORMATS, contradictory,
-                          order_in, slashed, why)
+from engine.dates import (AMBIGUOUS, BOTH, EITHER, FORMATS,
+                          about_the_offset, contradictory, no_year, offset_in,
+                          order_in, slashed, two_digit_year, why,
+                          without_offset)
 from engine.numbers import (AMBIGUOUS as COMMA_AMBIGUOUS, COMMA, DOT,
                             EITHER as EITHER_SEPARATOR, NONE as NO_SEPARATOR,
                             as_number)
@@ -187,8 +189,16 @@ def _moment(value, what, row, problems, order=EITHER):
     if isinstance(value, dt.date):
         return dt.datetime.combine(value, dt.time())
     text = str(value).strip().replace("T", " ")
+    # The offset comes off here, by us, before anything parses it. Two
+    # reasons: `fromisoformat` learned to read a trailing `Z` only in Python
+    # 3.11, so leaving it to the standard library means this engine reading a
+    # file one way in the Linux check, another on the Mac and another in the
+    # browser; and an aware datetime among naive ones cannot even be compared
+    # with them. `engine/dates.about_the_offset` says what is kept and why.
+    text = without_offset(text).strip()
     try:
-        return dt.datetime.fromisoformat(text)
+        made = dt.datetime.fromisoformat(text)
+        return made.replace(tzinfo=None) if made.tzinfo else made
     except ValueError:
         pass
     for shape in FORMATS.get(order, _TIME_FORMATS):
@@ -313,9 +323,16 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
 
     # Which way round the dates are, decided from every date in the file at
     # once and never row by row: the evidence that settles it is not in the row.
-    order, dated, refused = settled_order(
-        [row.get(name) for row in rows for name in ("entry_at", "exit_at")],
-        date_order)
+    stamps = [row.get(name) for row in rows
+              for name in ("entry_at", "exit_at")]
+    order, dated, refused = settled_order(stamps, date_order)
+    # A two-digit year is a third reading nobody can settle, and an offset is
+    # dropped with a word about it. `docs/real-exports-survey.md` found both
+    # in real files.
+    short_year = two_digit_year(stamps)
+    if short_year:
+        problems.append(Problem(None, no_year(short_year)))
+    zoned = offset_in(stamps)
     # And which character is the decimal point, from every numeric cell at
     # once, for the reason `engine/numbers.py` gives.
     decimal, pointed, no_point = settled_separator(
@@ -434,6 +451,8 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
     # the sheet rather than in a comment.
     if dated:
         notes.append(Problem(None, dated))
+    if zoned:
+        notes.append(Problem(None, about_the_offset(zoned)))
     if pointed:
         notes.append(Problem(None, pointed))
     if with_stop == len(trades):

@@ -22,10 +22,37 @@ convention nobody chose.
 """
 import re
 
-#: A date written with slashes and a four- or two-digit year at the end. Two
-#: numbers and a year is the whole of the ambiguity; `2026/03/02` is not
-#: ambiguous and does not match.
-SLASHED = re.compile(r"^\s*(\d{1,2})/(\d{1,2})/(\d{2,4})\b")
+#: The characters a two-number date is written with. Real exports use all
+#: three: DEGIRO writes `19-12-2022`, CoinTracking and XTB write `18.01.2025`,
+#: Schwab writes `11/01/2023` (`docs/real-exports-survey.md`). The ambiguity is
+#: identical in all three, so they go through one machinery -- adding the
+#: dash and the dot to the FORMATS without adding them here would have been
+#: the same silent wrong day this module exists to stop, with a dash.
+SEPARATORS = "/-."
+
+#: A date written as two numbers and a year. `2026/03/02` and `2026-03-02` do
+#: not match, because a four-digit year first is not ambiguous.
+SLASHED = re.compile(r"^\s*(\d{1,2})([/.-])(\d{1,2})\2(\d{2,4})\b")
+
+#: A trailing UTC offset or a `Z`, AND THE TIME IT FOLLOWS. Taken off before
+#: parsing, deliberately and by us: `datetime.fromisoformat` grew the ability
+#: to read `Z` in Python 3.11, so leaving it to the standard library would mean
+#: the engine behaving ONE way in the Linux check (3.10), another on the Mac
+#: (3.13) and another in the browser (Pyodide 3.14). An engine that reads a
+#: file differently depending on where it runs is worse than one that cannot
+#: read it.
+#:
+#: The time has to be in the pattern. The first version of this was
+#: `[+-]\d{2}:?\d{2}$` on its own, which ate the YEAR off `02-Apr-2025` --
+#: `-2025` is a sign and four digits -- and turned a date Saxo really writes
+#: into `02-Apr`. An offset follows a clock; nothing else does.
+OFFSET = re.compile(r"(\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?)\s*"
+                    r"(Z|[+-]\d{2}:?\d{2})\s*$")
+
+
+def without_offset(text: str) -> str:
+    """The text with a trailing UTC offset taken off, the clock left alone."""
+    return OFFSET.sub(r"\1", str(text))
 
 DAY_FIRST = "day first"
 MONTH_FIRST = "month first"
@@ -40,16 +67,35 @@ READ_AS = {DAY_FIRST: "day/month/year", MONTH_FIRST: "month/day/year"}
 #: because a file may hold both kinds and an ISO date means one thing.
 PLAIN = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d",
          "%Y/%m/%d %H:%M:%S", "%Y/%m/%d %H:%M", "%Y/%m/%d",
-         "%Y.%m.%d %H:%M:%S", "%Y.%m.%d %H:%M")
+         "%Y.%m.%d %H:%M:%S", "%Y.%m.%d %H:%M",
+         # Found in real exports and ambiguous in no convention: Interactive
+         # Brokers' flex writes `20230522`, Saxo writes `02-Apr-2025`, Revolut
+         # writes `May 5, 2020, 10:10:57 PM` (`docs/real-exports-survey.md`).
+         # A month's name cannot be mistaken for a day.
+         "%Y%m%d",
+         "%d-%b-%Y %H:%M:%S", "%d-%b-%Y %H:%M", "%d-%b-%Y",
+         "%d %b %Y %H:%M:%S", "%d %b %Y %H:%M", "%d %b %Y",
+         "%b %d, %Y, %I:%M:%S %p", "%b %d, %Y %H:%M:%S", "%b %d, %Y")
+
+
+def _two_number(order: str):
+    """The two-number formats for one reading, in all three separators."""
+    first, second = ("%d", "%m") if order == DAY_FIRST else ("%m", "%d")
+    out = []
+    for mark in SEPARATORS:
+        stamp = first + mark + second + mark + "%Y"
+        out.extend((stamp + " %H:%M:%S", stamp + " %H:%M", stamp))
+    return tuple(out)
+
+
 FORMATS = {
-    DAY_FIRST: PLAIN + ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y"),
-    MONTH_FIRST: PLAIN + ("%m/%d/%Y %H:%M:%S", "%m/%d/%Y %H:%M", "%m/%d/%Y"),
+    DAY_FIRST: PLAIN + _two_number(DAY_FIRST),
+    MONTH_FIRST: PLAIN + _two_number(MONTH_FIRST),
     # What the reader did before this module existed, and what it still does
     # for a caller that has no file to look at: both orders, day first. A
     # record read through `read()` never gets here with a slashed date in it,
     # because `read()` settles the order first or refuses.
-    EITHER: PLAIN + ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y",
-                     "%m/%d/%Y %H:%M:%S", "%m/%d/%Y %H:%M", "%m/%d/%Y"),
+    EITHER: PLAIN + _two_number(DAY_FIRST) + _two_number(MONTH_FIRST),
 }
 FORMATS[BOTH] = FORMATS[EITHER]
 
@@ -65,9 +111,12 @@ def _pair(value):
     `test_every_problem_is_reported_at_once_not_the_first_one`.
     """
     found = SLASHED.match(str(value or ""))
-    if not found:
+    if not found or len(found.group(4)) != 4:
+        # A two-digit year is a THIRD ambiguity -- `23/12/24` could be the 23rd
+        # of December 2024 or the 24th of December 2023 -- so such a cell is
+        # evidence of nothing and is refused by name (`two_digit_year`).
         return None
-    first, second = int(found.group(1)), int(found.group(2))
+    first, second = int(found.group(1)), int(found.group(3))
     one_way = 1 <= first <= 31 and 1 <= second <= 12
     other_way = 1 <= first <= 12 and 1 <= second <= 31
     if not (one_way or other_way):
@@ -112,20 +161,76 @@ def order_in(values):
 def why(order: str, evidence) -> str:
     """The disclosure. It goes on the sheet, because the reading was a choice."""
     if evidence is None:
-        return ("The dates in this file are written with slashes, like "
-                "03/02/2026, which is 2 March in one convention and 3 February "
+        return ("The dates in this file are written as two numbers and a "
+                "year, like 03/02/2026, which is 2 March in one convention "
+                "and 3 February "
                 "in the other. Nothing in the file settles which, so they were "
                 "read as {} because that is what the submitter said."
                 .format(READ_AS[order]))
-    return ("The dates in this file are written with slashes, like 03/02/2026, "
-            "which is 2 March in one convention and 3 February in the other. "
+    return ("The dates in this file are written as two numbers and a year, "
+            "like 03/02/2026, which is 2 March in one convention and 3 "
+            "February in the other. "
             "They were read as {}, because {} is in the file and can only be "
             "read that way.".format(READ_AS[order], evidence))
 
 
+def two_digit_year(values):
+    """The first cell written with a two-digit year, or None.
+
+    InvestEngine writes `23/12/24 15:18:12` (`docs/real-exports-survey.md`).
+    Three readings, nothing to settle them, and one of them is not even in the
+    same year -- so it is refused rather than asked about: a submitter can be
+    asked which way round two numbers are, but asking which of three readings
+    of their own file is right is asking them to do our job.
+    """
+    for value in values:
+        found = SLASHED.match(str(value or ""))
+        if found and len(found.group(4)) == 2:
+            return str(value).strip()
+    return None
+
+
+def no_year(cell) -> str:
+    return ("A date in this file is written {!r}, with a two-digit year. Three "
+            "numbers of two digits each can be a day, a month and a year in "
+            "more than one order, and one of those readings is not even in the "
+            "same year -- nothing in the file settles which, so it is not read. "
+            "Export the file again with four-digit years (2026-03-02, or "
+            "03/02/2026).".format(cell))
+
+
+def offset_in(values):
+    """The first cell carrying a UTC offset, or None."""
+    for value in values:
+        text = str(value or "").strip()
+        if text and OFFSET.search(text.replace("T", " ")):
+            return text
+    return None
+
+
+def about_the_offset(cell) -> str:
+    """What was done with an offset, and why it is not a loss.
+
+    `engine/sessions.py` has said since `p0b` that a file's clock is read as
+    the file's own -- "00:00 UTC" means 00:00 in whatever zone the file is
+    written in, and the three-boundary clause stands in for the zone the file
+    does not state. So an offset is dropped and the wall clock kept, which is
+    the trader's own day, and nothing the engine measures uses the mapping to
+    absolute time.
+    """
+    return ("Some times in this file carry a UTC offset ({!r}). The offset was "
+            "not applied: this report reads a file's clock as the file's own, "
+            "and groups trades by the day in that clock -- which is the day the "
+            "trading happened in, and is why the day boundary is tested at "
+            "three different hours rather than trusted."
+            .format(cell))
+
+
 AMBIGUOUS = (
-    "The dates in this file are written with slashes, like 03/02/2026. That is "
-    "2 March in one convention and 3 February in the other, and nothing in this "
+    "The dates in this file are written as two numbers and a year, like "
+    "03/02/2026 -- or 03-02-2026, or 03.02.2026, which carry the same two "
+    "readings. That is 2 March in one convention and 3 February in the other, "
+    "and nothing in this "
     "file settles which -- not one date in it has a day above 12. Read the wrong "
     "way round, the trades move into other months, which changes what this "
     "report measures and would change its verdict without saying so. So it is "
@@ -144,6 +249,8 @@ def contradictory(evidence) -> str:
             .format(first, second))
 
 
-__all__ = ["SLASHED", "DAY_FIRST", "MONTH_FIRST", "EITHER", "BOTH", "READ_AS",
-           "FORMATS", "PLAIN", "slashed", "order_in", "why", "AMBIGUOUS",
-           "contradictory"]
+__all__ = ["SLASHED", "SEPARATORS", "OFFSET", "DAY_FIRST", "MONTH_FIRST",
+           "EITHER", "BOTH", "READ_AS", "FORMATS", "PLAIN",
+           "slashed", "order_in", "why", "AMBIGUOUS", "contradictory",
+           "two_digit_year", "no_year", "offset_in", "about_the_offset",
+           "without_offset"]

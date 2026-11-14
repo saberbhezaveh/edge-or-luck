@@ -317,6 +317,22 @@ sheet_from_fills(js.__csv, json.loads(js.__columns), int(js.__variants),
 `);
 };
 
+// For the cross-version check only: one cell in, one moment out, under the
+// day-first reading. `datetime.fromisoformat` reads a trailing `Z` only from
+// Python 3.11, so the same stamps are put through the page and through the
+// check that built it, and the two have to agree.
+window.momentsFor = (cells) => {
+  globalThis.__cells = JSON.stringify(cells);
+  return run(`
+from engine.record import _moment
+from engine.dates import DAY_FIRST
+import js, json
+json.dumps([(lambda problems: (lambda got: None if problems else got.isoformat())(
+                _moment(one, "the time", 1, problems, DAY_FIRST)))([])
+            for one in json.loads(js.__cells)])
+`);
+};
+
 // Kept for the equivalence tests and for a file whose headers are already ours.
 window.inspectCsv = (text, variants, number = "PREVIEW", issued = null,
                      provenance = "live", commission = null) => {
