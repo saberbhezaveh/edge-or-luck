@@ -43,6 +43,50 @@ from engine.dates import EITHER
 FIFO, LIFO = "fifo", "lifo"
 RULES = (FIFO, LIFO)
 
+#: How a file with a date and no time of day is ordered inside each date.
+#: `docs/preregistration-row-order.md` is the argument and was written before
+#: a single record was read this way: the file's own order is used, the
+#: reverse is measured, and a verdict that moves between them is ours rather
+#: than the record's.
+FORWARD = "as the file lists them"
+BACKWARD = "reversed inside each date"
+ROW_ORDER = "row order"
+
+NO_CLOCK = (
+    "This file carried no time of day, only a date. Fills have to be put in "
+    "an order before they can be paired into trades, and a date cannot order "
+    "two fills on the same day -- so the order of the rows in the file was "
+    "used. That is an assumption about the file, not about the market, and it "
+    "is ours: no submitter knows whether their broker lists same-day fills in "
+    "the order they happened, so nobody was asked."
+)
+
+def about_the_reversal(moved: bool, first, other) -> str:
+    """What reversing each date's run of fills did -- the flag AND the number.
+
+    The flag alone hides something the measurement found: on the twenty-five
+    real records in `docs/row-order-result.md` the verdict never moved, and the
+    clustered t moved by an order of magnitude. A record whose t is near its
+    bar would therefore be row-order-sensitive, which is exactly what the
+    verdict comparison catches -- so the flag is load-bearing rather than
+    decorative, and saying how far the number moved is the difference between
+    a reader who can see that and one who cannot. `engine.checks` has said the
+    same thing about its own two-ways clause since `p7b`: the interesting
+    number is usually not the flag but how far the record moved.
+    """
+    how = ("The clustered t as a share of its bar was {:.3f} in the order of "
+           "the rows and {:.3f} with them reversed.".format(first, other)
+           if first is not None and other is not None
+           else "The clustered t could not be measured either way.")
+    if moved:
+        return ("The verdict is NOT the same with the rows reversed inside each "
+                "date, so no grade is issued: a verdict that moves when an "
+                "order the file never stated is reversed is our artefact, not "
+                "a property of the record. " + how)
+    return ("The verdict is the same with the rows reversed inside each date. "
+            + how)
+
+
 BUY, SELL = "buy", "sell"
 
 # PROVISIONAL, and the pre-registration says so in those words: the share of
@@ -109,6 +153,60 @@ def _rows(many: int) -> str:
     return "1 row" if many == 1 else "{} rows".format(many)
 
 
+def no_clock_in(values) -> bool:
+    """Whether none of these cells carries a time of day.
+
+    A column called `Date` that holds `2026-03-02 10:05` is a stamp, and
+    reading it as a date would throw the time away -- which the first version
+    of this task did, so a file whose time sat in its date column silently
+    lost it. The question "is there a date column" and the question "do its
+    cells have a clock in them" are different, and only the second one decides
+    whether the order of the rows had to be used.
+    """
+    return not any(":" in str(value or "") for value in values)
+
+
+def dates_instead(rows) -> bool:
+    """Whether this file stamps its fills with a date column rather than `at`.
+
+    Structural: it decides which columns are REQUIRED. Whether those dates
+    carry a clock is `only_a_date`'s question, and it decides what is
+    disclosed.
+    """
+    if not rows:
+        return False
+    first = rows[0]
+    return "date" in first and not str(first.get("at") or "").strip()
+
+
+def only_a_date(rows) -> bool:
+    """Whether this file dates its fills and never times them.
+
+    Four of the four real exports that `p5n` got as far as naming are like
+    this. What follows from it is `docs/preregistration-row-order.md`: the
+    order of the rows is used, said so, and tested against the reverse.
+    """
+    if not rows or "time" in rows[0] or not dates_instead(rows):
+        return False
+    return no_clock_in(row.get("date") for row in rows)
+
+
+def reversed_within_dates(fills):
+    """The same fills, each date's own run of them reversed.
+
+    The strongest disagreement available from a file that states no order:
+    any other permutation of a date lies between this and the file's own.
+    """
+    out = list(fills)
+    places = defaultdict(list)
+    for where, fill in enumerate(out):
+        places[fill.at.date()].append(where)
+    for run in places.values():
+        for where, fill in zip(run, [out[one] for one in reversed(run)]):
+            out[where] = fill
+    return out
+
+
 def _side(value, row, problems, counted=None):
     """One cell as a direction.
 
@@ -154,7 +252,13 @@ def read_fills(rows: Sequence[Mapping],
         raise Unusable([Problem(None, "the file has no fills in it")])
 
     split = all(half in rows[0] for half in SPLIT_STAMP)
-    needed = [c for c in FILL_COLUMNS if not (c == "at" and split)]
+    # NOT named `dated`: that name is taken below by the date-order
+    # disclosure, and the first version of this reused it -- so a file of
+    # ISO dates with no clock lost this flag and was refused for an empty
+    # time, while a file of slashed dates worked by accident.
+    only_dates = dates_instead(rows)
+    needed = [c for c in FILL_COLUMNS
+              if not (c == "at" and (split or only_dates))]
     missing = [c for c in needed if c not in rows[0]]
     if missing:
         raise Unusable([Problem(None, "these columns are not in the file: {}"
@@ -214,6 +318,9 @@ def read_fills(rows: Sequence[Mapping],
         if split and not str(row.get("at", "")).strip():
             stamp = "{} {}".format(str(row.get("date", "")).strip(),
                                    str(row.get("time", "")).strip()).strip()
+        elif only_dates and not str(row.get("at", "")).strip():
+            # A date and no clock. Midnight, and the order of the rows.
+            stamp = str(row.get("date", "")).strip()
         else:
             stamp = row.get("at")
         at = _moment(stamp, "the time", number, problems, order)
@@ -338,7 +445,7 @@ def open_share(left_open: float, opened: float) -> float:
 def as_record(rows: Sequence[Mapping], provenance: str, variants_tried: int,
               rule: str = FIFO, stop_rule=None,
               rebates_are_real: bool = False, date_order=None,
-              number_format=None) -> Record:
+              number_format=None, row_order=FORWARD) -> Record:
     """Fill rows to a Record, through the same reader every other file goes through.
 
     The closed positions are handed to `engine.record.read`, so the stop ladder,
@@ -347,6 +454,10 @@ def as_record(rows: Sequence[Mapping], provenance: str, variants_tried: int,
     """
     fills, notes = read_fills(rows, rebates_are_real, date_order,
                               number_format)
+    if only_a_date(rows):
+        notes.append(Problem(None, NO_CLOCK))
+        if row_order == BACKWARD:
+            fills = reversed_within_dates(fills)
     paired, left_open, opened = pair(fills, rule)
     if not paired:
         raise Unusable(notes + [Problem(None, (
@@ -395,10 +506,29 @@ def inspected_both_ways(rows, model, provenance, variants_tried, extras_for=None
     if under_fifo.verdict != under_lifo.verdict:
         under_fifo = replace(under_fifo,
                              sensitive=under_fifo.sensitive + ("pairing",))
+    # The pre-registered falsification for a file that states no order:
+    # `docs/preregistration-row-order.md`. Read it again with each date's run
+    # of fills reversed, and say on the sheet what that did -- whether it
+    # moved the verdict or not, because a disclosure only made when the news
+    # is bad is not a disclosure.
+    if only_a_date(rows):
+        backward = inspect(
+            as_record(rows, provenance, variants_tried, FIFO, stop_rule, real,
+                      date_order, number_format, BACKWARD),
+            model, extras_for)
+        moved = under_fifo.verdict != backward.verdict
+        under_fifo = replace(
+            under_fifo,
+            notes=tuple(under_fifo.notes) + (about_the_reversal(
+                moved, under_fifo.share_of_bar, backward.share_of_bar),),
+            sensitive=under_fifo.sensitive + ((ROW_ORDER,) if moved else ()))
     return under_fifo, under_lifo
 
 
 __all__ = ["FIFO", "LIFO", "RULES", "BUY", "SELL", "MOST_LEFT_OPEN", "LEFT_OPEN",
+           "FORWARD", "BACKWARD", "ROW_ORDER", "NO_CLOCK",
+           "about_the_reversal", "only_a_date", "dates_instead",
+           "no_clock_in", "reversed_within_dates",
            "inspected_both_ways",
            "FILL_COLUMNS", "FILL_OPTIONAL", "FILLED", "Fill",
            "read_fills", "pair", "open_share", "as_record", "too_much_left_open"]

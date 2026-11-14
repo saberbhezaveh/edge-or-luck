@@ -433,13 +433,27 @@ def test_a_topstepx_export_becomes_a_closed_position():
     assert record.trades[0].size == 3
 
 
-def test_half_a_timestamp_is_refused_rather_than_half_read():
+def test_a_date_alone_is_a_stamp_and_a_time_alone_is_not():
+    """Changed by `p5o`, deliberately.
+
+    A date with no clock used to be half a timestamp and the file was
+    refused. `p5n` measured that this is the wall on four real exports out of
+    the four it could name, so such a file is now read in the order its rows
+    are in -- disclosed, and tested against the reverse
+    (`docs/preregistration-row-order.md`). A lone TIME is still half of one:
+    a clock with no day places nothing.
+    """
     from engine.mapping import fills_missing, obvious_fills
 
-    guess = obvious_fills(["Symbol", "Trade Date", "Buy/Sell", "Quantity",
+    dated = obvious_fills(["Symbol", "Trade Date", "Buy/Sell", "Quantity",
                            "Trade Price"])
-    assert "at" in fills_missing(guess)
-    assert "date" not in guess.columns
+    assert dated.columns["date"] == "Trade Date"
+    assert fills_missing(dated) == ()
+
+    timed = obvious_fills(["Symbol", "Trade Time", "Buy/Sell", "Quantity",
+                           "Trade Price"])
+    assert "at" in fills_missing(timed)
+    assert "time" not in timed.columns
 
 
 def test_the_fill_schema_does_not_read_a_price_as_an_entry():

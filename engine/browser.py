@@ -19,13 +19,14 @@ from typing import Callable, Mapping, NamedTuple, Optional, Tuple
 from dataclasses import replace
 
 from engine.checks import inspect, inspected_every_boundary
-from engine.mapping import (FILL_NEEDED, FILL_WANTED, FILLS, NO_TIME_OF_DAY,
+from engine.mapping import (FILL_NEEDED, FILL_WANTED, FILLS,
                             ROUND_TRIP, WANTED, NotConfirmed, Unmappable, apply,
                             fills_missing, headers_of, obvious, obvious_fills,
                             nothing_we_know, repeated, shape, told,
                             two_of_a_name,
                             why_not_readable)
-from engine.pairing import (FIFO, LEFT_OPEN, LIFO, MOST_LEFT_OPEN, as_record,
+from engine.pairing import (FIFO, LEFT_OPEN, LIFO, MOST_LEFT_OPEN, NO_CLOCK,
+                            as_record, no_clock_in,
                             inspected_both_ways, open_share, pair, read_fills,
                             too_much_left_open)
 from engine.markets.crypto import (FEES_PAID, FUNDING_PAID, SPREAD_BPS,
@@ -501,10 +502,14 @@ def look_at_csv(text: str) -> str:
         # before it shows a number. docs/preregistration-fill-pairing.md.
         guess, wanted = obvious_fills(headers), FILL_WANTED
         missing = list(fills_missing(guess))
-        # A date with no time of day is not unreadable and it is not fine
-        # either; the sentence says which, and the mapping table is still
-        # shown in case a time column is there under a name we do not know.
-        says = [NO_TIME_OF_DAY] if "at" in missing else []
+        # A file with a date and no clock IS read, in the order its rows are
+        # in, and the sentence saying so is the engine's own -- one copy, the
+        # same words here and on the sheet. `docs/preregistration-row-order.md`.
+        dated = ("date" in guess.columns and "at" not in guess.columns
+                 and "time" not in guess.columns
+                 and no_clock_in(row.get(guess.columns["date"])
+                                 for row in rows))
+        says = [NO_CLOCK] if dated else []
         dated_columns = ("at", "date")
         numeric_columns = ("price", "size", "commission")
     else:

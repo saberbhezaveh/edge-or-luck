@@ -98,3 +98,32 @@ not a rule anybody should be shown a verdict from. The measured share goes in
 * Nothing here lets a record be graded that the clustering, the luck floor or
   the cost lines would have failed. It decides only whether the record is read
   at all, and whether the reading is admitted to be ours.
+
+---
+
+## Amendment 1 — 14 November 2026, written AFTER the result
+
+`docs/row-order-result.md` reports the measurement this document fixed in
+advance. The criterion was met: one record of twenty-five moved under the
+reversal, against a bar of one in five, so the approach stands.
+
+The same measurement found something the criterion does not cover. **The
+verdict almost never moves and the clustered t moves enormously** — by about a
+quarter in the middle record and by more than tenfold at worst. The two facts are
+consistent: most of those records are nowhere near their bar, so a statistic
+that swings by a factor of ten still lands on the same side of it. A record
+whose t is NEAR its bar is a different matter, and that is exactly the record
+the falsification clause catches — the one of the twenty-five that moved came
+out PROVEN in the order of its rows and did not when they were reversed, and it
+was refused a grade.
+
+So one thing is added, and it is a disclosure rather than a threshold: **the
+sheet states the clustered t as a share of its bar under both orders**, not
+only whether the verdict held. A reader who is shown "the verdict is the same
+both ways" and not shown 0.019 against 0.181 has been told something true and
+left ignorant of the thing that matters about it. `engine/checks.py` has said
+as much about its own two-ways clause since `p7b`: the interesting number is
+usually not the flag but how far the record moved.
+
+Nothing else changes. No threshold was moved, no verdict was re-decided, and
+the criterion above is the one that was applied.

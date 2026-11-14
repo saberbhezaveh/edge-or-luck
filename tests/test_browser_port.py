@@ -839,10 +839,10 @@ def test_a_transactions_export_with_a_dividend_in_it_produces_a_sheet(served):
             "name": "transactions.csv", "mimeType": "text/csv",
             "buffer": text.encode()}])
         page.wait_for_selector("#mapping:not(.hidden)", timeout=30000)
-        # The time is in the Date column, which the lookup will not claim as a
-        # stamp on its own -- so the submitter points at it, which is what the
-        # mapping step is for.
-        page.select_option("#rows select[data-ours='at']", "Date")
+        # Since `p5o` the lookup takes the Date column as the stamp itself,
+        # clock and all, so nothing has to be pointed at by hand. Pointing
+        # `at` at it as well would now be refused, and rightly: one column
+        # cannot be two quantities.
         page.click("#go")
         page.wait_for_selector("#out iframe", timeout=60000)
         inside = " ".join(
@@ -852,6 +852,54 @@ def test_a_transactions_export_with_a_dividend_in_it_produces_a_sheet(served):
     assert broke == [], broke
     assert "2 rows in this file had neither a price nor a size" in inside
     assert "do not count toward the trades on this sheet" in inside
+    assert "2 of 2 trades" in inside
+
+
+# --- p5o: a statement with a date and no clock, on the page -------------
+
+
+@pytest.mark.skipif(not RUN, reason=WHY)
+def test_a_statement_with_no_time_of_day_is_read_and_the_page_says_whose_order(served):
+    """The wall `p5n` measured four times out of four, in the real page.
+
+    Such a file is read in the order of its rows -- pre-registered, disclosed
+    before anything is measured, and tested against the reverse. Both
+    sentences have to reach the reader: the one that says the order is ours,
+    and the one that says what reversing it did.
+    """
+    from playwright.sync_api import sync_playwright
+
+    text = ("Date,Action,Symbol,Quantity,Price\n"
+            "2026-03-02,Buy,NOTREAL,100,$40.51\n"
+            "2026-03-02,Sell,NOTREAL,100,$40.95\n"
+            "2026-03-13,Buy,NOTREAL,100,$41.10\n"
+            "2026-03-13,Sell,NOTREAL,100,$41.60\n")
+    broke = []
+    with sync_playwright() as play:
+        browser = play.chromium.launch()
+        page = browser.new_page()
+        page.on("pageerror", lambda error: broke.append(str(error)))
+        page.goto(served)
+        page.wait_for_function("window.ready === true", timeout=180000)
+        page.select_option("#market", "us_equity")
+        page.fill("#spread_cents", "1")
+        page.set_input_files("#file", files=[{
+            "name": "statement.csv", "mimeType": "text/csv",
+            "buffer": text.encode()}])
+        page.wait_for_selector("#mapping:not(.hidden)", timeout=30000)
+        before = " ".join(page.text_content("#said").split())
+        page.click("#go")
+        page.wait_for_selector("#out iframe", timeout=60000)
+        inside = " ".join(
+            page.frame_locator("#out iframe").locator("body").inner_text().split())
+        browser.close()
+
+    assert broke == [], broke
+    # Said before a number is shown, and again on the sheet.
+    assert "carried no time of day" in before
+    assert "nobody was asked" in before
+    assert "carried no time of day" in inside
+    assert "with the rows reversed inside each date" in inside
     assert "2 of 2 trades" in inside
 
 

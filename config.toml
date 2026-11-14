@@ -1084,6 +1084,20 @@ daily_stop_bps = 921.0
 required_edge_bps = 48.4
 affordable_share = 0.1
 
+[row_order]
+# Task p5o. A file of fills with a date and no time of day is paired in the
+# order its rows are in, and read again with each date's run reversed; a record
+# whose verdict moves between the two is `row order`-sensitive and gets no
+# grade. docs/preregistration-row-order.md fixed the criterion below BEFORE any
+# record was read this way, and docs/row-order-result.md reports the answer:
+# 1 of 25 real records moved, which is 4%.
+#
+# PROVISIONAL, and a judgement rather than a measurement: a rule that cannot
+# survive a reversal on a fifth of records is not a rule anybody should be
+# shown a verdict from. Had the measured share been 19% the approach would have
+# stood and the product would have been worse, which the result document says.
+most_that_may_move = 0.20
+
 [stopping]
 # Phase 8 task 6, the stopping rule. Its own criterion is that it is written and
 # committed BEFORE the candidates are tested, "because if these two numbers are

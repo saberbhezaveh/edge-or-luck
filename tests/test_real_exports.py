@@ -110,12 +110,13 @@ def test_one_column_holding_both_conventions_is_refused_and_names_both_cells():
     ("ibkr-trades",
      '"Buy/Sell","TradeDate","ISIN","Quantity","TradePrice","IBCommission"',
      '"BUY","20230522","XX0000000000","7","282.7","-5"',
-     ("symbol", "at")),
+     # Read since `p5o` apart from the symbol: its instrument is an ISIN.
+     ("symbol",)),
     # Schwab: the transactions file. Everything but the time of day.
     ("schwab",
      "Date,Action,Symbol,Description,Quantity,Price,Fees & Comm,Amount",
      "11/01/2023,Buy,NOTREAL,NOT A REAL CO,2,$420.10,,-$840.20",
-     ("at",)),
+     ()),
     # An order book: a side, a price, a volume, a status -- and the time is in
     # a column called `Last Trade Time`, which we do not know.
     ("investimental",
@@ -130,14 +131,20 @@ def test_what_each_real_shape_was_missing(who, header, row, missing):
     assert tuple(answer["missing"]) == missing, (who, answer["columns"])
 
 
-def test_the_time_of_day_is_what_most_of_the_readable_ones_were_missing():
-    """The finding this survey is for. Of the four real exports the reader got
-    as far as naming, EVERY one was stopped by the time of day -- either
-    because the file has a date and no time, or because its time column is
-    under a name we do not know. `p5k` wrote that wall down as a sentence; this
-    says how often it is the wall."""
+def test_the_time_of_day_was_the_wall_and_is_now_read_and_disclosed():
+    """The finding this survey was for, and what was done about it.
+
+    Of the four real exports the reader got as far as naming, EVERY one was
+    stopped by the time of day. `p5o` faced that the way the pairing rule was
+    faced -- the file's own row order, pre-registered, disclosed on the sheet,
+    and measured against the reverse -- so the same file is now read, and says
+    whose assumption the order is.
+    """
+    from engine.pairing import NO_CLOCK
+
     schwab = json.loads(look_at_csv(
         "Date,Action,Symbol,Quantity,Price\n"
         "11/01/2023,Buy,NOTREAL,2,$420.10\n"))
-    assert schwab["missing"] == ["at"]
-    assert schwab["says"], "the page is told why a date alone is not enough"
+    assert schwab["missing"] == []
+    assert NO_CLOCK in schwab["says"]
+    assert "nobody was asked" in " ".join(NO_CLOCK.split())

@@ -95,6 +95,16 @@ measurement: when one of them changes, something about a real file changed with
 it, and the survey has to be re-run and the change argued -- not the assertion
 edited.
 
+## Amended 14 November 2026 (`p5o`)
+
+**Two of the five became three.** Schwab's Transactions export was counted
+above as refused, for the one thing it genuinely does not contain: a time of
+day. `p5n` then measured that this is the wall on four real exports out of
+the four it could name, and `p5o` faced it -- such a file is now read in the
+order of its rows, pre-registered, disclosed on the sheet and tested against
+the reverse. The headline number above is the measurement as it stood on the
+day; it is not edited away, because the sequence is the point.
+
 ## What this does NOT establish
 
 It is a survey of **column names**, not of files. Every set here is a list of

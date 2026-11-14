@@ -20,8 +20,9 @@ from analysis.mapping_survey import (IBKR_CONFIRM, IBKR_FLEX, MT4_RENAMED,
                                      looked_at)
 from engine.browser import (header_row, look_at_csv, rows_from_csv,
                             sheet_from_fills, sheet_from_mapping)
-from engine.mapping import (FILLS, NO_TIME_OF_DAY, ROUND_TRIP, UNREADABLE,
+from engine.mapping import (FILLS, ROUND_TRIP, UNREADABLE,
                             obvious, repeated, shape, two_of_a_name)
+from engine.pairing import NO_CLOCK
 from engine.record import Unusable
 
 
@@ -37,7 +38,9 @@ from engine.record import Unusable
     (MT4_TAB, UNREADABLE, ("entry_at", "exit_at", "exit_price")),
     # A real fill export, correctly recognised as one, and stopped by the one
     # thing it genuinely does not carry.
-    (SCHWAB, FILLS, ("at",)),
+    # Read since `p5o`: a date with no clock is ordered by the rows, said so
+    # on the sheet, and checked against the reverse.
+    (SCHWAB, FILLS, ()),
 ])
 def test_what_the_lookup_makes_of_each_sourced_export(export, kind, missing):
     answer = looked_at(export)
@@ -45,15 +48,16 @@ def test_what_the_lookup_makes_of_each_sourced_export(export, kind, missing):
     assert tuple(answer["missing"]) == missing, answer["columns"]
 
 
-def test_two_of_five_sourced_exports_are_read_with_no_help_at_all():
+def test_three_of_five_sourced_exports_are_read_with_no_help_at_all():
     """The headline number, and it is not a good one.
 
-    Before this task it was one of five. It is written down because a survey
+    Before `p5j` it was one of five, and `p5j` made it two. `p5o` made it
+    three by reading a date with no clock. It is written down because a survey
     whose result lives only in a commit message is a survey that gets quietly
     contradicted later.
     """
     read = [export for export in SURVEYED if not looked_at(export)["missing"]]
-    assert len(read) == 2, [export.who for export in read]
+    assert len(read) == 3, [export.who for export in read]
 
 
 def test_no_sourced_export_is_mapped_to_a_column_the_source_contradicts():
@@ -148,19 +152,23 @@ def schwab_like():
             "03/02/2026,Sell,NOTREAL,NOT A REAL COMPANY,100,40.95,0.00,4095.00\n")
 
 
-def test_a_fill_export_with_a_date_and_no_time_is_named_not_called_unreadable():
+def test_a_fill_export_with_a_date_and_no_time_is_read_and_says_how():
+    """`p5j` measured this file as refused for want of a time; `p5k` gave it
+    a sentence instead of a shrug; `p5o` reads it. What is asserted here is
+    the current answer -- and that it is still DISCLOSED rather than quiet."""
     answer = json.loads(look_at_csv(schwab_like()))
     assert answer["ok"] is True
     assert answer["kind"] == FILLS
-    assert "at" in answer["missing"]
-    assert answer["says"] == [NO_TIME_OF_DAY]
+    assert answer["missing"] == []
+    assert NO_CLOCK in answer["says"]
 
 
-def test_the_sentence_says_why_a_date_alone_is_not_enough():
-    flat = " ".join(NO_TIME_OF_DAY.split())
+def test_the_sentence_says_whose_assumption_the_row_order_is():
+    flat = " ".join(NO_CLOCK.split())
     assert "no time of day" in flat
-    # The reason is the decision, not the inconvenience.
-    assert "order the rows happen to be in would be a decision" in flat
+    assert "the order of the rows in the file was used" in flat
+    # And that it is ours, not theirs.
+    assert "nobody was asked" in flat
 
 
 def test_a_round_trip_file_says_nothing_of_the_kind():

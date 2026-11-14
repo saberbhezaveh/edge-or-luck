@@ -318,17 +318,24 @@ def obvious_fills(headers: Sequence[str]) -> Guess:
                 found[name] = header
                 taken.add(header)
                 break
-    # One stamp or two halves, never half of one.
-    if "at" not in found and not {"date", "time"} <= set(found):
-        found.pop("date", None)
+    # One stamp, two halves, or a date on its own -- which is what a
+    # transactions export gives, and `docs/preregistration-row-order.md`
+    # says how such a file is ordered. A lone TIME is still half of one and
+    # is dropped: a clock without a day places nothing.
+    if "at" not in found and "date" not in found:
         found.pop("time", None)
     return Guess(columns=found, source=LOOKED_UP, needed=FILL_NEEDED)
 
 
 def fills_missing(guess: Guess) -> Tuple[str, ...]:
-    """What a fill export still needs. The time counts as found either way."""
+    """What a fill export still needs.
+
+    A stamp is `at`, or a date and a time, or -- since `p5o` -- a date on its
+    own, which is what a transactions export gives and which
+    `docs/preregistration-row-order.md` says how to order.
+    """
     lacking = [name for name in FILL_NEEDED if name not in guess.columns]
-    if "at" not in guess.columns and not {"date", "time"} <= set(guess.columns):
+    if "at" not in guess.columns and "date" not in guess.columns:
         lacking.append("at")
     return tuple(lacking)
 
@@ -518,26 +525,6 @@ def shape(headers: Sequence[str], guess: Optional[Guess] = None) -> str:
     return UNREADABLE
 
 
-#: A fill export with a date and no time of day. Charles Schwab's Transactions
-#: file is one (`analysis/mapping_survey.py`, task `p5j`). The reason this is a
-#: sentence and not a shrug: two fills on the same day have to be put in an
-#: order before they can be paired, and taking the file's own row order would
-#: be a decision of ours that moves every per-trade number -- the same kind of
-#: decision as first-in-first-out, which this product pre-registers and
-#: discloses rather than making quietly. So the file is not read until a time
-#: is pointed at, and the submitter is told why rather than being told the file
-#: is unreadable, which it is not.
-NO_TIME_OF_DAY = (
-    "This file gives a date for each fill but no time of day. Fills have to be "
-    "put in an order before they can be paired into trades, and two fills on "
-    "the same date cannot be ordered from a date alone -- using the order the "
-    "rows happen to be in would be a decision of ours that moves the numbers, "
-    "and we do not make that kind of decision silently. If one of the columns "
-    "below does hold a time, point at it. If your broker can include one, "
-    "export the file again with it."
-)
-
-
 #: Words for the fill schema's names, which `WHAT_WE_NEED` does not cover --
 #: it is written for the closed-position columns and goes to a model.
 FILL_IN_WORDS = {
@@ -642,7 +629,6 @@ def why_not_readable(kind: str) -> str:
 __all__ = ["WANTED", "ASKED", "LOOKED_UP", "GUESSED", "WHAT_WE_NEED", "KNOWN",
            "FILL_WANTED", "FILL_NEEDED", "FILL_KNOWN", "obvious_fills", "fills_missing",
            "ROUND_TRIP", "FILLS", "UNREADABLE", "FILL_SIGNS", "shape",
-           "NO_TIME_OF_DAY",
            "why_not_readable",
            "Guess", "NotConfirmed", "Unmappable",
            "nothing_we_know", "looks_like_prose",
