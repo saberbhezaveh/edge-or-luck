@@ -19,9 +19,10 @@ from typing import Callable, Mapping, NamedTuple, Optional, Tuple
 from dataclasses import replace
 
 from engine.checks import inspect, inspected_every_boundary
-from engine.mapping import (FILL_NEEDED, FILL_WANTED, FILLS, ROUND_TRIP, WANTED,
-                            NotConfirmed, Unmappable, apply, fills_missing,
-                            headers_of, obvious, obvious_fills, shape, told,
+from engine.mapping import (FILL_NEEDED, FILL_WANTED, FILLS, NO_TIME_OF_DAY,
+                            ROUND_TRIP, WANTED, NotConfirmed, Unmappable, apply,
+                            fills_missing, headers_of, obvious, obvious_fills,
+                            repeated, shape, told, two_of_a_name,
                             why_not_readable)
 from engine.pairing import (FIFO, LEFT_OPEN, LIFO, MOST_LEFT_OPEN, as_record,
                             inspected_both_ways, open_share, pair, read_fills,
@@ -30,7 +31,7 @@ from engine.markets.crypto import (FEES_PAID, FUNDING_PAID, SPREAD_BPS,
                                   CryptoPerpetualCost, CryptoSpotCost)
 from engine.markets.futures import CMEFuturesCost, ONE_TICK
 from engine.markets.us_equity import USEquityCost
-from engine.record import BACKTEST, EXAMPLE, LIVE, Unusable, read
+from engine.record import BACKTEST, EXAMPLE, LIVE, Problem, Unusable, read
 from engine.render import sheet_html
 
 #: The sentence the free tier is sold on, and the way to check it. One copy,
@@ -183,6 +184,28 @@ def cells_from_csv(text: str):
     return out
 
 
+def header_row(text: str):
+    """The file's first line as names, before a reader can collapse them.
+
+    `cells_from_csv` puts each row under its column names, and a reader doing
+    that keeps the LAST column of a repeated name -- so by the time rows exist,
+    a file with two columns called Price has lost one of them silently. This
+    reads the header line itself, which is the only place the duplication is
+    still visible. Task `p5j`.
+    """
+    for row in csv.reader(io.StringIO(text)):
+        return tuple(cell.strip() for cell in row)
+    return ()
+
+
+def _refused_for_two_of_a_name(text: str):
+    """The refusal, as the answer the seam hands back, or None."""
+    headers = header_row(text)
+    if not repeated(headers):
+        return None
+    return json.dumps({"ok": False, "refused": [two_of_a_name(headers)]})
+
+
 def as_numbers(rows):
     """The columns `read` is entitled to refuse as text, turned into floats.
 
@@ -193,7 +216,15 @@ def as_numbers(rows):
 
 
 def rows_from_csv(text: str):
-    """A file whose headers are already our own names."""
+    """A file whose headers are already our own names.
+
+    The repeated-name guard is here too, and not only on the mapped path: a
+    file carrying two columns called `entry_price` loses one of them in exactly
+    the same silent way.
+    """
+    headers = header_row(text)
+    if repeated(headers):
+        raise Unusable([Problem(None, two_of_a_name(headers))])
     return as_numbers(cells_from_csv(text))
 
 
@@ -346,19 +377,26 @@ def look_at_csv(text: str) -> str:
     them, because a header called `Px` means nothing until you see 5312.25
     underneath it.
     """
+    two = _refused_for_two_of_a_name(text)
+    if two is not None:
+        return two
     rows = cells_from_csv(text)
     if not rows:
         return json.dumps({"ok": False, "refused": ["There are no rows in this file."]})
     headers = list(headers_of(rows))
     kind = shape(headers)
     if kind == ROUND_TRIP:
-        guess, wanted, missing = obvious(headers), WANTED, None
+        guess, wanted, missing, says = obvious(headers), WANTED, None, []
     elif kind == FILLS:
         # A fill is not a trade, and pairing them is a decision rather than a
         # reading -- which is why the page is told `kind` and says so out loud
         # before it shows a number. docs/preregistration-fill-pairing.md.
         guess, wanted = obvious_fills(headers), FILL_WANTED
         missing = list(fills_missing(guess))
+        # A date with no time of day is not unreadable and it is not fine
+        # either; the sentence says which, and the mapping table is still
+        # shown in case a time column is there under a name we do not know.
+        says = [NO_TIME_OF_DAY] if "at" in missing else []
     else:
         return json.dumps({"ok": False, "kind": kind,
                            "refused": [why_not_readable(kind)]})
@@ -370,6 +408,7 @@ def look_at_csv(text: str) -> str:
         "first_row": {header: rows[0].get(header, "") for header in headers},
         "wanted": list(wanted),
         "pairing_decides": kind == FILLS,
+        "says": says,
     })
 
 
@@ -388,6 +427,9 @@ def sheet_from_mapping(text: str, columns: Mapping[str, str], variants_tried: in
     column of this file is refused rather than trusted, and a required column
     nobody pointed at is named rather than quietly filled in from our guess.
     """
+    two = _refused_for_two_of_a_name(text)
+    if two is not None:
+        return two
     rows = cells_from_csv(text)
     if not rows:
         return json.dumps({"ok": False, "refused": ["There are no rows in this file."]})
@@ -437,6 +479,9 @@ def sheet_from_fills(text: str, columns: Mapping[str, str], variants_tried: int,
     A sheet from a fill export that did not say these would be a sheet with a
     choice of ours buried inside its numbers.
     """
+    two = _refused_for_two_of_a_name(text)
+    if two is not None:
+        return two
     rows = cells_from_csv(text)
     if not rows:
         return json.dumps({"ok": False, "refused": ["There are no rows in this file."]})

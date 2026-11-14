@@ -113,6 +113,7 @@ luck — six questions, no file.</p>
     <tbody id="rows"></tbody></table>
   <p class="unused" id="unused"></p>
   <p class="decided hidden" id="pairing"></p>
+  <div class="decided hidden" id="said"></div>
   <p><button id="go">That is right — inspect it</button></p>
 </fieldset>
 
@@ -376,6 +377,16 @@ const readRows = (name, csv) => {
        + "used, and the sheet will show what last in, first out would have said.")
     : "";
   pairing.classList.toggle("hidden", !looked.pairing_decides);
+  // Sentences the engine put on this file, not ours: a fill export with a date
+  // and no time of day gets one, because that file is neither readable nor
+  // unreadable and the submitter is entitled to know which.
+  const said = byId("said");
+  said.replaceChildren(...(looked.says || []).map(line => {
+    const one = document.createElement("p");
+    one.textContent = line;
+    return one;
+  }));
+  said.classList.toggle("hidden", !(looked.says || []).length);
   byId("mapping").classList.remove("hidden");
   status(looked.rows.toLocaleString() + " rows read in this tab. Check the mapping.");
 };

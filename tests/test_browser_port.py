@@ -591,6 +591,59 @@ def test_a_visitor_with_no_file_can_press_one_button_and_get_a_sheet(served):
     assert "The trades in this file were invented" in " ".join(inside.split())
 
 
+# --- p5j: what the page does with a real broker's column names ----------
+
+
+@pytest.mark.skipif(not RUN, reason=WHY)
+def test_the_page_says_why_a_dated_fill_file_is_not_enough_and_refuses_a_repeat(served):
+    """Two files from `analysis/mapping_survey.py`, dropped on the real page.
+
+    The first has Charles Schwab's columns: a date, no time of day. It is a
+    fill export, it is not unreadable, and the page has to say which -- so the
+    mapping table comes up and the engine's own sentence comes up with it.
+
+    The second is the shape MetaTrader writes, two columns called Price. The
+    page must show no mapping table at all for that one: a reader who got as
+    far as confirming a mapping would be confirming a mapping in which our
+    entry price points at the closing price.
+    """
+    from playwright.sync_api import sync_playwright
+
+    dated = ("Date,Action,Symbol,Description,Quantity,Price,Fees & Comm,Amount\n"
+             "03/02/2026,Buy,NOTREAL,NOT A REAL COMPANY,100,40.51,0.00,-4051.00\n"
+             "03/02/2026,Sell,NOTREAL,NOT A REAL COMPANY,100,40.95,0.00,4095.00\n")
+    twice = ("Item,Open Time,Close Time,Type,Price,Price,Size\n"
+             "NOTREAL,2026-03-02 10:05,2026-03-02 11:16,Buy,40.51,40.95,100\n")
+
+    broke = []
+    with sync_playwright() as play:
+        browser = play.chromium.launch()
+        page = browser.new_page()
+        page.on("pageerror", lambda error: broke.append(str(error)))
+        page.goto(served)
+        page.wait_for_function("window.ready === true", timeout=180000)
+
+        page.set_input_files("#file", files=[{
+            "name": "transactions.csv", "mimeType": "text/csv",
+            "buffer": dated.encode()}])
+        page.wait_for_selector("#mapping:not(.hidden)", timeout=30000)
+        said = page.text_content("#said")
+        pairing_shown = page.is_visible("#pairing")
+
+        page.set_input_files("#file", files=[{
+            "name": "statement.csv", "mimeType": "text/csv",
+            "buffer": twice.encode()}])
+        page.wait_for_selector("#mapping", state="hidden", timeout=30000)
+        refused = " ".join(page.text_content("#out").split())
+        browser.close()
+
+    assert broke == [], broke
+    assert pairing_shown
+    assert "no time of day" in " ".join(said.split())
+    assert "the same column name more than once: Price" in refused
+    assert "Rename one of each pair" in refused
+
+
 # --- p5e: an export of single fills, and the decision inside it ---------
 #
 # A fill is not a trade. To measure anything these have to be paired up, and

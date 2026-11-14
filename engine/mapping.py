@@ -34,6 +34,7 @@ because a mapping accepted silently is a mapping nobody checked.
 """
 import json
 import re
+from collections import Counter
 from dataclasses import dataclass, replace
 from typing import Mapping, Optional, Sequence, Tuple
 
@@ -70,9 +71,13 @@ WHAT_WE_NEED = (
 # each tuple is the order they are tried, and the FIRST of our names to claim a
 # header keeps it, which is why entry comes before exit everywhere.
 KNOWN = {
+    # "item" is MetaTrader 4's name for the instrument on its own closed-trades
+    # statement, documented at metatrader4.com (the Reports section of
+    # terminal_account_history). Added from that source in task `p5j`, where
+    # the survey found the whole file refused for want of a symbol.
     "symbol": ("symbol", "ticker", "instrument", "market", "pair", "asset",
                "contract", "contract name", "security", "symbol ticker", "stock",
-               "underlying symbol"),
+               "underlying symbol", "item"),
     "entry_at": ("entry at", "entry time", "entry date", "open time", "open date",
                  "opened", "opened at", "time opened", "date time", "entry",
                  "open date time", "date"),
@@ -123,8 +128,13 @@ FILL_NEEDED = ("symbol", "side", "size", "price")
 FILL_KNOWN = {
     "symbol": ("symbol", "contract", "contract name", "instrument", "ticker",
                "underlying symbol", "market", "pair"),
+    # "trade date time" is Interactive Brokers' combined stamp on the Trades
+    # Confirmation Report -- the file a retail account downloads -- documented
+    # at ibkrguides.com/reportingreference/reportguide/tradestradeconfirm.htm.
+    # Without it `p5j` found that whole export refused.
     "at": ("fill time", "filled at", "execution time", "date time", "timestamp",
-           "fill date time", "executed at", "transaction time"),
+           "fill date time", "executed at", "transaction time",
+           "trade date time"),
     "date": ("trade date", "date", "fill date", "execution date"),
     "time": ("trade time", "time", "execution time of day"),
     "side": ("side", "b s", "buy sell", "action", "direction", "type",
@@ -134,8 +144,15 @@ FILL_KNOWN = {
     "price": ("fill price", "avg fill price", "trade price", "execute price",
               "execution price", "average price", "avg price", "price",
               "fill avg price"),
+    # "fees comm" is Charles Schwab's single combined charge on its
+    # Transactions export (the header reads `Fees & Comm`), sourced in `p5j`
+    # from the literal header line in redstreet/beancount_reds_importers. It is
+    # here and NOT in KNOWN above: the reason bare "fees" is refused is that on
+    # a futures export it may be the exchange's fee, which the model charges
+    # separately -- and this name says commission in it, on a file that is one
+    # row per execution, which is the only shape it was sourced for.
     "commission": ("commission", "ib commission", "commissions", "comm",
-                   "total commission", "brokerage"),
+                   "total commission", "brokerage", "fees comm"),
     "status": ("status", "order status", "state"),
 }
 
@@ -152,8 +169,47 @@ FILL_SIGNS = (
     "fill time", "fill price", "avg fill price", "trade time", "trade date",
     "trade price", "execute price", "filled at", "execution time",
     "date time",      # IBKR's flex execution stamp
+    "trade date time",  # and the combined one on its confirmation report
     "open close indicator", "position disposition", "e x",
 )
+
+
+def repeated(headers: Sequence[str]) -> Tuple[str, ...]:
+    """Header names the file uses more than once, normalised.
+
+    Not a curiosity, and the reason it is checked on the raw header line rather
+    than after the file is read: a CSV reader keeping rows under their column
+    names keeps the LAST column of a repeated name, so a file with two columns
+    called Price hands every row the CLOSING price under that name. A mapping
+    that then pointed our entry price at it would be reading the exit and
+    calling it the entry -- a wrong number, silently, which is the one failure
+    this product may not have.
+
+    MetaTrader 4 writes exactly that file: its statement has two columns called
+    Price and its history tab has two called Price and two called Time
+    (metatrader4.com, terminal_account_history). Found by the survey in
+    `analysis/mapping_survey.py`, task `p5j`.
+    """
+    counted = Counter(_flat(header) for header in headers)
+    return tuple(sorted(name for name, many in counted.items() if many > 1))
+
+
+def two_of_a_name(headers: Sequence[str]) -> str:
+    """The refusal, with the thing to do about it in it.
+
+    A refusal a submitter cannot act on is a dead end, and this one has a
+    thirty-second answer: rename one of the two columns. We do not rename them
+    ourselves, and we do not take the file's order as the answer -- which of
+    two columns called Price is the exit would be a guess at a price.
+    """
+    twice = repeated(headers)
+    seen = [header for header in headers if _flat(header) in twice]
+    return ("This file uses the same column name more than once: {}. Once the "
+            "file is read, nothing can tell those columns apart, and guessing "
+            "which of them is the exit would be guessing at a price -- so the "
+            "file is refused rather than read wrong. Rename one of each pair "
+            "(for a pair of prices, `Open Price` and `Close Price`) and send it "
+            "again.".format(", ".join(sorted(set(seen)))))
 
 
 class NotConfirmed(Exception):
@@ -423,6 +479,13 @@ def shape(headers: Sequence[str], guess: Optional[Guess] = None) -> str:
     to it: the two shapes are read by two different paths, and a fill export is
     never half-read as closed positions with the exit missing.
     """
+    # A file that uses one name twice has no knowable shape: the duplicate
+    # columns cannot be told apart once it is read, so neither lookup below is
+    # entitled to an answer about it. The product refuses such a file earlier
+    # and with a sentence that says what to do (`two_of_a_name`); this is only
+    # here so that nothing can ask this function for a shape it cannot know.
+    if repeated(headers):
+        return UNREADABLE
     guess = obvious(headers) if guess is None else guess
     paired = all(name in guess.columns
                  for name in ("entry_at", "exit_at", "entry_price", "exit_price"))
@@ -431,7 +494,42 @@ def shape(headers: Sequence[str], guess: Optional[Guess] = None) -> str:
     flat = {_flat(header) for header in headers}
     if flat & set(FILL_SIGNS):
         return FILLS
+    # And a file that answers every question the fill schema asks IS a fill
+    # export, whether or not it happens to use one of the names above. Added in
+    # `p5j` from the survey: Charles Schwab's Transactions file has a side
+    # column (`Action`), one price, one size and one date, and not one header on
+    # the list above -- so it was refused as unreadable while being a perfectly
+    # ordinary export of single executions. The round-trip shape is tested
+    # first and still wins, so a file that really does carry an entry and an
+    # exit on one row is not dragged in here.
+    # The shape question is whether a row is one execution, and the time of day
+    # is not part of that question -- `FILL_NEEDED` is a symbol, a side, a size
+    # and a price. A file that answers all four and carries no entry/exit pair
+    # is a fill export whose time we then have to ask about, which is a far
+    # better answer to its submitter than "nothing in it looks like a fill".
+    if not obvious_fills(headers).missing:
+        return FILLS
     return UNREADABLE
+
+
+#: A fill export with a date and no time of day. Charles Schwab's Transactions
+#: file is one (`analysis/mapping_survey.py`, task `p5j`). The reason this is a
+#: sentence and not a shrug: two fills on the same day have to be put in an
+#: order before they can be paired, and taking the file's own row order would
+#: be a decision of ours that moves every per-trade number -- the same kind of
+#: decision as first-in-first-out, which this product pre-registers and
+#: discloses rather than making quietly. So the file is not read until a time
+#: is pointed at, and the submitter is told why rather than being told the file
+#: is unreadable, which it is not.
+NO_TIME_OF_DAY = (
+    "This file gives a date for each fill but no time of day. Fills have to be "
+    "put in an order before they can be paired into trades, and two fills on "
+    "the same date cannot be ordered from a date alone -- using the order the "
+    "rows happen to be in would be a decision of ours that moves the numbers, "
+    "and we do not make that kind of decision silently. If one of the columns "
+    "below does hold a time, point at it. If your broker can include one, "
+    "export the file again with it."
+)
 
 
 def why_not_readable(kind: str) -> str:
@@ -452,7 +550,8 @@ def why_not_readable(kind: str) -> str:
 __all__ = ["WANTED", "ASKED", "LOOKED_UP", "GUESSED", "WHAT_WE_NEED", "KNOWN",
            "FILL_WANTED", "FILL_NEEDED", "FILL_KNOWN", "obvious_fills", "fills_missing",
            "ROUND_TRIP", "FILLS", "UNREADABLE", "FILL_SIGNS", "shape",
+           "NO_TIME_OF_DAY",
            "why_not_readable",
            "Guess", "NotConfirmed", "Unmappable",
            "headers_of", "obvious", "question", "read_answer", "told", "confirm",
-           "apply"]
+           "apply", "repeated", "two_of_a_name"]
