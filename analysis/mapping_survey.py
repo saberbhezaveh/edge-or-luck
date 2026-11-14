@@ -15,13 +15,21 @@ evidence.
 
 Nothing here is a fix. It is the measurement that a fix has to be argued from.
 
-    PYTHONPATH=. python analysis/mapping_survey.py
+    python analysis/mapping_survey.py
 """
+import sys
 from collections import Counter
+from pathlib import Path
 from typing import NamedTuple, Tuple
 
-from engine.mapping import (COLUMNS, FILL_NEEDED, _flat, fills_missing, obvious,
-                            obvious_fills, shape)
+# Run as a script from anywhere, the way every other script in `analysis/`
+# does. It was not, at first, and the command handed over did not work.
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from engine.mapping import (COLUMNS, FILL_NEEDED, _flat, fills_missing,   # noqa: E402
+                            obvious, obvious_fills, shape)
 
 DOCUMENTED = "the broker's own documentation"
 PARSER = "an open-source importer of that broker's file"
