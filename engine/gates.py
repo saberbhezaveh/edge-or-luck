@@ -19,7 +19,7 @@ MetaTrader demo statement is indistinguishable from a live one; a strategy
 tester report is close. We say on the sheet that we asked and could not verify
 the answer, which is the truth and is also the only defence we have.
 """
-from engine.record import BACKTEST, LIVE, Record
+from engine.record import BACKTEST, EXAMPLE, LIVE, NOT_A_RECORD, Record
 from engine.sheet import FAIL, PASS, Finding, Sheet
 
 VOID_BANNER = (
@@ -27,6 +27,14 @@ VOID_BANNER = (
     "Look-ahead leaves no trace in prices, so nothing in a backtest can be "
     "checked by anyone, including us. THIS SHEET IS NOT VALID and no part of "
     "it may be quoted as a result."
+)
+
+EXAMPLE_BANNER = (
+    "The trades in this file were invented, by us, so that somebody with no "
+    "record of their own can see how this page works. Nothing here happened "
+    "and nothing here is about anybody. THIS SHEET IS NOT A RESULT and it "
+    "carries no measurements, for the same reason a backtest carries none: a "
+    "number printed beside a warning gets quoted without the warning."
 )
 
 LIVE_SAYS = (
@@ -39,6 +47,8 @@ LIVE_SAYS = (
 def g1_provenance(record: Record) -> Finding:
     if record.provenance == BACKTEST:
         return Finding("G1", FAIL, VOID_BANNER)
+    if record.provenance == EXAMPLE:
+        return Finding("G1", FAIL, EXAMPLE_BANNER)
     return Finding("G1", PASS, LIVE_SAYS)
 
 
@@ -49,8 +59,10 @@ def voided(record: Record, market: str) -> Sheet:
     not withheld to be unhelpful; they are withheld because they would be
     screenshotted.
     """
-    if record.provenance != BACKTEST:
-        raise ValueError("voided() is for a backtest; this record says {!r}".format(record.provenance))
+    if record.provenance not in NOT_A_RECORD:
+        raise ValueError(
+            "voided() is for a backtest or an example; this record says "
+            "{!r}".format(record.provenance))
     return Sheet(
         market=market,
         symbol_count=len({t.symbol for t in record.trades}),
@@ -67,4 +79,5 @@ def voided(record: Record, market: str) -> Sheet:
     )
 
 
-__all__ = ["g1_provenance", "voided", "VOID_BANNER", "LIVE_SAYS", "LIVE", "BACKTEST"]
+__all__ = ["g1_provenance", "voided", "VOID_BANNER", "EXAMPLE_BANNER",
+           "LIVE_SAYS", "LIVE", "BACKTEST", "EXAMPLE"]

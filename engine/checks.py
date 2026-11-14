@@ -31,7 +31,8 @@ from engine.table import NAN, Table, missing
 from engine.costs import (COMMISSION_TOTAL, MissingInput, OutOfRange, RoundTrip,
                           in_bps, in_r)
 from engine.costs import BUY, SELL, Leg
-from engine.record import ABSENT, BACKTEST, LONG, Problem, Record, Unusable
+from engine.record import (ABSENT, BACKTEST, LONG, NOT_A_RECORD, Problem,
+                           Record, Unusable)
 from engine.gates import g1_provenance, voided
 from engine.sessions import (BOUNDARIES, CHOSEN, NAMED, SAYS, SENSITIVE_SAYS,
                              session_of)
@@ -450,15 +451,17 @@ def inspect(record: Record, model, extras_for=None,
             boundary: int = CHOSEN) -> Sheet:
     """Every line, in order, for one submitted record.
 
-    A backtest never reaches the measurements: G1 stops the sheet, because a
-    figure printed beside the word "void" gets quoted without the word.
+    A backtest -- or the invented example this page offers somebody who has no
+    record of their own -- never reaches the measurements: G1 stops the sheet,
+    because a figure printed beside the word "void" gets quoted without the
+    word.
 
     `measured_t` and `bar` are both put on the sheet in the same unit -- a
     clustered t against the Sidak floor for the submitter's own variant count
     -- so that `share_of_bar` divides like with like. The economic bar is in R
     and stays inside C3 where its unit is stated.
     """
-    if record.provenance == BACKTEST:
+    if record.provenance in NOT_A_RECORD:
         return voided(record, model.market)
 
     frame = to_frame(record, model, extras_for, boundary)
@@ -513,7 +516,7 @@ def inspected_every_boundary(record: Record, model, extras_for=None):
     """
     made = {hour: inspect(record, model, extras_for, hour) for hour in BOUNDARIES}
     sheet = made[CHOSEN]
-    if sheet.provenance == BACKTEST:
+    if sheet.provenance in NOT_A_RECORD:
         return sheet, made
     agreed = len({one.verdict for one in made.values()}) == 1
     sheet = replace(sheet,

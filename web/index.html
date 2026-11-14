@@ -30,6 +30,7 @@
  .unused{color:#5b6372;font-size:13px}
  .hint{color:#5b6372;font-size:13px;margin:0}
  .hint + .hint{margin-top:6px}
+ .hint button{padding:3px 10px;font-size:13px}
  #out{margin-top:20px;border:1px solid #d5dae2;background:#fff}
  iframe{width:100%;height:70vh;border:0}
  .said{padding:16px}
@@ -50,7 +51,8 @@ luck — six questions, no file.</p>
   <label><input type="file" id="file" accept=".csv,.txt" disabled></label>
   <label>it is <select id="provenance">
       <option value="live">fills recorded by a broker</option>
-      <option value="backtest">the output of a backtest</option></select></label>
+      <option value="backtest">the output of a backtest</option>
+      <option value="example">trades we invented (the example below)</option></select></label>
   <label>versions tried <input type="number" id="variants" value="1" min="1"
                                style="width:5em"></label>
   <label>market <select id="market">
@@ -97,6 +99,12 @@ luck — six questions, no file.</p>
   your file has a commission column we read it from there. Both legs are
   charged the spread: an order that rested and was taken paid none of it, so
   this can overstate what you paid and never understate it.</p>
+  <p class="hint">No file? <button type="button" id="try-example" disabled>Use the
+  example we invented</button> — twenty-four trades nobody made. It walks the
+  whole path, so you can see what the questions are and what comes back. What
+  comes back is VOID and carries no numbers: we invented the trades, so there is
+  nothing in them to measure. The example is part of this page, not something it
+  downloads — your network tab stays empty.</p>
 </fieldset>
 
 <fieldset id="mapping" class="hidden"><legend>which column is which</legend>
@@ -110,6 +118,37 @@ luck — six questions, no file.</p>
 
 <div id="out"></div>
 </div>
+<!-- Twenty-four trades nobody made, in the page rather than in a file the page
+     fetches: PRIVACY promises a reader who leaves the network tab open that
+     they will see no requests at all once the page has loaded, and an example
+     that arrived over the network would break the one promise it is here to
+     let people check. The symbols are seven letters long, which no US ticker
+     is, so nothing here can be mistaken for an instrument. -->
+<script type="text/plain" id="example-csv">Symbol,Opened,Closed,Side,Open Price,Close Price,Quantity,Commission
+NOTREAL,2026-03-02 10:05,2026-03-02 11:16,Sell,40.51,40.45,100,0.00
+MADEUP,2026-03-03 10:12,2026-03-03 12:23,Buy,126.98,128.28,200,0.00
+FAKECO,2026-03-06 10:19,2026-03-06 13:30,Buy,72.71,73.12,300,0.00
+NOTREAL,2026-03-09 10:26,2026-03-09 14:37,Buy,41.00,41.28,100,0.00
+MADEUP,2026-03-12 10:05,2026-03-12 15:16,Buy,128.51,127.46,200,0.00
+FAKECO,2026-03-13 10:12,2026-03-13 11:23,Sell,73.58,73.46,300,0.00
+NOTREAL,2026-03-16 10:19,2026-03-16 12:30,Buy,41.49,41.36,100,0.00
+MADEUP,2026-03-17 10:26,2026-03-17 13:37,Buy,126.46,125.58,200,0.00
+FAKECO,2026-03-20 10:05,2026-03-20 14:16,Buy,72.42,73.25,300,0.00
+NOTREAL,2026-03-23 10:12,2026-03-23 15:23,Buy,40.84,40.47,100,0.00
+MADEUP,2026-03-26 10:19,2026-03-26 11:30,Sell,128.00,129.22,200,0.00
+FAKECO,2026-03-27 10:26,2026-03-27 12:37,Buy,73.29,73.10,300,0.00
+NOTREAL,2026-03-30 10:05,2026-03-30 13:16,Buy,41.33,40.95,100,0.00
+MADEUP,2026-03-31 10:12,2026-03-31 14:23,Buy,129.54,128.82,200,0.00
+FAKECO,2026-04-03 10:19,2026-04-03 15:30,Buy,72.12,72.32,300,0.00
+NOTREAL,2026-04-06 10:26,2026-04-06 11:37,Sell,40.67,40.63,100,0.00
+MADEUP,2026-04-09 10:05,2026-04-09 12:16,Buy,127.49,126.21,200,0.00
+FAKECO,2026-04-10 10:12,2026-04-10 13:23,Buy,73.00,73.19,300,0.00
+NOTREAL,2026-04-13 10:19,2026-04-13 14:30,Buy,41.16,41.65,100,0.00
+MADEUP,2026-04-14 10:26,2026-04-14 15:37,Buy,129.02,129.14,200,0.00
+FAKECO,2026-04-17 10:05,2026-04-17 11:16,Sell,73.88,74.17,300,0.00
+NOTREAL,2026-04-20 10:12,2026-04-20 12:23,Buy,40.51,40.07,100,0.00
+MADEUP,2026-04-23 10:19,2026-04-23 13:30,Buy,126.98,127.94,200,0.00
+FAKECO,2026-04-24 10:26,2026-04-24 14:37,Buy,72.71,73.38,300,0.00</script>
 <script type="module">
 // Two steps, both of them here. Step one reads the file's headers and says
 // which column we think is which; step two applies the mapping the submitter
@@ -281,16 +320,17 @@ const sentences = (lines) => { byId("out").replaceChildren(paragraphs(lines)); }
 let text = null;
 let looked = null;
 
-byId("file").addEventListener("change", async (event) => {
-  const file = event.target.files[0];
-  if (!file) return;
-  text = await file.text();
+// One flow, whether the rows came from the reader's disk or from the example
+// that is in this page. A second copy of the mapping step would be a second
+// thing to keep right.
+const readRows = (name, csv) => {
+  text = csv;
   byId("out").replaceChildren();
   looked = JSON.parse(window.lookAt(text));
   if (!looked.ok) {
     byId("mapping").classList.add("hidden");
     sentences(looked.refused);
-    status("we could not read " + file.name + ". It was never sent anywhere.");
+    status("we could not read " + name + ". It was never sent anywhere.");
     return;
   }
   const rows = byId("rows");
@@ -338,6 +378,26 @@ byId("file").addEventListener("change", async (event) => {
   pairing.classList.toggle("hidden", !looked.pairing_decides);
   byId("mapping").classList.remove("hidden");
   status(looked.rows.toLocaleString() + " rows read in this tab. Check the mapping.");
+};
+
+byId("file").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  readRows(file.name, await file.text());
+});
+
+// The example answers its own questions as well as supplying the rows: it is
+// a US stock record, the invented spread is one cent a share, and it says what
+// it is -- `provenance` is set to the value that makes the sheet VOID, because
+// a page that invented trades and then measured them would be teaching the
+// reader to read a number that is not about anything.
+byId("try-example").addEventListener("click", () => {
+  byId("provenance").value = "example";
+  byId("market").value = "us_equity";
+  marketChanged();
+  byId("spread_cents").value = "1";
+  byId("variants").value = "1";
+  readRows("the example", byId("example-csv").textContent.trim());
 });
 
 byId("go").addEventListener("click", () => {
@@ -389,7 +449,8 @@ byId("market").addEventListener("change", marketChanged);
 marketChanged();
 
 byId("file").disabled = false;
-status("ready — pick a CSV");
+byId("try-example").disabled = false;
+status("ready — pick a CSV, or try the example");
 window.ready = true;
 </script>
 </body></html>

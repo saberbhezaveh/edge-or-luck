@@ -30,7 +30,7 @@ from engine.markets.crypto import (FEES_PAID, FUNDING_PAID, SPREAD_BPS,
                                   CryptoPerpetualCost, CryptoSpotCost)
 from engine.markets.futures import CMEFuturesCost, ONE_TICK
 from engine.markets.us_equity import USEquityCost
-from engine.record import BACKTEST, LIVE, Unusable, read
+from engine.record import BACKTEST, EXAMPLE, LIVE, Unusable, read
 from engine.render import sheet_html
 
 #: The sentence the free tier is sold on, and the way to check it. One copy,
@@ -503,4 +503,4 @@ def _about_pairing(share, too_much, under_fifo, under_lifo):
 __all__ = ["PRIVACY", "WHAT_THIS_IS", "measure_rows", "Measured", "sheet_from_fills",
            "sheet_from_csv", "sheet_or_refusal", "sheet_from_mapping", "look_at_csv",
            "rows_from_csv", "cells_from_csv", "as_numbers", "MARKETS",
-           "LIVE", "BACKTEST"]
+           "LIVE", "BACKTEST", "EXAMPLE"]

@@ -534,6 +534,63 @@ def test_door_two_goes_from_a_broker_file_to_a_sheet_in_the_browser(served):
         report_number=NUMBER, issued=ISSUED))
 
 
+# --- p5h: the example, pressed the way a stranger would press it --------
+
+
+@pytest.mark.skipif(not RUN, reason=WHY)
+def test_a_visitor_with_no_file_can_press_one_button_and_get_a_sheet(served):
+    """The whole of `p5h`, in a browser, with the network watched.
+
+    The first stranger who opened the published page had no broker export on
+    hand and left with nothing. So the page carries twenty-four trades nobody
+    made, and this is the path that reader takes: press the button, see the
+    mapping already filled in, press the other button, read a sheet. What
+    comes back is VOID -- we invented the trades -- and the network tab stays
+    as empty as `engine.browser.PRIVACY` says it will, because the example is
+    inside the page rather than a file the page goes and fetches.
+    """
+    from playwright.sync_api import sync_playwright
+
+    asked, watching = [], {"on": False}
+    broke = []
+    with sync_playwright() as play:
+        browser = play.chromium.launch()
+        page = browser.new_page()
+        page.on("request", lambda request: asked.append(request.url)
+                if watching["on"] else None)
+        page.on("pageerror", lambda error: broke.append(str(error)))
+        page.goto(served)
+        page.wait_for_function("window.ready === true", timeout=180000)
+        watching["on"] = True
+
+        page.click("#try-example")
+        page.wait_for_selector("#mapping:not(.hidden)", timeout=30000)
+        # The example answers the page's own questions as well as supplying
+        # the rows: a reader who has never seen a trading record is not being
+        # asked what spread they crossed.
+        chosen = {name: page.input_value("#" + name)
+                  for name in ("provenance", "market", "spread_cents", "variants")}
+        guessed = page.eval_on_selector_all(
+            "#rows select", "all => all.map(one => one.dataset.ours + '=' + one.value)")
+
+        page.click("#go")
+        page.wait_for_selector("#out iframe", timeout=60000)
+        inside = page.frame_locator("#out iframe").locator("body").inner_text()
+        watching["on"] = False
+        browser.close()
+
+    assert asked == [], "the example reached the network"
+    assert broke == [], broke
+    assert chosen == {"provenance": "example", "market": "us_equity",
+                      "spread_cents": "1", "variants": "1"}
+    for ours in ("symbol=Symbol", "entry_at=Opened", "exit_at=Closed",
+                 "direction=Side", "entry_price=Open Price",
+                 "exit_price=Close Price", "size=Quantity"):
+        assert ours in guessed, ours
+    assert "VOID" in inside
+    assert "The trades in this file were invented" in " ".join(inside.split())
+
+
 # --- p5e: an export of single fills, and the decision inside it ---------
 #
 # A fill is not a trade. To measure anything these have to be paired up, and

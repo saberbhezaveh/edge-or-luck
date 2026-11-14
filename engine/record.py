@@ -30,7 +30,20 @@ LONG, SHORT = "long", "short"
 DIRECTIONS = (LONG, SHORT)
 
 LIVE, BACKTEST = "live", "backtest"
-PROVENANCE = (LIVE, BACKTEST)
+#: Trades nobody made. The page offers a file of them so that somebody who has
+#: no record of their own can still walk the whole path -- choose a file,
+#: confirm the columns, press the button -- and see what comes out. What comes
+#: out is VOID, for the reason `engine/gates.py` gives about backtests and
+#: which is stronger here: numbers printed beside a disclaimer get quoted
+#: without it. An invented record has nothing to measure, so nothing is
+#: measured and there is nothing to screenshot.
+EXAMPLE = "example"
+PROVENANCE = (LIVE, BACKTEST, EXAMPLE)
+#: The provenances that are not a record of anything that happened. A sheet
+#: made from one is VOID, carries one finding and no measurements at all.
+#: Named here, once, because `engine.sheet` decides the verdict from it and
+#: `engine.checks` stops before the measurements on it.
+NOT_A_RECORD = (BACKTEST, EXAMPLE)
 
 PER_TRADE, RULE, ABSENT = "per_trade", "rule", "absent"
 

@@ -26,6 +26,14 @@ stars, they close you.
 from dataclasses import dataclass, field
 from typing import List, Mapping, Optional, Tuple
 
+# The only thing this module imports from the rest of the engine, and it
+# imports it rather than spelling the words out: a provenance written twice is
+# a provenance that will disagree with itself, and it did -- "backtest" was
+# spelt here as a literal, so the day an invented example record was added it
+# produced a sheet carrying the void banner and the NOT PASSED stamp.
+# `engine.record` holds no engine imports of its own, so this is a leaf.
+from engine.record import NOT_A_RECORD
+
 # --- outcomes -----------------------------------------------------------
 
 PASS, FAIL, NOTE, NOT_RUN = "pass", "fail", "note", "not_run"
@@ -34,7 +42,7 @@ PASS, FAIL, NOTE, NOT_RUN = "pass", "fail", "note", "not_run"
 
 PROVEN = "proven"
 NOT_PROVEN = "not_proven"
-VOID = "void"                 # a backtest: nothing here can be checked
+VOID = "void"                 # a backtest, or our example: nothing here can be checked
 
 # --- stages, which are not a score --------------------------------------
 #
@@ -145,7 +153,7 @@ class Sheet:
 
     @property
     def verdict(self) -> str:
-        if self.provenance == "backtest":
+        if self.provenance in NOT_A_RECORD:
             return VOID
         if any(f.outcome == FAIL for f in self.gates):
             return NOT_PROVEN
