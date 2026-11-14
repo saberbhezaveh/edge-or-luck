@@ -36,7 +36,8 @@ from dataclasses import dataclass, replace
 from typing import List, Mapping, Optional, Sequence, Tuple
 
 from engine.record import (ABSENT, LIVE, LONG, SHORT, Problem, Record, Unusable,
-                           _moment, _number, read)
+                           _moment, _number, read, settled_order)
+from engine.dates import EITHER
 
 FIFO, LIFO = "fifo", "lifo"
 RULES = (FIFO, LIFO)
@@ -122,7 +123,8 @@ def _side(value, row, problems):
 
 
 def read_fills(rows: Sequence[Mapping],
-               rebates_are_real: bool = False) -> Tuple[List[Fill], List[Problem]]:
+               rebates_are_real: bool = False,
+               date_order=None) -> Tuple[List[Fill], List[Problem]]:
     """Each row as one execution, with every problem collected rather than the first.
 
     Rows the broker's own status column calls anything other than filled --
@@ -141,6 +143,21 @@ def read_fills(rows: Sequence[Mapping],
         raise Unusable([Problem(None, "these columns are not in the file: {}"
                                 .format(", ".join(missing)))])
 
+    # Which way round the slashed dates are, from every stamp in the file at
+    # once. `engine/dates.py` is the argument; a fill file is read the same way
+    # a closed-position file is, because a date read the wrong way round is as
+    # wrong here as it is there -- and here it also decides the ORDER fills are
+    # paired in.
+    stamps = [row.get("at") for row in rows] + [row.get("date") for row in rows]
+    order, dated, refused = settled_order(stamps, date_order)
+    if refused:
+        # Collected rather than raised, for the reason `engine.record.read`
+        # gives where it does the same: every problem in the file at once.
+        problems.append(Problem(None, refused))
+        order, dated = EITHER, None
+    if dated:
+        notes.append(Problem(None, dated))
+
     fills: List[Fill] = []
     skipped = 0
     for number, row in enumerate(rows, start=1):
@@ -157,7 +174,7 @@ def read_fills(rows: Sequence[Mapping],
                                    str(row.get("time", "")).strip()).strip()
         else:
             stamp = row.get("at")
-        at = _moment(stamp, "the time", number, problems)
+        at = _moment(stamp, "the time", number, problems, order)
         side = _side(row.get("side"), number, problems)
         price = _number(row.get("price"), "the price", number, problems)
         # Some exports write the quantity signed AND carry a side column. The
@@ -255,14 +272,14 @@ def open_share(left_open: float, opened: float) -> float:
 
 def as_record(rows: Sequence[Mapping], provenance: str, variants_tried: int,
               rule: str = FIFO, stop_rule=None,
-              rebates_are_real: bool = False) -> Record:
+              rebates_are_real: bool = False, date_order=None) -> Record:
     """Fill rows to a Record, through the same reader every other file goes through.
 
     The closed positions are handed to `engine.record.read`, so the stop ladder,
     the all-or-nothing commission rule and every problem sentence are the same
     ones a closed-position export gets. Nothing is special-cased for fills.
     """
-    fills, notes = read_fills(rows, rebates_are_real)
+    fills, notes = read_fills(rows, rebates_are_real, date_order)
     paired, left_open, opened = pair(fills, rule)
     if not paired:
         raise Unusable(notes + [Problem(None, (
@@ -290,7 +307,7 @@ def too_much_left_open(left_open: float, opened: float) -> bool:
 
 
 def inspected_both_ways(rows, model, provenance, variants_tried, extras_for=None,
-                        stop_rule=None):
+                        stop_rule=None, date_order=None):
     """The sheet under FIFO, and the LIFO sheet it has to agree with.
 
     The falsification clause of the pre-registration, in code: if the two
@@ -303,7 +320,8 @@ def inspected_both_ways(rows, model, provenance, variants_tried, extras_for=None
     real = getattr(model, "rebates_are_real", False)
     for rule in RULES:
         made[rule] = inspect(
-            as_record(rows, provenance, variants_tried, rule, stop_rule, real),
+            as_record(rows, provenance, variants_tried, rule, stop_rule, real,
+                      date_order),
             model, extras_for)
     under_fifo, under_lifo = made[FIFO], made[LIFO]
     if under_fifo.verdict != under_lifo.verdict:

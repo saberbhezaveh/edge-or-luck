@@ -26,6 +26,9 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import List, Mapping, Optional, Sequence
 
+from engine.dates import (AMBIGUOUS, BOTH, EITHER, FORMATS, contradictory,
+                          order_in, slashed, why)
+
 LONG, SHORT = "long", "short"
 DIRECTIONS = (LONG, SHORT)
 
@@ -69,13 +72,10 @@ _DIRECTION_WORDS = {
     "short": SHORT, "sell": SHORT, "s": SHORT, "sold": SHORT, "-1": SHORT,
 }
 
-_TIME_FORMATS = (
-    "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d",
-    "%Y/%m/%d %H:%M:%S", "%Y/%m/%d %H:%M", "%Y/%m/%d",
-    "%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M",
-    "%m/%d/%Y %H:%M:%S", "%m/%d/%Y %H:%M",
-    "%Y.%m.%d %H:%M:%S", "%Y.%m.%d %H:%M",
-)
+#: Which formats are tried is `engine.dates`' business now, because a slashed
+#: date has two readings and this list used to hold both of them, day first,
+#: and take whichever parsed. See that module: it is the whole of the argument.
+_TIME_FORMATS = FORMATS[EITHER]
 
 
 class Unusable(Exception):
@@ -148,7 +148,14 @@ def _number(value, what, row, problems, allow_blank=False):
         return None
 
 
-def _moment(value, what, row, problems):
+def _moment(value, what, row, problems, order=EITHER):
+    """One cell as a moment. `order` says how a slashed date is to be read.
+
+    The default is the old behaviour -- both orders, day first -- and it is
+    reachable only by a caller with no file to look at. `read()` and
+    `read_fills()` settle the order from every date in the file before they
+    call this, or refuse the file.
+    """
     if value is None or str(value).strip() == "":
         problems.append(Problem(row, "{} is empty".format(what)))
         return None
@@ -161,7 +168,7 @@ def _moment(value, what, row, problems):
         return dt.datetime.fromisoformat(text)
     except ValueError:
         pass
-    for shape in _TIME_FORMATS:
+    for shape in FORMATS.get(order, _TIME_FORMATS):
         try:
             return dt.datetime.strptime(text, shape)
         except ValueError:
@@ -186,8 +193,35 @@ def _direction(value, row, problems):
     return None
 
 
+def settled_order(values, told=None):
+    """The order to read this file's slashed dates in, or a refusal.
+
+    Returns `(order, note_or_None, refusal_or_None)`. The note is the
+    disclosure that goes on the sheet when there were slashed dates to decide
+    about; a file with none gets neither a note nor a refusal, because there
+    was no choice to make. `told` is the submitter answering the question the
+    file could not.
+    """
+    if not slashed(values):
+        return EITHER, None, None
+    order, evidence = order_in(values)
+    if order == BOTH:
+        return order, None, contradictory(evidence)
+    if order == EITHER:
+        if told is None:
+            return order, None, AMBIGUOUS
+        return told, why(told, None), None
+    if told is not None and told != order:
+        # The file wins over the answer, and says so. A submitter who picks the
+        # order that one of their own dates rules out has mis-clicked, and
+        # reading the file the way they clicked would be reading it wrong on
+        # purpose.
+        return order, why(order, evidence), None
+    return order, why(order, evidence), None
+
+
 def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
-         stop_rule=None, extras_columns=()) -> Record:
+         stop_rule=None, extras_columns=(), date_order=None) -> Record:
     """Turn a broker export into a record, or refuse it with sentences.
 
     `rows` are already column-mapped: each is a mapping with the names in
@@ -229,6 +263,22 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
         )))
         raise Unusable(problems)
 
+    # Which way round the dates are, decided from every date in the file at
+    # once and never row by row: the evidence that settles it is not in the row.
+    order, dated, refused = settled_order(
+        [row.get(name) for row in rows for name in ("entry_at", "exit_at")],
+        date_order)
+    if refused:
+        # Collected, NOT raised here. A submitter with a nine-hundred-row
+        # file is entitled to every problem in it at once, which is the
+        # promise `test_every_problem_is_reported_at_once` keeps; an early
+        # raise handed them one sentence at a time. Falling back to what
+        # the reader always did cannot mislead anybody here, because a
+        # record with any problem in it is refused at the end of this
+        # function and never measured.
+        problems.append(Problem(None, refused))
+        order, dated = EITHER, None
+
     trades: List[Trade] = []
     with_stop = 0
     with_commission = 0
@@ -237,8 +287,10 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
         symbol = str(row.get("symbol", "")).strip()
         if not symbol:
             problems.append(Problem(number, "the symbol is empty"))
-        entry_at = _moment(row.get("entry_at"), "the entry time", number, problems)
-        exit_at = _moment(row.get("exit_at"), "the exit time", number, problems)
+        entry_at = _moment(row.get("entry_at"), "the entry time", number,
+                           problems, order)
+        exit_at = _moment(row.get("exit_at"), "the exit time", number,
+                          problems, order)
         direction = _direction(row.get("direction"), number, problems)
         entry_price = _number(row.get("entry_price"), "the entry price", number, problems)
         exit_price = _number(row.get("exit_price"), "the exit price", number, problems)
@@ -302,6 +354,10 @@ def read(rows: Sequence[Mapping], provenance: str, variants_tried: int,
         raise Unusable(problems)
 
     notes: List[Problem] = []
+    # The disclosure, first: how the dates were read was a choice, so it is on
+    # the sheet rather than in a comment.
+    if dated:
+        notes.append(Problem(None, dated))
     if with_stop == len(trades):
         stops = PER_TRADE
     elif stop_rule is not None:

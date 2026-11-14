@@ -591,6 +591,29 @@ def test_a_visitor_with_no_file_can_press_one_button_and_get_a_sheet(served):
     assert "The trades in this file were invented" in " ".join(inside.split())
 
 
+def test_a_file_whose_broker_cancelled_some_rows_is_read_and_not_refused():
+    """Found in `p5k`, and it had been true for as long as the fill path has.
+
+    `read_fills` RAISES what is wrong with a file and RETURNS what its
+    submitter should be told about one it could read -- rows the broker marked
+    cancelled, for one. `sheet_from_fills` treated the second as the first, so
+    a perfectly readable export was refused, with the note about those rows
+    printed as the refusal. The note belongs on the sheet, which is where it
+    goes.
+    """
+    text = ("Symbol,Side,Qty,Price,Fill time,Status\n"
+            "ESZ5,Buy,1,5312.25,2025-06-02 09:35,Filled\n"
+            "ESZ5,Sell,1,5318.25,2025-06-02 10:35,Filled\n"
+            "ESZ5,Buy,1,5300.00,2025-06-03 09:35,Cancelled\n"
+            "ESZ5,Buy,1,5312.25,2025-06-04 09:35,Filled\n"
+            "ESZ5,Sell,1,5318.25,2025-06-04 10:35,Filled\n")
+    columns = json.loads(look_at_csv(text))["columns"]
+    answer = json.loads(sheet_from_fills(text, columns, 1, commission=0.35))
+    assert answer["ok"] is True, answer
+    flat = " ".join(answer["sheet"].split())
+    assert "1 rows were not fills" in flat
+
+
 # --- p5j: what the page does with a real broker's column names ----------
 
 
@@ -642,6 +665,64 @@ def test_the_page_says_why_a_dated_fill_file_is_not_enough_and_refuses_a_repeat(
     assert "no time of day" in " ".join(said.split())
     assert "the same column name more than once: Price" in refused
     assert "Rename one of each pair" in refused
+
+
+# --- p5k: which way round the dates are, asked on the page --------------
+
+
+@pytest.mark.skipif(not RUN, reason=WHY)
+def test_the_page_asks_which_way_round_the_dates_are_and_uses_the_answer(served):
+    """The control, in the real page, doing the thing it exists for.
+
+    A file of slashed dates that nothing in it settles: the page must show the
+    question, refuse to measure while it is unanswered, and -- once answered --
+    produce a sheet that says on its face which way round it read them. The
+    two options are built from `engine.dates.READ_AS`, so this also checks that
+    the page and the reader use one vocabulary.
+    """
+    from playwright.sync_api import sync_playwright
+
+    text = ("symbol,entry_at,exit_at,direction,entry_price,exit_price,size\n"
+            "NOTREAL,03/02/2026 10:05,03/02/2026 11:16,long,40.51,40.95,100\n"
+            "NOTREAL,04/02/2026 10:05,04/02/2026 11:16,long,41.10,41.60,100\n")
+    broke = []
+    with sync_playwright() as play:
+        browser = play.chromium.launch()
+        page = browser.new_page()
+        page.on("pageerror", lambda error: broke.append(str(error)))
+        page.goto(served)
+        page.wait_for_function("window.ready === true", timeout=180000)
+        page.select_option("#market", "us_equity")
+        page.fill("#spread_cents", "1")
+        page.set_input_files("#file", files=[{
+            "name": "slashes.csv", "mimeType": "text/csv", "buffer": text.encode()}])
+        page.wait_for_selector("#mapping:not(.hidden)", timeout=30000)
+
+        asked = page.is_visible("#date-order-field")
+        offered = page.eval_on_selector_all(
+            "#date_order option", "all => all.map(one => one.value)")
+        said = " ".join(page.text_content("#said").split())
+
+        # Unanswered, the page must not produce a sheet.
+        page.click("#go")
+        page.wait_for_selector("#out .said", timeout=30000)
+        refused = " ".join(page.text_content("#out").split())
+
+        page.select_option("#date_order", "month first")
+        page.click("#go")
+        page.wait_for_selector("#out iframe", timeout=60000)
+        inside = " ".join(
+            page.frame_locator("#out iframe").locator("body").inner_text().split())
+        browser.close()
+
+    assert broke == [], broke
+    assert asked
+    assert sorted(offered) == ["", "day first", "month first"], offered
+    assert "nothing in this file settles which" in said
+    assert "nothing in this file settles which" in refused
+    assert "read as month/day/year" in inside
+    # March, not February: the answer was used.
+    assert "2026-03-02" in inside
 
 
 # --- p5e: an export of single fills, and the decision inside it ---------

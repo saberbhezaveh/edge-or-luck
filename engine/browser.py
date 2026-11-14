@@ -31,7 +31,9 @@ from engine.markets.crypto import (FEES_PAID, FUNDING_PAID, SPREAD_BPS,
                                   CryptoPerpetualCost, CryptoSpotCost)
 from engine.markets.futures import CMEFuturesCost, ONE_TICK
 from engine.markets.us_equity import USEquityCost
-from engine.record import BACKTEST, EXAMPLE, LIVE, Problem, Unusable, read
+from engine.record import (BACKTEST, EXAMPLE, LIVE, Problem, Unusable, read,
+                           settled_order)
+from engine.dates import BOTH
 from engine.render import sheet_html
 
 #: The sentence the free tier is sold on, and the way to check it. One copy,
@@ -247,7 +249,8 @@ def measure_rows(rows, provenance: str, variants_tried: int,
                  kind: str = ROUND_TRIP,
                  spread_bps: Optional[float] = None,
                  open_volume=None,
-                 spread_cents: Optional[float] = None) -> Measured:
+                 spread_cents: Optional[float] = None,
+                 date_order=None) -> Measured:
     """Mapped rows in, the sheet out. THE path every sheet is made by.
 
     The page in the reader's tab and the server that signs a report both come
@@ -264,16 +267,19 @@ def measure_rows(rows, provenance: str, variants_tried: int,
                                         spread_cents=spread_cents)
     if kind == FILLS:
         under_fifo, under_lifo = inspected_both_ways(
-            rows, model, provenance, int(variants_tried), extras_for)
+            rows, model, provenance, int(variants_tried), extras_for,
+            date_order=date_order)
         paired = as_record(rows, provenance, int(variants_tried), FIFO,
-                           None, getattr(model, "rebates_are_real", False))
+                           None, getattr(model, "rebates_are_real", False),
+                           date_order)
         sheet = _with_boundary(under_fifo, paired, model, extras_for)
-        fills, _ = read_fills(rows, getattr(model, "rebates_are_real", False))
+        fills, _ = read_fills(rows, getattr(model, "rebates_are_real", False),
+                              date_order)
         _, left_open, opened = pair(fills, FIFO)
         return Measured(_withheld_for_open_volume(sheet, (left_open, opened)),
                         under_lifo, paired)
     record = read(rows, provenance=provenance, variants_tried=int(variants_tried),
-                  extras_columns=model.carries)
+                  extras_columns=model.carries, date_order=date_order)
     sheet = inspect(record, model, extras_for)
     sheet = _withheld_for_open_volume(_with_boundary(sheet, record, model, extras_for),
                                       open_volume)
@@ -387,6 +393,7 @@ def look_at_csv(text: str) -> str:
     kind = shape(headers)
     if kind == ROUND_TRIP:
         guess, wanted, missing, says = obvious(headers), WANTED, None, []
+        dated_columns = ("entry_at", "exit_at")
     elif kind == FILLS:
         # A fill is not a trade, and pairing them is a decision rather than a
         # reading -- which is why the page is told `kind` and says so out loud
@@ -397,11 +404,30 @@ def look_at_csv(text: str) -> str:
         # either; the sentence says which, and the mapping table is still
         # shown in case a time column is there under a name we do not know.
         says = [NO_TIME_OF_DAY] if "at" in missing else []
+        dated_columns = ("at", "date")
     else:
         return json.dumps({"ok": False, "kind": kind,
                            "refused": [why_not_readable(kind)]})
+    # Which way round this file writes its dates, from the columns we think
+    # hold them. Asked here rather than at the end, because a submitter who
+    # has to be asked should be asked in the same breath as the mapping --
+    # both are guesses of ours that they are the ones who can settle.
+    cells = [row.get(guess.columns[name])
+             for name in dated_columns if name in guess.columns
+             for row in rows]
+    order, dated, refused = settled_order(cells)
+    if refused and order == BOTH:
+        return json.dumps({"ok": False, "refused": [refused]})
+    if dated:
+        says = list(says) + [dated]
+    if refused:
+        # The page is about to ask the question; the sentence is why it is
+        # asking. A control with no explanation beside it gets a shrug and a
+        # click, and this one decides which month a trade happened in.
+        says = list(says) + [refused]
     return json.dumps({
         "ok": True, "kind": kind, "rows": len(rows), "headers": headers,
+        "ask_date_order": bool(refused),
         "columns": dict(guess.columns),
         "missing": list(guess.missing) if missing is None else missing,
         "unused": list(guess.unused(headers)),
@@ -418,7 +444,8 @@ def sheet_from_mapping(text: str, columns: Mapping[str, str], variants_tried: in
                        report_number: str = "PREVIEW",
                        issued: Optional[dt.date] = None,
                        spread_bps: Optional[float] = None,
-                       spread_cents: Optional[float] = None) -> str:
+                       spread_cents: Optional[float] = None,
+                       date_order=None) -> str:
     """The file, under the names the submitter confirmed. JSON out.
 
     `columns` is our name -> the file's header, as the page showed it and the
@@ -451,7 +478,8 @@ def sheet_from_mapping(text: str, columns: Mapping[str, str], variants_tried: in
     try:
         measured = measure_rows(mapped, provenance, variants_tried, market,
                                 commission, ROUND_TRIP, spread_bps,
-                                spread_cents=spread_cents)
+                                spread_cents=spread_cents,
+                                date_order=date_order)
         return json.dumps({"ok": True,
                            "sheet": sheet_html(measured.sheet, report_number, issued)})
     except Unusable as refused:
@@ -465,7 +493,8 @@ def sheet_from_fills(text: str, columns: Mapping[str, str], variants_tried: int,
                      report_number: str = "PREVIEW",
                      issued: Optional[dt.date] = None,
                      spread_bps: Optional[float] = None,
-                     spread_cents: Optional[float] = None) -> str:
+                     spread_cents: Optional[float] = None,
+                     date_order=None) -> str:
     """An export of single executions, paired into closed positions. JSON out.
 
     Three things go out beside the sheet, and none of them is optional:
@@ -497,14 +526,19 @@ def sheet_from_fills(text: str, columns: Mapping[str, str], variants_tried: int,
             "{}".format(refused)]})
 
     try:
-        fills, problems = read_fills(mapped)
-        if problems:
-            return json.dumps({"ok": False,
-                               "refused": [str(problem) for problem in problems]})
+        # `read_fills` RAISES what is wrong with a file and RETURNS what the
+        # submitter should be told about one it could read. This line used to
+        # treat the second as the first, so a file whose broker marked some
+        # rows cancelled was refused -- with the note about them as the
+        # refusal. Those notes reach the sheet through `as_record` below,
+        # which reads the same fills again. Found in `p5k`, when the
+        # date-order disclosure became the second thing to travel that way.
+        fills, _ = read_fills(mapped, date_order=date_order)
         _, left_open, opened = pair(fills, FIFO)
         measured = measure_rows(mapped, provenance, variants_tried,
                                 market, commission, FILLS, spread_bps,
-                                spread_cents=spread_cents)
+                                spread_cents=spread_cents,
+                                date_order=date_order)
         under_fifo, under_lifo = measured.sheet, measured.under_lifo
     except Unusable as refused:
         return json.dumps({"ok": False,
