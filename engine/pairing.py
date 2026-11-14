@@ -31,7 +31,7 @@ that is mostly rolls will show a large open share and be refused a grade, which
 is the right outcome and a poor experience.
 """
 import datetime as dt
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, replace
 from typing import List, Mapping, Optional, Sequence, Tuple
 
@@ -104,7 +104,19 @@ class _Lot:
     commission: Optional[float]    # the fill's whole commission
 
 
-def _side(value, row, problems):
+def _rows(many: int) -> str:
+    """`1 row` or `4 rows`. A count a person reads should read like one."""
+    return "1 row" if many == 1 else "{} rows".format(many)
+
+
+def _side(value, row, problems, counted=None):
+    """One cell as a direction.
+
+    `counted` collects the words we do not know, so the file can be refused
+    ONCE for each word with the number of rows it covers, rather than once
+    per row. A submitter whose export has forty `Reinvest Shares` rows in it
+    was getting forty identical sentences.
+    """
     word = str(value).strip().lower()
     if word in _SIDE_WORDS:
         return _SIDE_WORDS[word]
@@ -115,6 +127,9 @@ def _side(value, row, problems):
             "every trade in your file, so we will not guess. Tell us which it is, "
             "or export a report that says buy and sell".format(value)
         )))
+        return None
+    if counted is not None:
+        counted[str(value).strip()] += 1
         return None
     problems.append(Problem(row, (
         "the side is {!r}, and we could not tell whether that is a buy or a "
@@ -172,11 +187,26 @@ def read_fills(rows: Sequence[Mapping],
 
     fills: List[Fill] = []
     skipped = 0
+    not_a_fill = 0
+    unknown_sides = Counter()
     for number, row in enumerate(rows, start=1):
         if "status" in row and str(row.get("status", "")).strip():
             if str(row["status"]).strip().lower() not in FILLED:
                 skipped += 1
                 continue
+        # A row with neither a price nor a size is not an execution. A real
+        # transactions export has them in it -- a dividend, a transfer, an
+        # interest line, a fee -- and until this rule existed ONE of them
+        # refused the whole file, with three sentences per row telling its
+        # owner to write buy or sell on a dividend. No word list is needed
+        # and none is wanted: an execution has a price and a size, and these
+        # rows have neither. They are counted and the count is disclosed,
+        # because a row this report left out is a row its submitter has to
+        # know about -- the trade count sets the bar. Task `p5m`.
+        if not str(row.get("price") or "").strip() \
+                and not str(row.get("size") or "").strip():
+            not_a_fill += 1
+            continue
         before = len(problems)
         symbol = str(row.get("symbol", "")).strip()
         if not symbol:
@@ -187,7 +217,7 @@ def read_fills(rows: Sequence[Mapping],
         else:
             stamp = row.get("at")
         at = _moment(stamp, "the time", number, problems, order)
-        side = _side(row.get("side"), number, problems)
+        side = _side(row.get("side"), number, problems, unknown_sides)
         price = _number(row.get("price"), "the price", number, problems,
                         decimal=decimal)
         # Some exports write the quantity signed AND carry a side column. The
@@ -207,8 +237,29 @@ def read_fills(rows: Sequence[Mapping],
                           None if commission is None else
                           (commission if rebates_are_real else abs(commission))))
 
+    for word, many in sorted(unknown_sides.items()):
+        problems.append(Problem(None, (
+            "{} in this file {} the side is {!r}, and we cannot tell whether "
+            "that is a buy or a sell. Those rows have a price and a size, so "
+            "they are not obviously something other than a trade either, and "
+            "guessing the direction would reverse every one of them if we "
+            "guessed wrong. Leave only the rows that bought or sold, or "
+            "export a report that says buy and sell"
+            .format(_rows(many), "says" if many == 1 else "say", word)
+        )))
     if problems:
         raise Unusable(problems)
+    if not_a_fill:
+        notes.append(Problem(None, (
+            "{} in this file had neither a price nor a size. A dividend, a "
+            "transfer, an interest line or a fee in among the fills is not an "
+            "execution, so {} left out: nothing was measured from {}, and {} "
+            "not count toward the trades on this sheet."
+            .format(_rows(not_a_fill),
+                    "it was" if not_a_fill == 1 else "they were",
+                    "it" if not_a_fill == 1 else "them",
+                    "it does" if not_a_fill == 1 else "they do")
+        )))
     if skipped:
         notes.append(Problem(None, (
             "{} rows were not fills -- cancelled, rejected or still working -- and "

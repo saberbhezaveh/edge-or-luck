@@ -793,6 +793,57 @@ def test_the_page_reads_a_european_export_and_asks_when_a_comma_is_either(served
     assert "either a thousand or it is one" in refused
 
 
+# --- p5m: a transactions export, with other business in it --------------
+
+
+@pytest.mark.skipif(not RUN, reason=WHY)
+def test_a_transactions_export_with_a_dividend_in_it_produces_a_sheet(served):
+    """What a real US stock export is, on the real page.
+
+    A transactions file always has rows that are not executions in among the
+    ones that are. Until `p5m` one dividend refused the whole file, with three
+    sentences per row telling its owner to write `buy` on a dividend. Now the
+    file is read, the rows that are not executions are counted, and the count
+    is on the sheet -- because the trade count sets the bar.
+    """
+    from playwright.sync_api import sync_playwright
+
+    text = ("Date,Action,Symbol,Quantity,Price\n"
+            "2026-03-02 10:05,Buy,NOTREAL,100,$40.51\n"
+            "2026-03-02 11:16,Sell,NOTREAL,100,$40.95\n"
+            "2026-03-05 00:00,Qualified Dividend,NOTREAL,,\n"
+            "2026-03-06 00:00,MoneyLink Transfer,,,\n"
+            "2026-03-13 10:05,Buy,NOTREAL,100,$41.10\n"
+            "2026-03-13 11:16,Sell,NOTREAL,100,$41.60\n")
+    broke = []
+    with sync_playwright() as play:
+        browser = play.chromium.launch()
+        page = browser.new_page()
+        page.on("pageerror", lambda error: broke.append(str(error)))
+        page.goto(served)
+        page.wait_for_function("window.ready === true", timeout=180000)
+        page.select_option("#market", "us_equity")
+        page.fill("#spread_cents", "1")
+        page.set_input_files("#file", files=[{
+            "name": "transactions.csv", "mimeType": "text/csv",
+            "buffer": text.encode()}])
+        page.wait_for_selector("#mapping:not(.hidden)", timeout=30000)
+        # The time is in the Date column, which the lookup will not claim as a
+        # stamp on its own -- so the submitter points at it, which is what the
+        # mapping step is for.
+        page.select_option("#rows select[data-ours='at']", "Date")
+        page.click("#go")
+        page.wait_for_selector("#out iframe", timeout=60000)
+        inside = " ".join(
+            page.frame_locator("#out iframe").locator("body").inner_text().split())
+        browser.close()
+
+    assert broke == [], broke
+    assert "2 rows in this file had neither a price nor a size" in inside
+    assert "do not count toward the trades on this sheet" in inside
+    assert "2 of 2 trades" in inside
+
+
 # --- p5e: an export of single fills, and the decision inside it ---------
 #
 # A fill is not a trade. To measure anything these have to be paired up, and
