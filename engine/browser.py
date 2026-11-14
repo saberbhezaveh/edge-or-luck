@@ -31,6 +31,12 @@ from engine.pairing import (FIFO, LEFT_OPEN, LIFO, MOST_LEFT_OPEN, NO_CLOCK,
                             too_much_left_open)
 from engine.markets.crypto import (FEES_PAID, FUNDING_PAID, SPREAD_BPS,
                                   CryptoPerpetualCost, CryptoSpotCost)
+from engine.markets.forex import FINANCING
+from engine.markets.forex import SPREAD as FX_SPREAD
+from engine.markets.forex import ForexCost
+from engine.markets.listed_equity import SPREAD as LISTED_SPREAD
+from engine.markets.listed_equity import ListedEquityCost
+from engine.markets.listed_equity import markets as listed_markets
 from engine.markets.futures import CMEFuturesCost, ONE_TICK
 from engine.markets.us_equity import USEquityCost
 from engine.record import (BACKTEST, EXAMPLE, LIVE, Problem, Unusable, read,
@@ -125,6 +131,48 @@ def _market_us_equity(spread_cents: Optional[float]) -> Tuple[object, Callable]:
     return USEquityCost(), (lambda trade: dict(extras))
 
 
+def _market_forex(spread_price: Optional[float]) -> Tuple[object, Callable]:
+    """Retail forex, where the dealer is the market.
+
+    The spread arrives in the UNITS OF THE PRICE and not in pips. A pip is the
+    last decimal place the submitter's own platform shows for a pair, which is
+    their platform's convention and not a fact this engine may assert: the
+    regulator pages `engine/markets/forex.py` is built from do not define one,
+    and assuming 0.0001 would be out by a hundred on a yen pair. The page says
+    what the unit means in the submitter's own terms and passes the number
+    through untouched.
+
+    The financing comes off each trade, like a perpetual's funding and for the
+    same reason: it is per position and could never be one number for a whole
+    record.
+    """
+    def extras_for(trade):
+        extras = {}
+        if spread_price is not None:
+            extras[FX_SPREAD] = float(spread_price)
+        financing = trade.extras.get(FINANCING) if trade.extras else None
+        if financing not in (None, ""):
+            extras[FINANCING] = float(financing)
+        return extras
+
+    return ForexCost(), extras_for
+
+
+def _market_listed_equity(where: str,
+                          spread_price: Optional[float]) -> Tuple[object, Callable]:
+    """Shares on a market outside the United States.
+
+    The spread arrives in the units of the price, not in cents: there is no
+    minor unit that is true of pence, yen, rupees and reais at once. A market
+    whose statutory charges nobody has read is refused by name by the model
+    itself, which is where that refusal belongs.
+    """
+    extras = {}
+    if spread_price is not None:
+        extras[LISTED_SPREAD] = float(spread_price)
+    return ListedEquityCost(where), (lambda trade: dict(extras))
+
+
 def _market_crypto(spread_bps: Optional[float],
                    perpetual: bool) -> Tuple[object, Callable]:
     """Crypto, where every figure in the cost is the submitter's own.
@@ -163,16 +211,35 @@ def _market_crypto(spread_bps: Optional[float],
 #: Every market takes the same three keyword figures and reads the ones that
 #: mean something to it. They are passed BY NAME at the one call site, so a
 #: spread in cents can never arrive where a spread in basis points was meant.
-MARKETS: Mapping[str, Callable[..., Tuple[object, Callable]]] = {
-    "cme_futures": lambda commission=None, spread_bps=None, spread_cents=None:
+MARKETS: dict = {
+    "cme_futures": lambda commission=None, spread_bps=None, spread_cents=None,
+                    spread_price=None:
         _market_futures(commission),
-    "crypto_perpetual": lambda commission=None, spread_bps=None, spread_cents=None:
+    "crypto_perpetual": lambda commission=None, spread_bps=None, spread_cents=None,
+                    spread_price=None:
         _market_crypto(spread_bps, True),
-    "crypto_spot": lambda commission=None, spread_bps=None, spread_cents=None:
+    "crypto_spot": lambda commission=None, spread_bps=None, spread_cents=None,
+                    spread_price=None:
         _market_crypto(spread_bps, False),
-    "us_equity": lambda commission=None, spread_bps=None, spread_cents=None:
+    "us_equity": lambda commission=None, spread_bps=None, spread_cents=None,
+                    spread_price=None:
         _market_us_equity(spread_cents),
+    # The spread arrives in the units of the price, which is neither cents nor
+    # basis points, so it travels in its own parameter for the reason the cents
+    # field exists at all: a unit read wrong is a cost read wrong.
+    "forex": lambda commission=None, spread_bps=None, spread_cents=None,
+                    spread_price=None: _market_forex(spread_price),
 }
+
+#: One door per market whose statutory charges have been read. The key the page
+#: sends is `listed_equity.uk`, so adding a market is adding a sourced table to
+#: `config.toml` and nothing else -- and a market that is not there is refused
+#: by `ListedEquityCost` by name rather than quietly priced at nothing.
+for _where in listed_markets():
+    MARKETS["listed_equity." + _where] = (
+        lambda commission=None, spread_bps=None, spread_cents=None,
+               spread_price=None, where=_where:
+        _market_listed_equity(where, spread_price))
 
 
 #: The characters a trading export is separated by. Comma first, because it
@@ -335,6 +402,7 @@ def measure_rows(rows, provenance: str, variants_tried: int,
                  spread_bps: Optional[float] = None,
                  open_volume=None,
                  spread_cents: Optional[float] = None,
+                 spread_price: Optional[float] = None,
                  date_order=None, number_format=None,
                  also_say=()) -> Measured:
     """Mapped rows in, the sheet out. THE path every sheet is made by.
@@ -356,7 +424,8 @@ def measure_rows(rows, provenance: str, variants_tried: int,
             market, ", ".join(sorted(MARKETS))))
     model, extras_for = MARKETS[market](commission=commission,
                                         spread_bps=spread_bps,
-                                        spread_cents=spread_cents)
+                                        spread_cents=spread_cents,
+                                        spread_price=spread_price)
     if kind == FILLS:
         under_fifo, under_lifo = inspected_both_ways(
             rows, model, provenance, int(variants_tried), extras_for,
@@ -571,6 +640,7 @@ def sheet_from_mapping(text: str, columns: Mapping[str, str], variants_tried: in
                        issued: Optional[dt.date] = None,
                        spread_bps: Optional[float] = None,
                        spread_cents: Optional[float] = None,
+                       spread_price: Optional[float] = None,
                        date_order=None, number_format=None) -> str:
     """The file, under the names the submitter confirmed. JSON out.
 
@@ -613,6 +683,7 @@ def sheet_from_mapping(text: str, columns: Mapping[str, str], variants_tried: in
         measured = measure_rows(mapped, provenance, variants_tried, market,
                                 commission, ROUND_TRIP, spread_bps,
                                 spread_cents=spread_cents,
+                                spread_price=spread_price,
                                 date_order=date_order,
                                 number_format=number_format,
                                 also_say=(pointed,))
@@ -630,6 +701,7 @@ def sheet_from_fills(text: str, columns: Mapping[str, str], variants_tried: int,
                      issued: Optional[dt.date] = None,
                      spread_bps: Optional[float] = None,
                      spread_cents: Optional[float] = None,
+                     spread_price: Optional[float] = None,
                      date_order=None, number_format=None) -> str:
     """An export of single executions, paired into closed positions. JSON out.
 
@@ -682,6 +754,7 @@ def sheet_from_fills(text: str, columns: Mapping[str, str], variants_tried: int,
         measured = measure_rows(mapped, provenance, variants_tried,
                                 market, commission, FILLS, spread_bps,
                                 spread_cents=spread_cents,
+                                spread_price=spread_price,
                                 date_order=date_order,
                                 number_format=number_format,
                                 also_say=(pointed,))

@@ -59,7 +59,9 @@ luck — six questions, no file.</p>
       <option value="us_equity">US stocks</option>
       <option value="cme_futures">CME futures</option>
       <option value="crypto_perpetual">a crypto perpetual</option>
-      <option value="crypto_spot">crypto, spot</option></select></label>
+      <option value="crypto_spot">crypto, spot</option>
+      <option value="forex">forex</option>
+      <option value="listed_equity.uk">UK shares</option></select></label>
   <label id="commission-field">commission a side
     <input type="number" id="commission" step="0.01" min="0"
            placeholder="from the file" style="width:8em"></label>
@@ -70,6 +72,14 @@ luck — six questions, no file.</p>
        equity trader observes, and one cent on a $300 share is a third of a
        basis point. Two units in one box would be a cost read wrong in the one
        direction a cost may never be read wrong. -->
+  <!-- In the units of the price, NOT in pips. A pip is the last decimal place
+       the submitter's own platform shows for a pair, which is their
+       platform's convention and not a fact this engine may assert: assuming
+       0.0001 would be out by a hundred on a yen pair. engine/markets/forex.py
+       has the argument. -->
+  <label id="price-field" class="hidden">spread you crossed, in the units of the price
+    <input type="number" id="spread_price" step="0.00001" min="0"
+           placeholder="e.g. 0.00008" style="width:8em"></label>
   <label id="cents-field" class="hidden">spread you crossed, in cents a share
     <input type="number" id="spread_cents" step="0.1" min="0"
            placeholder="e.g. 1" style="width:6em"></label>
@@ -90,6 +100,27 @@ luck — six questions, no file.</p>
   would be true of your fills. If you do not know what spread you crossed,
   leave that box empty — the sheet will say the cost could not be measured
   rather than inventing one for you.</p>
+  <p class="hint hidden" id="forex-hint">Retail forex has no exchange and no
+  central clearing house, and your dealer was the counterparty to your trades
+  rather than your agent — so there is no published spread of ours to fall back
+  on, and the sheet says as much on its face. Give the spread <b>in the same
+  units as the price</b>: if your platform quotes it in pips, one pip is the
+  last decimal place that platform shows for the pair, so 0.8 of a pip on a
+  five-decimal EUR/USD quote is 0.00008. If you leave it empty the sheet comes
+  back with its cost lines unmeasured rather than with a cost we invented.
+  <b>A position you held overnight was financed</b>, and no rate of ours can
+  say by how much — map the financing or swap column from your statement (the
+  same <code>funding</code> column a crypto perpetual uses) or those trades
+  come back unpriced.</p>
+  <p class="hint hidden" id="listed-hint">The spread goes in <b>the units of the
+  price</b> — for a share quoted in pence at 75.2, half a penny is 0.5. Your
+  broker's commission comes out of your file. The sheet says which statutory
+  charge was applied, at what rate, and where that rate was read from; for the
+  United Kingdom it is stamp duty reserve tax at 0.5% on purchases, and
+  nothing on sales, because the authority that sets it gives no sale-side rate.
+  <b>Only markets whose statutory charges we have actually read are offered
+  here</b> — a market priced at nothing because nobody looked it up would be
+  flattering every record on it.</p>
   <p class="hint hidden" id="stock-hint">Most US brokers charge no commission
   now, so the cost of a stock trade is almost all spread: on the trades we
   measured ourselves the median was <b>one cent</b> a share, from a fifth of a
@@ -248,7 +279,7 @@ window.sheetFrom = (text, columns, variants, provenance, commission,
                     number = "PREVIEW", issued = null,
                     market = "cme_futures", spreadBps = null,
                     spreadCents = null, dateOrder = null,
-                    numberFormat = null) => {
+                    numberFormat = null, spreadPrice = null) => {
   globalThis.__csv = text;
   globalThis.__columns = JSON.stringify(columns);
   globalThis.__variants = String(variants);
@@ -264,6 +295,8 @@ window.sheetFrom = (text, columns, variants, provenance, commission,
                         || spreadCents === "") ? "" : String(spreadCents);
   globalThis.__dates = dateOrder ? String(dateOrder) : "";
   globalThis.__numbers = numberFormat ? String(numberFormat) : "";
+  globalThis.__price = (spreadPrice === null || spreadPrice === undefined
+                        || spreadPrice === "") ? "" : String(spreadPrice);
   return run(`
 from engine.browser import sheet_from_mapping
 import datetime as dt, json, js
@@ -272,6 +305,7 @@ sheet_from_mapping(js.__csv, json.loads(js.__columns), int(js.__variants),
                    commission=(float(js.__commission) if js.__commission else None),
                    spread_bps=(float(js.__spread) if js.__spread else None),
                    spread_cents=(float(js.__cents) if js.__cents else None),
+                   spread_price=(float(js.__price) if js.__price else None),
                    date_order=(js.__dates or None),
                    number_format=(js.__numbers or None),
                    report_number=js.__number,
@@ -286,7 +320,7 @@ window.fillsFrom = (text, columns, variants, provenance, commission,
                     number = "PREVIEW", issued = null,
                     market = "cme_futures", spreadBps = null,
                     spreadCents = null, dateOrder = null,
-                    numberFormat = null) => {
+                    numberFormat = null, spreadPrice = null) => {
   globalThis.__csv = text;
   globalThis.__columns = JSON.stringify(columns);
   globalThis.__variants = String(variants);
@@ -302,6 +336,8 @@ window.fillsFrom = (text, columns, variants, provenance, commission,
                         || spreadCents === "") ? "" : String(spreadCents);
   globalThis.__dates = dateOrder ? String(dateOrder) : "";
   globalThis.__numbers = numberFormat ? String(numberFormat) : "";
+  globalThis.__price = (spreadPrice === null || spreadPrice === undefined
+                        || spreadPrice === "") ? "" : String(spreadPrice);
   return run(`
 from engine.browser import sheet_from_fills
 import datetime as dt, json, js
@@ -310,6 +346,7 @@ sheet_from_fills(js.__csv, json.loads(js.__columns), int(js.__variants),
                  commission=(float(js.__commission) if js.__commission else None),
                  spread_bps=(float(js.__spread) if js.__spread else None),
                  spread_cents=(float(js.__cents) if js.__cents else None),
+                 spread_price=(float(js.__price) if js.__price else None),
                  date_order=(js.__dates or None),
                  number_format=(js.__numbers or None),
                  report_number=js.__number,
@@ -479,7 +516,7 @@ byId("go").addEventListener("click", () => {
     byId("commission").value, "PREVIEW", null,
     byId("market").value, byId("spread_bps").value,
     byId("spread_cents").value, byId("date_order").value,
-    byId("number_format").value));
+    byId("number_format").value, byId("spread_price").value));
   if (!answer.ok) {
     sentences(answer.refused);
     status("we could not inspect it. It was never sent anywhere.");
@@ -502,12 +539,22 @@ const marketChanged = () => {
   const market = byId("market").value;
   const crypto = market.startsWith("crypto");
   const stock = market === "us_equity";
+  const fx = market === "forex";
+  // One door per market whose statutory charges have been read from the
+  // authority that sets them. The spread is in the units of the price for the
+  // same reason forex asks that way: there is no minor unit true of pence,
+  // yen, rupees and reais at once.
+  const listed = market.startsWith("listed_equity.");
   // A futures commission is one rate a trader knows by heart; a crypto fee is
   // on every fill and is already in their file; a US stock usually has no
   // commission at all and is almost pure spread. So each market asks its own
   // question, in its own unit, and never in a box that means something else
   // somewhere else.
-  byId("commission-field").classList.toggle("hidden", crypto || stock);
+  byId("commission-field").classList.toggle(
+    "hidden", crypto || stock || fx || listed);
+  byId("price-field").classList.toggle("hidden", !(fx || listed));
+  byId("forex-hint").classList.toggle("hidden", !fx);
+  byId("listed-hint").classList.toggle("hidden", !listed);
   byId("spread-field").classList.toggle("hidden", !crypto);
   byId("cents-field").classList.toggle("hidden", !stock);
   byId("crypto-hint").classList.toggle("hidden", !crypto);

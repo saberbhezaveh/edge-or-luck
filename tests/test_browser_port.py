@@ -941,6 +941,60 @@ def test_the_browser_reads_the_awkward_stamps_the_same_way_this_check_does(serve
     assert json.loads(there) == here
 
 
+# --- p8b and p8c: two new markets, on the page --------------------------
+
+
+@pytest.mark.skipif(not RUN, reason=WHY)
+def test_the_two_new_market_doors_work_in_the_browser(served):
+    """Forex and UK shares, through the real page.
+
+    Both ask for the spread in the units of the price -- there is no minor
+    unit true of pips, pence, yen and reais at once -- and both put a sentence
+    on the sheet that nobody can read as a number: the forex one says the
+    dealer was the counterparty, the UK one says which statutory charge was
+    applied and where the rate was read.
+    """
+    from playwright.sync_api import sync_playwright
+
+    fx = ("symbol,entry_at,exit_at,direction,entry_price,exit_price,size\n"
+          "EURUSD,2026-03-02 10:00,2026-03-02 15:00,long,1.0850,1.0875,10000\n"
+          "EURUSD,2026-03-03 10:00,2026-03-03 15:00,long,1.0860,1.0840,10000\n")
+    uk = ("symbol,entry_at,exit_at,direction,entry_price,exit_price,size\n"
+          "VOD,2026-03-02 10:00,2026-03-05 15:00,long,0.75,0.78,10000\n"
+          "VOD,2026-03-09 10:00,2026-03-10 15:00,long,0.76,0.77,10000\n")
+
+    broke, said = [], {}
+    with sync_playwright() as play:
+        browser = play.chromium.launch()
+        page = browser.new_page()
+        page.on("pageerror", lambda error: broke.append(str(error)))
+        page.goto(served)
+        page.wait_for_function("window.ready === true", timeout=180000)
+        offered = page.eval_on_selector_all(
+            "#market option", "all => all.map(one => one.value)")
+        for market, text in (("forex", fx), ("listed_equity.uk", uk)):
+            page.select_option("#market", market)
+            page.fill("#spread_price", "0.0005" if market != "forex" else "0.00008")
+            page.set_input_files("#file", files=[{
+                "name": "record.csv", "mimeType": "text/csv",
+                "buffer": text.encode()}])
+            page.wait_for_selector("#mapping:not(.hidden)", timeout=30000)
+            page.click("#go")
+            page.wait_for_selector("#out iframe", timeout=60000)
+            said[market] = " ".join(
+                page.frame_locator("#out iframe").locator("body")
+                .inner_text().split())
+            page.evaluate("document.getElementById('out').replaceChildren()")
+        browser.close()
+
+    assert broke == [], broke
+    assert "forex" in offered and "listed_equity.uk" in offered
+    assert "no exchange and no central clearing house" in said["forex"]
+    assert "dealer was the counterparty" in said["forex"]
+    assert "0.5% on a purchase" in said["listed_equity.uk"]
+    assert "gov.uk" in said["listed_equity.uk"]
+
+
 # --- p5e: an export of single fills, and the decision inside it ---------
 #
 # A fill is not a trade. To measure anything these have to be paired up, and

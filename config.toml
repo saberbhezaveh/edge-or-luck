@@ -1084,6 +1084,43 @@ daily_stop_bps = 921.0
 required_edge_bps = 48.4
 affordable_share = 0.1
 
+[listed_equity]
+# Task p8c: listed shares outside the United States. The structure is the US
+# model's -- a spread, a commission, and the statutory charges -- and the only
+# market-specific part is the statutory table below.
+#
+# A MARKET IS IN THIS TABLE ONLY IF ITS RATE WAS READ FROM THE AUTHORITY THAT
+# SETS IT, verbatim, with the quote and the URL beside it. A market that is not
+# here is REFUSED by name: charging nothing would be the assumption that makes
+# a record look best, which is the one direction a cost may not be wrong in,
+# and "that country probably has no transaction tax" is not a source.
+
+[listed_equity.uk]
+# HMRC's Stamp Taxes on Shares Manual, STSM031010 ("Scope of Stamp Duty Reserve
+# Tax (SDRT): rates of tax"), published 7 March 2016 and updated 31 July 2026:
+# "The principal charge to SDRT is at the rate of 0.5% of the amount or value of
+# the consideration paid in money or money's worth."
+#
+# And GOV.UK, "Tax when you buy shares": "When you buy shares, you usually pay a
+# tax or duty of 0.5% on the transaction", with "You usually pay tax based on the
+# price you pay for the shares". The same page gives no sale-side stamp duty or
+# SDRT rate at all -- the only thing it says about selling is capital gains tax,
+# which is not a transaction cost -- so the sell rate here is zero because the
+# source gives none, not because we decided it was free.
+#
+# NOT included, deliberately: the 1.5% higher rate, which both pages attach to
+# transfers into depositary receipt schemes and clearance services rather than to
+# an ordinary purchase on an exchange; and any growth-market (AIM) exemption,
+# which neither page states, so it is not claimed here.
+buy_rate = 0.005
+sell_rate = 0.0
+name = "SDRT"
+# The oldest publication date of the pages the rate was read from. Before it,
+# no source for this market has been read, so a record from then is refused
+# rather than priced on a rate nobody checked for its period.
+covers_from = 2016-03-07
+source = "https://www.gov.uk/hmrc-internal-manuals/stamp-taxes-shares-manual/stsm031010"
+
 [row_order]
 # Task p5o. A file of fills with a date and no time of day is paired in the
 # order its rows are in, and read again with each date's run reversed; a record
