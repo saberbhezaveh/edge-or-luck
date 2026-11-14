@@ -119,6 +119,18 @@ class CostModel:
     #: so that warning would be a warning about nothing.
     adds_its_own_fees = True
 
+    #: What C1 says about the file's own commission column, when the market
+    #: wants to say it itself. The two sentences `adds_its_own_fees` chooses
+    #: between were both FALSE in forex -- nothing of ours goes on top of the
+    #: dealer's commission, so the "added on top" sentence contradicted the
+    #: sheet's own sourced line two sentences earlier ("retail forex has no
+    #: exchange and no central clearing house"), and the other sentence calls
+    #: the dealer a venue and claims nothing was added when the declared
+    #: spread was. A line on the sheet that is true of one market and not
+    #: another belongs to the market, so a market may write its own. Empty
+    #: means `adds_its_own_fees` picks, as it did before forex arrived.
+    about_the_commission = ""
+
     #: Can a fee in this market really be NEGATIVE? A broker that writes its
     #: costs as negative numbers is using a sign convention, and `read_fills`
     #: takes the absolute value so that convention cannot make a cost look

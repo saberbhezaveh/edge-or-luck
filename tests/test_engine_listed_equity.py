@@ -155,3 +155,41 @@ def test_a_uk_record_goes_from_file_to_sheet():
     assert answer["ok"] is True
     flat = " ".join(answer["sheet"].split())
     assert "0.5% on a purchase" in flat
+
+
+# --- what the sheet calls the charge, and the market --------------------
+
+
+def _uk_sheet_with_a_commission_column() -> str:
+    import json
+
+    from engine.browser import sheet_from_mapping
+
+    columns = {name: name for name in
+               ("symbol", "entry_at", "exit_at", "direction", "entry_price",
+                "exit_price", "size", "commission")}
+    text = ("symbol,entry_at,exit_at,direction,entry_price,exit_price,size,"
+            "commission\n"
+            "VOD,2026-03-02 10:00,2026-03-05 15:00,long,0.75,0.78,10000,7.5\n"
+            "VOD,2026-03-09 10:00,2026-03-10 15:00,long,0.76,0.77,10000,7.5\n")
+    answer = json.loads(sheet_from_mapping(text, columns, 1,
+                                           market="listed_equity.uk",
+                                           spread_price=0.0005))
+    assert answer["ok"] is True
+    return " ".join(answer["sheet"].split())
+
+
+def test_the_sheet_names_the_statutory_charge_instead_of_calling_it_an_exchange_fee():
+    """A stamp duty reserve tax is not an exchange or regulatory fee, and the
+    sheet had already said what was added and at what rate. Found by reading
+    the live sheet."""
+    flat = _uk_sheet_with_a_commission_column()
+    assert "statutory charge above (SDRT) was added on top of it" in flat
+    assert "Exchange and regulatory fees were added" not in flat
+
+
+def test_the_sheet_says_which_market_was_priced_not_only_the_country():
+    """The Market line read "uk", which does not say that shares were priced
+    -- the same label would fit a future or a spot pair in the same country."""
+    assert ListedEquityCost("uk").market == "listed_equity.uk"
+    assert "listed_equity.uk" in _uk_sheet_with_a_commission_column()

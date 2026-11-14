@@ -94,6 +94,20 @@ class ForexCost(CostModel):
 
     carries = (FINANCING,)
 
+    #: Neither of the two sentences `adds_its_own_fees` chooses between is true
+    #: here, which is how this was found: the sheet said "retail forex has no
+    #: exchange and no central clearing house" and then, eight lines down,
+    #: "exchange and regulatory fees were added on top of it". Nothing of ours
+    #: is added to the dealer's commission -- but the declared spread is
+    #: charged, so "nothing was added" would be false too.
+    about_the_commission = (
+        "The commission is your dealer's own figure, out of your file, and no "
+        "fee of ours was added on top of it: every figure in this cost is one "
+        "you supplied -- the spread you gave, your dealer's commission, and "
+        "the financing your file carried. If your dealer charged something "
+        "your statement shows and none of those carry, the figure here is too "
+        "low and the sheet is wrong in your favour.")
+
     def covers(self, on: dt.date) -> bool:
         """The window the market's STRUCTURE was read for, not a rate window.
 

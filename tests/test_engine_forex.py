@@ -214,3 +214,44 @@ def test_the_seam_knows_this_market_and_asks_for_the_spread_in_price_units():
     unpriced = json.loads(sheet_from_mapping(text, columns, 1, market="forex"))
     assert unpriced["ok"] is True
     assert "C1" in unpriced["sheet"]
+
+
+# --- the sheet may not contradict its own sourced line -------------------
+
+
+def _forex_sheet_with_a_commission_column() -> str:
+    """A priced forex sheet whose commission came out of the file."""
+    import json
+
+    from engine.browser import sheet_from_mapping
+
+    columns = {name: name for name in
+               ("symbol", "entry_at", "exit_at", "direction", "entry_price",
+                "exit_price", "size", "commission")}
+    text = ("symbol,entry_at,exit_at,direction,entry_price,exit_price,size,"
+            "commission\n"
+            "EURUSD,2026-03-02 10:00,2026-03-02 15:00,long,1.0850,1.0875,10000,2.5\n"
+            "EURUSD,2026-03-03 10:00,2026-03-03 15:00,long,1.0860,1.0840,10000,2.5\n")
+    answer = json.loads(sheet_from_mapping(text, columns, 1, market="forex",
+                                           spread_price=0.00008))
+    assert answer["ok"] is True
+    return " ".join(answer["sheet"].split())
+
+
+def test_the_sheet_does_not_charge_an_exchange_fee_in_a_market_it_says_has_no_exchange():
+    """Found by reading the live sheet, not by a test: C1 said "retail forex
+    has no exchange and no central clearing house" and then, eight lines down,
+    "Exchange and regulatory fees were added on top of it". Both sentences
+    were on the same sheet and one of them was false."""
+    flat = _forex_sheet_with_a_commission_column()
+    assert "no exchange and no central clearing house" in flat
+    assert "Exchange and regulatory fees were added" not in flat
+
+
+def test_the_sheet_says_whose_figures_the_cost_is_made_of():
+    """The other sentence would have been wrong too: the declared spread IS
+    charged, so "nothing of ours was added on top of it" is not available
+    either. What is true is that every figure came from the submitter."""
+    flat = _forex_sheet_with_a_commission_column()
+    assert "every figure in this cost is one you supplied" in flat
+    assert "wrong in your favour" in flat

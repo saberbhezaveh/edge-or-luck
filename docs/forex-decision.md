@@ -86,3 +86,26 @@ is refused rather than priced on a market nobody here looked at.
 * It does not reconstruct financing from any rate, in any direction.
 * It says nothing about leverage, margin or stop-outs, which are what the
   regulator pages spend most of their words on and are not costs.
+
+## Correction, 14 November 2026: the sheet contradicted itself
+
+Found by reading the sheet the live page produced, not by a test. C1 printed
+the sourced line — retail forex has no exchange and no central clearing house
+— and then, eight lines further down, the generic commission sentence every
+market shared: "Exchange and regulatory fees were added on top of it". Both
+sentences were on the same sheet, and one of them was false.
+
+Neither of the two sentences the shared switch (`CostModel.adds_its_own_fees`)
+chooses between was available here. Nothing of ours goes on top of the
+dealer's commission, so the "added on top" sentence was wrong — but the other
+one says nothing of ours was added at all, and the declared spread IS charged,
+so it was wrong too. The market now writes the line itself
+(`CostModel.about_the_commission`), and what it says is the thing that is
+true: every figure in the cost came from the submitter — the spread they gave,
+their dealer's commission, the financing their file carried — and if the
+dealer charged something none of those carry, the figure is too low and the
+sheet is wrong in their favour.
+
+The two tests are named after the bug. The lesson is the one the ritual
+exists for: the contradiction was in no single function, so no unit test was
+ever going to see it. It was visible on the finished sheet in one reading.

@@ -83,7 +83,26 @@ class ListedEquityCost(CostModel):
 
     @property
     def market(self) -> str:
-        return self.where
+        """The door the submitter chose, not the bare country.
+
+        The sheet prints this beside the word "Market", and `uk` alone there
+        does not say what was priced -- the same label would fit a futures
+        contract or a spot pair on the same exchange.
+        """
+        return "listed_equity.{}".format(self.where)
+
+    @property
+    def about_the_commission(self) -> str:
+        """The statutory charge is named, because "exchange and regulatory
+        fees" is not what a stamp duty is, and the sheet has already said what
+        was added and at what rate."""
+        return (
+            "The commission is your broker's own figure, out of your file. The "
+            "statutory charge above ({}) was added on top of it, so if your "
+            "broker's figure already included it, it is counted twice -- which "
+            "overstates the cost and never understates it. No exchange or "
+            "regulatory fee of ours went on top: none was read for this "
+            "market.".format(self.rates["name"]))
 
     def covers(self, on: dt.date) -> bool:
         """The window this market's statutory rate was read for."""

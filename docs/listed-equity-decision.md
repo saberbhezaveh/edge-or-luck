@@ -89,3 +89,22 @@ at once. The same unit the forex door asks for, for the same reason.
 * No withholding tax, no financial transaction tax on derivatives, no local
   levy that a broker shows and the authority does not publish. The sentence
   above tells the submitter to look, and says which way the error runs.
+
+## Correction, 14 November 2026: two words on the sheet
+
+Both found by reading the sheet the live page produced.
+
+**The charge was misnamed.** After the sourced sentence naming stamp duty
+reserve tax, its rate and the HMRC page it was read from, the shared
+commission sentence added: "Exchange and regulatory fees were added on top of
+it". A stamp duty is neither an exchange fee nor a regulatory one, and the
+sheet had already said exactly what was added. The market now writes that line
+itself and names the charge — `SDRT`, out of the same sourced table as the
+rate — and says plainly that no exchange or regulatory fee of ours went on
+top, because none was read for this market.
+
+**The market line said `uk`.** The sheet prints the model's market beside the
+word "Market", and this model returned the bare country. `uk` does not say
+that listed shares were priced: the same label would fit a future or a spot
+pair in the same country. It now returns the door the submitter chose,
+`listed_equity.uk`.

@@ -289,7 +289,12 @@ def c1_costs(frame, model) -> Finding:
     for line in said:
         says += " " + line
     from_file = bool(frame["commission_in_file"].all()) if len(frame) else False
-    if from_file and getattr(model, "adds_its_own_fees", True):
+    own = str(getattr(model, "about_the_commission", "") or "")
+    if from_file and own:
+        # The market wrote this line itself, because neither of the two below
+        # was true of it. See `CostModel.about_the_commission`.
+        says += " " + own
+    elif from_file and getattr(model, "adds_its_own_fees", True):
         says += (" The commission is your broker's own figure, out of your file. "
                  "Exchange and regulatory fees were added on top of it, so if your "
                  "broker's figure already included them they are counted twice -- "
