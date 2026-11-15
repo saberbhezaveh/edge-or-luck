@@ -16,17 +16,36 @@ WHICH MARKETS EXIST HERE, AND WHY SO FEW. A market is in `config.toml`'s
 sets it, verbatim, with the quote and the URL beside it. Today that is the
 United Kingdom and nothing else.
 
-  * India's figures were looked up and are NOT here: the page that carries
-    them returned only its first half as text, and the rest arrived as a
-    summary written by a model rather than as the page. A rate that reached us
-    through a paraphrase is not a sourced rate, and a cost model is the last
-    place to relax about that. `docs/listed-equity-decision.md` says what is
-    missing and where to get it.
-  * France, Italy, Japan, Canada, Australia and Brazil are not here either.
-    For three of them the expected answer is "no transaction tax at all", and
-    that is exactly the answer that must not be guessed: zero is the most
-    flattering number on offer, and "that country probably has none" is not a
-    source.
+  * Today that is the United Kingdom, France, Italy and India. Each one's rate
+    was read off the page of the authority that sets it, in that authority's
+    own words, and the quote and the URL sit beside the number in
+    `config.toml`.
+  * Japan, Canada, Australia and Brazil are NOT here. For three of them the
+    expected answer is "no transaction tax at all", and that is exactly the
+    answer that must not be guessed: zero is the most flattering number on
+    offer, and "that country probably has none" is not a source. An authority
+    publishes the tax it levies; it does not publish the taxes it does not
+    levy, so this is harder to source than a rate, not easier.
+  * India nearly did not make it, twice, for the same reason. The first
+    attempt read its rates out of a summary a model wrote of the page rather
+    than out of the page, and was excluded for it. The second attempt read the
+    page -- and the rate it states carries NO date, so the window this model
+    prices India in starts on the day the page itself says it was last
+    reviewed. That is nearly useless and it is honest; `config.toml` says what
+    would widen it.
+
+A SAME-DAY ROUND TRIP IS A DIFFERENT TRADE IN THIS TAX, in three of the four
+markets, and in each case the authority says so rather than us. France taxes
+the net buying position at the end of the settlement day and its own worked
+example shows a day of matched buys and sells leaving nothing to tax; Italy
+taxes "il saldo netto di giornata per singolo strumento finanziario"; India
+puts a sale settled "otherwise than by the actual delivery or transfer" in a
+row of its own, at a quarter of the delivery rate, with no purchase-side rate
+at all. So a market's table may carry `intraday_buy_rate` and
+`intraday_sell_rate`, and a round trip whose two legs fall on one day of the
+FILE'S OWN CLOCK is charged at those instead. The UK table carries neither,
+which is a statement and not an omission: no page we read says a share bought
+and sold the same day escapes SDRT.
 
 A market not in the table is REFUSED BY NAME. The refusal says which market,
 that nobody has read its statutory charges, and that charging nothing would be
@@ -51,6 +70,12 @@ STATUTORY = CONFIG["listed_equity"]
 
 SPREAD = "spread"
 STYLE, AGGRESSIVE, PASSIVE = "style", "aggressive", "passive"
+
+#: The keys of a market's sourced table. `INTRADAY + BUY_RATE` is the rate for
+#: a round trip that opened and closed inside one day; a table without it says,
+#: by its silence, that this market does not care how long the share was held.
+BUY_RATE, SELL_RATE, INTRADAY = "buy_rate", "sell_rate", "intraday_"
+ALSO_SAYS, INTRADAY_SAYS = "also_says", "intraday_says"
 
 
 def markets() -> tuple:
@@ -113,6 +138,34 @@ class ListedEquityCost(CostModel):
         the market where the number is 1, like the United States."""
         return 1.0
 
+    def taxes_a_same_day_round_trip_differently(self) -> bool:
+        """Whether this market's own table says a same-day round trip differs.
+
+        An absent pair of intraday rates means the market taxes a share held
+        for a minute exactly as it taxes one held for a year -- which is what
+        the UK pages say, by saying nothing else.
+        """
+        return INTRADAY + BUY_RATE in self.rates
+
+    def squared_off_same_day(self, trip: RoundTrip) -> bool:
+        """Both legs inside one day of the FILE'S own clock.
+
+        The same boundary `engine/sessions.py` uses and the same one the forex
+        model asks about financing with, for the same reason: a file's clock is
+        read as the file's own. What the three taxes that care about this
+        actually measure is the settlement day, which no fill export carries --
+        but a purchase and a sale of one instrument on one market on one day
+        settle together, so a round trip inside a day nets to nothing wherever
+        the net is what is taxed. That is the reading; it is disclosed.
+        """
+        return trip.entry.at.date() == trip.exit.at.date()
+
+    def _rate(self, which: str, same_day: bool) -> float:
+        """The rate for one side, which depends on how long it was held."""
+        if same_day and self.taxes_a_same_day_round_trip_differently():
+            return self.rates[INTRADAY + which]
+        return self.rates[which]
+
     def assumptions(self, trip: RoundTrip) -> tuple:
         said = []
         if str(trip.extras.get(STYLE, AGGRESSIVE)).lower() == AGGRESSIVE:
@@ -125,6 +178,7 @@ class ListedEquityCost(CostModel):
                 "Your orders were taken as resting, so no spread was charged. "
                 "That was supplied, not measured, and it is the assumption that "
                 "makes a record look best.")
+        same_day = self.squared_off_same_day(trip)
         said.append(
             "The statutory charge for this market was read as {} on a purchase "
             "and {} on a sale, from the authority that sets it ({}). Your "
@@ -132,9 +186,26 @@ class ListedEquityCost(CostModel):
             "market charges something else that your statement shows and this "
             "does not, the figure here is too low and the sheet is wrong in "
             "your favour.".format(
-                _as_percent(self.rates["buy_rate"]),
-                _as_percent(self.rates["sell_rate"]),
+                _as_percent(self._rate(BUY_RATE, same_day)),
+                _as_percent(self._rate(SELL_RATE, same_day)),
                 self.rates["source"]))
+        # Which side of the day boundary a trade fell on changed the rate
+        # above, so the sheet says which side it was -- both ways round. A
+        # reader told only about the cheap case would not know the expensive
+        # one existed, and a reader told only about the expensive one would
+        # not know their own next trade could be cheaper.
+        if self.taxes_a_same_day_round_trip_differently():
+            if same_day:
+                said.append(self.rates[INTRADAY_SAYS])
+            else:
+                said.append(
+                    "This position was held past a day boundary of your file's "
+                    "own clock, so the full rate applied. A round trip that "
+                    "opened and closed inside one day is taxed differently in "
+                    "this market, and more cheaply.")
+        # Whatever else the market's own table has to say about its scope, in
+        # the words written beside the rate rather than in a rule here.
+        said.extend(self.rates.get(ALSO_SAYS, ()))
         return tuple(said)
 
     def round_trip(self, trip: RoundTrip) -> Cost:
@@ -162,8 +233,8 @@ class ListedEquityCost(CostModel):
         for leg in (trip.entry, trip.exit):
             if leg.size == 0:
                 continue
-            rate = (self.rates["buy_rate"] if leg.side == BUY
-                    else self.rates["sell_rate"])
+            rate = self._rate(BUY_RATE if leg.side == BUY else SELL_RATE,
+                              self.squared_off_same_day(trip))
             parts["statutory"] += rate * leg.price * leg.size
             if str(trip.extras.get(STYLE, AGGRESSIVE)).lower() == AGGRESSIVE:
                 parts[SPREAD] += spread / 2 * leg.size
@@ -175,4 +246,5 @@ def _as_percent(rate: float) -> str:
 
 
 __all__ = ["ListedEquityCost", "NoSourceForThisMarket", "STATUTORY", "markets",
-           "SPREAD", "STYLE", "AGGRESSIVE", "PASSIVE"]
+           "SPREAD", "STYLE", "AGGRESSIVE", "PASSIVE",
+           "BUY_RATE", "SELL_RATE", "INTRADAY", "ALSO_SAYS", "INTRADAY_SAYS"]

@@ -1120,6 +1120,136 @@ name = "SDRT"
 # rather than priced on a rate nobody checked for its period.
 covers_from = 2016-03-07
 source = "https://www.gov.uk/hmrc-internal-manuals/stamp-taxes-shares-manual/stsm031010"
+# The UK table has no intraday rates, and that is a statement rather than an
+# omission: neither page says a share bought and sold the same day escapes
+# SDRT, so the purchase rate applies however briefly the share was held.
+
+[listed_equity.france]
+# BOFiP (the published doctrine of the Direction generale des finances
+# publiques), BOI-TCA-FIN-10-30, published 28 May 2025, section IV:
+# "Le taux de la taxe est fixe a 0,4 %." -- and its own effective date, in the
+# next sentence: "Ce taux s'applique aux acquisitions realisees a compter du
+# premier jour du deuxieme mois suivant la promulgation de la loi n. 2025-127
+# du 14 fevrier 2025 de finances pour 2025, soit a compter du 1er avril 2025".
+#
+# ONE SIDE ONLY. BOI-TCA-FIN-10-10, section 1: the tax applies "a toute
+# acquisition a titre onereux d'un titre de capital ou assimile" -- an
+# acquisition. The document gives no sale-side rate, so the sell rate here is
+# zero because the source gives none.
+#
+# A SAME-DAY ROUND TRIP IS TAXED ON NOTHING, and this too is read rather than
+# inferred. BOI-TCA-FIN-10-30 section III-B is titled "Calcul de la position
+# nette acheteuse" and says the base is that net buying position: "Lorsqu'il
+# resulte, en fin de journee ou en fin de mois, d'operations intrajournalieres
+# ou intramensuelles [...] d'acquisition puis de vente de titres, une position
+# nette acheteuse (PNA), la base d'imposition de la taxe se calcule de la
+# maniere suivante." Its own first example ends "Sa PNA aurait en revanche ete
+# nulle" for a day whose buys and sells cancel.
+#
+# WHAT THIS TABLE OVERSTATES, declared because it is the one direction a cost
+# may be wrong in: the tax reaches only shares of issuers whose registered
+# office is in France and "dont la capitalisation boursiere excede un milliard
+# d'euros au 1er decembre precedant l'annee d'imposition" (BOI-TCA-FIN-10-10,
+# section 1), from a list the administration republishes each year
+# (BOI-ANNX-000467). This model does not read that list, so it charges the tax
+# on every purchase -- too much for a small company, never too little.
+buy_rate = 0.004
+sell_rate = 0.0
+intraday_buy_rate = 0.0
+intraday_sell_rate = 0.0
+name = "FTT"
+covers_from = 2025-04-01
+source = "https://bofip.impots.gouv.fr/bofip/7575-PGP.html/identifiant=BOI-TCA-FIN-10-30-20250528"
+also_says = [
+  "France taxes only shares of companies registered there whose market value passed one billion euros on the first of December before the trade, from a list the tax administration republishes every year. This sheet does not read that list, so it charged the tax on every purchase: for a smaller company that is too much, and never too little.",
+]
+intraday_says = "France taxes the net buying position at the end of the settlement day, so a purchase cancelled by a sale of the same shares that day leaves nothing to tax. The authority's own worked example says as much."
+
+[listed_equity.italy]
+# Agenzia delle Entrate, "Imposta sulle transazioni finanziarie - Che cos'e",
+# last updated 17 March 2026: shares of issuers resident in Italy are "soggetto
+# all'imposta con l'aliquota dello 0,4% sul valore della transazione,
+# determinato calcolando il saldo netto di giornata per singolo strumento
+# finanziario (l'aliquota e stata dello 0,2% per le operazioni e i trasferimenti
+# effettuati fino al 31 dicembre 2025)" -- so 0.4% from 1 January 2026.
+#
+# HALVED ON AN EXCHANGE, and this is an assumption of ours that is named on the
+# sheet rather than hidden: "L'aliquota e ridotta alla meta per i trasferimenti
+# che avvengono a seguito di operazioni concluse in mercati regolamentati o
+# sistemi multilaterali di negoziazione." A record of exchange trades therefore
+# pays 0.2%. A trade done away from a market pays the full 0.4%, and for such a
+# trade the figure here is too low -- which is why the sentence says so.
+#
+# A SAME-DAY ROUND TRIP IS TAXED ON NOTHING: the base is the "saldo netto di
+# giornata per singolo strumento finanziario", the day's net balance in that one
+# instrument, and a buy cancelled by a sale the same day leaves none.
+#
+# WHAT THIS TABLE OVERSTATES: shares whose average November capitalisation in
+# the year before the transfer was under 500 million euros are outside the tax
+# altogether ("inferiore a 500 milioni di euro"). This model does not know an
+# issuer's size, so it charges them too.
+buy_rate = 0.002
+sell_rate = 0.0
+intraday_buy_rate = 0.0
+intraday_sell_rate = 0.0
+name = "FTT"
+covers_from = 2026-01-01
+source = "https://www.agenziaentrate.gov.it/portale/schede/pagamenti/imposta-sulle-transazioni-finanziarie/infogen-imposta-transazioni-finanziarie"
+also_says = [
+  "The rate used here is the one Italy charges for trades concluded on a regulated market or a multilateral trading facility, which is half the ordinary rate. A trade done away from a market pays double, and for such a trade the figure here is too low.",
+  "Italy leaves out shares of companies whose average market value in the November before the trade was under 500 million euros. This sheet does not know what an issuer was worth, so it charged the tax on every purchase: for a smaller company that is too much, and never too little.",
+]
+intraday_says = "Italy taxes the day's net balance in each instrument, so a purchase cancelled by a sale of the same shares on the same day leaves nothing to tax."
+
+[listed_equity.india]
+# The Income Tax Department's own text of section 98 of the Securities
+# Transaction Tax chapter (Finance (No. 2) Act, 2004), on the official site of
+# the Central Board of Direct Taxes, page last reviewed 25 October 2026. Its
+# table, verbatim in the two rows that matter here:
+#
+#   "Purchase of an equity share in a company [...] where (a) the transaction of
+#   such purchase is entered into in a recognised stock exchange; and (b) the
+#   contract for the purchase of such share is settled by the actual delivery or
+#   transfer of such share" -- "[0.1] per cent" -- "Purchaser"
+#
+#   The same two conditions for a sale -- "[0.1] per cent" -- "Seller"
+#
+# AND THE SAME-DAY CASE IS A DIFFERENT ROW OF THAT TABLE, not an inference:
+#
+#   "Sale of an equity share in a company [...] where [...] the contract for the
+#   sale of such share or unit is settled otherwise than by the actual delivery
+#   or transfer of such share or unit" -- "[0.025] per cent" -- "Seller"
+#
+# A share bought and sold the same day on the exchange is squared off and never
+# delivered, so it is that row: 0.025% on the sale, and the table gives no
+# purchase-side rate for it at all.
+#
+# WHY THE WINDOW IS SO NARROW, and it is the honest answer rather than a useful
+# one: this page states the rates and carries NO date for any of them. The
+# brackets in its own text mark values that were amended, and it does not say
+# when. So the only thing read from the authority is that these were the rates
+# on the day the page says it was last reviewed, and that is where the window
+# starts. Widening it means reading the amending Finance Act in the Gazette of
+# India; until someone does, an older Indian record is refused by date rather
+# than priced on a rate nobody checked for its period.
+#
+# NOT INCLUDED, because they were not read from the authorities that set them:
+# the stamp duty on transfers (Indian Stamp Act, Department of Revenue), the
+# SEBI turnover fee, the exchange's own transaction charges, and the goods and
+# services tax on those charges. The sentence every market prints says a charge
+# this model does not know makes the figure too low, and here that is known to
+# be the case rather than merely possible.
+buy_rate = 0.001
+sell_rate = 0.001
+intraday_buy_rate = 0.0
+intraday_sell_rate = 0.00025
+name = "STT"
+covers_from = 2026-10-25
+source = "https://www.incometaxindia.gov.in/w/section-98-55"
+also_says = [
+  "This is India's securities transaction tax alone. The stamp duty on the transfer, the regulator's turnover fee, the exchange's own transaction charges and the tax on those charges were not read from the authorities that set them, so none of them is here and the figure is lower than what your broker charged.",
+]
+intraday_says = "A share bought and sold on the exchange the same day is squared off rather than delivered, and India taxes that case in a row of its own: a quarter of a basis point on the sale, and nothing on the purchase."
 
 [row_order]
 # Task p5o. A file of fills with a date and no time of day is paired in the

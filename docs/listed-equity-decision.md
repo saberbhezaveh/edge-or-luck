@@ -108,3 +108,105 @@ word "Market", and this model returned the bare country. `uk` does not say
 that listed shares were priced: the same label would fit a future or a spot
 pair in the same country. It now returns the door the submitter chose,
 `listed_equity.uk`.
+
+## 15 November 2026: three markets added, and what they cost to add
+
+The table went from one market to four: the United Kingdom, **France**, **Italy**
+and **India**. Each rate was read off the page of the authority that sets it,
+in that authority's own words, and the quote and the URL sit beside the number
+in `config.toml`.
+
+### The failure mode that excluded India the first time happened again
+
+The first attempt at India was thrown out because its rates arrived as a
+summary a model had written of the page rather than as the page. Adding France
+reproduced that exactly: a fetch of the DGFiP's own English leaflet was
+truncated, the rate section was not in the part that came back as text, and the
+summary that stood in for it reported **0.3%**.
+
+The authority says **0.4%**. BOFiP `BOI-TCA-FIN-10-30` of 28 May 2025, section
+IV: "Le taux de la taxe est fixé à 0,4 %", applying "à compter du 1er avril
+2025" under article 98 of the 2025 Finance Act. The summary was a third too
+low, in the flattering direction, on the one number the whole model is for.
+
+So the rule is not "be careful with summaries". It is: **a rate goes into this
+table only after the page itself has been read**, and the summary of a page is
+evidence of nothing, including when it is labelled verbatim.
+
+### A same-day round trip is a different trade in this tax
+
+Three of the four authorities say so themselves, which is why the model now
+says it too rather than charging one rate per side per market:
+
+* **France** taxes the *net buying position* at the end of the settlement day.
+  `BOI-TCA-FIN-10-30` section III-B is titled "Calcul de la position nette
+  acheteuse" and its own worked example ends "Sa PNA aurait en revanche été
+  nulle" for a day whose buys and sells cancel.
+* **Italy** taxes "il saldo netto di giornata per singolo strumento
+  finanziario" — the day's net balance in that one instrument (Agenzia delle
+  Entrate, updated 17 March 2026).
+* **India** puts a sale settled "otherwise than by the actual delivery or
+  transfer" in a row of its own: **0.025%** on the sale, against 0.1% each side
+  when the share is delivered, and no purchase-side rate for the squared-off
+  case at all (section 98, Securities Transaction Tax chapter).
+
+So a market's table may carry `intraday_buy_rate` and `intraday_sell_rate`, and
+a round trip whose two legs fall on one day of the **file's own clock** is
+charged at those. **The UK table carries neither, and that is a statement, not
+an omission**: no page we read says a share bought and sold the same day
+escapes SDRT, so the purchase rate applies however briefly it was held. A test
+holds that down, because a day boundary that grows a UK exemption by accident
+is exactly the kind of silent discount this project exists to refuse.
+
+**What is read and what is inferred.** All three taxes measure the *settlement*
+day, which no fill export carries. A purchase and a sale of one instrument on
+one market on one day settle together, so the net is nil wherever the net is
+what is taxed — that is the inference, it is the only one, and the sheet
+discloses which side of the boundary the record fell on, both ways round.
+
+### What each of the three is wrong about, declared
+
+A cost may be wrong in one direction only, so each market's table carries the
+sentences that say where it is:
+
+* **France** reaches only issuers registered in France "dont la capitalisation
+  boursière excède un milliard d'euros au 1er décembre précédant l'année
+  d'imposition", from a list the administration republishes yearly
+  (`BOI-ANNX-000467`). This model does not read that list and charges every
+  purchase: too much for a small company, never too little.
+* **Italy** exempts issuers whose average November capitalisation was under
+  €500m, and halves the rate "per i trasferimenti che avvengono a seguito di
+  operazioni concluse in mercati regolamentati". We charge the halved rate
+  because the product reads exchange records — **an assumption of ours, named
+  on the sheet**, and the one place in these three where the figure can be too
+  low: a trade done away from a market pays double.
+* **India** here is the securities transaction tax **alone**. The stamp duty on
+  the transfer, the SEBI turnover fee, the exchange's own transaction charges
+  and the tax on those charges were not read from the authorities that set
+  them, so none is included and the figure is known to be lower than what the
+  broker charged — not merely possibly lower, as the standard sentence allows.
+
+### India's window is three weeks wide, and that is the honest answer
+
+The Income Tax Department's page states the rates and **carries no date for any
+of them**; the brackets in its own text mark amended values without saying
+when. So the only thing read from the authority is that these were the rates on
+the day the page says it was last reviewed — 25 October 2026 — and that is
+where the window starts. An Indian record from 2024 is refused by date rather
+than priced on a rate nobody checked for its period. Widening it means reading
+the amending Finance Act in the Gazette of India. Until someone does, India is
+sourced and nearly unusable, and those are two different facts.
+
+### Japan, Canada, Australia and Brazil are still out, and why that is hard
+
+For three of them the expected answer is "no transaction tax at all" — and that
+is the answer that may not be guessed, because zero is the most flattering
+number on offer. The obstacle is structural rather than a matter of effort:
+**an authority publishes the tax it levies and does not publish the taxes it
+does not levy.** There is no page at a revenue service that says "there is no
+transaction tax on shares here", so sourcing an absence is harder than sourcing
+a rate, not easier. What would settle it is a repealing instrument naming the
+tax it abolished, or an official schedule of transaction charges whose own
+scope statement excludes one. Neither was found in the time this task had.
+Until then those markets are refused by name, which costs a user a sheet and
+costs nobody a wrong number.

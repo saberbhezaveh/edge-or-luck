@@ -995,6 +995,74 @@ def test_the_two_new_market_doors_work_in_the_browser(served):
     assert "gov.uk" in said["listed_equity.uk"]
 
 
+@pytest.mark.skipif(not RUN, reason=WHY)
+def test_every_sourced_market_has_a_door_that_works_in_the_browser(served):
+    """One record, every statutory market, through the real page.
+
+    The point is not that four doors open. It is that each one charges its own
+    market's rate and says so on the sheet -- and that the three markets whose
+    authorities tax a same-day round trip differently say which side of the
+    day boundary this record fell on. The record below is held overnight, so
+    every one of them should be on the expensive side of it and should say so.
+    """
+    from engine.markets.listed_equity import STATUTORY, _as_percent, markets
+    from playwright.sync_api import sync_playwright
+
+    # One name, 1,000 shares at 100, bought on a Monday and sold on a
+    # Thursday: the price makes each market's rate a round number and the
+    # dates put it past a day boundary in all four.
+    text = ("symbol,entry_at,exit_at,direction,entry_price,exit_price,size\n"
+            "XXXXXXX,2026-11-02 10:00,2026-11-05 15:00,long,100.00,101.00,1000\n"
+            "XXXXXXX,2026-11-09 10:00,2026-11-12 15:00,long,100.00,99.00,1000\n")
+
+    broke, said = [], {}
+    with sync_playwright() as play:
+        browser = play.chromium.launch()
+        page = browser.new_page()
+        page.on("pageerror", lambda error: broke.append(str(error)))
+        page.goto(served)
+        page.wait_for_function("window.ready === true", timeout=180000)
+        for where in markets():
+            page.select_option("#market", "listed_equity." + where)
+            page.fill("#spread_price", "0.0")
+            page.set_input_files("#file", files=[{
+                "name": "record.csv", "mimeType": "text/csv",
+                "buffer": text.encode()}])
+            page.wait_for_selector("#mapping:not(.hidden)", timeout=30000)
+            page.click("#go")
+            page.wait_for_selector("#out iframe", timeout=60000)
+            said[where] = " ".join(
+                page.frame_locator("#out iframe").locator("body")
+                .inner_text().split())
+            page.evaluate("document.getElementById('out').replaceChildren()")
+        browser.close()
+
+    assert broke == [], broke
+    for where in markets():
+        rates = STATUTORY[where]
+        # The door names the market it priced, not the bare country.
+        assert "listed_equity." + where in said[where], where
+        # The rate came from this market's table and not a neighbour's: both
+        # the rate and the URL it was read from are this market's own.
+        assert str(rates["source"]) in said[where], where
+        assert "{} on a purchase and {} on a sale".format(
+            _as_percent(rates["buy_rate"]),
+            _as_percent(rates["sell_rate"])) in said[where], where
+        # And the charge that landed on the sheet is this market's rate times
+        # this record, whatever the page rounded it to for display. The spread
+        # was zero and the file carried no commission, so the whole cost is
+        # the statutory charge: two trades of 1,000 shares at 100.
+        assert "Cost charged" in said[where], where
+        shown = said[where].split("Cost charged")[1].split()[0]
+        charged = float(shown.replace(",", ""))
+        expected = (rates["buy_rate"] + rates["sell_rate"]) * 100.0 * 1000 * 2
+        assert charged == pytest.approx(expected, rel=0.01), (where, shown)
+        if "intraday_buy_rate" in rates:
+            assert "held past a day boundary" in said[where], where
+        else:
+            assert "held past a day boundary" not in said[where], where
+
+
 # --- p5e: an export of single fills, and the decision inside it ---------
 #
 # A fill is not a trade. To measure anything these have to be paired up, and

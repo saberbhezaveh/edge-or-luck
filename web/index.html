@@ -61,7 +61,10 @@ luck — six questions, no file.</p>
       <option value="crypto_perpetual">a crypto perpetual</option>
       <option value="crypto_spot">crypto, spot</option>
       <option value="forex">forex</option>
-      <option value="listed_equity.uk">UK shares</option></select></label>
+      <option value="listed_equity.uk">UK shares</option>
+      <option value="listed_equity.france">French shares</option>
+      <option value="listed_equity.italy">Italian shares</option>
+      <option value="listed_equity.india">Indian shares</option></select></label>
   <label id="commission-field">commission a side
     <input type="number" id="commission" step="0.01" min="0"
            placeholder="from the file" style="width:8em"></label>
@@ -115,11 +118,11 @@ luck — six questions, no file.</p>
   <p class="hint hidden" id="listed-hint">The spread goes in <b>the units of the
   price</b> — for a share quoted in pence at 75.2, half a penny is 0.5. Your
   broker's commission comes out of your file. The sheet says which statutory
-  charge was applied, at what rate, and where that rate was read from; for the
-  United Kingdom it is stamp duty reserve tax at 0.5% on purchases, and
-  nothing on sales, because the authority that sets it gives no sale-side rate.
-  <b>Only markets whose statutory charges we have actually read are offered
-  here</b> — a market priced at nothing because nobody looked it up would be
+  charge was applied, at what rate, and where that rate was read from — and in
+  France, Italy and India it also says what a <b>round trip inside one day</b>
+  is taxed at, which in all three is less than a position held overnight, and
+  in two of them is nothing at all. <b>Only markets whose statutory charges we
+  have actually read are offered here</b> — a market priced at nothing because nobody looked it up would be
   flattering every record on it.</p>
   <p class="hint hidden" id="stock-hint">Most US brokers charge no commission
   now, so the cost of a stock trade is almost all spread: on the trades we

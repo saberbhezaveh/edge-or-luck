@@ -48,11 +48,12 @@ class TestUKEquityContract(CostModelContract):
 
 
 @pytest.mark.parametrize("where", ["japan", "canada", "australia", "brazil",
-                                   "france", "italy", "india", "germany"])
+                                   "germany", "spain", "switzerland"])
 def test_a_market_with_no_sourced_table_is_refused_and_named(where):
     """Three of these probably charge no transaction tax at all, and that is
     exactly the answer that may not be guessed: zero is the most flattering
-    number on offer."""
+    number on offer. An authority publishes the tax it levies and not the ones
+    it does not, so an absence is harder to source than a rate."""
     with pytest.raises(NoSourceForThisMarket) as refused:
         ListedEquityCost(where)
     said = " ".join(str(refused.value).split())
@@ -63,14 +64,19 @@ def test_a_market_with_no_sourced_table_is_refused_and_named(where):
     assert "uk" in said
 
 
-def test_the_only_market_here_is_the_one_that_was_sourced():
-    assert markets() == ("uk",)
+def test_the_markets_here_are_exactly_the_ones_that_were_sourced():
+    """Not a list of countries anyone wanted: a list of pages that were read.
+    If this fails because a market was added, the thing to check is whether
+    its rate came off the authority's own page or out of a summary of it --
+    the second is how India was nearly priced wrong, twice."""
+    assert markets() == ("france", "india", "italy", "uk")
 
 
 def test_every_table_carries_its_rate_its_window_and_its_source():
     """The rule that keeps this table honest: a market in it has a URL."""
     for where, rates in STATUTORY.items():
-        assert set(rates) >= {"buy_rate", "sell_rate", "covers_from", "source"}, where
+        assert set(rates) >= {"buy_rate", "sell_rate", "covers_from", "source",
+                              "name"}, where
         assert str(rates["source"]).startswith("http"), where
         assert isinstance(rates["covers_from"], dt.date), where
         assert rates["buy_rate"] >= 0 and rates["sell_rate"] >= 0, where
@@ -132,10 +138,28 @@ def test_the_commission_comes_out_of_the_file():
 def test_there_is_one_door_per_sourced_market_and_no_others():
     from engine.browser import MARKETS
 
-    assert "listed_equity.uk" in MARKETS
-    for absent in ("listed_equity.japan", "listed_equity.india",
-                   "listed_equity.france"):
+    doors = {name for name in MARKETS if name.startswith("listed_equity.")}
+    assert doors == {"listed_equity." + where for where in markets()}
+    for absent in ("listed_equity.japan", "listed_equity.brazil",
+                   "listed_equity.germany"):
         assert absent not in MARKETS
+
+
+def test_every_door_is_offered_on_the_page():
+    """A sourced table that never reaches the page is a market nobody can
+    pick. The doors are generated from the config and the page's options are
+    written by hand, so the two can drift -- and the drift is silent.
+    """
+    from pathlib import Path
+
+    from engine.browser import MARKETS
+
+    page = Path(__file__).resolve().parent.parent / "web" / "index.html"
+    html = page.read_text(encoding="utf-8")
+    offered = html[html.index('<select id="market">'):]
+    offered = offered[:offered.index("</select>")]
+    for name in sorted(MARKETS):
+        assert 'value="{}"'.format(name) in offered, name
 
 
 def test_a_uk_record_goes_from_file_to_sheet():
@@ -193,3 +217,137 @@ def test_the_sheet_says_which_market_was_priced_not_only_the_country():
     -- the same label would fit a future or a spot pair in the same country."""
     assert ListedEquityCost("uk").market == "listed_equity.uk"
     assert "listed_equity.uk" in _uk_sheet_with_a_commission_column()
+
+
+# --- France, Italy, India: the three markets that count a day ----------
+
+#: Two legs inside one day of the file's own clock, and two legs either side
+#: of a day boundary. The only difference between them is the date.
+SAME_DAY_IN = dt.datetime(2026, 11, 2, 10, 0)
+SAME_DAY_OUT = dt.datetime(2026, 11, 2, 15, 0)
+OVERNIGHT_OUT = dt.datetime(2026, 11, 5, 15, 0)
+
+
+def a_trip_on(entry_at, exit_at, **overrides) -> RoundTrip:
+    extras = {SPREAD: 0.0}
+    extras.update(overrides.pop("extras", {}))
+    return RoundTrip(
+        symbol=overrides.pop("symbol", "XXXXXXX"),
+        entry=Leg(100.0, 1000, BUY, entry_at),
+        exit=Leg(100.0, 1000, SELL, exit_at),
+        extras=extras,
+    )
+
+
+class TestFranceContract(CostModelContract):
+    def model(self):
+        return ListedEquityCost("france")
+
+    def trip(self, **overrides):
+        return a_trip_on(SAME_DAY_IN, OVERNIGHT_OUT, **overrides)
+
+
+class TestItalyContract(CostModelContract):
+    def model(self):
+        return ListedEquityCost("italy")
+
+    def trip(self, **overrides):
+        return a_trip_on(SAME_DAY_IN, OVERNIGHT_OUT, **overrides)
+
+
+class TestIndiaContract(CostModelContract):
+    def model(self):
+        return ListedEquityCost("india")
+
+    def trip(self, **overrides):
+        return a_trip_on(SAME_DAY_IN, OVERNIGHT_OUT, **overrides)
+
+
+@pytest.mark.parametrize("where,held,same_day", [
+    # France: 0.4% on the acquisition from 1 April 2025, nothing on the sale,
+    # and nothing at all on a day whose buys and sells cancel.
+    ("france", 0.004 * 100.0 * 1000, 0.0),
+    # Italy: the regulated-market rate is half of 0.4%, and the base is the
+    # day's net balance in the instrument.
+    ("italy", 0.002 * 100.0 * 1000, 0.0),
+    # India: 0.1% each side when the share is delivered; when it is squared
+    # off the same day, 0.025% on the sale and nothing on the purchase.
+    ("india", 0.001 * 100.0 * 1000 * 2, 0.00025 * 100.0 * 1000),
+])
+def test_a_round_trip_inside_one_day_is_taxed_as_its_authority_taxes_it(
+        where, held, same_day):
+    model = ListedEquityCost(where)
+    overnight = model.round_trip(a_trip_on(SAME_DAY_IN, OVERNIGHT_OUT))
+    squared = model.round_trip(a_trip_on(SAME_DAY_IN, SAME_DAY_OUT))
+    assert overnight.parts["statutory"] == pytest.approx(held)
+    assert squared.parts["statutory"] == pytest.approx(same_day)
+
+
+def test_the_uk_does_not_care_how_long_the_share_was_held():
+    """And that is a statement, not a gap: no page we read says a share bought
+    and sold the same day escapes SDRT, so the purchase rate applies either
+    way. The day boundary must not grow a UK exemption by accident."""
+    model = ListedEquityCost("uk")
+    assert not model.taxes_a_same_day_round_trip_differently()
+    held = model.round_trip(a_trip_on(SAME_DAY_IN, OVERNIGHT_OUT))
+    squared = model.round_trip(a_trip_on(SAME_DAY_IN, SAME_DAY_OUT))
+    assert held.parts["statutory"] == pytest.approx(0.005 * 100.0 * 1000)
+    assert squared.parts["statutory"] == pytest.approx(0.005 * 100.0 * 1000)
+
+
+@pytest.mark.parametrize("where", ["france", "italy", "india"])
+def test_the_sheet_says_which_side_of_the_day_boundary_it_was(where):
+    """Both ways round. A reader told only about the cheap case would not know
+    the expensive one exists, and the reverse."""
+    model = ListedEquityCost(where)
+    squared = " ".join(" ".join(
+        model.assumptions(a_trip_on(SAME_DAY_IN, SAME_DAY_OUT))).split())
+    held = " ".join(" ".join(
+        model.assumptions(a_trip_on(SAME_DAY_IN, OVERNIGHT_OUT))).split())
+    assert "held past a day boundary" in held
+    assert "taxed differently in this market" in held
+    assert "held past a day boundary" not in squared
+    assert model.rates["intraday_says"] in squared
+
+
+@pytest.mark.parametrize("where", ["france", "italy", "india"])
+def test_what_each_table_overstates_or_leaves_out_is_on_the_sheet(where):
+    """Every one of these three is wrong about something it cannot know -- an
+    issuer's size in France and Italy, the four other Indian levies -- and the
+    sentence that says so travels with the rate, not with the code."""
+    model = ListedEquityCost(where)
+    said = " ".join(" ".join(
+        model.assumptions(a_trip_on(SAME_DAY_IN, OVERNIGHT_OUT))).split())
+    for sentence in model.rates["also_says"]:
+        assert " ".join(sentence.split()) in said
+
+
+@pytest.mark.parametrize("where,inside,outside", [
+    ("france", dt.date(2025, 4, 1), dt.date(2025, 3, 31)),
+    ("italy", dt.date(2026, 1, 1), dt.date(2025, 12, 31)),
+    ("india", dt.date(2026, 10, 25), dt.date(2026, 10, 24)),
+])
+def test_each_window_starts_where_its_own_source_starts(where, inside, outside):
+    """France and Italy state the day their rate took effect. India's page
+    states no date at all, so its window starts on the day that page says it
+    was last reviewed -- which is nearly useless and is the honest answer."""
+    model = ListedEquityCost(where)
+    assert model.covers(inside)
+    assert not model.covers(outside)
+
+
+def test_the_rate_a_market_charges_is_never_read_from_another_market():
+    """Four markets, four rates, and no sharing: the bug this guards against
+    is one lookup falling through to a neighbour's table."""
+    charged = {}
+    for where in markets():
+        cost = ListedEquityCost(where).round_trip(
+            a_trip_on(SAME_DAY_IN, OVERNIGHT_OUT))
+        charged[where] = cost.parts["statutory"]
+    assert charged == {
+        "uk": pytest.approx(500.0),
+        "france": pytest.approx(400.0),
+        "italy": pytest.approx(200.0),
+        "india": pytest.approx(200.0),
+    }
+
