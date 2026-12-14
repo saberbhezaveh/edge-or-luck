@@ -1,17 +1,90 @@
 # Edge or luck
 
-A multi-layer AI trading system for **US equities**, built to be tested on
-**Alpaca Paper Trading** before any real money is involved. It trades only in
-Regular Trading Hours (Mon–Fri, 09:30–16:00 America/New_York).
+**Two things live in this repository, and the second one exists because the
+first one failed.**
 
-The goal is not a bot that always says BUY or SELL. Every decision passes
-through several layers (market direction, setup quality, confidence, risk),
-and **HOLD / NO TRADE / "I don't know" is a valid answer**.
+**1. A multi-layer trading system for US equities.** Seven technical engines
+over six timeframes, a market-regime brain, a risk engine with veto power, a
+record of every decision in SQLite, and a backtester. It was built to be
+measured before any real money was involved, and then it was measured.
 
-> Status: early. The technical-analysis brain, a first multi-timeframe
-> alignment, entry rules, a basic risk gate, a market-regime check, a simple
-> SEC fundamentals score and a small backtester exist. **Nothing places orders
-> yet.** See the plan for what is done and what comes next.
+**It has no edge, and the measurements say so.** Over 17,734 backtested trades
+the gross result was +0.009 R per trade with a 95% interval of
+[-0.019, +0.037] -- so even the most optimistic end of that interval is
+smaller than the cost of trading it. Net, the average trade is -0.044 R
+(t = -2.79). Simulated as an actual account over 4.3 years, $100,000 became
+$97,490: the total loss of $2,510 is almost exactly the $2,396 of spread and
+fees paid to produce it. Walk-forward, the net result is negative in all ten
+windows -- in four years there is no half-year in which these rules paid for
+their own execution. Against the honest benchmark (the index at the same
+exposure, the rest in treasuries) it is +19.8% against our -2.5%.
+
+The confidence number does not discriminate either: across its whole allowed
+range the win rate moves between 42.6% and 44.5%. **Do not trade these
+signals.** The code is here because the measurements are here.
+
+**2. An inspection sheet for trading track records.** The question the failure
+turned into: given somebody's record, how much of what it shows could be told
+apart from luck? Three gates, five checks, two advisories, and a verdict that
+is a list rather than a score. It runs entirely in the browser -- the engine is
+compiled to WebAssembly and the file never leaves the machine it is opened on.
+
+Live, free, no account: **https://flat-sky-673e.qebraq-general.workers.dev**
+
+## Why the commit dates are the point
+
+Anybody can say they bound themselves in advance. This repository is the only
+place that can be checked. Before the code that produced each result existed,
+the method was written down and committed:
+
+| Committed first | Then measured |
+| --- | --- |
+| `docs/preregistration-row-order.md` | `docs/row-order-result.md` |
+| `docs/preregistration-calibration.md` | `docs/pbc-result.md` |
+| `docs/walk-forward.md` (four predictions) | ten windows, two of the four wrong |
+| `docs/preregistration-fill-pairing.md` | FIFO against LIFO, both reported |
+| `docs/hypotheses.md` | `analysis/structure_search.py` |
+
+`git log` is how you verify the order. Where a document was written *after* a
+result, it says so in its own text -- `docs/preregistration-row-order.md` has
+an "Amendment 1" that states it was added afterwards, and
+`docs/economic-bar-without-r.md` discloses that the flaw it fixes was only
+noticed after seeing two records that passed nothing.
+
+The failures are documented at the same length as the successes. That is not
+modesty; a project that only writes down what worked has no way to tell the
+difference between a method and a story.
+
+## What is deliberately not here
+
+- **No keys.** `.env` has never been committed, in any of these commits. See
+  `.env.example` for the variable names.
+- **No trading record.** The live SQLite database is not in version control.
+- **Nobody else's data.** Other people's public trading records were fetched
+  once, for one study, and are not ours to redistribute: what is committed is
+  the manifest -- addresses, counts and SHA-256 hashes
+  (`data/real_record/manifest.json`, `docs/pbc-data-manifest.json`) -- so the
+  work can be checked, with **no verdict attached to any address**. Third-party
+  papers are read and never republished.
+- **No licence.** All rights reserved. This is published to be read and
+  checked, not to be reused.
+
+## Where to start reading
+
+- `engine/` -- the inspection engine: gates, checks, cost models per market,
+  and the sheet. `engine/markets/` holds one cost model per market, each with
+  its rates quoted from the authority that sets them.
+- `docs/` -- every decision, every pre-registration, every result, including
+  the ones that went against us.
+- `web/` -- the browser build. `web/build.py` produces the whole free site as
+  static files.
+- `analysis/`, `brains/`, `strategies/`, `risk/`, `technical/` -- the trading
+  system described above, the one that did not work.
+
+Everything below this line is the original engineering documentation for the
+trading system, kept as written.
+
+---
 
 ## Requirements
 
