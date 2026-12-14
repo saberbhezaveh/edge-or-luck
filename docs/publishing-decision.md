@@ -249,3 +249,44 @@ So that half is `p5g` rather than an assumption: the link goes to one person
 who had no hand in this, nobody helps them, and either a sheet comes out or we
 learn where it stops. Until then `G2` stays shut, and the fact that every task
 before it is finished is not the same thing as its criterion being met.
+
+## 14 December 2026: the source has an address too
+
+`https://github.com/saberbhezaveh/edge-or-luck` — public, no licence (all
+rights reserved: published to be read and checked, not reused).
+
+**Why publish at all.** The engine already shipped to every visitor's browser
+inside `app.zip`, so publishing exposes almost nothing new. What it adds is the
+one thing that cannot be obtained any other way: **a third party holding the
+dates**. This project's whole claim is that it bound itself in advance -- five
+pre-registrations committed before the code that produced each result -- and
+until today that claim rested on our own say-so. A commit date can be forged
+locally; "it has been public since this date" cannot be forged backwards, and
+that clock starts at the first push, not at the first commit. Every month of
+delay was a month of evidence not accumulating.
+
+**What was checked before pushing, in this order.** (1) `.env` never appears in
+any of the 238 commits and no key-shaped value appears in the history -- only
+variable names and `.env.example`. (2) No raw record belonging to anyone else,
+no third-party paper, no issued sheet: `.gitignore` had excluded all of them
+from the start, and what is committed is manifests of hashes and counts with
+**no verdict attached to any address**. (3) The live trading database is not
+tracked, so publishing the repository does not publish the record.
+
+**The one thing that had to change, and what it cost.** All 238 commits carried
+a private email address. It was replaced with a GitHub no-reply address
+before the first push, because after a push it cannot be taken back. The
+rewrite was rehearsed twice on a copy of the real history first, which is how
+two traps were caught: `git filter-branch` leaves the original refs under
+`refs/original/`, and a clone keeps the pre-rewrite history alive through
+`origin` -- with either still in place, the push would have published the old
+address anyway. The guarantee the rewrite carries is that the tree hash of the
+final commit is identical before and after
+(`39f67181d24c87397e39c85a1d78d988900a105a`), so not one byte of content moved.
+The cost: every commit hash changed, and `docs/` cites thirteen of them, which
+will not resolve in the published repository. The README says so rather than
+leaving a reader to discover it.
+
+**From now on** the working repository and the published one are the same
+history, and its commit email is the no-reply address, so no rewrite is ever
+needed again: commit, then `git push`.
