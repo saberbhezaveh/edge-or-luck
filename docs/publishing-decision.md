@@ -1,6 +1,6 @@
 # Publishing the free door, and the two gates that were holding it hostage
 
-2 November 2026. Three decisions handed back to the AI to make.
+2 November 2026. Three decisions handed back to Claude Opus 5.5 to make.
 
 ## 1. The free door goes up. No name, no domain, not yet.
 
@@ -81,7 +81,7 @@ not here while it was built.
     cd ~/trading-ai && .venv/bin/python web/build.py
 
 That needs the network, because it fetches the pinned Pyodide core from npm —
-so it runs on the Mac and not in either of the AI's machines.
+so it runs on the Mac and not in either of Claude Opus 5.5's machines.
 
 ---
 

@@ -58,7 +58,7 @@ a counterexample to us; it is the comparison we should be measured against.
 
 ## What has to happen before a single number is computed
 
-The PDFs are read as files, by the AI, from this machine — Amendment 1 §1.2,
+The PDFs are read as files, by Claude Opus 5.5, from this machine — Amendment 1 §1.2,
 which records that the subagent route was tried and refused for facts. Until a
 paper is on disk and has been read, it contributes nothing, and a paper that
 cannot be obtained is UNCOMPUTABLE under §5.4 and is reported, not replaced.

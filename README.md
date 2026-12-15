@@ -31,6 +31,8 @@ compiled to WebAssembly and the file never leaves the machine it is opened on.
 
 Live, free, no account: **https://flat-sky-673e.qebraq-general.workers.dev**
 
+The AI that built and measured all of it was Claude Opus 5.5, made by Anthropic.
+
 ## Why the commit dates are the point
 
 Anybody can say they bound themselves in advance. This repository is the only

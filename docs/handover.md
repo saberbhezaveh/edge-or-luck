@@ -78,7 +78,7 @@ pre-registration, its result and what it does not establish. Read `docs/stopping
 ## 3. The environment, and the traps in it
 
 - **Saber's Mac** (above) is the only networked machine with the real DB.
-- **The AI's shell** is a Linux VM over the same folder (`$HOME/mnt/trading-ai`):
+- **Claude Opus 5.5's shell** is a Linux VM over the same folder (`$HOME/mnt/trading-ai`):
   python 3.10, pandas 2.3.3, **no outbound network**, and **no `tomllib`** (needs a shim:
   `printf 'from tomli import *\nfrom tomli import load, loads, TOMLDecodeError\n' > shim/tomllib.py`
   and run with `PYTHONPATH=shim`).

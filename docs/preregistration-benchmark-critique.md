@@ -207,19 +207,19 @@ reported as that, and no fifth query is invented.
 §6 forbids using any fact that came from a summary, "including an AI reading of
 it". **That clause binds this project's own tools, and it bit immediately.**
 
-In this session the AI has no page-fetching tool of its own. The only route to
+In this session Claude Opus 5.5 has no page-fetching tool of its own. The only route to
 a page is a subagent, whose output is prose it wrote after reading — which is
 exactly what §6 excludes. It was tried: the subagent fetched
 `arxiv.org/pdf/2510.02209` successfully, and reported that the PDF had been
 **converted to text inside the fetch and no file was left behind**, so nothing
-of the paper reached the AI except the subagent's own words.
+of the paper reached Claude Opus 5.5 except the subagent's own words.
 
 That route is therefore refused for facts, and the refusal is recorded here
 rather than quietly worked around:
 
 * **The PDFs are downloaded by the user, in a browser, into a folder on his
-  machine, and the AI reads them itself** — its file reader renders PDF pages.
-  A quotation in `mzb` or `mzc` comes from a page the AI has looked at.
+  machine, and Claude Opus 5.5 reads them itself** — its file reader renders PDF pages.
+  A quotation in `mzb` or `mzc` comes from a page Claude Opus 5.5 has looked at.
 * The subagent's earlier survey stands as what §6 already says it is: the
   reason the rule could be written about papers that exist, and **not a source
   of any fact.**
@@ -230,6 +230,6 @@ rather than quietly worked around:
   handed someone else's instructions is worth even less than an ordinary
   summary.
 
-**Nothing in `mzb` or `mzc` may cite a paper the AI has not read as a file.**
+**Nothing in `mzb` or `mzc` may cite a paper Claude Opus 5.5 has not read as a file.**
 If a PDF cannot be obtained, that candidate is UNCOMPUTABLE under §5.4 and is
 reported, not replaced.

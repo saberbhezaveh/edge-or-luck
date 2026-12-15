@@ -248,7 +248,7 @@ arriving by a different road.
 This is the sheet's own verdict with the two lines the venue makes impossible
 removed — not a new rule, and not the luck floor alone. The number of wallets
 for which each of the two lines was set aside is reported; it is expected to be
-all of them, and if it is not, that is reported too. The choice was the AI's,
+all of them, and if it is not, that is reported too. The choice was Claude Opus 5.5's,
 delegated by Saber on 2026-10-16. It is recorded here so that nobody — including
 us — can later say the separator was chosen after seeing which one won.
 

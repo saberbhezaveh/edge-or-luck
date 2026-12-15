@@ -8,8 +8,8 @@ read by the method Amendment 1 fixed.
 The ten PDFs were downloaded **by Saber, in a browser, onto his own machine**,
 because the pre-registration's §6 forbids using a fact that came from an AI
 reading of a paper and Amendment 1 recorded that the only page-fetching route
-available in this session is exactly that. The files were then read by the
-AI: extracted to text with `pdftotext` — a deterministic tool on the
+available in this session is exactly that. The files were then read by
+Claude Opus 5.5: extracted to text with `pdftotext` — a deterministic tool on the
 file itself, not a summary — searched for the word list committed in §2.2(b),
 and the relevant pages read.
 
