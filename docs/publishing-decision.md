@@ -266,25 +266,24 @@ that clock starts at the first push, not at the first commit. Every month of
 delay was a month of evidence not accumulating.
 
 **What was checked before pushing, in this order.** (1) `.env` never appears in
-any of the 238 commits and no key-shaped value appears in the history -- only
+any commit and no key-shaped value appears in the history -- only
 variable names and `.env.example`. (2) No raw record belonging to anyone else,
 no third-party paper, no issued sheet: `.gitignore` had excluded all of them
 from the start, and what is committed is manifests of hashes and counts with
 **no verdict attached to any address**. (3) The live trading database is not
 tracked, so publishing the repository does not publish the record.
 
-**The one thing that had to change, and what it cost.** All 238 commits carried
-a private email address. It was replaced with a GitHub no-reply address
+**What had to change, and what it cost.** Every commit carried a private
+email address, and some files and messages carried details that have nothing
+to do with the project. The email was replaced with a GitHub no-reply address
+and the details were taken out of every version, not only the latest one,
 before the first push, because after a push it cannot be taken back. The
-rewrite was rehearsed twice on a copy of the real history first, which is how
-two traps were caught: `git filter-branch` leaves the original refs under
-`refs/original/`, and a clone keeps the pre-rewrite history alive through
-`origin` -- with either still in place, the push would have published the old
-address anyway. The guarantee the rewrite carries is that the tree hash of the
-final commit is identical before and after
-(`39f67181d24c87397e39c85a1d78d988900a105a`), so not one byte of content moved.
-The cost: every commit hash changed, and `docs/` cites thirteen of them, which
-will not resolve in the published repository. The README says so rather than
+rewrite was rehearsed on a copy of the history first, which caught two traps:
+`git filter-branch` leaves the original refs under `refs/original/`, and a
+clone keeps the pre-rewrite history alive through `origin` -- with either
+still in place, the push would have published the old history anyway. The
+cost: every commit hash changed, and `docs/` cites some of them, which will
+not resolve in the published repository. The README says so rather than
 leaving a reader to discover it.
 
 **From now on** the working repository and the published one are the same

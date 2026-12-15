@@ -47,13 +47,12 @@ the method was written down and committed:
 | `docs/preregistration-fill-pairing.md` | FIFO against LIFO, both reported |
 | `docs/hypotheses.md` | `analysis/structure_search.py` |
 
-One disclosure about the history itself: before this repository was first
-published, its commits were rewritten once, to replace a private email address
-with a GitHub no-reply address. Nothing else changed -- the tree hash of the
-final commit is identical before and after, so not one byte of content moved --
-but every commit hash did. Short hashes quoted inside `docs/` therefore belong
-to the pre-publication history and will not resolve here. The commit messages,
-the authors and the dates are untouched, so `git log --grep` finds any of them.
+One disclosure about the history itself: before this repository was
+published, its commits were rewritten to replace a private email address with
+a GitHub no-reply address and to take out details that have nothing to do with
+the project. Every commit hash changed, so short hashes quoted inside `docs/`
+belong to the earlier history and will not resolve here. The order of the
+commits and their dates are as they were made.
 
 `git log` is how you verify the order. Where a document was written *after* a
 result, it says so in its own text -- `docs/preregistration-row-order.md` has
