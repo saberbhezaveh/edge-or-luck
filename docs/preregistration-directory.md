@@ -1,0 +1,104 @@
+# Pre-registration: the directory
+
+**Written before any line of the code it describes, and before one byte of
+data was fetched for it.** Task `pdir`. 15 December 2026.
+
+## Why this exists
+
+`docs/preregistration-real-record.md` put twenty-five real public records
+through the pipeline once, to find what the pipeline gets wrong. That was a
+single look at a single moment. A directory is the same question asked again
+on a schedule, so that what is published is a series with dates, and so that
+nobody has to take our word for a number measured once.
+
+## What is being asked
+
+**Not** whether any trader is good. The question each run answers is:
+
+> Of the public records of one venue that were readable end to end, how many
+> did not pass the inspection even under the most generous assumptions, and
+> how many did?
+
+"Pass" is the sheet's own verdict, unchanged: every gate and every check
+cleared. Where each record stopped -- too little data, below the luck floor,
+cleared luck but below the bar -- is reported beside it, so that the count is
+never mistaken for a single question about luck.
+
+## The assumptions, stated because they decide the answer
+
+Two things are supplied that no submitter is here to supply, exactly as in
+`analysis/real_record/study.py`:
+
+* **The spread is zero.** Nobody can be asked what they crossed. Zero is the
+  assumption that makes a record look best, so a record that fails anyway
+  fails under the kindest possible pricing. The reverse does not hold: a
+  record that passes under zero spread has **not** been shown to pass under
+  the spread it really paid. The directory therefore reports "did not pass
+  even at zero spread" as the firm count and "passed at zero spread" as an
+  upper bound, and says which is which.
+* **One version was tried.** The most generous bar there is. Any other number
+  would be a claim about somebody who cannot be asked.
+
+## The selection rule, fixed now
+
+* **Source.** One at the start: Hyperliquid, for the reason the earlier
+  document gave -- fills and funding are both public and need no
+  authentication. A second source is added only by a new document, never by an
+  edit to this one.
+* **Window.** Ten minutes of the public BTC trades stream, opening when the
+  run starts and recorded to the second in UTC. A run that cannot open the
+  stream is recorded as failed and **not retried by moving the window**.
+* **Addresses.** The first 25 distinct addresses in order of appearance. No
+  leaderboard: a leaderboard selects winners, which is a fine way to test the
+  happy path and a bad way to find what breaks.
+* **History.** 180 days of fills and funding for each.
+* **Usability filter.** Fewer than 50 fills is not a record. It is about size
+  and never about profit; the number dropped is reported.
+* **Cadence.** Weekly, Sundays at 00:00 UTC. The schedule is a commitment
+  made here; a missed run is recorded as missed.
+
+## When a run is published and when it is not
+
+* A run with fewer than 10 usable records is recorded as **too few** and
+  nothing is posted about it.
+* A run in which fewer than half of the usable records were read end to end
+  is published as **a failure of the pipeline, not as a finding about
+  traders**, in those words.
+
+## The line that is not crossed
+
+These are strangers' records. Reading public data to test software is
+ordinary; writing down what our sheet thinks of an identified person is not.
+
+* No address appears in any file, page or post. A check refuses to save a run
+  that contains anything shaped like one.
+* No verdict, rank, score or name is attached to any address, and there is no
+  list of "best" or "worst". The directory holds counts across a whole sample
+  and nothing finer.
+* Raw records are never committed. They exist in memory and in a temporary
+  folder for the length of one run.
+
+## What is posted, and where
+
+Each published run produces one short text, built from the run's counts by a
+fixed template. Every text carries the zero-spread caveat, says that no
+individual is named, and links to the directory page. The texts go to
+Bluesky, Mastodon, Dev.to and Telegram. **Posting is off until it is turned
+on**: the default is a dry run that prints what would be sent. A text that
+fails a sanity check -- a count that does not add up, a number out of range,
+an address-shaped string -- is not sent, and the run is still recorded.
+
+## What would show this is wrong
+
+* If the pipeline cannot read half of what it is given, week after week, the
+  series says so in its own first line, and it is the pipeline that is on
+  trial, not the traders.
+* If a count moves because of the usability filter alone, the filter is
+  reported alongside, so the reader can see how much of a change is selection.
+
+## What this does not claim
+
+Nothing here is a statement about any trader's net result. Nothing here says
+a record is good because it cleared. The directory is a measurement of how
+much of what is publicly visible can be told apart from luck, under stated
+assumptions, and of how well the instrument reads it.

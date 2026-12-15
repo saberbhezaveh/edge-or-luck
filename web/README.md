@@ -18,6 +18,7 @@ an ES module and fetches `app.zip`, and browsers refuse both from a file.
 | `app.zip` | the engine's own source, as its imports report it, plus `config.toml` |
 | `door-one.html` | door one: six questions, no file |
 | `index.html` | door two: a record, inspected -- closed positions or single fills |
+| `directory.html` | the directory: weekly counts over public records, built from `data/directory/entries.json` at build time |
 
 No wheels. The engine carries no numpy and no pandas -- that was task `p4c`,
 and `tests/test_engine_imports.py` keeps it that way -- so a browser needs the

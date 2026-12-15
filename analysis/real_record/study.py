@@ -92,6 +92,7 @@ def one_record(raw) -> dict:
                                 ROUND_TRIP, SPREAD, (left_open, opened))
         sheet = measured.sheet
         told["verdict"] = sheet.verdict
+        told["stage"] = sheet.stage
         told["gradeable"] = sheet.gradeable
         told["sensitive"] = list(sheet.sensitive)
         told["priced"] = sheet.by_code("C1").outcome

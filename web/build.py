@@ -142,6 +142,13 @@ def main(argv=None):
         shutil.copy(page, out / page.name)
         print("  {:22s} {:>10,} bytes".format(page.name, page.stat().st_size))
 
+    # The directory is built from data, not copied: what it says is whatever
+    # data/directory/entries.json holds, which cannot hold an address.
+    sys.path.insert(0, str(ROOT))
+    from analysis.directory import render
+    page = render.write(out)
+    print("  {:22s} {:>10,} bytes".format(page.name, page.stat().st_size))
+
     headers_file(out, out)
 
     total = sum(path.stat().st_size for path in out.rglob("*") if path.is_file())
