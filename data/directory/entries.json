@@ -1,4 +1,33 @@
 {
- "runs": [],
+ "runs": [
+  {
+   "coin": "BTC",
+   "dropped_thin": 2,
+   "history_days": 180,
+   "id": "hyperliquid-20261216T0242",
+   "opened_at": "2026-12-16T02:42:17+00:00",
+   "read_end_to_end": 23,
+   "said": [
+    "18 of 25 records came back with a note from the venue"
+   ],
+   "source": "hyperliquid",
+   "spread": 0.0,
+   "stages": {
+    "a line could not be read": 1,
+    "cleared": 1,
+    "cleared_luck_below_bar": 11,
+    "too_little_data": 10
+   },
+   "status": "published",
+   "taken": 25,
+   "usable": 23,
+   "variants": 1,
+   "verdicts": {
+    "not_proven": 22,
+    "proven": 1
+   },
+   "window_minutes": 10
+  }
+ ],
  "version": 1
 }
