@@ -1,4 +1,45 @@
 {
- "runs": {},
+ "runs": {
+  "hyperliquid-20261216T0242": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n4r7c3kfay2h|bafyreihpw6adcux6aly7srmaljyslxllpoqi55iatygruunysp2kbds53q",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-16T05:11:53+00:00",
+    "text": "We put 23 public crypto trading records through the same inspection.\n\n1 passed; 22 did not. Where they stopped: 11 beat luck but failed elsewhere, 10 with too little data.\n\nData: Hyperliquid's public API. A pass only means \"not ruled out\". Nobody is named.\n\nFull article",
+    "url": "https://bsky.app/profile/qarbeq.bsky.social/post/3n4r7c3kfay2h"
+   },
+   "devto": {
+    "attempts": 1,
+    "detail": "status 403 ",
+    "linked": false
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "117794269461383619",
+    "linked": false,
+    "media": [
+     "117794269323031855",
+     "117794269411414274"
+    ],
+    "posted_at": "2026-12-16T05:11:50+00:00",
+    "text": "We put 23 public crypto trading records through the same inspection.\n\n1 passed; 22 did not. Where they stopped: 11 beat luck but failed elsewhere, 10 with too little data.\n\nData: Hyperliquid's public API.\nA pass is only \"not ruled out\": zero trading costs, one idea tried. One ten-minute sample. Nobody is named.\n\nCharts and method: https://flat-sky-673e.qebraq-general.workers.dev/posts/hyperliquid-20261216T0242.html\n\n#Statistics #Crypto #OpenData",
+    "url": "https://mastodon.social/@qarbeq/117794269461383619"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "4",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-16T05:11:47+00:00",
+    "text": "We put 23 public crypto trading records through the same inspection.\n\n1 passed; 22 did not.\n\nWhere the 23 stopped:\n- Too little data to tell anything: 10\n- No better than luck: 0\n- Beat luck, fell short elsewhere: 11\n- Could not be fully measured: 1\n- Passed everything: 1\n\nWhere the data comes from: Hyperliquid (api.hyperliquid.xyz). We took the first 25 wallets seen trading BTC in a ten-minute window and read 180 days of their public trades and funding payments. No address is kept.\n\nHow to read it. We gave every record the kindest case -- zero trading costs, and only one idea tried -- so the number that passed is an upper bound, never proof of skill. This is 23 records from one ten-minute window on one exchange, so it says nothing about anyone else. Nobody is named.\n\nMethod, charts and data: https://flat-sky-673e.qebraq-general.workers.dev/posts/hyperliquid-20261216T0242.html",
+    "url": "https://t.me/QARBEQ/4"
+   }
+  }
+ },
  "version": 1
 }
