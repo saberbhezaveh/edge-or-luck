@@ -791,3 +791,19 @@ def test_every_voice_and_the_article_say_where_the_data_comes_from():
     assert posts.sane(entry, "23 records, 1 passed.", 500)
     assert not [w for w in posts.sane(entry, texts["telegram"], 4000)
                 if "where the data" in w]
+
+
+def test_post_workflow_only_says_by_hand_and_never_records():
+    text = (ROOT / ".github" / "workflows" / "post.yml").read_text()
+    assert "workflow_dispatch" in text and "schedule" not in text
+    assert "--post-last" in text and "--no-post" not in text
+    for line in text.splitlines():
+        if "analysis.directory.run" in line:
+            assert line.strip().endswith("analysis.directory.run --post-last")
+    assert "analysis.directory.charts" not in text
+    assert "group: directory" in text
+    assert "DIRECTORY_POST" in text
+    for name in ("BLUESKY_HANDLE", "BLUESKY_APP_PASSWORD", "MASTODON_INSTANCE",
+                 "MASTODON_TOKEN", "DEVTO_API_KEY", "TELEGRAM_BOT_TOKEN",
+                 "TELEGRAM_CHAT_ID"):
+        assert "secrets." + name in text

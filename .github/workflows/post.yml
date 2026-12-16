@@ -1,0 +1,72 @@
+# Say what has not been said yet, and nothing else.
+#
+# This records no run. It only does the "say it" step of the weekly workflow,
+# by hand: the runs already kept in `data/directory/entries.json` that have not
+# been said on every configured platform (the two most recent, at most three
+# attempts each). It is how the first posts go out without waiting for Sunday,
+# and how a failed platform can be tried again sooner.
+#
+# NOTHING IS POSTED UNTIL THE REPOSITORY VARIABLE DIRECTORY_POST IS `live`.
+# Secrets are read only as environment variables and never printed.
+name: post
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: directory
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DIRECTORY_POST: ${{ vars.DIRECTORY_POST }}
+      DIRECTORY_URL: ${{ vars.DIRECTORY_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: pip install -r requirements.txt -r requirements-directory.txt
+
+      - name: Say it, and link the posts (a dry run unless DIRECTORY_POST is live)
+        env:
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          MASTODON_INSTANCE: ${{ secrets.MASTODON_INSTANCE }}
+          MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
+          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m analysis.directory.run --post-last
+
+      - name: Keep where it was said
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/directory/posts.json
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Directory: where a run was said"
+            git push
+          fi
+
+      - name: Build the site again, so the article lists the posts
+        if: ${{ vars.DEPLOY_SITE == 'true' }}
+        run: python web/build.py
+
+      - name: Put the site up again
+        if: ${{ vars.DEPLOY_SITE == 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --assets=./web/dist --name flat-sky-673e --compatibility-date=2026-12-01
