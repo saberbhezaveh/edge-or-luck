@@ -17,6 +17,7 @@ import json
 import sys
 import tempfile
 import time
+import statistics
 from collections import Counter
 from pathlib import Path
 from typing import Callable, Mapping, Optional
@@ -33,7 +34,7 @@ def _clean(line: str) -> str:
 def aggregate(told, taken: int, dropped_thin: int) -> Mapping:
     """Counts across the whole sample, and nothing finer."""
     read = [one for one in told if not one.get("broke")]
-    return {
+    out = {
         "taken": taken,
         "usable": len(told),
         "dropped_thin": dropped_thin,
@@ -41,6 +42,27 @@ def aggregate(told, taken: int, dropped_thin: int) -> Mapping:
         "verdicts": dict(Counter(one["verdict"] for one in read)),
         "stages": dict(Counter(one.get("stage") for one in read)),
     }
+    out.update(volume(read))
+    return out
+
+
+def volume(read) -> Mapping:
+    """How much was read: totals and medians across the records that were read
+    end to end, and nothing about any one of them."""
+    if not read:
+        return {}
+    fills = [int(one.get("fills", 0)) for one in read]
+    trades = [int(one.get("trades", 0)) for one in read]
+    spans = []
+    for one in read:
+        if one.get("from") and one.get("to"):
+            spans.append((dt.date.fromisoformat(one["to"])
+                          - dt.date.fromisoformat(one["from"])).days)
+    out = {"fills_total": sum(fills), "trades_total": sum(trades),
+           "trades_median": int(round(statistics.median(trades)))}
+    if spans:
+        out["span_days_median"] = int(round(statistics.median(spans)))
+    return out
 
 
 def status_of(counts: Mapping) -> str:

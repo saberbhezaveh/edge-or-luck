@@ -68,9 +68,9 @@ def _stage_table(entry: Mapping) -> str:
             "<tbody>{}</tbody></table>").format(rows)
 
 
-def _said(entry: Mapping, held: Mapping) -> str:
+def _said(entry: Mapping, held: Mapping, runs=None) -> str:
     """The words that went to each platform, and where they are."""
-    previews = voices.all_texts(entry)
+    previews = voices.all_texts(entry, runs)
     blocks = []
     for platform in links.PLATFORMS:
         record = links.record(held, entry["id"], platform)
@@ -127,6 +127,11 @@ def page(entry: Mapping, runs: Iterable[Mapping], held: Mapping = None,
                  '<div><b>{}</b>did not pass</div>'
                  '<div><b>{}</b>passed, a ceiling</div></div>').format(
                      read, failed, cleared)
+    more = ""
+    if not failed_run:
+        held_lines = [one for one in (voices.volume_line(entry),
+                                      voices.total_line(entry, runs)) if one]
+        more = "".join("<p>{}</p>".format(_esc(one)) for one in held_lines)
     figures = ""
     if has_charts and not failed_run:
         folder = "../charts/{}/".format(entry["id"])
@@ -151,6 +156,7 @@ Counts only; nobody is named.</p>
 {tiles}
 {figures}
 
+{more}
 <h2>The question</h2>
 <p>Anybody can show a good-looking track record. How much of what is publicly
 visible could be told apart from luck, if it were put through the same
@@ -225,7 +231,7 @@ run works, and the questions people ask.</p>
                                       if not failed_run else ""),
         lines=render._lines(), not_done=_esc(plan.NOT_DONE),
         assumptions=_esc(plan.ASSUMPTIONS), record=_esc(record),
-        links=_links(entry, held), said=_said(entry, held))
+        links=_links(entry, held), said=_said(entry, held, runs), more=more)
 
 
 def write(into: Path, runs: Iterable[Mapping] = None, held: Mapping = None,

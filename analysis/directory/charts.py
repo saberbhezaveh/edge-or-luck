@@ -91,6 +91,22 @@ def trend_points(runs: Sequence[Mapping], upto: Mapping = None
     return points
 
 
+def running_total(entry: Mapping, runs: Sequence[Mapping]) -> Tuple[int, int, int]:
+    """(samples, records read, records that passed): the first look and every
+    published run up to and including `entry`. The samples are different draws
+    and no address is kept, so a wallet seen twice is counted twice."""
+    samples = 1
+    read = words.FIRST_LOOK["read"]
+    cleared = words.FIRST_LOOK["cleared"]
+    for one in sorted(runs, key=lambda one: one["opened_at"]):
+        if (one["status"] == entries.PUBLISHED and one["read_end_to_end"] > 0
+                and one["opened_at"] <= entry["opened_at"]):
+            samples += 1
+            read += one["read_end_to_end"]
+            cleared += (one.get("verdicts") or {}).get("proven", 0)
+    return samples, read, cleared
+
+
 def alt_stages(entry: Mapping) -> str:
     parts = ["{}: {}".format(label, count)
              for _, label, count in stage_counts(entry)]

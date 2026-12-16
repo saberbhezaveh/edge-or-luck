@@ -126,6 +126,34 @@ one who wants to check it.
   the numbers, both charts, the ten lines, what the run does not say, and the
   exact words that were sent to each platform.
 
+## More numbers, and a running total (written before the code that does it)
+
+*This section is added after the first run was said, and before any run that
+uses it. It changes nothing already recorded: the earlier runs simply do not
+have these numbers, and are not given them afterwards, because the records
+they came from were not kept.*
+
+**Volume.** From the next run on, an entry also holds how much was read, as
+four whole numbers across the records that were read end to end: the total
+number of fills (`fills_total`), the total number of completed round trips
+(`trades_total`), the median number of round trips per record
+(`trades_median`), and the median span of a record in days
+(`span_days_median`). Totals and medians only. No minimum, no maximum and no
+spread is kept, because each of those would describe one record, and the
+allow-list refuses any key that is not one of these four.
+
+**Running total.** A post and the article may also say how many records have
+been inspected since the first look in October 2026, in how many samples, and
+how many passed. The samples are different draws and no address is kept, so a
+wallet that appears in two of them is counted twice. That is said in the same
+sentence as the total, every time. The total is the first look plus every
+published run up to and including the one being said, so the sentence a run
+was said with never changes when later runs arrive.
+
+**Not in the short posts.** The volume and the running total go in the
+Telegram message, the Dev.to article and the article page. Bluesky and
+Mastodon keep their short form.
+
 ## What would show this is wrong
 
 * If the pipeline cannot read half of what it is given, week after week, the

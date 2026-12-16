@@ -25,7 +25,13 @@ STATUSES = (PUBLISHED, PIPELINE_FAILED, TOO_FEW, NOT_RUN)
 KEYS = frozenset({
     "id", "source", "status", "opened_at", "window_minutes", "coin",
     "taken", "usable", "dropped_thin", "read_end_to_end", "verdicts",
-    "stages", "said", "history_days", "spread", "variants"})
+    "stages", "said", "history_days", "spread", "variants",
+    # added by the third wording of the plan (volume read); older runs lack them
+    "fills_total", "trades_total", "trades_median", "span_days_median"})
+
+#: The volume counts. Totals across the sample and medians: never a minimum,
+#: a maximum or anything else that would describe one record.
+VOLUME = ("fills_total", "trades_total", "trades_median", "span_days_median")
 
 #: Shaped like an on-chain address, or like a long hex string of any kind.
 ADDRESS = re.compile(r"0x[0-9a-fA-F]{20,}|\b[0-9a-fA-F]{40,}\b")
@@ -57,6 +63,9 @@ def check(entry: Mapping) -> None:
     for where, value in _walk(entry):
         if isinstance(value, str) and ADDRESS.search(value):
             raise Refused("something shaped like an address at {}".format(where))
+    for key in VOLUME:
+        if key in entry and (not isinstance(entry[key], int) or entry[key] < 0):
+            raise Refused("{} must be a whole number, not negative".format(key))
     verdicts = entry.get("verdicts") or {}
     if sum(verdicts.values()) != entry.get("read_end_to_end", 0):
         raise Refused("verdicts add up to {} but {} were read end to end".format(

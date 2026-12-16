@@ -95,6 +95,38 @@ def _breakdown(entry: Mapping) -> List[str]:
     return ["{}: {}".format(shown[key], _stage(entry, key)) for key in shown]
 
 
+def volume_line(entry: Mapping) -> str:
+    """How much was read, when the run recorded it. Older runs did not."""
+    if "fills_total" not in entry:
+        return ""
+    line = ("Together the {read} records read hold {fills:,} fills, which make "
+            "{trades:,} completed round trips. The middle record has "
+            "{median:,} round trips").format(read=entry["read_end_to_end"],
+                                              fills=entry["fills_total"],
+                                  trades=entry["trades_total"],
+                                  median=entry["trades_median"])
+    if "span_days_median" in entry:
+        line += " over {} days".format(entry["span_days_median"])
+    return line + "."
+
+
+def total_line(entry: Mapping, runs: Sequence[Mapping] = None) -> str:
+    """The running total, with the thing it cannot say."""
+    if not runs:
+        return ""
+    samples, read, cleared = charts.running_total(entry, runs)
+    return ("Since the first look in {when}: {read} records inspected in "
+            "{samples} samples, {cleared} passed. We keep no addresses, so a "
+            "wallet seen in two samples is counted twice.").format(
+                when=words.FIRST_LOOK["when"], read=read, samples=samples,
+                cleared=cleared)
+
+
+def _more(entry: Mapping, runs: Sequence[Mapping] = None) -> str:
+    held = [one for one in (volume_line(entry), total_line(entry, runs)) if one]
+    return "\n\n".join(held)
+
+
 # --- the four voices ----------------------------------------------------------
 
 
@@ -127,7 +159,7 @@ def mastodon(entry: Mapping) -> str:
                 words.source(entry)["short"], link, HASHTAGS)
 
 
-def telegram(entry: Mapping) -> str:
+def telegram(entry: Mapping, runs: Sequence[Mapping] = None) -> str:
     """The whole story in a message: the numbers, where records stopped, how
     to read it. The two charts are sent just before it."""
     link = posts.article_url(entry)
@@ -138,7 +170,7 @@ def telegram(entry: Mapping) -> str:
             "Where the data comes from: {source} ({host}). We took the first "
             "{taken} wallets seen trading {coin} in a ten-minute window and "
             "read {days} days of their public trades and funding payments. "
-            "No address is kept.\n\n"
+            "No address is kept.\n\n{more}"
             "How to read it. We gave every record the kindest case -- zero "
             "trading costs, and only one idea tried -- so the number that "
             "passed is an upper bound, never proof of skill. This is {read} "
@@ -148,12 +180,13 @@ def telegram(entry: Mapping) -> str:
                 opener=_opener(entry), result=_result(entry),
                 read=entry["read_end_to_end"],
                 lines="\n".join("- " + one for one in _breakdown(entry)),
+                more=(_more(entry, runs) + "\n\n") if _more(entry, runs) else "",
                 source=words.source(entry)["name"],
                 host=words.source(entry)["host"], taken=entry["taken"],
                 coin=entry["coin"], days=entry["history_days"], link=link)
 
 
-def devto(entry: Mapping) -> Tuple[str, str]:
+def devto(entry: Mapping, runs: Sequence[Mapping] = None) -> Tuple[str, str]:
     """(title, markdown): the story with its method, its two charts and the
     places to check it."""
     link = posts.article_url(entry)
@@ -202,7 +235,7 @@ Each went through the same ten-line inspection a submitted record gets.
 
 {reasons}.
 
-![{alt2}]({image2})
+{more}![{alt2}]({image2})
 
 ## How to read it
 
@@ -224,6 +257,7 @@ Each went through the same ten-line inspection a submitted record gets.
         thin=entry["dropped_thin"], fewest=plan.FEWEST_FILLS,
         usable=entry["usable"], read=read, table=table,
         reasons=reasons,
+        more=(_more(entry, runs) + "\n\n") if _more(entry, runs) else "",
         assumptions=plan.ASSUMPTIONS, not_done=plan.NOT_DONE, check=check)
     return title, body
 
@@ -250,6 +284,6 @@ def bluesky_reply(urls: Mapping, article: str) -> Tuple[str, List[Tuple[str, str
     return text, pieces
 
 
-def all_texts(entry: Mapping) -> Mapping:
+def all_texts(entry: Mapping, runs: Sequence[Mapping] = None) -> Mapping:
     return {"bluesky": bluesky(entry), "mastodon": mastodon(entry),
-            "telegram": telegram(entry), "devto": devto(entry)}
+            "telegram": telegram(entry, runs), "devto": devto(entry, runs)}

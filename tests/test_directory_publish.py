@@ -480,7 +480,7 @@ def test_the_exact_words_sent_are_the_words_saved(entry, tmp_path):
     service = Service()
     say(entry, tmp_path, service)
     held = links.load(tmp_path / "posts.json")
-    texts = voices.all_texts(entry)
+    texts = voices.all_texts(entry, [entry])
     run = entry["id"]
     assert links.record(held, run, "bluesky")["text"] == texts["bluesky"]
     assert links.record(held, run, "devto")["text"].startswith(
@@ -587,8 +587,8 @@ def test_a_refused_bluesky_login_is_a_failure_that_names_no_secret(
 def test_a_text_that_fails_the_gate_is_not_sent(entry, tmp_path, monkeypatch):
     real = voices.all_texts
 
-    def too_long(one):
-        held = dict(real(one))
+    def too_long(one, runs=None):
+        held = dict(real(one, runs))
         held["bluesky"] = "x" * 400
         return held
 
@@ -835,3 +835,68 @@ def test_every_request_says_who_it_is_and_not_as_the_stock_python_client(monkeyp
     assert "urllib" not in seen["user-agent"].lower()
     assert seen["user-agent"].startswith("qarbeq-directory/")
     assert seen["api-key"] == "k"
+
+
+# --- volume and the running total -------------------------------------------
+
+
+def _told(fills, trades, start, end, verdict="not_proven"):
+    return {"fills": fills, "trades": trades, "from": start, "to": end,
+            "verdict": verdict, "stage": "too_little_data"}
+
+
+def test_volume_is_totals_and_medians_and_nothing_about_one_record():
+    from analysis.directory import run
+    told = [_told(100, 40, "2026-06-01", "2026-06-11"),
+            _told(300, 120, "2026-06-01", "2026-12-01"),
+            _told(200, 80, "2026-06-01", "2026-06-21")]
+    got = run.volume(told)
+    assert got == {"fills_total": 600, "trades_total": 240,
+                   "trades_median": 80, "span_days_median": 20}
+    assert set(got) == set(entries.VOLUME)
+    assert run.volume([]) == {}
+
+
+def test_an_entry_refuses_a_volume_that_is_not_a_plain_count():
+    good = made(fills_total=10, trades_total=4, trades_median=2,
+                span_days_median=9)
+    entries.check(good)
+    for bad in (-1, 1.5, "7"):
+        with pytest.raises(entries.Refused):
+            entries.check(made(fills_total=bad))
+    with pytest.raises(entries.Refused):
+        entries.check(made(trades_max=9))        # a maximum is a key it may not have
+
+
+def test_the_running_total_counts_the_first_look_and_every_run_up_to_this_one():
+    one = made(id="hyperliquid-20261216T0242", opened_at="2026-12-16T02:42:17+00:00",
+               read_end_to_end=23, verdicts={"not_proven": 22, "proven": 1},
+               stages={"cleared": 1, "too_little_data": 22})
+    two = made(id="hyperliquid-20261220T0000", opened_at="2026-12-20T00:00:05+00:00",
+               read_end_to_end=20, verdicts={"not_proven": 20},
+               stages={"too_little_data": 20})
+    assert charts.running_total(one, [one, two]) == (2, 48, 1)
+    assert charts.running_total(two, [one, two]) == (3, 68, 1)
+    # what a run was said with does not change when a later run arrives
+    assert voices.total_line(one, [one]) == voices.total_line(one, [one, two])
+    assert "counted twice" in voices.total_line(one, [one])
+
+
+def test_volume_and_total_reach_the_long_texts_and_not_the_short_ones():
+    entry = made(fills_total=12345, trades_total=6000, trades_median=250,
+                 span_days_median=120)
+    texts = voices.all_texts(entry, [entry])
+    for long in (texts["telegram"], texts["devto"][1]):
+        assert "12,345 fills" in long and "counted twice" in long
+    for short in (texts["bluesky"], texts["mastodon"]):
+        assert "fills" not in short and "counted twice" not in short
+    assert posts.mastodon_length(texts["mastodon"]) <= 390
+    assert len(texts["bluesky"]) <= 300
+    assert len(texts["telegram"]) < 4000
+
+
+def test_the_document_has_the_volume_and_running_total_section():
+    text = DOCUMENT.read_text()
+    assert "More numbers, and a running total" in text
+    for key in entries.VOLUME:
+        assert key in text

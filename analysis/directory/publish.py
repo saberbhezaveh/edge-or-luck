@@ -68,7 +68,7 @@ def publish(entry: Mapping, runs: Sequence[Mapping], *, live: bool,
     environ = os.environ if environ is None else environ
     run_id = entry["id"]
     held = links.load(store)
-    texts = voices.all_texts(entry)
+    texts = voices.all_texts(entry, runs)
     title, markdown = texts["devto"]
     article = posts.article_url(entry)
     images = _images(entry, runs, base, out)
