@@ -3,9 +3,9 @@
   "hyperliquid-20261216T0242": {
    "bluesky": {
     "attempts": 0,
-    "detail": "posted",
+    "detail": "posted and linked",
     "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n4r7c3kfay2h|bafyreihpw6adcux6aly7srmaljyslxllpoqi55iatygruunysp2kbds53q",
-    "linked": false,
+    "linked": true,
     "media": [],
     "posted_at": "2026-12-16T05:11:53+00:00",
     "text": "We put 23 public crypto trading records through the same inspection.\n\n1 passed; 22 did not. Where they stopped: 11 beat luck but failed elsewhere, 10 with too little data.\n\nData: Hyperliquid's public API. A pass only means \"not ruled out\". Nobody is named.\n\nFull article",
@@ -13,30 +13,35 @@
    },
    "devto": {
     "attempts": 1,
-    "detail": "status 403 ",
-    "linked": false
+    "detail": "posted and linked",
+    "id": "5279182",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-16T05:16:13+00:00",
+    "text": "We put 23 public crypto trading records through the same inspection. 1 passed; 22 did not.\n\n![Horizontal bar chart. 22 of 23 public records did not pass; 1 did. Where 23 public records stopped in the inspection, Too little data: 10; Below the luck floor: 0; Cleared luck, fell short elsewhere: 11; A line could not be read: 1; Passed everything: 1. Assumptions: zero spread, one version tried; the count of records that passed is an upper bound. Nobody is named.](https://raw.githubusercontent.com/saberbhezaveh/edge-or-luck/main/data/directory/charts/hyperliquid-20261216T0242/stages.png)\n\n## Where the data comes from\n\nHyperliquid's public API (api.hyperliquid.xyz): the live stream of BTC trades,\nand for each wallet it showed, that wallet's own public fills and funding\npayments. No account, key or purchase is involved, and no address is kept.\n\n## What we did\n\nA ten-minute window of the public BTC trades stream on Hyperliquid gave us\n25 distinct addresses, in order of appearance. No leaderboard. For each\nwe fetched 180 days of fills and funding payments, both public. 2 had\nfewer than 50 fills and were set aside, which is about size and never\nabout profit. That left 23, and 23 of them were read end to end.\nEach went through the same ten-line inspection a submitted record gets.\n\n## What came out\n\n| Where a record stopped | Records |\n|---|---|\n| Too little data | 10 |\n| Below the luck floor | 0 |\n| Cleared luck, fell short elsewhere | 11 |\n| A line could not be read | 1 |\n| Passed everything | 1 |\n\n11 beat luck but fell short on costs or another check, 10 had too little data to tell anything, 1 could not be fully measured.\n\n![Share of records that passed, run by run.](https://raw.githubusercontent.com/saberbhezaveh/edge-or-luck/main/data/directory/charts/hyperliquid-20261216T0242/trend.png)\n\n## How to read it\n\nThe spread is taken as zero and one version of the idea is assumed, the kindest possible pricing: a record that fails anyway fails even then, but one that clears has not been shown to clear at the spread it really paid.\n\n## What this does not say\n\nNo address, name, verdict, rank or score is attached to any individual record. The directory holds counts across a whole sample and nothing finer.\n\n## Check it yourself\n\n- The article, with every number and chart: https://flat-sky-673e.qebraq-general.workers.dev/posts/hyperliquid-20261216T0242.html\n- The plan, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory.md\n- The code and the data: https://github.com/saberbhezaveh/edge-or-luck\n\n\n---\n\nAlso: Telegram: https://t.me/QARBEQ/4  Mastodon: https://mastodon.social/@qarbeq/117794269461383619  Bluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n4r7c3kfay2h",
+    "url": "https://dev.to/qarbeq/22-of-23-public-records-did-not-pass-1-did-16-december-2026-1ika"
    },
    "mastodon": {
     "attempts": 0,
-    "detail": "posted",
+    "detail": "posted and linked",
     "id": "117794269461383619",
-    "linked": false,
+    "linked": true,
     "media": [
      "117794269323031855",
      "117794269411414274"
     ],
     "posted_at": "2026-12-16T05:11:50+00:00",
-    "text": "We put 23 public crypto trading records through the same inspection.\n\n1 passed; 22 did not. Where they stopped: 11 beat luck but failed elsewhere, 10 with too little data.\n\nData: Hyperliquid's public API.\nA pass is only \"not ruled out\": zero trading costs, one idea tried. One ten-minute sample. Nobody is named.\n\nCharts and method: https://flat-sky-673e.qebraq-general.workers.dev/posts/hyperliquid-20261216T0242.html\n\n#Statistics #Crypto #OpenData",
+    "text": "We put 23 public crypto trading records through the same inspection.\n\n1 passed; 22 did not. Where they stopped: 11 beat luck but failed elsewhere, 10 with too little data.\n\nData: Hyperliquid's public API.\nA pass is only \"not ruled out\": zero trading costs, one idea tried. One ten-minute sample. Nobody is named.\n\nCharts and method: https://flat-sky-673e.qebraq-general.workers.dev/posts/hyperliquid-20261216T0242.html\n\n#Statistics #Crypto #OpenData\n\nAlso: Telegram: https://t.me/QARBEQ/4  Dev.to: https://dev.to/qarbeq/22-of-23-public-records-did-not-pass-1-did-16-december-2026-1ika  Bluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n4r7c3kfay2h",
     "url": "https://mastodon.social/@qarbeq/117794269461383619"
    },
    "telegram": {
     "attempts": 0,
-    "detail": "posted",
+    "detail": "posted and linked",
     "id": "4",
-    "linked": false,
+    "linked": true,
     "media": [],
     "posted_at": "2026-12-16T05:11:47+00:00",
-    "text": "We put 23 public crypto trading records through the same inspection.\n\n1 passed; 22 did not.\n\nWhere the 23 stopped:\n- Too little data to tell anything: 10\n- No better than luck: 0\n- Beat luck, fell short elsewhere: 11\n- Could not be fully measured: 1\n- Passed everything: 1\n\nWhere the data comes from: Hyperliquid (api.hyperliquid.xyz). We took the first 25 wallets seen trading BTC in a ten-minute window and read 180 days of their public trades and funding payments. No address is kept.\n\nHow to read it. We gave every record the kindest case -- zero trading costs, and only one idea tried -- so the number that passed is an upper bound, never proof of skill. This is 23 records from one ten-minute window on one exchange, so it says nothing about anyone else. Nobody is named.\n\nMethod, charts and data: https://flat-sky-673e.qebraq-general.workers.dev/posts/hyperliquid-20261216T0242.html",
+    "text": "We put 23 public crypto trading records through the same inspection.\n\n1 passed; 22 did not.\n\nWhere the 23 stopped:\n- Too little data to tell anything: 10\n- No better than luck: 0\n- Beat luck, fell short elsewhere: 11\n- Could not be fully measured: 1\n- Passed everything: 1\n\nWhere the data comes from: Hyperliquid (api.hyperliquid.xyz). We took the first 25 wallets seen trading BTC in a ten-minute window and read 180 days of their public trades and funding payments. No address is kept.\n\nHow to read it. We gave every record the kindest case -- zero trading costs, and only one idea tried -- so the number that passed is an upper bound, never proof of skill. This is 23 records from one ten-minute window on one exchange, so it says nothing about anyone else. Nobody is named.\n\nMethod, charts and data: https://flat-sky-673e.qebraq-general.workers.dev/posts/hyperliquid-20261216T0242.html\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117794269461383619  Dev.to: https://dev.to/qarbeq/22-of-23-public-records-did-not-pass-1-did-16-december-2026-1ika  Bluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n4r7c3kfay2h",
     "url": "https://t.me/QARBEQ/4"
    }
   }
