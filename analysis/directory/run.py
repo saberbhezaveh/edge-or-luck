@@ -105,27 +105,18 @@ def run_source(source: str, opened: dt.datetime, workdir: Path, *,
 
 
 def main(argv=None) -> int:
-    """`--no-post` records the run and says nothing; `--post-last` says the
-    last recorded run and runs nothing. Both exist so that a workflow can
-    deploy the page BETWEEN the two, and a post never links to a page that is
-    still the old one."""
-    from analysis.directory import post
+    """`--no-post` records the run and says nothing; `--post-last` says what
+    has not been said yet and runs nothing. Both exist so that a workflow can
+    draw the charts and put the page up BETWEEN the two, and a post never
+    links to a page that is still the old one."""
+    from analysis.directory import charts, post, publish
 
     argv = sys.argv[1:] if argv is None else list(argv)
     live = post.is_live()
     sayable = (entries.PUBLISHED, entries.PIPELINE_FAILED)
 
     if "--post-last" in argv:
-        runs = entries.load()
-        if not runs:
-            print("nothing recorded yet, nothing to say")
-            return 0
-        last = runs[-1]
-        if last["status"] in sayable:
-            post.dispatch(last, live=live)
-        else:
-            print("{}: {} -- not posted".format(last["id"], last["status"]))
-        return 0
+        return publish.catch_up(entries.load(), live=live)
 
     opened = fetch._now().replace(microsecond=0)
     for source in plan.SOURCES:
@@ -138,7 +129,12 @@ def main(argv=None) -> int:
             print("  note:", line)
         entries.append(entry)
         if "--no-post" not in argv and entry["status"] in sayable:
-            post.dispatch(entry, live=live)
+            runs = entries.load()
+            try:
+                charts.make(entry, runs)
+            except Exception as broke:          # noqa: BLE001
+                print("no charts:", type(broke).__name__)
+            publish.catch_up(runs, live=live)
     return 0
 
 

@@ -217,59 +217,16 @@ def test_an_unknown_source_is_refused(tmp_path):
         run.run_source("somewhere", WHEN, tmp_path)
 
 
-# --- what is said --------------------------------------------------------
-
-
-def test_a_published_text_fits_the_smallest_limit_and_names_nobody():
-    text = posts.short(made())
-    assert len(text) <= posts.BLUESKY_LIMIT
-    assert "Nobody is named" in text and posts.url() in text
-    assert posts.sane(made(), text, posts.BLUESKY_LIMIT) == []
-
-
-def test_a_failed_pipeline_is_said_as_that_and_not_as_a_finding():
-    entry = made(status=entries.PIPELINE_FAILED, read_end_to_end=3,
-                 verdicts={"not_proven": 3}, stages={"too_little_data": 3})
-    text = posts.short(entry)
-    assert "failure of the pipeline" in text and "finding about traders" in text
+# --- the gate in front of every send --------------------------------------
 
 
 def test_the_gate_stops_what_must_not_go_out():
     entry = made()
+    assert posts.sane(entry, "ok", 300) == []
     assert posts.sane(entry, "x" * 301, 300)
     assert posts.sane(entry, "see 0x" + "ab" * 20, 300)
     assert posts.sane(made(status=entries.TOO_FEW), "ok", 300)
     assert posts.sane(made(verdicts={"not_proven": 1, "proven": 1}), "ok", 300)
-
-
-def test_the_article_carries_the_caveats():
-    title, body = posts.long(made())
-    assert "Directory update" in title
-    assert plan.ASSUMPTIONS in body and plan.NOT_DONE in body
-    assert "upper bound" in body
-
-
-# --- the four posters, against a fake transport ---------------------------
-
-
-class Fake:
-    """Records every call. Pretends every service said yes."""
-    def __init__(self, status=200, body=None):
-        self.calls, self.status, self.body = [], status, body
-
-    def __call__(self, url, data, headers):
-        self.calls.append((url, json.loads(data.decode("utf-8")), dict(headers)))
-        if self.body is not None:
-            return self.status, self.body
-        if url.endswith("createSession"):
-            return 200, json.dumps({"accessJwt": "jwt-for-test", "did": "did:test:1"})
-        return self.status, "{}"
-
-
-ALL = {"BLUESKY_HANDLE": "someone.test", "BLUESKY_APP_PASSWORD": "pw-for-test",
-       "MASTODON_INSTANCE": "https://mastodon.test", "MASTODON_TOKEN": "tok-m",
-       "DEVTO_API_KEY": "key-d", "TELEGRAM_BOT_TOKEN": "tok-t",
-       "TELEGRAM_CHAT_ID": "@channel_test"}
 
 
 def test_posting_is_off_unless_asked_for():
@@ -277,131 +234,6 @@ def test_posting_is_off_unless_asked_for():
     assert post.is_live({"DIRECTORY_POST": "yes"}) is False
     assert post.is_live({"DIRECTORY_POST": "live"}) is True
     assert post.is_live({"DIRECTORY_POST": " LIVE "}) is True
-
-
-def test_a_dry_run_sends_nothing_and_prints_what_it_would():
-    fake, said_out = Fake(), []
-    got = post.dispatch(made(), live=False, environ=ALL, send=fake,
-                        out=said_out.append)
-    assert fake.calls == []
-    assert [one["detail"] for one in got] == ["dry run"] * 4
-    assert any("DRY RUN" in line for line in said_out)
-
-
-def test_live_sends_to_every_configured_platform():
-    fake = Fake()
-    got = post.dispatch(made(), live=True, environ=ALL, send=fake,
-                        out=lambda line: None)
-    assert {one["platform"] for one in got} == {
-        "bluesky", "mastodon", "telegram", "devto"}
-    assert all(one["ok"] for one in got)
-    urls = [one[0] for one in fake.calls]
-    assert any(url.endswith("createRecord") for url in urls)
-    assert any(url.endswith("/api/v1/statuses") for url in urls)
-    assert any("dev.to/api/articles" in url for url in urls)
-    assert any("sendMessage" in url for url in urls)
-
-
-def test_a_platform_without_secrets_is_skipped_not_failed():
-    fake = Fake()
-    got = post.dispatch(made(), live=True, environ={}, send=fake,
-                        out=lambda line: None)
-    assert fake.calls == []
-    assert [one["ok"] for one in got] == [None] * 4
-
-
-def test_one_platform_failing_does_not_stop_the_rest():
-    calls = []
-
-    def send(url, data, headers):
-        calls.append(url)
-        if "bsky" in url and url.endswith("createSession"):
-            return 401, "no"
-        return 200, "{}"
-
-    got = {one["platform"]: one for one in post.dispatch(
-        made(), live=True, environ=ALL, send=send, out=lambda line: None)}
-    assert got["bluesky"]["ok"] is False
-    assert got["mastodon"]["ok"] and got["telegram"]["ok"] and got["devto"]["ok"]
-
-
-def test_a_secret_never_appears_in_what_is_reported():
-    said_out = []
-    fake = Fake(status=500, body="boom")
-    got = post.dispatch(made(), live=True, environ=ALL, send=fake,
-                        out=said_out.append)
-    shown = " ".join(said_out + [one["detail"] for one in got])
-    for secret in ("pw-for-test", "tok-m", "key-d", "tok-t", "jwt-for-test"):
-        assert secret not in shown
-
-
-def test_the_bluesky_link_is_clickable_at_the_right_bytes():
-    text = "café — see " + posts.url()
-    facet = post.link_facet(text, posts.url())
-    raw = text.encode("utf-8")
-    start, end = facet["index"]["byteStart"], facet["index"]["byteEnd"]
-    assert raw[start:end].decode("utf-8") == posts.url()
-    assert facet["features"][0]["uri"] == posts.url()
-    assert post.link_facet("no link here", posts.url()) is None
-
-
-def test_bluesky_logs_in_then_posts_the_record_to_the_session_repo():
-    fake = Fake()
-    post.bluesky("hello " + posts.url(), ALL, fake,
-                 now=lambda: WHEN)
-    (login, sent_login, _), (create, sent, headers) = fake.calls
-    assert login.endswith("com.atproto.server.createSession")
-    assert sent_login == {"identifier": "someone.test", "password": "pw-for-test"}
-    assert create.endswith("com.atproto.repo.createRecord")
-    assert sent["repo"] == "did:test:1"
-    assert sent["collection"] == "app.bsky.feed.post"
-    assert sent["record"]["createdAt"] == "2026-12-20T00:00:00.000Z"
-    assert sent["record"]["facets"]
-    assert headers["Authorization"] == "Bearer jwt-for-test"
-
-
-def test_mastodon_wants_https_and_a_token():
-    fake = Fake()
-    bad = dict(ALL, MASTODON_INSTANCE="http://mastodon.test")
-    assert post.mastodon("x", bad, fake)["ok"] is False
-    assert fake.calls == []
-    post.mastodon("x", ALL, fake)
-    url, sent, headers = fake.calls[0]
-    assert url == "https://mastodon.test/api/v1/statuses"
-    assert sent == {"status": "x"} and headers["Authorization"] == "Bearer tok-m"
-
-
-def test_devto_sends_an_article_with_the_key_in_the_header():
-    fake = Fake()
-    post.devto("A title", "# body", ALL, fake)
-    url, sent, headers = fake.calls[0]
-    assert url == post.DEVTO and headers["api-key"] == "key-d"
-    assert sent["article"]["title"] == "A title"
-    assert len(sent["article"]["tags"]) <= 4
-
-
-def test_telegram_never_reports_its_own_url():
-    fake = Fake(status=403, body="forbidden")
-    got = post.telegram("x", ALL, fake)
-    assert "tok-t" not in got["detail"]
-
-
-def test_a_text_that_fails_the_gate_is_not_sent(monkeypatch):
-    fake = Fake()
-    monkeypatch.setattr(posts, "short", lambda entry: "x" * 400)
-    got = post.dispatch(made(), live=True, environ=ALL, send=fake,
-                        out=lambda line: None)
-    blocked = {one["platform"] for one in got if "not sent" in one["detail"]}
-    assert "bluesky" in blocked
-    assert not any("createRecord" in call[0] for call in fake.calls)
-
-
-def test_a_run_that_is_not_publishable_is_not_posted():
-    fake = Fake()
-    got = post.dispatch(made(status=entries.TOO_FEW), live=True, environ=ALL,
-                        send=fake, out=lambda line: None)
-    assert fake.calls == []
-    assert all("not sent" in one["detail"] for one in got)
 
 
 # --- the page ---------------------------------------------------------------

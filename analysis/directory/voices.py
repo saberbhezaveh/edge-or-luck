@@ -1,0 +1,241 @@
+"""One story, four voices.
+
+A run is said on Bluesky, Mastodon, Telegram and Dev.to, each in its own
+register and all with the same numbers. Nothing here is written by a model and
+nothing is free text: every sentence is a template with the run's own counts in
+it, so what goes out is what the entry holds. The wording that varies from week
+to week is chosen from a few fixed alternatives by the run's id, so a reader
+who follows all four does not see the same sentence every Sunday and the same
+run is always said the same way.
+
+The rules the texts keep, from `docs/preregistration-directory.md`: the number
+first; the caveat always (the kind assumptions, the small sample, a pass is an
+upper bound); nobody named; no advice; no promise; no sales words.
+"""
+from typing import List, Mapping, Sequence, Tuple
+
+from analysis.directory import charts, entries, plan, posts, words
+
+#: The text of the link on Bluesky, which carries the address in a facet
+#: rather than printing it.
+BLUESKY_LABEL = "Full article"
+HASHTAGS = "#Statistics #Crypto #OpenData"
+
+PLATFORM_NAMES = {"bluesky": "Bluesky", "mastodon": "Mastodon",
+                  "telegram": "Telegram", "devto": "Dev.to"}
+
+_OPENERS = (
+    "This week we checked {read} public crypto trading records.",
+    "We put {read} public crypto trading records through the same inspection.",
+    "{read} public crypto trading records, one inspection, no names.",
+)
+_NONE = ("None passed.", "Not one passed.", "Zero passed.")
+_SOME = ("{cleared} passed and {failed} did not.",
+         "{cleared} passed; {failed} did not.",
+         "{failed} did not pass. {cleared} did.")
+
+#: How a record stopped, in a few words and in a sentence.
+_SHORT = {
+    "too_little_data": "{n} with too little data",
+    "below_luck_floor": "{n} no better than luck",
+    "cleared_luck_below_bar": "{n} beat luck but failed elsewhere",
+    "a line could not be read": "{n} not fully measurable",
+}
+_LONG = {
+    "too_little_data": "{n} had too little data to tell anything",
+    "below_luck_floor": "{n} did no better than luck",
+    "cleared_luck_below_bar": "{n} beat luck but fell short on costs or "
+                              "another check",
+    "a line could not be read": "{n} could not be fully measured",
+}
+
+
+def _pick(entry: Mapping, options: Sequence[str]) -> str:
+    return options[sum(map(ord, entry["id"])) % len(options)]
+
+
+def _stage(entry: Mapping, key: str) -> int:
+    return int((entry.get("stages") or {}).get(key, 0))
+
+
+def _reasons(entry: Mapping, table: Mapping, most: int = 99) -> str:
+    """The places records stopped, largest first, as a sentence fragment."""
+    held = [(_stage(entry, key), key) for key in table]
+    held = [(count, key) for count, key in held if count]
+    held.sort(key=lambda one: (-one[0], list(table).index(one[1])))
+    return ", ".join(table[key].format(n=count)
+                     for count, key in held[:most])
+
+
+def _opener(entry: Mapping) -> str:
+    return _pick(entry, _OPENERS).format(read=entry["read_end_to_end"])
+
+
+def _result(entry: Mapping) -> str:
+    read, failed, cleared = posts.numbers(entry)
+    if cleared == 0:
+        return _pick(entry, _NONE)
+    return _pick(entry, _SOME).format(cleared=cleared, failed=failed)
+
+
+def _failed_line(entry: Mapping) -> str:
+    return ("Our instrument could only read {} of {} public trading records "
+            "this week. That is a failure of our pipeline, not a finding "
+            "about traders. We publish it anyway.").format(
+                entry["read_end_to_end"], entry["usable"])
+
+
+def _breakdown(entry: Mapping) -> List[str]:
+    """Every stage, zeros included, as 'label: count' lines."""
+    shown = {"too_little_data": "Too little data to tell anything",
+             "below_luck_floor": "No better than luck",
+             "cleared_luck_below_bar": "Beat luck, fell short elsewhere",
+             "a line could not be read": "Could not be fully measured",
+             "cleared": "Passed everything"}
+    return ["{}: {}".format(shown[key], _stage(entry, key)) for key in shown]
+
+
+# --- the four voices ----------------------------------------------------------
+
+
+def bluesky(entry: Mapping) -> str:
+    """Short and plain, under 300 characters. The last words are the link."""
+    if entry["status"] == entries.PIPELINE_FAILED:
+        return "{}\n\n{}".format(_failed_line(entry), BLUESKY_LABEL)
+    why = _reasons(entry, _SHORT, most=2)
+    return ("{}\n\n{}{}\n\nA pass only means \"not ruled out\". Nobody is "
+            "named.\n\n{}").format(
+                _opener(entry), _result(entry),
+                " Where they stopped: " + why + "." if why else "",
+                BLUESKY_LABEL)
+
+
+def mastodon(entry: Mapping) -> str:
+    """A little more, for people who like to know how. Under 390 once its
+    addresses are counted at 23 characters each, so that the line which links
+    the other posts still fits under 500."""
+    link = posts.article_url(entry)
+    if entry["status"] == entries.PIPELINE_FAILED:
+        return "{}\n\nWhat it means and what we are doing: {}\n\n{}".format(
+            _failed_line(entry), link, HASHTAGS)
+    why = _reasons(entry, _SHORT, most=3)
+    return ("{}\n\n{}{}\n\nA pass is only \"not ruled out\": zero trading "
+            "costs, one idea tried. One ten-minute sample. Nobody is "
+            "named.\n\nCharts and method: {}\n\n{}").format(
+                _opener(entry), _result(entry),
+                " Where they stopped: " + why + "." if why else "",
+                link, HASHTAGS)
+
+
+def telegram(entry: Mapping) -> str:
+    """The whole story in a message: the numbers, where records stopped, how
+    to read it. The two charts are sent just before it."""
+    link = posts.article_url(entry)
+    if entry["status"] == entries.PIPELINE_FAILED:
+        return ("{}\n\nWhat this means, and what is being done about it: "
+                "{}").format(_failed_line(entry), link)
+    return ("{opener}\n\n{result}\n\nWhere the {read} stopped:\n{lines}\n\n"
+            "How to read it. We gave every record the kindest case -- zero "
+            "trading costs, and only one idea tried -- so the number that "
+            "passed is an upper bound, never proof of skill. This is {read} "
+            "records from one ten-minute window on one exchange, so it says "
+            "nothing about anyone else. Nobody is named.\n\n"
+            "Method, charts and data: {link}").format(
+                opener=_opener(entry), result=_result(entry),
+                read=entry["read_end_to_end"],
+                lines="\n".join("- " + one for one in _breakdown(entry)),
+                link=link)
+
+
+def devto(entry: Mapping) -> Tuple[str, str]:
+    """(title, markdown): the story with its method, its two charts and the
+    places to check it."""
+    link = posts.article_url(entry)
+    check = ("## Check it yourself\n\n- The article, with every number and "
+             "chart: {}\n- The plan, written before the code: {}/blob/main/"
+             "docs/preregistration-directory.md\n- The code and the data: {}"
+             "\n").format(link, posts.REPO, posts.REPO)
+    if entry["status"] == entries.PIPELINE_FAILED:
+        title = "Directory, {}: the instrument failed, not the traders".format(
+            posts.day(entry))
+        return title, "{}\n\n{}\n\n{}".format(
+            _failed_line(entry), "A failure of the pipeline is published in "
+            "its own first line, week after week, if it happens. It is the "
+            "pipeline that is on trial, not the traders.", check)
+    read = entry["read_end_to_end"]
+    title = "{} ({})".format(charts.headline(entry), posts.day(entry))
+    table = "\n".join("| {} | {} |".format(label, count)
+                      for _, label, count in charts.stage_counts(entry))
+    reasons = _reasons(entry, _LONG)
+    reasons = (reasons[0].upper() + reasons[1:]) if reasons else \
+        "No record stopped anywhere"
+    body = """{opener} {result}
+
+![{alt1}]({image1})
+
+## What we did
+
+A ten-minute window of the public BTC trades stream on Hyperliquid gave us
+{taken} distinct addresses, in order of appearance. No leaderboard. For each
+we fetched {days} days of fills and funding payments, both public. {thin} had
+fewer than {fewest} fills and were set aside, which is about size and never
+about profit. That left {usable}, and {read} of them were read end to end.
+Each went through the same ten-line inspection a submitted record gets.
+
+## What came out
+
+| Where a record stopped | Records |
+|---|---|
+{table}
+
+{reasons}.
+
+![{alt2}]({image2})
+
+## How to read it
+
+{assumptions}
+
+## What this does not say
+
+{not_done}
+
+{check}""".format(
+        opener=_opener(entry), result=_result(entry),
+        alt1=charts.alt_stages(entry).replace("]", ")").replace("[", "("),
+        image1=posts.image_url(entry, "stages"),
+        alt2="Share of records that passed, run by run.",
+        image2=posts.image_url(entry, "trend"),
+        taken=entry["taken"], days=entry["history_days"],
+        thin=entry["dropped_thin"], fewest=plan.FEWEST_FILLS,
+        usable=entry["usable"], read=read, table=table,
+        reasons=reasons,
+        assumptions=plan.ASSUMPTIONS, not_done=plan.NOT_DONE, check=check)
+    return title, body
+
+
+# --- the links between them ---------------------------------------------------
+
+
+def also_on(platform: str, urls: Mapping) -> str:
+    """The line added to a post, once all four exist, that names the others."""
+    others = ["{}: {}".format(PLATFORM_NAMES[name], urls[name])
+              for name in ("telegram", "mastodon", "devto", "bluesky")
+              if name != platform and urls.get(name)]
+    return "Also: " + "  ".join(others) if others else ""
+
+
+def bluesky_reply(urls: Mapping, article: str) -> Tuple[str, List[Tuple[str, str]]]:
+    """Bluesky cannot be edited, so the links go in a reply. The words are
+    labels, each carrying its address, so the reply stays short."""
+    pieces = [(PLATFORM_NAMES[name], urls[name])
+              for name in ("mastodon", "telegram", "devto") if urls.get(name)]
+    pieces.append(("Full article", article))
+    text = "The same story, elsewhere: " + " · ".join(
+        label for label, _ in pieces)
+    return text, pieces
+
+
+def all_texts(entry: Mapping) -> Mapping:
+    return {"bluesky": bluesky(entry), "mastodon": mastodon(entry),
+            "telegram": telegram(entry), "devto": devto(entry)}

@@ -16,7 +16,7 @@ import html
 from pathlib import Path
 from typing import Iterable, Mapping
 
-from analysis.directory import entries, plan, posts
+from analysis.directory import entries, plan, posts, words
 from engine import sheet as sheet_module
 
 SAYS = {
@@ -52,23 +52,7 @@ LINES = (
      "nothing in a record can say how many ideas were thrown away first."),
 )
 
-STAGES = (
-    ("too_little_data", "Too little data",
-     "The record is too short to settle an effect of its size, however it "
-     "looks."),
-    ("below_luck_floor", "Below the luck floor",
-     "Its result is no bigger than pure chance reaches. Not weak evidence: "
-     "no evidence."),
-    ("cleared_luck_below_bar", "Cleared luck, fell short elsewhere",
-     "It beat the luck floor, then failed another gate or check -- costs, the "
-     "mirror, clustering, one name carrying it, or the economic bar."),
-    ("a line could not be read", "A line could not be read",
-     "Something could not be measured at all. The sheet does not claim the "
-     "record fell short; it says it could not tell."),
-    ("cleared", "Passed everything",
-     "Every gate and every check cleared, at zero spread. This is an upper "
-     "bound, not a result."),
-)
+STAGES = words.STAGES
 
 STYLE = """
 :root{--ink:#1b1f24;--soft:#4a5360;--line:#d0d4da;--bg:#fafafa;--bad:#8a3b2e;
@@ -108,7 +92,11 @@ def _esc(text) -> str:
 
 def _row(entry: Mapping) -> str:
     verdicts = entry.get("verdicts") or {}
-    cells = [_esc(entry["opened_at"][:10]), _esc(entry["source"]),
+    day = _esc(entry["opened_at"][:10])
+    if entry["status"] in (entries.PUBLISHED, entries.PIPELINE_FAILED):
+        # The article for this run: the long, checkable version.
+        day = '<a href="posts/{}.html">{}</a>'.format(_esc(entry["id"]), day)
+    cells = [day, _esc(entry["source"]),
              _esc(SAYS.get(entry["status"], entry["status"]))]
     numbers = [entry["taken"], entry["usable"], entry["read_end_to_end"],
                verdicts.get("not_proven", 0), verdicts.get("proven", 0)]
@@ -374,10 +362,15 @@ Everything is in <a href="{repo}">the repository</a>.</p>
            cadence=_esc(plan.CADENCE[0].upper() + plan.CADENCE[1:]))
 
 
-def write(into: Path, runs: Iterable[Mapping] = None) -> Path:
-    """Write `directory.html` into a folder. Returns the path."""
-    runs = entries.load() if runs is None else runs
+def write(into: Path, runs: Iterable[Mapping] = None, held: Mapping = None,
+          charts_base: Path = None) -> Path:
+    """Write `directory.html`, and one article per run that is said, into a
+    folder. Returns the path of the directory page."""
+    from analysis.directory import article
+
+    runs = list(entries.load() if runs is None else runs)
     target = Path(into) / "directory.html"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page(runs), encoding="utf-8")
+    article.write(into, runs, held, charts_base)
     return target

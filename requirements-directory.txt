@@ -1,0 +1,4 @@
+# Drawing the directory charts (analysis/directory/charts.py). Not part of the
+# engine, the browser bundle or the tests of either; only the weekly workflow
+# and the chart tests need it.
+matplotlib==3.11.2
