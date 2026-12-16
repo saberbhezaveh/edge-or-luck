@@ -627,8 +627,8 @@ def test_a_refused_bluesky_login_is_a_failure_that_names_no_secret(
 def test_a_text_that_fails_the_gate_is_not_sent(entry, tmp_path, monkeypatch):
     real = voices.all_texts
 
-    def too_long(one, runs=None):
-        held = dict(real(one, runs))
+    def too_long(one, runs=None, traders=None):
+        held = dict(real(one, runs, traders))
         held["bluesky"] = "x" * 400
         return held
 

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Callable, List, Mapping, Optional, Sequence
 
 from analysis.directory import charts, entries, links, post, posts, voices
+from analysis.directory import traders as book
 
 MAX_ATTEMPTS = 3
 RECENT = 2
@@ -68,7 +69,7 @@ def publish(entry: Mapping, runs: Sequence[Mapping], *, live: bool,
     environ = os.environ if environ is None else environ
     run_id = entry["id"]
     held = links.load(store)
-    texts = voices.all_texts(entry, runs)
+    texts = voices.all_texts(entry, runs, book.load())
     title, markdown = texts["devto"]
     article = posts.article_url(entry)
     images = _images(entry, runs, base, out)

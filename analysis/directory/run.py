@@ -14,6 +14,7 @@ Every transport is injectable, so that everything but the network is tested.
 """
 import datetime as dt
 import json
+import os
 import sys
 import tempfile
 import time
@@ -22,7 +23,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Callable, Mapping, Optional
 
-from analysis.directory import entries, plan
+from analysis.directory import entries, plan, traders
 from analysis.real_record import fetch, study
 
 
@@ -91,8 +92,11 @@ def _entry(source: str, opened: dt.datetime, status: str, **more) -> dict:
 
 def run_source(source: str, opened: dt.datetime, workdir: Path, *,
                stream: Callable = None, how: Optional[Mapping] = None,
-               now: Callable = fetch._now, sleep: Callable = time.sleep) -> dict:
-    """One source, one window. Returns the entry; saves nothing."""
+               now: Callable = fetch._now, sleep: Callable = time.sleep,
+               passed: list = None) -> dict:
+    """One source, one window. Returns the entry; saves nothing. If `passed`
+    is a list, the addresses of the records that passed are appended to it --
+    for the watch list, and nowhere else. They never reach the entry."""
     if source != "hyperliquid":
         raise ValueError("no such source: {!r}".format(source))
     stream = fetch._live_stream if stream is None else stream
@@ -116,7 +120,11 @@ def run_source(source: str, opened: dt.datetime, workdir: Path, *,
     for held in kept:
         raw = json.loads((workdir / "{}.json".format(held["address"])).read_text(
             encoding="utf-8"))
-        told.append(study.one_record(raw))
+        one = study.one_record(raw)
+        told.append(one)
+        if passed is not None and not one.get("broke") \
+                and one.get("verdict") == "proven":
+            passed.append(held["address"])
         del raw
     counts = aggregate(told, len(taken), len(taken) - len(kept))
     trouble = sum(1 for one in manifest["records"] if one["said"])
@@ -141,15 +149,35 @@ def main(argv=None) -> int:
         return publish.catch_up(entries.load(), live=live)
 
     opened = fetch._now().replace(microsecond=0)
+    key = traders.key_from(os.environ)
+    watch = traders.load() if key else []
+    if key:
+        got = traders.retest(watch, key, opened)
+        print("watch list: {} followed, {} tests taken, {} passed, {} waiting, "
+              "{} with trouble".format(got["followed"], got["taken"],
+                                        got["passed"], got["waiting"],
+                                        got["trouble"]))
+        traders.save(watch)
+    else:
+        print("watch list: no {} set, so nobody is followed and nobody "
+              "joins".format(plan.WATCH_KEY))
     for source in plan.SOURCES:
+        found = []
         with tempfile.TemporaryDirectory() as workdir:
-            entry = run_source(source, opened, Path(workdir))
+            entry = run_source(source, opened, Path(workdir), passed=found)
+        if key:
+            entry["watch_joined"] = traders.add(
+                watch, found, entry["id"], opened, key)
+            print("watch list: {} joined".format(entry["watch_joined"]))
+        del found
         print("{}: {} -- {} taken, {} usable, {} read, verdicts {}".format(
             entry["id"], entry["status"], entry["taken"], entry["usable"],
             entry["read_end_to_end"], entry["verdicts"]))
         for line in entry["said"]:
             print("  note:", line)
         entries.append(entry)
+        if key:
+            traders.save(watch)
         if "--no-post" not in argv and entry["status"] in sayable:
             runs = entries.load()
             try:

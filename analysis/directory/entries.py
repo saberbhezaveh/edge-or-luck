@@ -27,7 +27,9 @@ KEYS = frozenset({
     "taken", "usable", "dropped_thin", "read_end_to_end", "verdicts",
     "stages", "said", "history_days", "spread", "variants",
     # added by the third wording of the plan (volume read); older runs lack them
-    "fills_total", "trades_total", "trades_median", "span_days_median"})
+    "fills_total", "trades_total", "trades_median", "span_days_median",
+    # added by the watch list: how many of this run's passers joined it
+    "watch_joined"})
 
 #: The volume counts. Totals across the sample and medians: never a minimum,
 #: a maximum or anything else that would describe one record.
@@ -63,7 +65,7 @@ def check(entry: Mapping) -> None:
     for where, value in _walk(entry):
         if isinstance(value, str) and ADDRESS.search(value):
             raise Refused("something shaped like an address at {}".format(where))
-    for key in VOLUME:
+    for key in VOLUME + ("watch_joined",):
         if key in entry and (not isinstance(entry[key], int) or entry[key] < 0):
             raise Refused("{} must be a whole number, not negative".format(key))
     verdicts = entry.get("verdicts") or {}

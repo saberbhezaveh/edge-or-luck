@@ -251,6 +251,9 @@ many pass. It never says who. It says how many, under assumptions it states
 openly, and it publishes the count even when the count is embarrassing for the
 instrument itself.</p></div>
 
+<p><a href="traders.html">The watch list</a>: records that passed, followed
+every week on new data, under pseudonyms.</p>
+
 <h2>The latest run</h2>
 {latest}
 {chart}
@@ -363,14 +366,16 @@ Everything is in <a href="{repo}">the repository</a>.</p>
 
 
 def write(into: Path, runs: Iterable[Mapping] = None, held: Mapping = None,
-          charts_base: Path = None) -> Path:
-    """Write `directory.html`, and one article per run that is said, into a
-    folder. Returns the path of the directory page."""
-    from analysis.directory import article
+          charts_base: Path = None, traders: Iterable[Mapping] = None) -> Path:
+    """Write `directory.html`, one article per run that is said, and the watch
+    list with a page for each Trader, into a folder. Returns the path of the
+    directory page."""
+    from analysis.directory import article, watch
 
     runs = list(entries.load() if runs is None else runs)
     target = Path(into) / "directory.html"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page(runs), encoding="utf-8")
-    article.write(into, runs, held, charts_base)
+    article.write(into, runs, held, charts_base, traders)
+    watch.write(into, traders)
     return target

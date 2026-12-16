@@ -39,6 +39,15 @@ def site() -> str:
         "directory.html") else here.rstrip("/")
 
 
+def traders_url() -> str:
+    """The watch list."""
+    return "{}/traders.html".format(site())
+
+
+def trader_url(number: int) -> str:
+    return "{}/traders/{}.html".format(site(), number)
+
+
 def article_url(entry: Mapping) -> str:
     return "{}/posts/{}.html".format(site(), entry["id"])
 

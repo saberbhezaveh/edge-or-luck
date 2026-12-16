@@ -74,7 +74,10 @@ ordinary; writing down what our sheet thinks of an identified person is not.
   that contains anything shaped like one.
 * No verdict, rank, score or name is attached to any address, and there is no
   list of "best" or "worst". The directory holds counts across a whole sample
-  and nothing finer.
+  and nothing finer. *(Replaced for records that pass by "The watch list"
+  below, written on 16 December 2026: a pseudonym and a score may be attached
+  to a record, never to an address, and the address behind it is never
+  readable. The earlier wording is in the repository's history.)*
 * Raw records are never committed. They exist in memory and in a temporary
   folder for the length of one run.
 
@@ -153,6 +156,76 @@ was said with never changes when later runs arrive.
 **Not in the short posts.** The volume and the running total go in the
 Telegram message, the Dev.to article and the article page. Bluesky and
 Mastodon keep their short form.
+
+## The watch list (written before the code that does it)
+
+*This section is added after the first run was said, and before any run that
+uses it. It changes nothing already recorded.*
+
+**Why.** A count says how many passed. It cannot say whether a record that
+passed was lucky, because nothing was ever asked of it a second time. A record
+that is looked at again, on data that did not exist when it passed, answers
+that. So a record that passes stays under inspection, and the directory shows
+how it has fared.
+
+**Who joins.** A record that is read end to end and passes in a weekly run
+(every gate and every check, at zero spread, one version) gets a pseudonym,
+"Trader 1", "Trader 2" and so on in the order they join, and joins the watch
+list. Passing in the run it was drawn in is a **discovery, not evidence**: it
+was picked out of a sample, so it earns no score. A Trader that is found again
+in a later sample is not added twice. At most 200 Traders are followed; if
+there were more, the extra are not added and that is said, and nobody already
+on the list is dropped to make room.
+
+**What is kept, and how it is kept.** The address is sealed (encrypted) with a
+key that exists only as a secret of the repository's workflow
+(`DIRECTORY_KEY`) and in the owner's hands. The repository holds the sealed
+text, the pseudonym, the run it came from, and the results of its tests, and
+nothing from which the address can be read. If the key is not set, nobody
+joins and the run says so. If the key is lost the list cannot be tested
+further; it is not rebuilt from anything.
+
+**The test.** Every weekly run fetches, for each Trader, the public fills and
+funding **since the end of its last test** (since the discovery, for its
+first) and nothing before. Each stretch of data is therefore used once, and
+the tests of one Trader never overlap. The stretch starts at each coin's first
+fill that began from a flat position, so that a position opened before the
+stretch cannot be read as something it was not. The stretch is put through the
+same inspection a run's records get, under the same assumptions. A test is
+**taken** only when the new data is enough for the inspection to give an
+answer: at least 50 fills, the inspection not stopping at "too little data" or
+at "a line could not be read", and the venue answering without trouble. Until
+then the Trader is **waiting**, the stretch keeps growing, and nothing counts
+for or against it. A taken test is a **pass** if every gate and every check
+clears, and a **fail** otherwise. A Trader that fails stays on the list, with
+its record "passed k of n". Nobody is removed for failing.
+
+**The score.** Out of 1000: 1000 times the lower end of the Wilson interval
+(z = 1.96) for the share of its taken tests that it passed, rounded to a whole
+number. A Trader with no taken test has no score. The lower end is used so
+that a short record cannot outrank a long one: one pass in one test scores
+about 200, five in five about 570, ten in ten about 720, and any failure pulls
+the score down. The list is ordered by score, then by the number of tests,
+then by the number of the Trader. The score says how sure we can be that a
+Trader's passing was not luck. It is **not** a measure of profit and says
+nothing about money: no return, no profit or loss and no size is shown, and
+the list is not a list of "best" traders.
+
+**What is shown.** A page for the list and a page for each Trader, on the
+site: the pseudonym, the run it was found in, its score and "passed k of n",
+and for each taken test the date it ended, the result, the number of round
+trips and the number of days it covers. Nothing else, and no address and
+nothing that picks the wallet out on the venue. A run's posts say how many
+Traders joined from that run and link the list; no short post names one.
+
+**What to expect, said now.** The more Traders are followed, the likelier it
+is that one passes several tests by luck alone: a Trader that does well is
+what the list is *supposed* to contain whether or not any skill is there, so
+the list is never a recommendation and nobody should trade on it. A Trader
+whose record cannot be read is not counted against it. Anyone who believes
+a Trader is theirs and wants it gone may ask in the repository; it is then
+removed from the list and from the current file, though its sealed text stays
+in the repository's history.
 
 ## What would show this is wrong
 

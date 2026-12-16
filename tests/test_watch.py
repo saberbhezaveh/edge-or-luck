@@ -1,0 +1,468 @@
+"""The watch list: sealed, tested on new data, scored, shown without a name.
+
+The document is `docs/preregistration-directory.md`, "The watch list"; the
+first group reads it and fails if the constants disagree. The rest runs
+against a fake venue and a made-up key: no test here talks to the network, and
+no address in any of them is a real one.
+"""
+import datetime as dt
+import json
+from pathlib import Path
+
+import pytest
+from cryptography.fernet import Fernet
+
+from analysis.directory import (entries, plan, posts, render, run, traders,
+                                voices, watch)
+from analysis.real_record import fetch, study
+from tests.test_directory import WHEN, made, said
+
+ADDRESS = "0x" + "ab" * 20
+OTHER = "0x" + "cd" * 20
+
+
+@pytest.fixture
+def key():
+    return Fernet.generate_key()
+
+
+def trader(n=1, tests=(), **over):
+    one = {"n": n, "found_in": "hyperliquid-20261220T0000",
+           "found_at": WHEN.isoformat(), "sealed": "gAAAA" + "x" * 20,
+           "since": traders.opened_ms(WHEN),
+           "tests": [{"at": "2027-01-10", "passed": ok, "trades": 40,
+                      "days": 21} for ok in tests]}
+    one.update(over)
+    return one
+
+
+# --- the document and the constants ---------------------------------------
+
+
+def test_the_document_agrees_with_the_constants():
+    text = said()
+    assert "## The watch list" in text
+    assert "At most {} Traders".format(plan.WATCH_MAX) in text
+    assert plan.WATCH_MAX == 200
+    assert "(z = {})".format(plan.WILSON_Z) in text and plan.WILSON_Z == 1.96
+    assert "Out of {}".format(plan.SCORE_OUT_OF) in text
+    assert plan.SCORE_OUT_OF == 1000
+    assert "`{}`".format(plan.WATCH_KEY) in text
+    assert "at least {} fills".format(plan.FEWEST_FILLS) in text
+    assert "discovery, not evidence" in text
+    assert "not** a measure of profit" in text
+
+
+def test_the_document_gives_the_examples_the_formula_gives():
+    text = said()
+    for tests, wording in ((1, "about 200"), (5, "about 570"), (10, "about 720")):
+        assert wording in text
+        assert abs(traders.score(trader(tests=[True] * tests))
+                   - int(wording.split()[1])) <= 10
+
+
+def test_the_line_that_is_not_crossed_still_refuses_an_address():
+    assert "no address" in plan.NOT_DONE.lower()
+    assert "never readable" in plan.NOT_DONE or "ever readable" in plan.NOT_DONE
+
+
+# --- sealing ------------------------------------------------------------------
+
+
+def test_an_address_is_sealed_and_opens_with_the_key_only(key):
+    sealed = traders.seal(ADDRESS, key)
+    assert ADDRESS not in sealed and "ab" * 20 not in sealed
+    assert traders.unseal(sealed, key) == ADDRESS
+    assert traders.unseal(sealed, Fernet.generate_key()) is None
+
+
+def test_no_key_or_a_bad_key_means_no_watch_list(key):
+    assert traders.key_from({}) is None
+    assert traders.key_from({plan.WATCH_KEY: ""}) is None
+    assert traders.key_from({plan.WATCH_KEY: "not a key"}) is None
+    assert traders.key_from({plan.WATCH_KEY: key.decode()}) == key
+
+
+def test_a_saved_file_holds_nothing_from_which_an_address_reads(tmp_path, key):
+    held = []
+    traders.add(held, [ADDRESS, OTHER], "hyperliquid-20261220T0000", WHEN, key)
+    path = tmp_path / "traders.json"
+    traders.save(held, path)
+    text = path.read_text(encoding="utf-8")
+    assert ADDRESS not in text and OTHER not in text
+    assert not entries.ADDRESS.search(text)
+    assert traders.load(path) == held
+
+
+@pytest.mark.parametrize("bad", [
+    {"extra": 1},
+    {"found_in": "0x" + "ab" * 20},
+    {"sealed": ADDRESS},
+    {"tests": [{"at": "2027-01-10", "passed": True, "trades": 1, "days": 1,
+                "pnl": 5}]},
+    {"tests": [{"at": ADDRESS, "passed": True, "trades": 1, "days": 1}]},
+    {"since": "yesterday"},
+])
+def test_a_file_that_could_say_who_somebody_is_is_refused(bad, tmp_path):
+    one = trader()
+    one.update(bad)
+    with pytest.raises(traders.Refused):
+        traders.save([one], tmp_path / "t.json")
+    assert not (tmp_path / "t.json").exists()
+
+
+def test_two_traders_cannot_share_a_number(tmp_path):
+    with pytest.raises(traders.Refused):
+        traders.save([trader(1), trader(1)], tmp_path / "t.json")
+
+
+def test_what_is_committed_passes_its_own_check():
+    held = {"traders": traders.load()}
+    traders.check(held)
+    assert not entries.ADDRESS.search(json.dumps(held))
+
+
+# --- the score ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("tests, expected", [
+    ([True], 206), ([True] * 3, 438), ([True] * 5, 566), ([True] * 10, 722),
+    ([True, False], 94), ([False], 0), ([True, True, False], 208)])
+def test_the_score_is_the_wilson_lower_end_out_of_a_thousand(tests, expected):
+    assert traders.score(trader(tests=tests)) == pytest.approx(expected, abs=2)
+
+
+def test_a_trader_with_no_taken_test_has_no_score():
+    assert traders.score(trader()) is None
+
+
+def test_a_short_record_cannot_outrank_a_long_one():
+    assert traders.score(trader(tests=[True])) < traders.score(
+        trader(tests=[True] * 5))
+    assert traders.score(trader(tests=[True] * 5)) > traders.score(
+        trader(tests=[True] * 4 + [False]))
+
+
+def test_the_list_is_ordered_by_score_then_tests_then_number():
+    held = [trader(1, tests=[True]), trader(2), trader(3, tests=[True] * 5),
+            trader(4, tests=[True]), trader(5, tests=[False])]
+    got = [(place, one["n"]) for place, one, _ in traders.ranked(held)]
+    # 3 first; 1 and 4 tie on score and tests, so the lower number first;
+    # 5 has a test and scores zero; 2 is waiting, unranked, last.
+    assert got == [(1, 3), (2, 1), (3, 4), (4, 5), (None, 2)]
+
+
+# --- a stretch of data starts from flat ---------------------------------------
+
+
+def test_a_stretch_starts_at_each_coins_first_flat_fill():
+    fills = [
+        {"coin": "BTC", "time": 1, "startPosition": "2.0"},    # a close: dropped
+        {"coin": "ETH", "time": 2, "startPosition": "0.0"},    # flat: kept
+        {"coin": "BTC", "time": 3, "startPosition": "0.0"},    # flat: kept
+        {"coin": "BTC", "time": 4, "startPosition": "1.0"},    # then all kept
+        {"coin": "SOL", "time": 5},                            # unknown: kept
+    ]
+    got = traders.from_flat(fills)
+    assert [one["time"] for one in got] == [2, 3, 4, 5]
+
+
+# --- one test ------------------------------------------------------------------------
+
+
+def fills(count):
+    return [{"coin": "BTC", "time": number, "startPosition": "0.0"}
+            for number in range(count)]
+
+
+def answer(monkeypatch, **told):
+    base = {"broke": [], "trades": 40, "from": "2027-01-01", "to": "2027-01-22"}
+    base.update(told)
+    monkeypatch.setattr(study, "one_record", lambda raw: base)
+
+
+def test_too_few_fills_is_not_a_test(monkeypatch):
+    answer(monkeypatch, verdict="proven", stage="cleared")
+    assert traders.judge({"fills": fills(plan.FEWEST_FILLS - 1),
+                          "funding": []}) is None
+
+
+@pytest.mark.parametrize("told", [
+    {"stage": "too_little_data", "verdict": "not_proven"},
+    {"stage": "a line could not be read", "verdict": "not_proven"},
+    {"stage": "void", "verdict": "void"},
+    {"broke": ["it broke"]},
+])
+def test_data_that_cannot_answer_is_neither_a_pass_nor_a_fail(monkeypatch, told):
+    answer(monkeypatch, **told)
+    assert traders.judge({"fills": fills(60), "funding": []}) is None
+
+
+def test_a_pass_and_a_fail_are_taken_tests(monkeypatch):
+    answer(monkeypatch, verdict="proven", stage="cleared")
+    got = traders.judge({"fills": fills(60), "funding": []})
+    assert got == {"passed": True, "trades": 40, "days": 21}
+    answer(monkeypatch, verdict="not_proven", stage="cleared_luck_below_bar")
+    assert traders.judge({"fills": fills(60), "funding": []})["passed"] is False
+    answer(monkeypatch, verdict="not_proven", stage="below_luck_floor")
+    assert traders.judge({"fills": fills(60), "funding": []})["passed"] is False
+
+
+# --- joining -------------------------------------------------------------------------
+
+
+def test_those_who_passed_join_under_new_numbers_and_only_once(key):
+    held = []
+    assert traders.add(held, [ADDRESS, OTHER], "run-1", WHEN, key) == 2
+    assert [one["n"] for one in held] == [1, 2]
+    assert all(one["tests"] == [] for one in held)
+    assert all(one["since"] == traders.opened_ms(WHEN) for one in held)
+    again = traders.add(held, [OTHER, "0x" + "ee" * 20], "run-2", WHEN, key)
+    assert again == 1 and [one["n"] for one in held] == [1, 2, 3]
+
+
+def test_nobody_is_dropped_to_make_room(key, monkeypatch):
+    monkeypatch.setattr(plan, "WATCH_MAX", 2)
+    held = []
+    traders.add(held, [ADDRESS, OTHER, "0x" + "ee" * 20], "run-1", WHEN, key)
+    assert [one["n"] for one in held] == [1, 2]
+
+
+# --- testing again ------------------------------------------------------------------
+
+
+NEXT = WHEN + dt.timedelta(days=7)
+
+
+def venue(monkeypatch, fills_by_address, trouble=()):
+    asked = []
+
+    def fills_of(address, since, until, **how):
+        asked.append((address, since, until))
+        return fills_by_address.get(address, []), (
+            ["refused"] if address in trouble else [])
+
+    monkeypatch.setattr(fetch, "fills_of", fills_of)
+    monkeypatch.setattr(fetch, "funding_of", lambda a, s, u, **h: ([], []))
+    return asked
+
+
+def test_a_trader_is_tested_only_on_data_since_its_last_test(key, monkeypatch):
+    held = []
+    traders.add(held, [ADDRESS], "run-1", WHEN, key)
+    asked = venue(monkeypatch, {ADDRESS: fills(60)})
+    answer(monkeypatch, verdict="proven", stage="cleared")
+    got = traders.retest(held, key, NEXT, out=lambda line: None)
+    assert got["taken"] == 1 and got["passed"] == 1
+    assert asked == [(ADDRESS, traders.opened_ms(WHEN), fetch._ms(NEXT))]
+    assert held[0]["since"] == fetch._ms(NEXT)
+    assert held[0]["tests"] == [{"passed": True, "trades": 40, "days": 21,
+                                 "at": NEXT.date().isoformat()}]
+    # the week after, the stretch starts where the last one stopped
+    later = NEXT + dt.timedelta(days=7)
+    traders.retest(held, key, later, out=lambda line: None)
+    assert asked[-1] == (ADDRESS, fetch._ms(NEXT), fetch._ms(later))
+
+
+def test_not_enough_new_data_means_waiting_and_the_stretch_grows(key, monkeypatch):
+    held = []
+    traders.add(held, [ADDRESS], "run-1", WHEN, key)
+    venue(monkeypatch, {ADDRESS: fills(5)})
+    got = traders.retest(held, key, NEXT, out=lambda line: None)
+    assert got["waiting"] == 1 and got["taken"] == 0
+    assert held[0]["tests"] == [] and held[0]["since"] == traders.opened_ms(WHEN)
+
+
+def test_a_venue_in_trouble_counts_neither_for_nor_against(key, monkeypatch):
+    held = []
+    traders.add(held, [ADDRESS, OTHER], "run-1", WHEN, key)
+    venue(monkeypatch, {ADDRESS: fills(60), OTHER: fills(60)}, trouble=[ADDRESS])
+    answer(monkeypatch, verdict="not_proven", stage="below_luck_floor")
+    got = traders.retest(held, key, NEXT, out=lambda line: None)
+    assert got["trouble"] == 1 and got["taken"] == 1
+    assert held[0]["tests"] == [] and len(held[1]["tests"]) == 1
+
+
+def test_a_wrong_key_tests_nobody(key, monkeypatch):
+    held = []
+    traders.add(held, [ADDRESS], "run-1", WHEN, key)
+    asked = venue(monkeypatch, {ADDRESS: fills(60)})
+    got = traders.retest(held, Fernet.generate_key(), NEXT, out=lambda line: None)
+    assert got["trouble"] == 1 and asked == []
+
+
+def test_a_failed_trader_stays_on_the_list(key, monkeypatch):
+    held = []
+    traders.add(held, [ADDRESS], "run-1", WHEN, key)
+    venue(monkeypatch, {ADDRESS: fills(60)})
+    answer(monkeypatch, verdict="not_proven", stage="below_luck_floor")
+    traders.retest(held, key, NEXT, out=lambda line: None)
+    assert len(held) == 1 and traders.tally(held[0]) == (0, 1)
+    assert traders.score(held[0]) == 0
+
+
+# --- the weekly run -------------------------------------------------------------------
+
+
+def fake_run(passed_addresses):
+    def go(source, opened, workdir, *, passed=None, **how):
+        entry = made(id="hyperliquid-{:%Y%m%dT%H%M}".format(opened),
+                     opened_at=opened.isoformat())
+        if passed is not None:
+            passed.extend(passed_addresses)
+        return entry
+    return go
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch, key):
+    monkeypatch.setattr(entries, "PATH", tmp_path / "entries.json")
+    monkeypatch.setattr(traders, "PATH", tmp_path / "traders.json")
+    monkeypatch.setattr(fetch, "_now", lambda: WHEN)
+    monkeypatch.setenv(plan.WATCH_KEY, key.decode())
+    monkeypatch.delenv("DIRECTORY_POST", raising=False)
+    return tmp_path
+
+
+def test_a_run_adds_its_passers_and_keeps_their_addresses_out_of_the_entry(
+        home, monkeypatch, capsys):
+    monkeypatch.setattr(run, "run_source", fake_run([ADDRESS]))
+    assert run.main(["--no-post"]) == 0
+    (entry,) = entries.load()
+    assert entry["watch_joined"] == 1
+    assert ADDRESS not in json.dumps(entry)
+    held = traders.load()
+    assert [one["n"] for one in held] == [1]
+    assert ADDRESS not in (home / "traders.json").read_text(encoding="utf-8")
+    assert "1 joined" in capsys.readouterr().out
+
+
+def test_without_the_key_nobody_joins_and_the_run_says_so(
+        home, monkeypatch, capsys):
+    monkeypatch.delenv(plan.WATCH_KEY)
+    monkeypatch.setattr(run, "run_source", fake_run([ADDRESS]))
+    assert run.main(["--no-post"]) == 0
+    (entry,) = entries.load()
+    assert "watch_joined" not in entry
+    assert not (home / "traders.json").exists()
+    assert plan.WATCH_KEY in capsys.readouterr().out
+
+
+def test_the_watch_list_is_tested_before_the_new_sample_is_added(
+        home, monkeypatch, key):
+    held = []
+    traders.add(held, [OTHER], "run-0", WHEN - dt.timedelta(days=7), key)
+    traders.save(held)
+    venue(monkeypatch, {OTHER: fills(60)})
+    answer(monkeypatch, verdict="proven", stage="cleared")
+    monkeypatch.setattr(run, "run_source", fake_run([ADDRESS]))
+    run.main(["--no-post"])
+    first, second = traders.load()
+    assert len(first["tests"]) == 1 and second["tests"] == []
+    assert second["n"] == 2
+
+
+def test_an_entry_may_hold_the_count_that_joined_and_nothing_negative():
+    entries.check(made(watch_joined=2))
+    with pytest.raises(entries.Refused):
+        entries.check(made(watch_joined=-1))
+    with pytest.raises(entries.Refused):
+        entries.check(made(watch_joined="two"))
+
+
+# --- what is said ---------------------------------------------------------------------
+
+
+def test_the_run_says_who_joined_and_where_the_list_is():
+    entry = made(watch_joined=2)
+    held = [trader(1, found_in=entry["id"]), trader(2, found_in=entry["id"]),
+            trader(3, found_in="hyperliquid-20270103T0000")]
+    line = voices.watch_line(entry, held)
+    assert "2 of the records that passed are now on the watch list" in line
+    assert "Trader 1 and Trader 2" in line and "Trader 3" not in line
+    assert posts.traders_url() in line
+    assert str(plan.SCORE_OUT_OF) in line
+
+
+def test_one_that_joined_is_said_in_the_singular():
+    entry = made(watch_joined=1)
+    line = voices.watch_line(entry, [trader(7, found_in=entry["id"])])
+    assert "1 of the records that passed is now on the watch list, as Trader 7" in line
+
+
+def test_a_run_with_nobody_new_says_so():
+    entry = made(watch_joined=0)
+    assert voices.watch_line(entry, []).startswith(
+        "Nobody joined the watch list from this run")
+
+
+def test_a_run_from_before_the_watch_list_says_nothing_about_it():
+    assert voices.watch_line(made(), [trader(1)]) == ""
+    assert voices.watch_line(made(watch_joined=1), None) == ""
+
+
+def test_what_a_run_said_does_not_change_when_later_weeks_arrive():
+    entry = made(watch_joined=1)
+    mine = trader(1, found_in=entry["id"])
+    before = voices.watch_line(entry, [mine])
+    later = [dict(mine, tests=[{"at": "2027-01-10", "passed": False,
+                                "trades": 9, "days": 9}]),
+             trader(2, found_in="hyperliquid-20270103T0000")]
+    assert voices.watch_line(entry, later) == before
+
+
+def test_the_long_posts_carry_it_and_the_short_ones_do_not():
+    entry = made(watch_joined=1, fills_total=900, trades_total=400,
+                 trades_median=20, span_days_median=90)
+    held = [trader(1, found_in=entry["id"])]
+    texts = voices.all_texts(entry, [entry], held)
+    assert "watch list" in texts["telegram"]
+    assert "watch list" in texts["devto"][1]
+    assert "watch list" not in texts["mastodon"]
+    assert "watch list" not in texts["bluesky"]
+    assert len(texts["telegram"]) <= posts.TELEGRAM_LIMIT
+
+
+# --- the pages ------------------------------------------------------------------------
+
+
+def test_the_list_links_each_trader_and_orders_by_score():
+    held = [trader(1, tests=[True]), trader(2, tests=[True] * 5), trader(3)]
+    page = watch.list_page(held)
+    assert page.index("Trader 2") < page.index("Trader 1") < page.index("Trader 3")
+    assert posts.trader_url(2) in page
+    assert "<script" not in page and "http://" not in page
+    assert "waiting for its first test" in page
+
+
+def test_an_empty_list_says_so():
+    assert "Nobody is on the watch list yet" in watch.list_page([])
+
+
+def test_a_trader_page_shows_tests_and_no_money_or_address():
+    one = trader(4, tests=[True, False])
+    page = watch.trader_page(one, 1, traders.score(one))
+    assert "Trader 4" in page and "passed 1 of 2" in page.lower()
+    assert "did not pass" in page and "2027-01-10" in page
+    assert not entries.ADDRESS.search(page)
+    for money in ("profit", "return", "P&amp;L", "$"):
+        assert money not in page.replace("not a measure of profit", "") \
+            .replace("nothing about money", "").replace("profit or loss", "")
+    assert "discovery, not evidence" in page
+
+
+def test_the_pages_are_written_where_the_site_is_built(tmp_path):
+    held = [trader(1, tests=[True]), trader(2)]
+    out = render.write(tmp_path, runs=[], held={"runs": {}}, traders=held)
+    assert out.name == "directory.html"
+    assert (tmp_path / "traders.html").exists()
+    assert (tmp_path / "traders" / "1.html").exists()
+    assert (tmp_path / "traders" / "2.html").exists()
+
+
+def test_the_article_links_the_list_for_a_run_that_has_one(tmp_path, monkeypatch):
+    from analysis.directory import article
+    entry = made(watch_joined=1)
+    page = article.page(entry, [entry], None, False,
+                        [trader(1, found_in=entry["id"])])
+    assert 'href="{}"'.format(posts.traders_url()) in page

@@ -53,7 +53,9 @@ jobs:
       - name: The plan and the code still agree
         run: python -m pytest -q tests/test_directory.py tests/test_real_record.py
 
-      - name: 1. Record one run (nothing is said yet)
+      - name: 1. Record one run, and test the watch list (nothing is said yet)
+        env:
+          DIRECTORY_KEY: ${{ secrets.DIRECTORY_KEY }}
         run: python -m analysis.directory.run --no-post
 
       - name: 2. Draw the charts of every run that lacks them
@@ -64,6 +66,7 @@ jobs:
           git config user.name "Saber Badkoobeh Hezaveh"
           git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
           git add data/directory/entries.json data/directory/charts
+          if [ -f data/directory/traders.json ]; then git add data/directory/traders.json; fi
           if git diff --cached --quiet; then
             echo "nothing new to keep"
           else

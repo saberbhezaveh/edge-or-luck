@@ -15,6 +15,7 @@ upper bound); nobody named; no advice; no promise; no sales words.
 from typing import List, Mapping, Sequence, Tuple
 
 from analysis.directory import charts, entries, plan, posts, words
+from analysis.directory import traders as book
 
 #: The text of the link on Bluesky, which carries the address in a facet
 #: rather than printing it.
@@ -123,8 +124,33 @@ def total_line(entry: Mapping, runs: Sequence[Mapping] = None) -> str:
                 cleared=cleared)
 
 
-def _more(entry: Mapping, runs: Sequence[Mapping] = None) -> str:
-    held = [one for one in (volume_line(entry), total_line(entry, runs)) if one]
+def watch_line(entry: Mapping, traders: Sequence[Mapping] = None) -> str:
+    """What the watch list did this run, and where to see it. Said only for a
+    run that has the count, and built from the run's own Traders, so the
+    sentence a run was said with does not change when later weeks arrive."""
+    if traders is None or "watch_joined" not in entry:
+        return ""
+    mine = sorted((one for one in traders if one["found_in"] == entry["id"]),
+                  key=lambda one: one["n"])
+    link = posts.traders_url()
+    if not mine:
+        return ("Nobody joined the watch list from this run. The list, with "
+                "every score: {}".format(link))
+    names = " and ".join(", ".join(book.label(one) for one in mine).rsplit(
+        ", ", 1))
+    return ("{count} of the records that passed {are} now on the watch list, "
+            "as {names}. A record that passes is tested again every week on "
+            "data that did not exist when it passed, and scored out of {out} "
+            "for how sure we can be that passing was not luck. Pseudonyms "
+            "only: no address is shown. The list: {link}").format(
+                count=len(mine), are="is" if len(mine) == 1 else "are",
+                names=names, out=plan.SCORE_OUT_OF, link=link)
+
+
+def _more(entry: Mapping, runs: Sequence[Mapping] = None,
+          traders: Sequence[Mapping] = None) -> str:
+    held = [one for one in (volume_line(entry), total_line(entry, runs),
+                            watch_line(entry, traders)) if one]
     return "\n\n".join(held)
 
 
@@ -162,7 +188,8 @@ def mastodon(entry: Mapping) -> str:
                 words.source(entry)["short"], link, posts.REPO, HASHTAGS)
 
 
-def telegram(entry: Mapping, runs: Sequence[Mapping] = None) -> str:
+def telegram(entry: Mapping, runs: Sequence[Mapping] = None,
+             traders: Sequence[Mapping] = None) -> str:
     """The whole story in a message: the numbers, where records stopped, how
     to read it. The two charts are sent just before it."""
     link = posts.article_url(entry)
@@ -185,13 +212,15 @@ def telegram(entry: Mapping, runs: Sequence[Mapping] = None) -> str:
                 opener=_opener(entry), result=_result(entry),
                 read=entry["read_end_to_end"],
                 lines="\n".join("- " + one for one in _breakdown(entry)),
-                more=(_more(entry, runs) + "\n\n") if _more(entry, runs) else "",
+                more=(_more(entry, runs, traders) + "\n\n")
+                if _more(entry, runs, traders) else "",
                 source=words.source(entry)["name"],
                 host=words.source(entry)["host"], taken=entry["taken"],
                 coin=entry["coin"], days=entry["history_days"], link=link)
 
 
-def devto(entry: Mapping, runs: Sequence[Mapping] = None) -> Tuple[str, str]:
+def devto(entry: Mapping, runs: Sequence[Mapping] = None,
+          traders: Sequence[Mapping] = None) -> Tuple[str, str]:
     """(title, markdown): the story with its method, its two charts and the
     places to check it."""
     link = posts.article_url(entry)
@@ -262,7 +291,8 @@ Each went through the same ten-line inspection a submitted record gets.
         thin=entry["dropped_thin"], fewest=plan.FEWEST_FILLS,
         usable=entry["usable"], read=read, table=table,
         reasons=reasons,
-        more=(_more(entry, runs) + "\n\n") if _more(entry, runs) else "",
+        more=(_more(entry, runs, traders) + "\n\n")
+        if _more(entry, runs, traders) else "",
         assumptions=plan.ASSUMPTIONS, not_done=plan.NOT_DONE, check=check)
     return title, body
 
@@ -289,6 +319,8 @@ def bluesky_reply(urls: Mapping, article: str) -> Tuple[str, List[Tuple[str, str
     return text, pieces
 
 
-def all_texts(entry: Mapping, runs: Sequence[Mapping] = None) -> Mapping:
+def all_texts(entry: Mapping, runs: Sequence[Mapping] = None,
+              traders: Sequence[Mapping] = None) -> Mapping:
     return {"bluesky": bluesky(entry), "mastodon": mastodon(entry),
-            "telegram": telegram(entry, runs), "devto": devto(entry, runs)}
+            "telegram": telegram(entry, runs, traders),
+            "devto": devto(entry, runs, traders)}

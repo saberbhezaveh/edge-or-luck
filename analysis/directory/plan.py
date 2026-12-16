@@ -49,13 +49,26 @@ ASSUMPTIONS = (
     "but one that clears has not been shown to clear at the spread it really "
     "paid.")
 
+#: The watch list (docs/preregistration-directory.md, "The watch list").
+#: The most Traders followed at once; nobody is dropped to make room.
+WATCH_MAX = 200
+
+#: A Trader's score is this many times the lower end of the Wilson interval
+#: of the share of its taken tests that it passed, at this z.
+SCORE_OUT_OF = 1000
+WILSON_Z = 1.96
+
+#: The name of the secret that seals the addresses of the Traders.
+WATCH_KEY = "DIRECTORY_KEY"
+
 #: The line that is not crossed, where a future reader of the code meets it.
 NOT_DONE = (
-    "No address, name, verdict, rank or score is attached to any individual "
-    "record. The directory holds counts across a whole sample and nothing "
-    "finer.")
+    "No address or name is attached to any individual record, and no address "
+    "is ever readable. A record that passes may be given a pseudonym and a "
+    "score, and nothing finer than that.")
 
 __all__ = ["SOURCES", "WINDOW_MINUTES", "COIN", "ADDRESSES_TAKEN",
            "HISTORY_DAYS", "FEWEST_FILLS", "FEWEST_USABLE_TO_PUBLISH",
            "LEAST_READ_SHARE", "CADENCE", "SPREAD", "VARIANTS",
-           "ASSUMPTIONS", "NOT_DONE"]
+           "ASSUMPTIONS", "NOT_DONE", "WATCH_MAX", "SCORE_OUT_OF", "WILSON_Z",
+           "WATCH_KEY"]

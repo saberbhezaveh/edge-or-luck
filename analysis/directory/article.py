@@ -11,11 +11,13 @@ recomputed later, so it cannot drift from what was said; a run that has not
 been posted shows what would be said and says so.
 """
 import json
+import re
 import shutil
 from pathlib import Path
 from typing import Iterable, Mapping, Optional
 
 from analysis.directory import charts, entries, links, plan, posts, render, voices, words
+from analysis.directory import traders as book
 
 EXTRA = """
 pre{white-space:pre-wrap;word-break:break-word;background:#fff;
@@ -68,9 +70,14 @@ def _stage_table(entry: Mapping) -> str:
             "<tbody>{}</tbody></table>").format(rows)
 
 
-def _said(entry: Mapping, held: Mapping, runs=None) -> str:
+def _linked(escaped: str) -> str:
+    """Addresses in an already escaped line become links."""
+    return re.sub(r"(https?://[^\s<]+)", r'<a href="\1">\1</a>', escaped)
+
+
+def _said(entry: Mapping, held: Mapping, runs=None, traders=None) -> str:
     """The words that went to each platform, and where they are."""
-    previews = voices.all_texts(entry, runs)
+    previews = voices.all_texts(entry, runs, traders)
     blocks = []
     for platform in links.PLATFORMS:
         record = links.record(held, entry["id"], platform)
@@ -104,7 +111,7 @@ def _links(entry: Mapping, held: Mapping) -> str:
 
 
 def page(entry: Mapping, runs: Iterable[Mapping], held: Mapping = None,
-         has_charts: bool = False) -> str:
+         has_charts: bool = False, traders=None) -> str:
     runs = list(runs)
     held = links.empty() if held is None else held
     read, failed, cleared = posts.numbers(entry)
@@ -130,8 +137,10 @@ def page(entry: Mapping, runs: Iterable[Mapping], held: Mapping = None,
     more = ""
     if not failed_run:
         held_lines = [one for one in (voices.volume_line(entry),
-                                      voices.total_line(entry, runs)) if one]
-        more = "".join("<p>{}</p>".format(_esc(one)) for one in held_lines)
+                                      voices.total_line(entry, runs),
+                                      voices.watch_line(entry, traders)) if one]
+        more = "".join("<p>{}</p>".format(_linked(_esc(one)))
+                       for one in held_lines)
     figures = ""
     if has_charts and not failed_run:
         folder = "../charts/{}/".format(entry["id"])
@@ -231,15 +240,16 @@ run works, and the questions people ask.</p>
                                       if not failed_run else ""),
         lines=render._lines(), not_done=_esc(plan.NOT_DONE),
         assumptions=_esc(plan.ASSUMPTIONS), record=_esc(record),
-        links=_links(entry, held), said=_said(entry, held, runs), more=more)
+        links=_links(entry, held), said=_said(entry, held, runs, traders), more=more)
 
 
 def write(into: Path, runs: Iterable[Mapping] = None, held: Mapping = None,
-          charts_base: Optional[Path] = None) -> list:
+          charts_base: Optional[Path] = None, traders=None) -> list:
     """Write `posts/<id>.html` for every run that is said, and copy that run's
     charts beside the site. Returns the paths of the pages."""
     runs = entries.load() if runs is None else list(runs)
     held = links.load() if held is None else held
+    traders = book.load() if traders is None else list(traders)
     base = charts.CHARTS if charts_base is None else Path(charts_base)
     into = Path(into)
     out = []
@@ -255,6 +265,6 @@ def write(into: Path, runs: Iterable[Mapping] = None, held: Mapping = None,
                             target / "{}.png".format(name))
         path = into / "posts" / "{}.html".format(entry["id"])
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(page(entry, runs, held, has), encoding="utf-8")
+        path.write_text(page(entry, runs, held, has, traders), encoding="utf-8")
         out.append(path)
     return out
