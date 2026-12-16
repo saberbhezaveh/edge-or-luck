@@ -176,7 +176,9 @@ def telegram(entry: Mapping, runs: Sequence[Mapping] = None) -> str:
             "passed is an upper bound, never proof of skill. This is {read} "
             "records from one ten-minute window on one exchange, so it says "
             "nothing about anyone else. Nobody is named.\n\n"
-            "Method, charts and data: {link}").format(
+            "Method, charts and data: {link}\n"
+            "Code, and the plan written before it: {repo}").format(
+                repo=posts.REPO,
                 opener=_opener(entry), result=_result(entry),
                 read=entry["read_end_to_end"],
                 lines="\n".join("- " + one for one in _breakdown(entry)),

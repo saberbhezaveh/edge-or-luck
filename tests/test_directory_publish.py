@@ -900,3 +900,9 @@ def test_the_document_has_the_volume_and_running_total_section():
     assert "More numbers, and a running total" in text
     for key in entries.VOLUME:
         assert key in text
+
+
+def test_telegram_links_the_code_and_the_plan():
+    text = voices.telegram(made(), [made()])
+    assert posts.REPO in text
+    assert len(text) < 4000
