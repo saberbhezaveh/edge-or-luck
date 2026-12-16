@@ -29,6 +29,7 @@ CHARTS = ROOT / "data" / "directory" / "charts"
 MAX_BYTES = 900_000
 SIZE_PX = (1200, 675)
 
+BRAND = "Qarbeq"
 SURFACE, INK, SOFT, RULE, BLUE = ("#ffffff", "#191919", "#666666", "#e3e3e3",
                                   "#257de0")
 NAMES = ("stages", "trend")
@@ -126,7 +127,7 @@ def _frame(plt, title: str, subtitle: str, foot1: str, foot2: str):
     figure.text(0.04, 0.855, subtitle, size=17, color=SOFT, va="center")
     figure.text(0.04, 0.105, foot1, size=14.5, color=SOFT, va="center")
     figure.text(0.04, 0.062, foot2, size=14.5, color=SOFT, va="center")
-    figure.text(0.96, 0.022, "Edge or Luck", size=13, color=SOFT,
+    figure.text(0.96, 0.022, BRAND, size=13, color=SOFT,
                 va="center", ha="right")
     return figure
 
