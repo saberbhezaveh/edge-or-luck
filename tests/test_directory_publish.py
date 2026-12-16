@@ -199,6 +199,35 @@ def test_telegram_names_the_full_article_with_its_label():
     assert "\nMethod, charts and data:" not in text
 
 
+def test_the_repository_is_linked_from_every_platform():
+    for entry in many(40):
+        texts = voices.all_texts(entry, [entry])
+        _, devto = voices.devto(entry, [entry])
+        assert posts.REPO in texts["mastodon"]
+        assert posts.REPO in texts["telegram"]
+        assert posts.REPO in devto
+        # Bluesky: a labelled link, so the words stay short
+        assert voices.BLUESKY_CODE in texts["bluesky"]
+
+
+def test_bluesky_gets_the_article_and_the_code_as_links():
+    sent = []
+
+    def send(url, data, headers, method):
+        sent.append((url, data))
+        return 200, json.dumps({"uri": "at://did/app.bsky.feed.post/abc",
+                                "cid": "c"})
+
+    entry = many(1)[0]
+    out = publish._bluesky({"token": "t", "did": "did", "handle": "h"},
+                           voices.bluesky(entry), "https://site.test/a.html",
+                           (), send, lambda: dt.datetime(2026, 1, 1))
+    assert out["ok"]
+    record = json.loads(sent[-1][1])["record"]
+    uris = {f["features"][0]["uri"] for f in record["facets"]}
+    assert uris == {"https://site.test/a.html", posts.REPO}
+
+
 # --- the charts --------------------------------------------------------------
 
 

@@ -150,7 +150,8 @@ def _bluesky(session: Mapping, text: str, article: str,
              now: Callable) -> Mapping:
     if "result" in session:
         return session["result"]
-    return post.bluesky(session, text, [(voices.BLUESKY_LABEL, article)],
+    return post.bluesky(session, text, [(voices.BLUESKY_LABEL, article),
+                         (voices.BLUESKY_CODE, posts.REPO)],
                         images, None, send, now)
 
 

@@ -19,6 +19,7 @@ from analysis.directory import charts, entries, plan, posts, words
 #: The text of the link on Bluesky, which carries the address in a facet
 #: rather than printing it.
 BLUESKY_LABEL = "Full article"
+BLUESKY_CODE = "Code"
 HASHTAGS = "#Statistics #Crypto #OpenData"
 
 PLATFORM_NAMES = {"bluesky": "Bluesky", "mastodon": "Mastodon",
@@ -133,13 +134,14 @@ def _more(entry: Mapping, runs: Sequence[Mapping] = None) -> str:
 def bluesky(entry: Mapping) -> str:
     """Short and plain, under 300 characters. The last words are the link."""
     if entry["status"] == entries.PIPELINE_FAILED:
-        return "{}\n\n{}".format(_failed_line(entry), BLUESKY_LABEL)
+        return "{}\n\n{} · {}".format(_failed_line(entry), BLUESKY_LABEL,
+                                       BLUESKY_CODE)
     why = _reasons(entry, _SHORT, most=2)
     return ("{}\n\n{}{}\n\n{} A pass only means \"not ruled out\". "
-            "Nobody is named.\n\n{}").format(
+            "Nobody is named.\n\n{} · {}").format(
                 _opener(entry), _result(entry),
                 " Where they stopped: " + why + "." if why else "",
-                words.source(entry)["short"], BLUESKY_LABEL)
+                words.source(entry)["short"], BLUESKY_LABEL, BLUESKY_CODE)
 
 
 def mastodon(entry: Mapping) -> str:
@@ -148,15 +150,16 @@ def mastodon(entry: Mapping) -> str:
     the other posts still fits under 500."""
     link = posts.article_url(entry)
     if entry["status"] == entries.PIPELINE_FAILED:
-        return "{}\n\nWhat it means and what we are doing: {}\n\n{}".format(
-            _failed_line(entry), link, HASHTAGS)
+        return ("{}\n\nWhat it means and what we are doing: {}\n"
+                "Code and plan: {}\n\n{}").format(
+                    _failed_line(entry), link, posts.REPO, HASHTAGS)
     why = _reasons(entry, _SHORT, most=2)
-    return ("{}\n\n{}{}\n\n{}\nA pass is only \"not ruled out\": zero "
-            "trading costs, one idea tried. One ten-minute sample. Nobody "
-            "is named.\n\nCharts and method: {}\n\n{}").format(
+    return ("{}\n\n{}{}\n\n{}\nA pass only means \"not ruled out\" (zero "
+            "costs, one idea). One 10-min sample. Nobody is named."
+            "\n\nFull article: {}\nCode: {}\n\n{}").format(
                 _opener(entry), _result(entry),
-                " Where they stopped: " + why + "." if why else "",
-                words.source(entry)["short"], link, HASHTAGS)
+                " Stopped: " + why + "." if why else "",
+                words.source(entry)["short"], link, posts.REPO, HASHTAGS)
 
 
 def telegram(entry: Mapping, runs: Sequence[Mapping] = None) -> str:
