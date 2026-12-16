@@ -765,3 +765,13 @@ def test_the_directory_requirements_name_only_the_chart_library():
     assert lines == ["matplotlib==3.11.2"]
     text = (ROOT / "requirements.txt").read_text(encoding="utf-8")
     assert "matplotlib" not in text
+
+
+def test_site_workflow_deploys_only_when_asked_and_never_records_or_posts():
+    text = (ROOT / ".github" / "workflows" / "site.yml").read_text()
+    assert "vars.DEPLOY_SITE == 'true'" in text
+    assert "group: directory" in text            # one queue with the weekly run
+    assert "contents: read" in text              # it cannot change the repository
+    for forbidden in ("analysis.directory.run", "DIRECTORY_POST", "TELEGRAM",
+                      "MASTODON", "BLUESKY", "DEVTO"):
+        assert forbidden not in text

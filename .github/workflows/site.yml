@@ -1,0 +1,51 @@
+# The site, rebuilt from what is already kept in the repository.
+#
+# Nothing is recorded or said here. This only builds `web/` and the directory
+# pages (articles and charts) from the committed files and puts them up, so the
+# site follows a change to the page or the data without a new weekly run.
+#
+# NOTHING IS DEPLOYED UNTIL THE REPOSITORY VARIABLE DEPLOY_SITE IS `true`.
+# It shares a queue with the weekly run, so the two never deploy at once.
+name: site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "data/directory/**"
+      - "analysis/directory/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: directory
+  cancel-in-progress: false
+
+jobs:
+  site:
+    if: ${{ vars.DEPLOY_SITE == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DIRECTORY_URL: ${{ vars.DIRECTORY_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Build the site, with the articles
+        run: python web/build.py
+
+      - name: Put the site up
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --assets=./web/dist --name flat-sky-673e --compatibility-date=2026-12-01
