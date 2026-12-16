@@ -42,12 +42,19 @@ def is_live(environ: Mapping = None) -> bool:
     return environ.get("DIRECTORY_POST", "").strip().lower() == "live"
 
 
+#: Who is asking. Some services (Dev.to among them) answer 403 to the stock
+#: Python client string, and a request should say who it is anyway.
+USER_AGENT = "qarbeq-directory/1.0 (+https://github.com/saberbhezaveh/edge-or-luck)"
+
+
 def _send(url: str, body: Optional[bytes], headers: Mapping,
           method: str = "POST") -> Tuple[int, str]:
     """One request. Status and body come back, never an exception, and never
     the address, which can carry a token."""
+    held = {"User-Agent": USER_AGENT}
+    held.update(dict(headers))
     request = urllib.request.Request(url, data=body, method=method,
-                                     headers=dict(headers))
+                                     headers=held)
     try:
         with urllib.request.urlopen(request, timeout=60) as answer:
             return answer.status, answer.read().decode("utf-8", "replace")

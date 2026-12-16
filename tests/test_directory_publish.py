@@ -807,3 +807,31 @@ def test_post_workflow_only_says_by_hand_and_never_records():
                  "MASTODON_TOKEN", "DEVTO_API_KEY", "TELEGRAM_BOT_TOKEN",
                  "TELEGRAM_CHAT_ID"):
         assert "secrets." + name in text
+
+
+def test_every_request_says_who_it_is_and_not_as_the_stock_python_client(monkeypatch):
+    import urllib.request
+    from analysis.directory import post
+    seen = {}
+
+    class Answer:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def read(self):
+            return b"{}"
+
+    def fake(request, timeout=0):
+        seen.update({k.lower(): v for k, v in request.header_items()})
+        return Answer()
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake)
+    post._send("https://example.invalid/x", b"{}", {"api-key": "k"}, "POST")
+    assert "urllib" not in seen["user-agent"].lower()
+    assert seen["user-agent"].startswith("qarbeq-directory/")
+    assert seen["api-key"] == "k"
