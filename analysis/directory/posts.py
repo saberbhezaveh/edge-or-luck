@@ -10,7 +10,7 @@ import os
 import re
 from typing import Callable, List, Mapping, Tuple
 
-from analysis.directory import entries
+from analysis.directory import entries, words
 
 #: The public page. Overridable, because the address of a deployment is not a
 #: property of the code.
@@ -83,6 +83,9 @@ def sane(entry: Mapping, text: str, limit: int,
         wrong.append("a count is negative")
     if entries.ADDRESS.search(text):
         wrong.append("the text contains something shaped like an address")
+    if (entry.get("status") == entries.PUBLISHED
+            and words.source(entry)["name"] not in text):
+        wrong.append("the text does not say where the data comes from")
     if length(text) > limit:
         wrong.append("the text is {} characters and the limit is {}".format(
             length(text), limit))

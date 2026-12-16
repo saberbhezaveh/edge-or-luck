@@ -33,3 +33,22 @@ FIRST_LOOK = {"label": "First look", "when": "Oct 2026", "read": 25,
 #: One line under every chart and every post. The assumptions that make the
 #: count of "passed" a kind upper bound.
 KIND_ASSUMPTIONS = "zero spread, one version tried"
+
+
+#: Where each source's records come from, in the words every post uses. A post
+#: never gives a number without saying where the data came from.
+SOURCES = {
+    "hyperliquid": {
+        "name": "Hyperliquid",
+        "host": "api.hyperliquid.xyz",
+        "short": "Data: Hyperliquid's public API.",
+        "medium": "Data: Hyperliquid's public API (wallet trades and "
+                  "funding payments).",
+    },
+}
+
+
+def source(entry) -> dict:
+    """The source of an entry's records. An unknown source is an error, not a
+    silent omission: a post without its data source must not go out."""
+    return SOURCES[entry["source"]]

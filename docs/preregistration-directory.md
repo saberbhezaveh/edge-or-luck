@@ -99,6 +99,10 @@ one who wants to check it.
   the count that passed has moved from the first look to this run. Bars start
   at zero, a bar of zero is still drawn, and each chart says how many records
   it stands on and under which assumptions. Each carries a text description.
+* **Data source.** No number is given without saying where the data came
+  from: every post, every chart and the article name the source (for now
+  Hyperliquid's public API) and say in a sentence what was taken from it. A
+  text that does not name its source is not sent.
 * **Voices.** Plain words, the number first, the caveat always: the zero
   spread, the small sample, and that passing is an upper bound. Nobody is
   named. No text gives advice or promises anything, and none uses the words of

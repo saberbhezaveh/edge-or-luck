@@ -775,3 +775,19 @@ def test_site_workflow_deploys_only_when_asked_and_never_records_or_posts():
     for forbidden in ("analysis.directory.run", "DIRECTORY_POST", "TELEGRAM",
                       "MASTODON", "BLUESKY", "DEVTO"):
         assert forbidden not in text
+
+
+def test_every_voice_and_the_article_say_where_the_data_comes_from():
+    from analysis.directory import words
+    entry = made()
+    name = words.source(entry)["name"]
+    texts = voices.all_texts(entry)
+    for platform in ("bluesky", "mastodon", "telegram"):
+        assert name in texts[platform], platform
+    title, body = texts["devto"]
+    assert name in body
+    assert "Data source" in DOCUMENT.read_text()
+    # and a text that leaves it out is refused
+    assert posts.sane(entry, "23 records, 1 passed.", 500)
+    assert not [w for w in posts.sane(entry, texts["telegram"], 4000)
+                if "where the data" in w]

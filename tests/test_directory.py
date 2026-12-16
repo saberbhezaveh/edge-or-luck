@@ -222,7 +222,7 @@ def test_an_unknown_source_is_refused(tmp_path):
 
 def test_the_gate_stops_what_must_not_go_out():
     entry = made()
-    assert posts.sane(entry, "ok", 300) == []
+    assert posts.sane(entry, "ok, from Hyperliquid", 300) == []
     assert posts.sane(entry, "x" * 301, 300)
     assert posts.sane(entry, "see 0x" + "ab" * 20, 300)
     assert posts.sane(made(status=entries.TOO_FEW), "ok", 300)

@@ -103,11 +103,11 @@ def bluesky(entry: Mapping) -> str:
     if entry["status"] == entries.PIPELINE_FAILED:
         return "{}\n\n{}".format(_failed_line(entry), BLUESKY_LABEL)
     why = _reasons(entry, _SHORT, most=2)
-    return ("{}\n\n{}{}\n\nA pass only means \"not ruled out\". Nobody is "
-            "named.\n\n{}").format(
+    return ("{}\n\n{}{}\n\n{} A pass only means \"not ruled out\". "
+            "Nobody is named.\n\n{}").format(
                 _opener(entry), _result(entry),
                 " Where they stopped: " + why + "." if why else "",
-                BLUESKY_LABEL)
+                words.source(entry)["short"], BLUESKY_LABEL)
 
 
 def mastodon(entry: Mapping) -> str:
@@ -118,13 +118,13 @@ def mastodon(entry: Mapping) -> str:
     if entry["status"] == entries.PIPELINE_FAILED:
         return "{}\n\nWhat it means and what we are doing: {}\n\n{}".format(
             _failed_line(entry), link, HASHTAGS)
-    why = _reasons(entry, _SHORT, most=3)
-    return ("{}\n\n{}{}\n\nA pass is only \"not ruled out\": zero trading "
-            "costs, one idea tried. One ten-minute sample. Nobody is "
-            "named.\n\nCharts and method: {}\n\n{}").format(
+    why = _reasons(entry, _SHORT, most=2)
+    return ("{}\n\n{}{}\n\n{}\nA pass is only \"not ruled out\": zero "
+            "trading costs, one idea tried. One ten-minute sample. Nobody "
+            "is named.\n\nCharts and method: {}\n\n{}").format(
                 _opener(entry), _result(entry),
                 " Where they stopped: " + why + "." if why else "",
-                link, HASHTAGS)
+                words.source(entry)["short"], link, HASHTAGS)
 
 
 def telegram(entry: Mapping) -> str:
@@ -135,6 +135,10 @@ def telegram(entry: Mapping) -> str:
         return ("{}\n\nWhat this means, and what is being done about it: "
                 "{}").format(_failed_line(entry), link)
     return ("{opener}\n\n{result}\n\nWhere the {read} stopped:\n{lines}\n\n"
+            "Where the data comes from: {source} ({host}). We took the first "
+            "{taken} wallets seen trading {coin} in a ten-minute window and "
+            "read {days} days of their public trades and funding payments. "
+            "No address is kept.\n\n"
             "How to read it. We gave every record the kindest case -- zero "
             "trading costs, and only one idea tried -- so the number that "
             "passed is an upper bound, never proof of skill. This is {read} "
@@ -144,7 +148,9 @@ def telegram(entry: Mapping) -> str:
                 opener=_opener(entry), result=_result(entry),
                 read=entry["read_end_to_end"],
                 lines="\n".join("- " + one for one in _breakdown(entry)),
-                link=link)
+                source=words.source(entry)["name"],
+                host=words.source(entry)["host"], taken=entry["taken"],
+                coin=entry["coin"], days=entry["history_days"], link=link)
 
 
 def devto(entry: Mapping) -> Tuple[str, str]:
@@ -173,9 +179,15 @@ def devto(entry: Mapping) -> Tuple[str, str]:
 
 ![{alt1}]({image1})
 
+## Where the data comes from
+
+{source_name}'s public API ({source_host}): the live stream of {coin} trades,
+and for each wallet it showed, that wallet's own public fills and funding
+payments. No account, key or purchase is involved, and no address is kept.
+
 ## What we did
 
-A ten-minute window of the public BTC trades stream on Hyperliquid gave us
+A ten-minute window of the public {coin} trades stream on {source_name} gave us
 {taken} distinct addresses, in order of appearance. No leaderboard. For each
 we fetched {days} days of fills and funding payments, both public. {thin} had
 fewer than {fewest} fills and were set aside, which is about size and never
@@ -206,6 +218,8 @@ Each went through the same ten-line inspection a submitted record gets.
         image1=posts.image_url(entry, "stages"),
         alt2="Share of records that passed, run by run.",
         image2=posts.image_url(entry, "trend"),
+        source_name=words.source(entry)["name"],
+        source_host=words.source(entry)["host"], coin=entry["coin"],
         taken=entry["taken"], days=entry["history_days"],
         thin=entry["dropped_thin"], fewest=plan.FEWEST_FILLS,
         usable=entry["usable"], read=read, table=table,
