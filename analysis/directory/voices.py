@@ -176,7 +176,7 @@ def telegram(entry: Mapping, runs: Sequence[Mapping] = None) -> str:
             "passed is an upper bound, never proof of skill. This is {read} "
             "records from one ten-minute window on one exchange, so it says "
             "nothing about anyone else. Nobody is named.\n\n"
-            "Method, charts and data: {link}\n"
+            "Full Article (Method, charts and data): {link}\n"
             "Code, and the plan written before it: {repo}").format(
                 repo=posts.REPO,
                 opener=_opener(entry), result=_result(entry),
@@ -272,7 +272,7 @@ def also_on(platform: str, urls: Mapping) -> str:
     others = ["{}: {}".format(PLATFORM_NAMES[name], urls[name])
               for name in ("telegram", "mastodon", "devto", "bluesky")
               if name != platform and urls.get(name)]
-    return "Also: " + "  ".join(others) if others else ""
+    return "Also: " + "\n".join(others) if others else ""
 
 
 def bluesky_reply(urls: Mapping, article: str) -> Tuple[str, List[Tuple[str, str]]]:

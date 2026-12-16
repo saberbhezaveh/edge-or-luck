@@ -171,6 +171,10 @@ def test_links_between_posts_name_the_others_and_not_itself():
     for name in ("Telegram", "Dev.to", "Bluesky"):
         assert name in line
     assert voices.also_on("mastodon", {"mastodon": "https://m.test/1"}) == ""
+    # each platform on its own line; the first starts right after "Also: "
+    assert line.splitlines() == [
+        "Also: Telegram: https://t.me/c/1", "Dev.to: https://dev.to/x/1",
+        "Bluesky: https://bsky.app/p/1"]
     text, pieces = voices.bluesky_reply(urls, "https://site.test/posts/a.html")
     assert [label for label, _ in pieces] == [
         "Mastodon", "Telegram", "Dev.to", "Full article"]
@@ -186,6 +190,13 @@ def test_the_mastodon_line_that_links_the_others_always_fits():
     for entry in many(200):
         new = voices.mastodon(entry) + "\n\n" + voices.also_on("mastodon", urls)
         assert posts.mastodon_length(new) <= posts.MASTODON_LIMIT
+
+
+def test_telegram_names_the_full_article_with_its_label():
+    entry = many(1)[0]
+    text = voices.telegram(entry, [entry])
+    assert "Full Article (Method, charts and data): " in text
+    assert "\nMethod, charts and data:" not in text
 
 
 # --- the charts --------------------------------------------------------------
