@@ -1,0 +1,21 @@
+# One small request to each candidate data source. Stores nothing, uses no key.
+# Run by hand; read the log. See scripts/probe_sources.py.
+name: probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Ask each source once
+        run: python scripts/probe_sources.py
