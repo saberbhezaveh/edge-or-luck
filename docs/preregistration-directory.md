@@ -80,13 +80,47 @@ ordinary; writing down what our sheet thinks of an identified person is not.
 
 ## What is posted, and where
 
-Each published run produces one short text, built from the run's counts by a
-fixed template. Every text carries the zero-spread caveat, says that no
-individual is named, and links to the directory page. The texts go to
-Bluesky, Mastodon, Dev.to and Telegram. **Posting is off until it is turned
-on**: the default is a dry run that prints what would be sent. A text that
-fails a sanity check -- a count that does not add up, a number out of range,
-an address-shaped string -- is not sent, and the run is still recorded.
+*This section replaces the earlier wording of it, which said only that each
+run produced one short text. It is written before the code that does what it
+says, and the earlier wording is in the repository's history.*
+
+**One story, four voices, one article.** Each published run is said on
+Bluesky, Mastodon, Dev.to and Telegram, each in its own register and all with
+the same numbers, and once more, in full, as an article on the site. The four
+posts are for a reader who has never heard of the project; the article is for
+one who wants to check it.
+
+* **Every number is the run's own count.** A number in a text or a chart is
+  equal to the number the run recorded, because both are built from the
+  recorded entry by a fixed template. No model writes anything while the
+  pipeline runs. A text or a chart whose numbers do not match its entry is
+  not sent.
+* **Charts.** Two are made from the entry: where the records stopped, and how
+  the count that passed has moved from the first look to this run. Bars start
+  at zero, a bar of zero is still drawn, and each chart says how many records
+  it stands on and under which assumptions. Each carries a text description.
+* **Voices.** Plain words, the number first, the caveat always: the zero
+  spread, the small sample, and that passing is an upper bound. Nobody is
+  named. No text gives advice or promises anything, and none uses the words of
+  a sales pitch. The same finding is said with the same facts everywhere.
+* **Links.** Every post links to the article. The article lists every post it
+  is about. Posts also link to one another: where a platform lets a post be
+  edited (Mastodon, Telegram, Dev.to) a line is added after all four exist,
+  and on Bluesky, which cannot edit, a reply carries the links. The order is
+  Telegram, Mastodon, Dev.to, Bluesky. The links are kept in
+  `data/directory/posts.json`, which holds addresses of posts and nothing
+  else.
+* **When something fails.** A platform that failed is tried again in the next
+  scheduled run, for the two most recent runs, at most three attempts in all,
+  and never with different words. The run is recorded before anything is
+  posted, and one platform failing does not stop another.
+* **Off until it is on.** The default is a dry run that prints what would be
+  sent. A text that fails a sanity check -- a count that does not add up, a
+  number out of range, an address-shaped string, a chart too large for a
+  platform -- is not sent, and the run is still recorded.
+* **The article** is a static page with no script. It shows the method with
+  the numbers, both charts, the ten lines, what the run does not say, and the
+  exact words that were sent to each platform.
 
 ## What would show this is wrong
 
