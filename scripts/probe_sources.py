@@ -89,9 +89,62 @@ def probe(name: str, method: str, url: str, body: Optional[dict], kind: str,
         return "---  {}".format(type(broke).__name__)
 
 
+def _json(method: str, url: str, body: Optional[dict] = None,
+          opener: Callable = urllib.request.urlopen):
+    """The parsed answer, or None. Used by the deeper probes below."""
+    data = json.dumps(body).encode() if body is not None else None
+    headers = {"User-Agent": USER_AGENT}
+    if data:
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(url, data=data, method=method,
+                                     headers=headers)
+    try:
+        with opener(request, timeout=30) as answer:
+            return json.loads(answer.read(2000000).decode("utf-8", "replace"))
+    except Exception:                           # noqa: BLE001
+        return None
+
+
+def deeper(opener: Callable = urllib.request.urlopen) -> List[str]:
+    """What the shallow probes cannot say: which markets Hyperliquid's other
+    deployers list, what a Polymarket trade row holds, and how the Hugging
+    Face dataset is laid out. Names and keys only, never a row of content."""
+    out = []
+    dexes = _json("POST", "https://api.hyperliquid.xyz/info",
+                  {"type": "perpDexs"}, opener)
+    out.append("hyperliquid deployers other than the main one:")
+    for one in (dexes or []):
+        if not isinstance(one, dict):
+            continue
+        name = one.get("name")
+        meta = _json("POST", "https://api.hyperliquid.xyz/info",
+                     {"type": "meta", "dex": name}, opener)
+        universe = [m.get("name") for m in (meta or {}).get("universe", [])
+                    if isinstance(m, dict)]
+        out.append("  {} ({}): {} markets, e.g. {}".format(
+            name, one.get("fullName", "?"), len(universe),
+            ", ".join(str(u) for u in universe[:6])))
+    held = _json("GET", "https://data-api.polymarket.com/v2/trades?limit=1",
+                 None, opener)
+    rows = (held or {}).get("data") or []
+    out.append("polymarket v2 trade row has: {}".format(
+        ", ".join(sorted(rows[0])) if rows and isinstance(rows[0], dict)
+        else "nothing readable"))
+    hf = _json("GET", "https://huggingface.co/api/datasets/SII-WANGZJ/"
+                      "Polymarket_data", None, opener) or {}
+    files = [f.get("rfilename") for f in hf.get("siblings", [])
+             if isinstance(f, dict)]
+    out.append("hugging face dataset: gated={}, private={}, files: {}".format(
+        hf.get("gated"), hf.get("private"), ", ".join(files[:10])))
+    return out
+
+
 def main() -> int:
     for name, method, url, body, kind in PROBES:
         print("{}\n     {}".format(name, probe(name, method, url, body, kind)))
+    print("--- deeper ---")
+    for line in deeper():
+        print(line)
     return 0
 
 

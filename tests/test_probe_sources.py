@@ -60,3 +60,30 @@ def test_the_probe_workflow_is_manual_read_only_and_has_no_secrets():
     text = (ROOT / ".github" / "workflows" / "probe.yml").read_text()
     assert "workflow_dispatch" in text and "schedule" not in text
     assert "contents: read" in text and "secrets." not in text
+
+
+def test_the_deeper_probe_prints_names_and_keys_never_rows():
+    import json
+
+    def opener(request, timeout=0):
+        url = request.full_url
+        if url.endswith("/info"):
+            body = json.loads(request.data)
+            if body["type"] == "perpDexs":
+                return Answer(200, json.dumps(
+                    [None, {"name": "xyz", "fullName": "XYZ"}]).encode())
+            return Answer(200, json.dumps(
+                {"universe": [{"name": "xyz:TSLA"}, {"name": "xyz:OIL"}]}).encode())
+        if "polymarket.com" in url:
+            return Answer(200, json.dumps(
+                {"data": [{"proxyWallet": "0xSECRETROW", "price": 0.5}]}).encode())
+        return Answer(200, json.dumps(
+            {"gated": False, "private": False,
+             "siblings": [{"rfilename": "trades.parquet"}]}).encode())
+
+    lines = probe_sources.deeper(opener)
+    text = "\n".join(lines)
+    assert "xyz" in text and "xyz:TSLA" in text and "2 markets" in text
+    assert "proxyWallet" in text and "price" in text
+    assert "0xSECRETROW" not in text
+    assert "trades.parquet" in text and "gated=False" in text
