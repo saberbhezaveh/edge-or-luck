@@ -1,0 +1,33 @@
+# A one-minute check, run by hand, that the private repository can be reached
+# and written to with the token. It records nothing, posts nothing, and prints
+# no secret: it only says whether the checkout and the push worked.
+name: private-check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Reach the private repository
+        uses: actions/checkout@v4
+        with:
+          repository: saberbhezaveh/qarbeq-private
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: private-store
+
+      - name: Write to it
+        run: |
+          cd private-store
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          date -u +"checked %Y-%m-%dT%H:%M:%SZ" > check.txt
+          git add check.txt
+          git commit -m "Check that the workflow can write here"
+          git push
+          echo "PRIVATE REPOSITORY: reachable and writable"

@@ -491,7 +491,7 @@ def test_everything_about_a_trader_is_kept_sealed_and_opens_with_the_key(
     answer(monkeypatch, verdict="proven", stage="cleared")
     traders.retest(held, key, NEXT, out=lambda line: None)
     one = held[0]
-    assert ADDRESS not in json.dumps(one) and "G1" not in json.dumps(one)
+    assert ADDRESS not in json.dumps(one) and "\"lines\"" not in json.dumps(one)
     file = traders.open_dossier(one, key)
     assert file["address"] == ADDRESS
     assert file["found"]["told"]["lines"] == {"G1": "pass"}
@@ -582,3 +582,11 @@ def test_the_workflow_keeps_the_private_files_and_survives_without_them():
                     + 400]
     assert "continue-on-error: true" in checkout
     assert text.index("qarbeq-private") < text.index("analysis.directory.run --no-post")
+
+
+def test_there_is_a_check_for_the_private_repository_that_prints_no_secret():
+    text = (Path(__file__).resolve().parents[1] / ".github" / "workflows"
+            / "private-check.yml").read_text(encoding="utf-8")
+    assert "workflow_dispatch" in text and "qarbeq-private" in text
+    assert "PRIVATE_REPO_TOKEN" in text
+    assert "echo ${{" not in text and "cat private" not in text
