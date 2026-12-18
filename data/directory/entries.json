@@ -27,6 +27,34 @@
     "proven": 1
    },
    "window_minutes": 10
+  },
+  {
+   "coin": "all",
+   "dropped_large": 14,
+   "dropped_thin": 1,
+   "fills_total": 42761,
+   "history_days": 78,
+   "id": "polymarket-20261218T2025",
+   "opened_at": "2026-12-18T20:25:01+00:00",
+   "read_end_to_end": 10,
+   "said": [],
+   "source": "polymarket",
+   "span_days_median": 19,
+   "spread": 0.0,
+   "stages": {
+    "cleared_luck_below_bar": 4,
+    "too_little_data": 6
+   },
+   "status": "held",
+   "taken": 25,
+   "trades_median": 2746,
+   "trades_total": 31304,
+   "usable": 10,
+   "variants": 1,
+   "verdicts": {
+    "not_proven": 10
+   },
+   "window_minutes": 10
   }
  ],
  "version": 1
