@@ -150,15 +150,23 @@ def main(argv=None) -> int:
 
     opened = fetch._now().replace(microsecond=0)
     key = traders.key_from(os.environ)
-    watch = traders.load() if key else []
+    asked = key is not None
+    private = traders.private_dir(os.environ)
+    if key and private is None:
+        # No private repository to keep the sealed addresses in: nothing is
+        # followed and nobody joins, rather than putting them in the open.
+        print("watch list: no private folder ({}), so nobody is followed and "
+              "nobody joins".format("DIRECTORY_PRIVATE_DIR"))
+        key = None
+    watch = traders.load(private=private) if key else []
     if key:
         got = traders.retest(watch, key, opened)
         print("watch list: {} followed, {} tests taken, {} passed, {} waiting, "
               "{} with trouble".format(got["followed"], got["taken"],
                                         got["passed"], got["waiting"],
                                         got["trouble"]))
-        traders.save(watch)
-    else:
+        traders.save(watch, private=private)
+    elif not asked:
         print("watch list: no {} set, so nobody is followed and nobody "
               "joins".format(plan.WATCH_KEY))
     for source in plan.SOURCES:
@@ -177,7 +185,7 @@ def main(argv=None) -> int:
             print("  note:", line)
         entries.append(entry)
         if key:
-            traders.save(watch)
+            traders.save(watch, private=private)
         if "--no-post" not in argv and entry["status"] in sayable:
             runs = entries.load()
             try:

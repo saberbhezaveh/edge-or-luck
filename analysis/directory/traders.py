@@ -105,7 +105,7 @@ def check(held: Mapping) -> None:
         if not isinstance(one.get("n"), int) or one["n"] < 1 or one["n"] in seen:
             raise Refused("a Trader needs its own whole number")
         seen.add(one["n"])
-        if not _SEALED.match(str(one.get("sealed", ""))):
+        if "sealed" in one and not _SEALED.match(str(one["sealed"])):
             raise Refused("the sealed text is not sealed text")
         for name in ("found_in", "found_at"):
             if entries.ADDRESS.search(str(one.get(name, ""))):
@@ -123,17 +123,66 @@ def check(held: Mapping) -> None:
             raise Refused("since must be a whole number of milliseconds")
 
 
-def load(path: Path = None) -> List[Mapping]:
+#: What lives in the private folder, never in the public file.
+SECRET = ("sealed", "dossier")
+PRIVATE_FILE = "secrets.json"
+
+
+def private_dir(environ: Mapping) -> Optional[Path]:
+    """The private repository's checkout, if there is one. Not a folder, or a
+    folder that is not a checkout, is the same as none: then nobody is
+    followed, because a sealed address must not go in the public file."""
+    text = str(environ.get("DIRECTORY_PRIVATE_DIR", "")).strip()
+    if not text:
+        return None
+    folder = Path(text)
+    return folder if (folder / ".git").exists() else None
+
+
+def _secrets(private: Path) -> Mapping:
+    path = Path(private) / PRIVATE_FILE
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8")).get("traders", {})
+
+
+def load(path: Path = None, private: Path = None) -> List[Mapping]:
+    """The list. With `private`, each Trader's sealed address and dossier are
+    put back from the private folder; without it they are whatever the public
+    file holds (nothing, in production)."""
     path = PATH if path is None else Path(path)
     if not path.exists():
         return []
-    return list(json.loads(path.read_text(encoding="utf-8")).get("traders", []))
+    held = list(json.loads(path.read_text(encoding="utf-8")).get("traders", []))
+    if private is not None:
+        secret = _secrets(private)
+        for one in held:
+            one.update(secret.get(str(one["n"]), {}))
+    return held
 
 
-def save(traders: Iterable[Mapping], path: Path = None) -> None:
+def save(traders: Iterable[Mapping], path: Path = None,
+         private: Path = None) -> None:
+    """Save the list. With `private`, the sealed address and dossier go to the
+    private folder and the public file holds neither; the public file is
+    refused if it somehow still does."""
     path = PATH if path is None else Path(path)
-    held = {"version": 1, "traders": [dict(one) for one in traders]}
-    check(held)
+    everything = [dict(one) for one in traders]
+    check({"traders": everything})
+    if private is not None:
+        hidden = {str(one["n"]): {name: one[name] for name in SECRET
+                                  if name in one} for one in everything}
+        everything = [{name: value for name, value in one.items()
+                       if name not in SECRET} for one in everything]
+        for one in everything:
+            if any(name in one for name in SECRET):
+                raise Refused("the public file would hold a secret")
+        folder = Path(private)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / PRIVATE_FILE).write_text(json.dumps(
+            {"version": 1, "traders": hidden}, indent=1, sort_keys=True) + "\n",
+            encoding="utf-8")
+    held = {"version": 1, "traders": everything}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(held, indent=1, sort_keys=True) + "\n",
                     encoding="utf-8")

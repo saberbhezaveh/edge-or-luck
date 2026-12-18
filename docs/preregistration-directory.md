@@ -179,15 +179,19 @@ on the list is dropped to make room.
 
 **What is kept, and how it is kept.** The address is sealed (encrypted) with a
 key that exists only as a secret of the repository's workflow
-(`DIRECTORY_KEY`) and in the owner's hands. The repository holds the sealed
-text, the pseudonym, the run it came from, and the results of its tests, and
-nothing from which the address can be read. Everything the inspection says
-about a Trader, at its discovery and at every test, is kept the same way, in
-a sealed file of its own, so that the owner of the key can read all of it and
-nobody else can (`scripts/open_watch.py` opens it on the owner's own
-computer and writes it to a folder git ignores). If the key is not set, nobody
-joins and the run says so. If the key is lost the list cannot be tested
-further; it is not rebuilt from anything.
+(`DIRECTORY_KEY`) and in the owner's hands. The sealed address is **not** in
+this repository at all: it lives in a **private repository** that only the
+owner can read (the workflow reaches it with a token that is also a secret),
+and this repository holds only the pseudonym, the run it came from, and the
+results of its tests -- nothing from which the address can be read, sealed or
+not. Everything the inspection says about a Trader, at its discovery and at
+every test, is kept in the same private place, sealed in a file of its own, so
+that the owner can read all of it and nobody else can (`scripts/open_watch.py`
+opens it on the owner's own computer and writes it to a folder git ignores).
+If the key is not set, or the private repository cannot be reached, nobody
+joins and nobody is followed, and the run says so: a sealed address is never
+put in the public repository instead. If the key is lost the list cannot be
+tested further; it is not rebuilt from anything.
 
 **The test.** Every weekly run fetches, for each Trader, the public fills and
 funding **since the end of its last test** (since the discovery, for its

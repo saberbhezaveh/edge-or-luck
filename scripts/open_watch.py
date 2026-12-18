@@ -1,8 +1,10 @@
 """Open the private file of every Trader on the watch list.
 
-    cd ~/trading-ai && .venv/bin/python -m scripts.open_watch
+    cd ~/qarbeq-private && git pull && cd ~/trading-ai && \\
+        .venv/bin/python -m scripts.open_watch
 
-Asks for the key (DIRECTORY_KEY) without showing it, opens every Trader's
+The sealed addresses and dossiers are in the private repository, cloned at
+~/qarbeq-private; the public repository holds neither. Asks for the key (DIRECTORY_KEY) without showing it, opens every Trader's
 sealed dossier -- the address, and everything the inspection said about it at
 the discovery and at every test -- prints a summary, and writes the whole of it
 to `private/watch-list.md`, which git ignores. Nothing is sent anywhere. The
@@ -18,6 +20,9 @@ from analysis.directory import plan, traders
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "private" / "watch-list.md"
+
+#: Where the private repository is cloned on the owner's computer.
+PRIVATE = Path.home() / "qarbeq-private"
 
 
 def report(held, key: bytes) -> str:
@@ -49,8 +54,13 @@ def report(held, key: bytes) -> str:
 
 
 def main(argv=None, ask: Callable = getpass.getpass,
-         path: Path = None, out: Path = None) -> int:
-    held = traders.load(path)
+         path: Path = None, out: Path = None, private: Path = None) -> int:
+    folder = PRIVATE if private is None else Path(private)
+    if not (folder / traders.PRIVATE_FILE).exists():
+        print("The private folder {} is missing. Clone the private repository "
+              "there, or `git pull` in it.".format(folder))
+        return 1
+    held = traders.load(path, private=folder)
     if not held:
         print("Nobody is on the watch list yet.")
         return 0

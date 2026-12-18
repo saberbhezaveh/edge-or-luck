@@ -50,7 +50,9 @@ def test_the_document_agrees_with_the_constants():
     assert "`{}`".format(plan.WATCH_KEY) in text
     assert "at least {} fills".format(plan.FEWEST_FILLS) in text
     assert "discovery, not evidence" in text
-    assert "a sealed file of its own" in text and "open_watch.py" in text
+    assert "sealed in a file of its own" in text
+    assert "open_watch.py" in text and "private repository" in text
+    assert "is **not** in this repository at all" in text
     assert "not** a measure of profit" in text
 
 
@@ -323,6 +325,8 @@ def home(tmp_path, monkeypatch, key):
     monkeypatch.setattr(traders, "PATH", tmp_path / "traders.json")
     monkeypatch.setattr(fetch, "_now", lambda: WHEN)
     monkeypatch.setenv(plan.WATCH_KEY, key.decode())
+    (tmp_path / "private" / ".git").mkdir(parents=True)
+    monkeypatch.setenv("DIRECTORY_PRIVATE_DIR", str(tmp_path / "private"))
     monkeypatch.delenv("DIRECTORY_POST", raising=False)
     return tmp_path
 
@@ -336,7 +340,11 @@ def test_a_run_adds_its_passers_and_keeps_their_addresses_out_of_the_entry(
     assert ADDRESS not in json.dumps(entry)
     held = traders.load()
     assert [one["n"] for one in held] == [1]
-    assert ADDRESS not in (home / "traders.json").read_text(encoding="utf-8")
+    public = (home / "traders.json").read_text(encoding="utf-8")
+    assert ADDRESS not in public and "sealed" not in public
+    assert "dossier" not in public
+    secret = (home / "private" / traders.PRIVATE_FILE).read_text(encoding="utf-8")
+    assert ADDRESS not in secret and "sealed" in secret
     assert "1 joined" in capsys.readouterr().out
 
 
@@ -355,12 +363,12 @@ def test_the_watch_list_is_tested_before_the_new_sample_is_added(
         home, monkeypatch, key):
     held = []
     traders.add(held, [OTHER], "run-0", WHEN - dt.timedelta(days=7), key)
-    traders.save(held)
+    traders.save(held, private=home / "private")
     venue(monkeypatch, {OTHER: fills(60)})
     answer(monkeypatch, verdict="proven", stage="cleared")
     monkeypatch.setattr(run, "run_source", fake_run([ADDRESS]))
     run.main(["--no-post"])
-    first, second = traders.load()
+    first, second = traders.load(private=home / "private")
     assert len(first["tests"]) == 1 and second["tests"] == []
     assert second["n"] == 2
 
@@ -507,14 +515,16 @@ def test_the_owner_can_open_the_list_and_nobody_else(tmp_path, key, capsys):
     traders.add(held, [{"address": ADDRESS, "told": {"lines": {"G2": "pass"}}}],
                 "run-1", WHEN, key)
     path = tmp_path / "traders.json"
-    traders.save(held, path)
+    traders.save(held, path, private=tmp_path / "priv")
     from scripts import open_watch
     wrong = open_watch.main(ask=lambda prompt: Fernet.generate_key().decode(),
-                            path=path, out=tmp_path / "x" / "out.md")
+                            path=path, out=tmp_path / "x" / "out.md",
+                            private=tmp_path / "priv")
     assert wrong == 1 and not (tmp_path / "x").exists()
     assert ADDRESS not in capsys.readouterr().out
     right = open_watch.main(ask=lambda prompt: key.decode(), path=path,
-                            out=tmp_path / "x" / "out.md")
+                            out=tmp_path / "x" / "out.md",
+                            private=tmp_path / "priv")
     assert right == 0
     text = (tmp_path / "x" / "out.md").read_text(encoding="utf-8")
     assert ADDRESS in text and "Trader 1" in text and "G2" in text
@@ -523,3 +533,52 @@ def test_the_owner_can_open_the_list_and_nobody_else(tmp_path, key, capsys):
 def test_the_private_folder_is_not_committed():
     assert "private/" in (Path(__file__).resolve().parents[1]
                           / ".gitignore").read_text(encoding="utf-8").splitlines()
+
+
+# --- the private repository ---------------------------------------------------------
+
+
+def test_the_public_file_holds_neither_the_sealed_address_nor_the_dossier(
+        tmp_path, key):
+    held = []
+    traders.add(held, [{"address": ADDRESS, "told": {"lines": {"G1": "pass"}}}],
+                "run-1", WHEN, key)
+    traders.save(held, tmp_path / "pub.json", private=tmp_path / "priv")
+    public = (tmp_path / "pub.json").read_text(encoding="utf-8")
+    assert "sealed" not in public and "dossier" not in public
+    assert "gAAAA" not in public
+    back = traders.load(tmp_path / "pub.json", private=tmp_path / "priv")
+    assert traders.unseal(back[0]["sealed"], key) == ADDRESS
+    assert traders.open_dossier(back[0], key)["address"] == ADDRESS
+    # with no private folder, the public file alone has nothing to open
+    (alone,) = traders.load(tmp_path / "pub.json")
+    assert "sealed" not in alone and "dossier" not in alone
+
+
+def test_a_private_folder_is_one_only_if_it_is_a_checkout(tmp_path):
+    assert traders.private_dir({}) is None
+    assert traders.private_dir({"DIRECTORY_PRIVATE_DIR": str(tmp_path)}) is None
+    (tmp_path / ".git").mkdir()
+    assert traders.private_dir({"DIRECTORY_PRIVATE_DIR": str(tmp_path)}) == tmp_path
+
+
+def test_without_a_private_folder_nobody_is_followed_and_nothing_is_written(
+        home, monkeypatch, capsys):
+    monkeypatch.delenv("DIRECTORY_PRIVATE_DIR")
+    monkeypatch.setattr(run, "run_source", fake_run([ADDRESS]))
+    assert run.main(["--no-post"]) == 0
+    (entry,) = entries.load()
+    assert "watch_joined" not in entry
+    assert not (home / "traders.json").exists()
+    assert "DIRECTORY_PRIVATE_DIR" in capsys.readouterr().out
+
+
+def test_the_workflow_keeps_the_private_files_and_survives_without_them():
+    text = (Path(__file__).resolve().parents[1] / ".github" / "workflows"
+            / "directory.yml").read_text(encoding="utf-8")
+    assert "qarbeq-private" in text and "PRIVATE_REPO_TOKEN" in text
+    assert "DIRECTORY_PRIVATE_DIR" in text
+    checkout = text[text.index("qarbeq-private") - 400:text.index("qarbeq-private")
+                    + 400]
+    assert "continue-on-error: true" in checkout
+    assert text.index("qarbeq-private") < text.index("analysis.directory.run --no-post")

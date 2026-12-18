@@ -47,6 +47,18 @@ jobs:
         with:
           python-version: "3.13"
 
+      # The sealed addresses and each Trader's private file live in a private
+      # repository, never in this one. If it cannot be reached (no token yet,
+      # no such repository) the run still goes on and nobody is followed: the
+      # code refuses to keep a sealed address in the open.
+      - name: The private repository (the watch list's sealed files)
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: saberbhezaveh/qarbeq-private
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: private-store
+
       - name: Install
         run: pip install -r requirements.txt -r requirements-dev.txt -r requirements-directory.txt websockets==17.1
 
@@ -56,7 +68,24 @@ jobs:
       - name: 1. Record one run, and test the watch list (nothing is said yet)
         env:
           DIRECTORY_KEY: ${{ secrets.DIRECTORY_KEY }}
+          DIRECTORY_PRIVATE_DIR: ${{ github.workspace }}/private-store
         run: python -m analysis.directory.run --no-post
+
+      - name: Keep the private files (in the private repository)
+        continue-on-error: true
+        run: |
+          if [ -d private-store/.git ]; then
+            cd private-store
+            git config user.name "Saber Badkoobeh Hezaveh"
+            git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+            git add -A
+            if git diff --cached --quiet; then
+              echo "nothing new to keep"
+            else
+              git commit -m "Watch list: sealed files updated"
+              git push
+            fi
+          fi
 
       - name: 2. Draw the charts of every run that lacks them
         run: python -m analysis.directory.charts
