@@ -134,3 +134,17 @@ the number could be chosen by looking at any run's result; the dry run that
 prompted it is kept in the data, as held, and is not shown. The limit remains
 provisional until the next dry run has shown that a run still finishes within
 its time.
+
+## Amendment 2 (19 December 2026, before any run was published)
+
+Two changes, both made before anything about wallets was published.
+
+1. A wallet that left more than a tenth of the volume it opened still open
+   (the engine's own limit, 10%) is not graded and does not count as passed,
+   whatever its closed positions show. Closed positions alone flatter a wallet
+   that sells its winners and sits on its losers. Such wallets are counted and
+   the count is stated in every run.
+2. No Polymarket run is published until the benchmark in
+   `docs/preregistration-null-benchmark.md` allows it. That document is the
+   control for this source, and it is rerun whenever the inspection or the
+   reader changes.

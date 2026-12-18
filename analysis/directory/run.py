@@ -172,6 +172,11 @@ def run_polymarket(opened: dt.datetime, *, get: Callable = None,
     if troubled:
         said.append("{} of {} wallets came back with a note from the venue".format(
             troubled, len(taken)))
+    ungraded = sum(1 for one in told if one.get("left_open_too_much"))
+    if ungraded:
+        said.append("{} of {} read wallets had more than a tenth of what they "
+                    "opened still open, and were not graded".format(
+                        ungraded, counts["read_end_to_end"]))
     status = status_of(counts)
     if not live:
         status = entries.HELD

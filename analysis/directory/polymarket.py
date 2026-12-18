@@ -27,8 +27,11 @@ from analysis.pbc import design, positions
 from analysis.pbc.study import passed as sheet_passed
 from engine.checks import inspect
 from engine.markets.prediction import PolymarketCost
-from engine.pairing import FIFO, pair
+from engine.pairing import FIFO, pair, too_much_left_open
 from engine.record import LIVE, Unusable, read
+
+#: The stage of a wallet that is not graded for what it left open.
+LEFT_OPEN_STAGE = "left_open"
 
 DATA_API = "https://data-api.polymarket.com"
 GAMMA = "https://gamma-api.polymarket.com"
@@ -179,8 +182,24 @@ def one_record(trades: Sequence[Mapping], activity: Sequence[Mapping],
         fills, condition_of = positions.fills_for(
             list(trades), markets, unpriced, dropped,
             excluded=lambda market: False, until=naive)
+    except Exception as broke:                      # noqa: BLE001
+        told["broke"].append("{}: {}".format(type(broke).__name__, broke))
+        return told
+    told.update(judge(fills, condition_of))
+    return told
+
+
+def judge(fills: Sequence, names: Mapping = None) -> dict:
+    """Fills in, the pipeline's verdict out. The one place a Polymarket record
+    is inspected, so that a simulated trader (`null.py`) goes through exactly
+    what a real wallet goes through. A wallet that left more than a tenth of
+    what it opened still open is not graded: closed positions alone flatter a
+    wallet that sells its winners and sits on its losers."""
+    names = names or {}
+    told = {"broke": []}
+    try:
         rows, left_open, opened_volume = pair(fills, FIFO)
-        rows = [dict(row, symbol=condition_of.get(row["symbol"], row["symbol"]),
+        rows = [dict(row, symbol=names.get(row["symbol"], row["symbol"]),
                      category=plan.PRICED_AS) for row in rows]
         if not rows:
             told["broke"].append("nothing in the history closed a position")
@@ -200,10 +219,12 @@ def one_record(trades: Sequence[Mapping], activity: Sequence[Mapping],
     told["to"] = str(max(t.exit_at for t in record.trades).date())
     told["left_open_share"] = round(
         left_open / opened_volume, 4) if opened_volume else 0.0
-    if sheet_passed(sheet):
+    told["left_open_too_much"] = too_much_left_open(left_open, opened_volume)
+    if told["left_open_too_much"]:
+        told["verdict"], told["stage"] = "not_proven", LEFT_OPEN_STAGE
+    elif sheet_passed(sheet):
         told["verdict"], told["stage"] = "proven", "cleared"
     else:
         told["verdict"], told["stage"] = "not_proven", sheet.stage
     told["lines"] = {one.code: one.outcome for one in sheet.findings}
-    told["dropped"] = dropped.as_dict()
     return told

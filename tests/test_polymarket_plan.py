@@ -42,3 +42,10 @@ def test_the_lines_that_are_not_crossed_are_written():
     assert "A profile is never read into anything" in text
     assert "No address appears in any file, page or post" in text
     assert "No watch list yet" in text
+
+
+def test_the_document_carries_its_amendments():
+    text = said()
+    assert "more than 100,000 trades" in text and plan.MOST_FILLS == 100_000
+    assert "more than a tenth of the volume it opened" in text
+    assert "preregistration-null-benchmark.md" in text

@@ -1,0 +1,52 @@
+{
+ "kinds": {
+  "both_sides": {
+   "could_not_be_read": 0,
+   "high": 0.0144,
+   "low": 0.0034,
+   "not_graded_for_open_volume": 0,
+   "passed": 7,
+   "share": 0.007,
+   "traders": 1000
+  },
+  "disposition": {
+   "could_not_be_read": 0,
+   "high": 0.0038,
+   "low": 0.0,
+   "not_graded_for_open_volume": 1000,
+   "passed": 0,
+   "share": 0.0,
+   "traders": 1000
+  },
+  "fair": {
+   "could_not_be_read": 0,
+   "high": 0.0258,
+   "low": 0.0099,
+   "not_graded_for_open_volume": 0,
+   "passed": 16,
+   "share": 0.016,
+   "traders": 1000
+  },
+  "favourites": {
+   "could_not_be_read": 0,
+   "high": 0.072,
+   "low": 0.0434,
+   "not_graded_for_open_volume": 0,
+   "passed": 56,
+   "share": 0.056,
+   "traders": 1000
+  },
+  "skilled": {
+   "could_not_be_read": 0,
+   "high": 0.6731,
+   "low": 0.6138,
+   "not_graded_for_open_volume": 0,
+   "passed": 644,
+   "share": 0.644,
+   "traders": 1000
+  }
+ },
+ "may_publish": true,
+ "per_kind": 1000,
+ "seed": 20261219
+}
