@@ -181,7 +181,11 @@ on the list is dropped to make room.
 key that exists only as a secret of the repository's workflow
 (`DIRECTORY_KEY`) and in the owner's hands. The repository holds the sealed
 text, the pseudonym, the run it came from, and the results of its tests, and
-nothing from which the address can be read. If the key is not set, nobody
+nothing from which the address can be read. Everything the inspection says
+about a Trader, at its discovery and at every test, is kept the same way, in
+a sealed file of its own, so that the owner of the key can read all of it and
+nobody else can (`scripts/open_watch.py` opens it on the owner's own
+computer and writes it to a folder git ignores). If the key is not set, nobody
 joins and the run says so. If the key is lost the list cannot be tested
 further; it is not rebuilt from anything.
 

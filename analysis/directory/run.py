@@ -124,7 +124,7 @@ def run_source(source: str, opened: dt.datetime, workdir: Path, *,
         told.append(one)
         if passed is not None and not one.get("broke") \
                 and one.get("verdict") == "proven":
-            passed.append(held["address"])
+            passed.append({"address": held["address"], "told": one})
         del raw
     counts = aggregate(told, len(taken), len(taken) - len(kept))
     trouble = sum(1 for one in manifest["records"] if one["said"])

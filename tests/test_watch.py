@@ -50,6 +50,7 @@ def test_the_document_agrees_with_the_constants():
     assert "`{}`".format(plan.WATCH_KEY) in text
     assert "at least {} fills".format(plan.FEWEST_FILLS) in text
     assert "discovery, not evidence" in text
+    assert "a sealed file of its own" in text and "open_watch.py" in text
     assert "not** a measure of profit" in text
 
 
@@ -201,7 +202,9 @@ def test_data_that_cannot_answer_is_neither_a_pass_nor_a_fail(monkeypatch, told)
 def test_a_pass_and_a_fail_are_taken_tests(monkeypatch):
     answer(monkeypatch, verdict="proven", stage="cleared")
     got = traders.judge({"fills": fills(60), "funding": []})
-    assert got == {"passed": True, "trades": 40, "days": 21}
+    assert {k: v for k, v in got.items() if k != "told"} == {
+        "passed": True, "trades": 40, "days": 21}
+    assert got["told"]["stage"] == "cleared"
     answer(monkeypatch, verdict="not_proven", stage="cleared_luck_below_bar")
     assert traders.judge({"fills": fills(60), "funding": []})["passed"] is False
     answer(monkeypatch, verdict="not_proven", stage="below_luck_floor")
@@ -466,3 +469,57 @@ def test_the_article_links_the_list_for_a_run_that_has_one(tmp_path, monkeypatch
     page = article.page(entry, [entry], None, False,
                         [trader(1, found_in=entry["id"])])
     assert 'href="{}"'.format(posts.traders_url()) in page
+
+
+# --- the private file ---------------------------------------------------------------
+
+
+def test_everything_about_a_trader_is_kept_sealed_and_opens_with_the_key(
+        key, monkeypatch):
+    held = []
+    traders.add(held, [{"address": ADDRESS, "told": {
+        "stage": "cleared", "lines": {"G1": "pass"}}}], "run-1", WHEN, key)
+    venue(monkeypatch, {ADDRESS: fills(60)})
+    answer(monkeypatch, verdict="proven", stage="cleared")
+    traders.retest(held, key, NEXT, out=lambda line: None)
+    one = held[0]
+    assert ADDRESS not in json.dumps(one) and "G1" not in json.dumps(one)
+    file = traders.open_dossier(one, key)
+    assert file["address"] == ADDRESS
+    assert file["found"]["told"]["lines"] == {"G1": "pass"}
+    (test,) = file["tests"]
+    assert test["told"]["stage"] == "cleared" and test["passed"] is True
+    assert test["fills"] == 60 and test["to_ms"] == fetch._ms(NEXT)
+    assert traders.open_dossier(one, Fernet.generate_key()) == {}
+    # the public record of the test is only what the page shows
+    assert set(one["tests"][0]) == {"at", "passed", "trades", "days"}
+
+
+def test_a_dossier_that_is_not_sealed_is_refused(tmp_path):
+    one = trader()
+    one["dossier"] = json.dumps({"address": ADDRESS})
+    with pytest.raises(traders.Refused):
+        traders.save([one], tmp_path / "t.json")
+
+
+def test_the_owner_can_open_the_list_and_nobody_else(tmp_path, key, capsys):
+    held = []
+    traders.add(held, [{"address": ADDRESS, "told": {"lines": {"G2": "pass"}}}],
+                "run-1", WHEN, key)
+    path = tmp_path / "traders.json"
+    traders.save(held, path)
+    from scripts import open_watch
+    wrong = open_watch.main(ask=lambda prompt: Fernet.generate_key().decode(),
+                            path=path, out=tmp_path / "x" / "out.md")
+    assert wrong == 1 and not (tmp_path / "x").exists()
+    assert ADDRESS not in capsys.readouterr().out
+    right = open_watch.main(ask=lambda prompt: key.decode(), path=path,
+                            out=tmp_path / "x" / "out.md")
+    assert right == 0
+    text = (tmp_path / "x" / "out.md").read_text(encoding="utf-8")
+    assert ADDRESS in text and "Trader 1" in text and "G2" in text
+
+
+def test_the_private_folder_is_not_committed():
+    assert "private/" in (Path(__file__).resolve().parents[1]
+                          / ".gitignore").read_text(encoding="utf-8").splitlines()

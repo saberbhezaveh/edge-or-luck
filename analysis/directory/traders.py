@@ -33,7 +33,8 @@ ROOT = Path(__file__).resolve().parents[2]
 PATH = ROOT / "data" / "directory" / "traders.json"
 
 #: Every key a Trader may have. Nothing else is saved.
-KEYS = frozenset({"n", "found_in", "found_at", "sealed", "since", "tests"})
+KEYS = frozenset({"n", "found_in", "found_at", "sealed", "since", "tests",
+                  "dossier"})
 TEST_KEYS = frozenset({"at", "passed", "trades", "days"})
 
 #: Stages at which a stretch of data cannot be said to have been tested.
@@ -116,6 +117,8 @@ def check(held: Mapping) -> None:
             for value in test.values():
                 if isinstance(value, str) and entries.ADDRESS.search(value):
                     raise Refused("something shaped like an address in a test")
+        if "dossier" in one and not _SEALED.match(str(one["dossier"])):
+            raise Refused("the dossier is not sealed text")
         if not isinstance(one.get("since"), int):
             raise Refused("since must be a whole number of milliseconds")
 
@@ -134,6 +137,37 @@ def save(traders: Iterable[Mapping], path: Path = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(held, indent=1, sort_keys=True) + "\n",
                     encoding="utf-8")
+
+
+# --- the dossier: everything, readable only with the key ---------------------------
+
+
+def _dossier(one: Mapping, key: bytes) -> dict:
+    """The Trader's private file: its address and everything the inspection
+    said, opened. Empty if there is none yet or the key does not open it."""
+    if not one.get("dossier"):
+        return {}
+    opened = unseal(one["dossier"], key)
+    return json.loads(opened) if opened else {}
+
+
+def keep(one: dict, key: bytes, **more) -> None:
+    """Add to the Trader's private file and seal it again. The file is sealed
+    text in the repository, so it is as public as the sealed address is: it
+    opens with the key and with nothing else."""
+    held = _dossier(one, key)
+    address = unseal(one["sealed"], key)
+    held.setdefault("address", address)
+    for name, value in more.items():
+        if name == "tests":
+            held.setdefault("tests", []).append(value)
+        else:
+            held[name] = value
+    one["dossier"] = seal(json.dumps(held, sort_keys=True, default=str), key)
+
+
+def open_dossier(one: Mapping, key: bytes) -> dict:
+    return _dossier(one, key)
 
 
 # --- the score -----------------------------------------------------------------
@@ -202,7 +236,8 @@ def from_flat(fills: Iterable[Mapping]) -> List[Mapping]:
 def judge(raw: Mapping) -> Optional[Mapping]:
     """A taken test, or None if the data is not yet enough to take one.
 
-    `{"passed", "trades", "days"}`. The same inspection a run's records get,
+    `{"passed", "trades", "days", "told"}`, where `told` is everything the
+    inspection said, for the private dossier and nowhere public. The same inspection a run's records get,
     under the same assumptions; nothing here is tuned.
     """
     if len(raw["fills"]) < plan.FEWEST_FILLS:
@@ -215,7 +250,7 @@ def judge(raw: Mapping) -> Optional[Mapping]:
     days = (dt.date.fromisoformat(told["to"])
             - dt.date.fromisoformat(told["from"])).days
     return {"passed": told["stage"] == sheet_module.STAGE_CLEARED,
-            "trades": int(told["trades"]), "days": int(days)}
+            "trades": int(told["trades"]), "days": int(days), "told": told}
 
 
 # --- joining and testing ---------------------------------------------------------
@@ -232,14 +267,20 @@ def add(traders: List[dict], found: Iterable[str], run_id: str,
     at `plan.WATCH_MAX`. Returns how many joined."""
     held = {unseal(one["sealed"], key) for one in traders}
     joined = 0
-    for address in found:
+    for item in found:
+        # An address alone, or {"address", "told"}: what the inspection said
+        # about it in the run it was found in, for its private file.
+        address = item["address"] if isinstance(item, Mapping) else item
+        told = item.get("told") if isinstance(item, Mapping) else None
         if address in held or len(traders) >= plan.WATCH_MAX:
             continue
         number = max([one["n"] for one in traders] + [0]) + 1
-        traders.append({
-            "n": number, "found_in": run_id, "found_at": opened.isoformat(),
-            "sealed": seal(address, key), "since": opened_ms(opened),
-            "tests": []})
+        one = {"n": number, "found_in": run_id, "found_at": opened.isoformat(),
+               "sealed": seal(address, key), "since": opened_ms(opened),
+               "tests": []}
+        keep(one, key, found={"run": run_id, "at": opened.isoformat(),
+                              "told": told})
+        traders.append(one)
         held.add(address)
         joined += 1
     return joined
@@ -275,11 +316,14 @@ def retest(traders: List[dict], key: bytes, until: dt.datetime, *,
             counts["trouble"] += 1
             out("{}: {}".format(label(one), type(broke).__name__))
             continue
-        del raw, fills, funding, address
         if got is None:
             counts["waiting"] += 1
             continue
+        told = got.pop("told")
         got["at"] = until.date().isoformat()
+        keep(one, key, tests={"at": got["at"], "from_ms": one["since"],
+                              "to_ms": ends, "fills": len(raw["fills"]),
+                              "told": told, "passed": got["passed"]})
         one["tests"].append(got)
         one["since"] = ends
         counts["taken"] += 1

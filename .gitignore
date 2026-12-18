@@ -57,3 +57,6 @@ data/real_record/*.json
 
 # Third-party papers, read but never redistributed.
 data/benchmark_papers/
+
+# Private: what the owner may read and nobody else (scripts/open_watch.py)
+private/
