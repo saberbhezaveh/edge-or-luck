@@ -47,9 +47,9 @@ inspection even under the most generous assumptions, and how many did.
   history therefore starts short and grows week by week until it is 180 days
   long, in April 2027. Every run says how many days it covered.
 * **Usability filter.** Fewer than 50 trades is not a record, and neither is a
-  wallet with more than 20,000 trades in its history, which cannot be read in
+  wallet with more than 100,000 trades in its history, which cannot be read in
   one run. Both are about size and never about profit, and the number set
-  aside for each reason is reported. *The 20,000 is provisional, chosen
+  aside for each reason is reported. *The 100,000 is provisional (see Amendment 1), chosen
   before any wallet was read, and will be reviewed after the first dry run,
   which is not published; a change to it is written here as an amendment
   before any run is published.*
@@ -121,3 +121,16 @@ Nothing here is a statement about any trader's net result, or about whether a
 prediction market is efficient. A wallet's public trades are not its whole
 book: a position hedged elsewhere looks like a loss here, and a wallet may
 trade through several addresses. These are declared, not corrected.
+
+## Amendment 1 (18 December 2026, before any run was published)
+
+The first dry run, which was recorded and shown nowhere, read 25 wallets. Of
+them 14 were set aside for having more than 20,000 trades, 1 for having fewer
+than 50, and 10 were read end to end, none of which passed. Setting aside more
+than half of a sample for its size would make the series a statement about
+quieter wallets only, so the limit is raised from 20,000 to 100,000 trades.
+Nothing else changes. This is written before any run was published and before
+the number could be chosen by looking at any run's result; the dry run that
+prompted it is kept in the data, as held, and is not shown. The limit remains
+provisional until the next dry run has shown that a run still finishes within
+its time.

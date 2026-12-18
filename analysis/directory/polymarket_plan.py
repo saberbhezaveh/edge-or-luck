@@ -24,7 +24,7 @@ HISTORY_NOT_BEFORE = dt.date(2026, 10, 1)
 #: Fewer trades than this is not a record; more than the ceiling cannot be read
 #: in one run. Both are about size, never about profit.
 FEWEST_FILLS = 50
-MOST_FILLS = 20_000          # provisional; see the document
+MOST_FILLS = 100_000         # provisional; see Amendment 1 of the document
 
 #: The same publishing rules as the first source.
 FEWEST_USABLE_TO_PUBLISH = 10
