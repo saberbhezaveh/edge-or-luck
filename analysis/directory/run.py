@@ -23,7 +23,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Callable, Mapping, Optional
 
-from analysis.directory import entries, plan, traders
+from analysis.directory import entries, plan, polymarket, polymarket_plan, traders
 from analysis.real_record import fetch, study
 
 
@@ -76,6 +76,8 @@ def status_of(counts: Mapping) -> str:
 
 
 def _entry(source: str, opened: dt.datetime, status: str, **more) -> dict:
+    if source == "polymarket":
+        return _entry_polymarket(opened, status, **more)
     out = {
         "id": "{}-{:%Y%m%dT%H%M}".format(source, opened),
         "source": source, "status": status,
@@ -90,6 +92,93 @@ def _entry(source: str, opened: dt.datetime, status: str, **more) -> dict:
     return out
 
 
+def _entry_polymarket(opened: dt.datetime, status: str, **more) -> dict:
+    out = {
+        "id": "polymarket-{:%Y%m%dT%H%M}".format(opened),
+        "source": "polymarket", "status": status,
+        "opened_at": opened.isoformat(),
+        "window_minutes": polymarket_plan.WINDOW_MINUTES, "coin": "all",
+        "history_days": polymarket_plan.HISTORY_DAYS,
+        "spread": 0.0, "variants": plan.VARIANTS,
+        "taken": 0, "usable": 0, "dropped_thin": 0, "dropped_large": 0,
+        "read_end_to_end": 0, "verdicts": {}, "stages": {}, "said": [],
+    }
+    out.update(more)
+    return out
+
+
+def _live_polymarket(environ: Mapping = None) -> bool:
+    environ = os.environ if environ is None else environ
+    return environ.get("POLYMARKET_POST", "").strip().lower() == "live"
+
+
+def run_polymarket(opened: dt.datetime, *, get: Callable = None,
+                   now: Callable = None, sleep: Callable = time.sleep,
+                   live: bool = False, passed: list = None) -> dict:
+    """The second source: one ten-minute window of the venue's trade feed.
+    Returns the entry; saves nothing. Unless `live`, the entry is HELD."""
+    now = now or fetch._now
+    get = get or polymarket._default_get()
+    window_end = opened + dt.timedelta(minutes=polymarket_plan.WINDOW_MINUTES)
+    # Read after the window closes, with a minute for the feed to catch up.
+    while now() < window_end + dt.timedelta(seconds=polymarket.FEED_LAG_SECONDS):
+        sleep(15)
+    try:
+        wallets = polymarket.wallets_in_window(
+            get, opened, polymarket_plan.WINDOW_MINUTES)
+    except Exception as broke:                      # noqa: BLE001
+        return _entry("polymarket", opened, entries.NOT_RUN, said=[
+            _clean("the feed could not be read: {}".format(
+                type(broke).__name__))])
+    if not wallets:
+        return _entry("polymarket", opened, entries.NOT_RUN,
+                      said=["no wallet was seen in the window"])
+    taken = wallets[:polymarket_plan.ADDRESSES_TAKEN]
+    since_at = polymarket.history_since(opened)
+    since, until = polymarket.epoch(since_at), polymarket.epoch(opened)
+    days = max(1, (opened.replace(tzinfo=None) - since_at).days)
+
+    told, thin, large, troubled = [], 0, 0, 0
+    for wallet in taken:
+        try:
+            held = polymarket.read_wallet(get, wallet, since, until)
+        except Exception:                           # noqa: BLE001
+            troubled += 1
+            told.append({"broke": ["the venue could not be read"], "fills": 0})
+            continue
+        if held["too_big"]:
+            large += 1
+            continue
+        if held["count"] < polymarket_plan.FEWEST_FILLS:
+            thin += 1
+            continue
+        try:
+            markets = polymarket.read_markets(
+                get, {row.get("condition_id") for row in held["trades"]
+                      if row.get("condition_id")})
+            one = polymarket.one_record(
+                held["trades"], held["activity"], markets, opened)
+        except Exception as broke:                  # noqa: BLE001
+            troubled += 1
+            one = {"broke": [type(broke).__name__], "fills": held["count"]}
+        told.append(one)
+        if passed is not None and not one.get("broke") \
+                and one.get("verdict") == "proven":
+            passed.append({"address": wallet, "told": one})
+        del held
+    counts = aggregate(told, len(taken), thin + large)
+    counts["dropped_thin"], counts["dropped_large"] = thin, large
+    said = []
+    if troubled:
+        said.append("{} of {} wallets came back with a note from the venue".format(
+            troubled, len(taken)))
+    status = status_of(counts)
+    if not live:
+        status = entries.HELD
+    return _entry("polymarket", opened, status, said=said,
+                  **dict(counts, history_days=days))
+
+
 def run_source(source: str, opened: dt.datetime, workdir: Path, *,
                stream: Callable = None, how: Optional[Mapping] = None,
                now: Callable = fetch._now, sleep: Callable = time.sleep,
@@ -97,6 +186,8 @@ def run_source(source: str, opened: dt.datetime, workdir: Path, *,
     """One source, one window. Returns the entry; saves nothing. If `passed`
     is a list, the addresses of the records that passed are appended to it --
     for the watch list, and nowhere else. They never reach the entry."""
+    if source == "polymarket":
+        return run_polymarket(opened, live=_live_polymarket(), passed=None)
     if source != "hyperliquid":
         raise ValueError("no such source: {!r}".format(source))
     stream = fetch._live_stream if stream is None else stream
@@ -149,7 +240,11 @@ def main(argv=None) -> int:
         return publish.catch_up(entries.load(), live=live)
 
     opened = fetch._now().replace(microsecond=0)
-    key = traders.key_from(os.environ)
+    chosen = plan.SUNDAY
+    if "--source" in argv:
+        chosen = (argv[argv.index("--source") + 1],)
+    # The watch list belongs to Hyperliquid until a rule for another is written.
+    key = traders.key_from(os.environ) if chosen == plan.SUNDAY else None
     asked = key is not None
     private = traders.private_dir(os.environ)
     if key and private is None:
@@ -166,14 +261,14 @@ def main(argv=None) -> int:
                                         got["passed"], got["waiting"],
                                         got["trouble"]))
         traders.save(watch, private=private)
-    elif not asked:
+    elif not asked and chosen == plan.SUNDAY:
         print("watch list: no {} set, so nobody is followed and nobody "
               "joins".format(plan.WATCH_KEY))
-    for source in plan.SOURCES:
+    for source in chosen:
         found = []
         with tempfile.TemporaryDirectory() as workdir:
             entry = run_source(source, opened, Path(workdir), passed=found)
-        if key:
+        if key and source == "hyperliquid":
             entry["watch_joined"] = traders.add(
                 watch, found, entry["id"], opened, key)
             print("watch list: {} joined".format(entry["watch_joined"]))

@@ -44,6 +44,103 @@ SOURCES = {
         "short": "Data: Hyperliquid's public API.",
         "medium": "Data: Hyperliquid's public API (wallet trades and "
                   "funding payments).",
+        # Wording that differs by venue, so no post says crypto about a
+        # prediction market or the other way round.
+        "records": "crypto trading records",
+        "tag": "#Crypto",
+        "first_look": True,
+        "plan_doc": "docs/preregistration-directory.md",
+        "zero": "<b>The spread is taken as zero and one version is "
+                "assumed.</b>",
+        "steps": """<li><b>Listen.</b> {minutes} minutes of the public stream of {coin} trades on
+Hyperliquid, opening at {opened} UTC.</li>
+<li><b>Take.</b> The first {taken} distinct addresses, in order of
+appearance. No leaderboard.</li>
+<li><b>Fetch.</b> {days} days of fills and funding for each, both public.</li>
+<li><b>Set aside.</b> {thin} had fewer than {fewest} fills. That is about
+size, never about profit. {usable} were left.</li>
+<li><b>Inspect.</b> {read} of those {usable} were read end to end through the
+ten lines below.</li>
+<li><b>Count.</b> Only counts are kept; the records exist for the length of
+the run and are then discarded.</li>""",
+        "seen": "We took the first {taken} wallets seen trading {coin} in a "
+                "ten-minute window and read {days} days of their public "
+                "trades and funding payments.",
+        "where": "{name}'s public API ({host}): the live stream of {coin} "
+                 "trades, and for each wallet it showed, that wallet's own "
+                 "public fills and funding payments. No account, key or "
+                 "purchase is involved, and no address is kept.",
+        "did": "A ten-minute window of the public {coin} trades stream on "
+               "{name} gave us {taken} distinct addresses, in order of "
+               "appearance. No leaderboard. For each we fetched {days} days "
+               "of fills and funding payments, both public. {thin} had fewer "
+               "than {fewest} fills and were set aside, which is about size "
+               "and never about profit. That left {usable}, and {read} of "
+               "them were read end to end. Each went through the same "
+               "ten-line inspection a submitted record gets.",
+        "chart_foot": "Public Hyperliquid records, read end to end. {taken} "
+                      "addresses taken, {thin} set aside as too small.",
+        "trend_foot": "Public Hyperliquid records. The first look is the 25 "
+                      "read in October 2026, before the weekly runs began.",
+    },
+    "polymarket": {
+        "name": "Polymarket",
+        "host": "data-api.polymarket.com",
+        "short": "Data: Polymarket's public API.",
+        "medium": "Data: Polymarket's public API (wallet trades in "
+                  "prediction markets).",
+        "records": "prediction-market trading records",
+        "tag": "#PredictionMarkets",
+        "first_look": False,
+        "plan_doc": "docs/preregistration-directory-polymarket.md",
+        "assumptions": (
+            "The trading fee is taken as zero and one version of the idea is "
+            "assumed, the kindest possible pricing: a record that fails "
+            "anyway fails even then, but one that clears has not been shown "
+            "to clear at the fee it really paid."),
+        "not_done": (
+            "No address or name is attached to any individual record, and "
+            "none is kept: the feed's display names, pictures and "
+            "biographies are discarded the moment they arrive. Nobody is "
+            "followed from one week to the next."),
+        "zero": "<b>The trading fee is taken as zero and one version is "
+                "assumed.</b>",
+        "steps": """<li><b>Listen.</b> {minutes} minutes of the venue's public trade feed,
+opening at {opened} UTC.</li>
+<li><b>Take.</b> The first {taken} distinct wallets, in order of
+appearance. No leaderboard. Display names, pictures and biographies that the
+feed carries are discarded on arrival.</li>
+<li><b>Fetch.</b> {days} days of trades and activity for each, both public,
+and how each market resolved. Nothing before 1 October 2026 is read.</li>
+<li><b>Set aside.</b> {thin} had fewer than {fewest} trades and {large} had
+too many to read in one run. That is about size, never about profit.
+{usable} were left.</li>
+<li><b>Inspect.</b> {read} of those {usable} were read end to end through the
+ten lines below.</li>
+<li><b>Count.</b> Only counts are kept; the records exist for the length of
+the run and are then discarded.</li>""",
+        "seen": "We took the first {taken} wallets seen on the public trade "
+                "feed in a ten-minute window and read {days} days of their "
+                "public trades and activity, back to no earlier than 1 "
+                "October 2026.",
+        "where": "{name}'s public API ({host}): the venue's own trade feed, "
+                 "and for each wallet it showed, that wallet's own public "
+                 "trades and activity, plus how each market resolved. No "
+                 "account, key or purchase is involved, and no address, "
+                 "name or profile is kept.",
+        "did": "A ten-minute window of the public trade feed on {name} gave "
+               "us {taken} distinct wallets, in order of appearance. No "
+               "leaderboard. For each we fetched {days} days of trades and "
+               "activity, all public. {thin} had fewer than {fewest} trades "
+               "and {large} had too many to read in one run; both are about "
+               "size and never about profit. That left {usable}, and {read} "
+               "of them were read end to end. Each went through the same "
+               "ten-line inspection a submitted record gets, with the "
+               "venue's trading fee taken as zero.",
+        "chart_foot": "Public Polymarket records, read end to end. {taken} "
+                      "wallets taken, {thin} set aside as too small.",
+        "trend_foot": "Public Polymarket records. This venue has no first "
+                      "look: the series starts at its first run.",
     },
 }
 

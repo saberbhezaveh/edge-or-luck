@@ -15,21 +15,22 @@ upper bound); nobody named; no advice; no promise; no sales words.
 from typing import List, Mapping, Sequence, Tuple
 
 from analysis.directory import charts, entries, plan, posts, words
+from analysis.directory import polymarket_plan
 from analysis.directory import traders as book
 
 #: The text of the link on Bluesky, which carries the address in a facet
 #: rather than printing it.
 BLUESKY_LABEL = "Full article"
 BLUESKY_CODE = "Code"
-HASHTAGS = "#Statistics #Crypto #OpenData"
+HASHTAGS = "#Statistics #Crypto #OpenData"      # Hyperliquid's; see _tags
 
 PLATFORM_NAMES = {"bluesky": "Bluesky", "mastodon": "Mastodon",
                   "telegram": "Telegram", "devto": "Dev.to"}
 
 _OPENERS = (
-    "This week we checked {read} public crypto trading records.",
-    "We put {read} public crypto trading records through the same inspection.",
-    "{read} public crypto trading records, one inspection, no names.",
+    "This week we checked {read} public {records}.",
+    "We put {read} public {records} through the same inspection.",
+    "{read} public {records}, one inspection, no names.",
 )
 _NONE = ("None passed.", "Not one passed.", "Zero passed.")
 _SOME = ("{cleared} passed and {failed} did not.",
@@ -70,7 +71,26 @@ def _reasons(entry: Mapping, table: Mapping, most: int = 99) -> str:
 
 
 def _opener(entry: Mapping) -> str:
-    return _pick(entry, _OPENERS).format(read=entry["read_end_to_end"])
+    return _pick(entry, _OPENERS).format(
+        read=entry["read_end_to_end"], records=words.source(entry)["records"])
+
+
+def _fill(entry: Mapping, which: str) -> str:
+    """One of a venue's paragraphs, with this run's own numbers in it."""
+    source = words.source(entry)
+    return source[which].format(
+        name=source["name"], host=source["host"], coin=entry["coin"],
+        taken=entry["taken"], days=entry["history_days"],
+        thin=entry["dropped_thin"], large=entry.get("dropped_large", 0),
+        fewest=(polymarket_plan.FEWEST_FILLS
+                if entry["source"] == polymarket_plan.SOURCE
+                else plan.FEWEST_FILLS),
+        usable=entry["usable"], read=entry["read_end_to_end"])
+
+
+def _tags(entry: Mapping) -> str:
+    """The hashtags: the same three words, the middle one the venue's own."""
+    return "#Statistics {} #OpenData".format(words.source(entry)["tag"])
 
 
 def _result(entry: Mapping) -> str:
@@ -117,11 +137,13 @@ def total_line(entry: Mapping, runs: Sequence[Mapping] = None) -> str:
     if not runs:
         return ""
     samples, read, cleared = charts.running_total(entry, runs)
-    return ("Since the first look in {when}: {read} records inspected in "
+    since = ("the first look in {}".format(words.FIRST_LOOK["when"])
+             if words.source(entry)["first_look"]
+             else "this venue's first run")
+    return ("Since {since}: {read} records inspected in "
             "{samples} samples, {cleared} passed. We keep no addresses, so a "
             "wallet seen in two samples is counted twice.").format(
-                when=words.FIRST_LOOK["when"], read=read, samples=samples,
-                cleared=cleared)
+                since=since, read=read, samples=samples, cleared=cleared)
 
 
 def watch_line(entry: Mapping, traders: Sequence[Mapping] = None) -> str:
@@ -178,14 +200,14 @@ def mastodon(entry: Mapping) -> str:
     if entry["status"] == entries.PIPELINE_FAILED:
         return ("{}\n\nWhat it means and what we are doing: {}\n"
                 "Code and plan: {}\n\n{}").format(
-                    _failed_line(entry), link, posts.REPO, HASHTAGS)
+                    _failed_line(entry), link, posts.REPO, _tags(entry))
     why = _reasons(entry, _SHORT, most=2)
     return ("{}\n\n{}{}\n\n{}\nA pass only means \"not ruled out\" (zero "
             "costs, one idea). One 10-min sample. Nobody is named."
             "\n\nFull article: {}\nCode: {}\n\n{}").format(
                 _opener(entry), _result(entry),
                 " Stopped: " + why + "." if why else "",
-                words.source(entry)["short"], link, posts.REPO, HASHTAGS)
+                words.source(entry)["short"], link, posts.REPO, _tags(entry))
 
 
 def telegram(entry: Mapping, runs: Sequence[Mapping] = None,
@@ -197,9 +219,7 @@ def telegram(entry: Mapping, runs: Sequence[Mapping] = None,
         return ("{}\n\nWhat this means, and what is being done about it: "
                 "{}").format(_failed_line(entry), link)
     return ("{opener}\n\n{result}\n\nWhere the {read} stopped:\n{lines}\n\n"
-            "Where the data comes from: {source} ({host}). We took the first "
-            "{taken} wallets seen trading {coin} in a ten-minute window and "
-            "read {days} days of their public trades and funding payments. "
+            "Where the data comes from: {source} ({host}). {seen} "
             "No address is kept.\n\n{more}"
             "How to read it. We gave every record the kindest case -- zero "
             "trading costs, and only one idea tried -- so the number that "
@@ -215,8 +235,11 @@ def telegram(entry: Mapping, runs: Sequence[Mapping] = None,
                 more=(_more(entry, runs, traders) + "\n\n")
                 if _more(entry, runs, traders) else "",
                 source=words.source(entry)["name"],
-                host=words.source(entry)["host"], taken=entry["taken"],
-                coin=entry["coin"], days=entry["history_days"], link=link)
+                host=words.source(entry)["host"],
+                seen=words.source(entry)["seen"].format(
+                    taken=entry["taken"], coin=entry["coin"],
+                    days=entry["history_days"]),
+                link=link)
 
 
 def devto(entry: Mapping, runs: Sequence[Mapping] = None,
@@ -226,8 +249,9 @@ def devto(entry: Mapping, runs: Sequence[Mapping] = None,
     link = posts.article_url(entry)
     check = ("## Check it yourself\n\n- The article, with every number and "
              "chart: {}\n- The plan, written before the code: {}/blob/main/"
-             "docs/preregistration-directory.md\n- The code and the data: {}"
-             "\n").format(link, posts.REPO, posts.REPO)
+             "{}\n- The code and the data: {}"
+             "\n").format(link, posts.REPO, words.source(entry)["plan_doc"],
+                          posts.REPO)
     if entry["status"] == entries.PIPELINE_FAILED:
         title = "Directory, {}: the instrument failed, not the traders".format(
             posts.day(entry))
@@ -248,18 +272,11 @@ def devto(entry: Mapping, runs: Sequence[Mapping] = None,
 
 ## Where the data comes from
 
-{source_name}'s public API ({source_host}): the live stream of {coin} trades,
-and for each wallet it showed, that wallet's own public fills and funding
-payments. No account, key or purchase is involved, and no address is kept.
+{where}
 
 ## What we did
 
-A ten-minute window of the public {coin} trades stream on {source_name} gave us
-{taken} distinct addresses, in order of appearance. No leaderboard. For each
-we fetched {days} days of fills and funding payments, both public. {thin} had
-fewer than {fewest} fills and were set aside, which is about size and never
-about profit. That left {usable}, and {read} of them were read end to end.
-Each went through the same ten-line inspection a submitted record gets.
+{did}
 
 ## What came out
 
@@ -285,15 +302,13 @@ Each went through the same ten-line inspection a submitted record gets.
         image1=posts.image_url(entry, "stages"),
         alt2="Share of records that passed, run by run.",
         image2=posts.image_url(entry, "trend"),
-        source_name=words.source(entry)["name"],
-        source_host=words.source(entry)["host"], coin=entry["coin"],
-        taken=entry["taken"], days=entry["history_days"],
-        thin=entry["dropped_thin"], fewest=plan.FEWEST_FILLS,
-        usable=entry["usable"], read=read, table=table,
+        where=_fill(entry, "where"), did=_fill(entry, "did"), table=table,
+        read=read,
         reasons=reasons,
         more=(_more(entry, runs, traders) + "\n\n")
         if _more(entry, runs, traders) else "",
-        assumptions=plan.ASSUMPTIONS, not_done=plan.NOT_DONE, check=check)
+        assumptions=words.source(entry).get("assumptions", plan.ASSUMPTIONS),
+        not_done=words.source(entry).get("not_done", plan.NOT_DONE), check=check)
     return title, body
 
 

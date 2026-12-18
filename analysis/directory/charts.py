@@ -74,13 +74,23 @@ def headline(entry: Mapping) -> str:
         failed, read, cleared)
 
 
-def trend_points(runs: Sequence[Mapping], upto: Mapping = None
-                 ) -> List[Tuple[str, str, int, int]]:
-    """(label, when, read, cleared): the first look, then each published run
-    up to and including `upto`, oldest first, the last eleven of them."""
-    points = [(words.FIRST_LOOK["label"], words.FIRST_LOOK["when"],
-               words.FIRST_LOOK["read"], words.FIRST_LOOK["cleared"])]
-    held = [one for one in sorted(runs, key=lambda one: one["opened_at"])
+def _of(source: str, runs: Sequence[Mapping]) -> List[Mapping]:
+    """The runs of one venue. A series never mixes two venues."""
+    return [one for one in runs if one.get("source") == source]
+
+
+def trend_points(runs: Sequence[Mapping], upto: Mapping = None,
+                 source: str = None) -> List[Tuple[str, str, int, int]]:
+    """(label, when, read, cleared): the first look (for the venue that had
+    one), then each published run of that venue up to and including `upto`,
+    oldest first, the last eleven of them."""
+    source = source or (upto or {}).get("source") or "hyperliquid"
+    points = []
+    if words.SOURCES[source]["first_look"]:
+        points.append((words.FIRST_LOOK["label"], words.FIRST_LOOK["when"],
+                       words.FIRST_LOOK["read"], words.FIRST_LOOK["cleared"]))
+    held = [one for one in sorted(_of(source, runs),
+                                  key=lambda one: one["opened_at"])
             if one["status"] == entries.PUBLISHED
             and one["read_end_to_end"] > 0
             and (upto is None or one["opened_at"] <= upto["opened_at"])]
@@ -95,10 +105,12 @@ def running_total(entry: Mapping, runs: Sequence[Mapping]) -> Tuple[int, int, in
     """(samples, records read, records that passed): the first look and every
     published run up to and including `entry`. The samples are different draws
     and no address is kept, so a wallet seen twice is counted twice."""
-    samples = 1
-    read = words.FIRST_LOOK["read"]
-    cleared = words.FIRST_LOOK["cleared"]
-    for one in sorted(runs, key=lambda one: one["opened_at"]):
+    first = words.SOURCES[entry["source"]]["first_look"]
+    samples = 1 if first else 0
+    read = words.FIRST_LOOK["read"] if first else 0
+    cleared = words.FIRST_LOOK["cleared"] if first else 0
+    for one in sorted(_of(entry["source"], runs),
+                      key=lambda one: one["opened_at"]):
         if (one["status"] == entries.PUBLISHED and one["read_end_to_end"] > 0
                 and one["opened_at"] <= entry["opened_at"]):
             samples += 1
@@ -164,9 +176,8 @@ def draw_stages(entry: Mapping, target: Path) -> Path:
     figure = _frame(
         plt, headline(entry),
         "Where each of the {} records stopped, {}".format(read, _day(entry)),
-        "Public Hyperliquid records, read end to end. {} addresses taken, "
-        "{} set aside as too small.".format(entry["taken"],
-                                            entry["dropped_thin"]),
+        words.source(entry)["chart_foot"].format(
+            taken=entry["taken"], thin=entry["dropped_thin"]),
         "Assumptions: {}, so \"passed\" is a kind upper bound. Nobody is "
         "named.".format(words.KIND_ASSUMPTIONS))
     axes = figure.add_axes([0.36, 0.20, 0.58, 0.55], facecolor=SURFACE)
@@ -193,7 +204,7 @@ def draw_stages(entry: Mapping, target: Path) -> Path:
 
 
 def draw_trend(points: Sequence[Tuple[str, str, int, int]],
-               target: Path) -> Path:
+               target: Path, source: str = "hyperliquid") -> Path:
     plt = _plt()
     shares = [(cleared / read) if read else 0.0
               for _, _, read, cleared in points]
@@ -206,8 +217,7 @@ def draw_trend(points: Sequence[Tuple[str, str, int, int]],
         plt, "How many pass the inspection, run by run",
         "Share of the records read that passed. Each column is a different "
         "sample, so small moves mean little.",
-        "Public Hyperliquid records. The first look is the 25 read in "
-        "October 2026, before the weekly runs began.",
+        words.SOURCES[source]["trend_foot"],
         "Assumptions: {}, so \"passed\" is a kind upper bound. Nobody is "
         "named.".format(words.KIND_ASSUMPTIONS))
     axes = figure.add_axes([0.09, 0.25, 0.87, 0.50], facecolor=SURFACE)
@@ -269,7 +279,7 @@ def make(entry: Mapping, runs: Sequence[Mapping], base: Path = None,
     if force or not made["trend"].exists():
         draw_trend(trend_points(list(runs) + [entry]
                                 if entry not in runs else runs, upto=entry),
-                   made["trend"])
+                   made["trend"], entry["source"])
     for one in made.values():
         check_image(one)
     return made

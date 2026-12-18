@@ -24,6 +24,7 @@ SAYS = {
     entries.PIPELINE_FAILED: "the instrument could not read most of them",
     entries.TOO_FEW: "too few usable records; nothing posted",
     entries.NOT_RUN: "the window was not run",
+    entries.HELD: "recorded, not shown yet",
 }
 
 #: Plain words for each line of the inspection. The NAME is the sheet's own.
@@ -115,7 +116,7 @@ def _detail(entry: Mapping) -> str:
     ) or "<li>none were read</li>"
     said = "".join('<li class="note">{}</li>'.format(_esc(one))
                    for one in entry.get("said") or ())
-    sample = ("<p class=\"note\">{taken} distinct addresses were taken from a "
+    sample = ("<p class=\"note\">{taken} distinct {who} were taken from a "
               "{minutes}-minute window opening at {opened} UTC. {thin} had "
               "fewer than {fewest} fills and were set aside, leaving {usable}; "
               "{read} of those were read end to end. History asked for: {days} "
@@ -124,6 +125,7 @@ def _detail(entry: Mapping) -> str:
                   taken=entry["taken"], minutes=entry["window_minutes"],
                   opened=_esc(entry["opened_at"][:16].replace("T", " ")),
                   thin=entry["dropped_thin"], fewest=plan.FEWEST_FILLS,
+                  who="wallets" if entry["source"] == "polymarket" else "addresses",
                   usable=entry["usable"], read=entry["read_end_to_end"],
                   days=entry["history_days"], spread=entry["spread"],
                   variants=entry["variants"])
@@ -151,7 +153,8 @@ def _latest(runs) -> str:
                 "about traders.</b> It could read only {} of {} usable "
                 "records.</p>").format(last["read_end_to_end"], last["usable"])
     else:
-        lead = ("<p>On {}, {} public records were read end to end. {} did not "
+        lead = ("<p>On {}, {} public records on " + _esc(words.SOURCES.get(last["source"], {}).get("name", last["source"]))
+                + " were read end to end. {} did not "
                 "pass the inspection even at zero spread, the kindest "
                 "possible pricing. {} passed it, which is only an upper bound: "
                 "passing at zero spread does not show a record passes at the "
@@ -221,7 +224,27 @@ def _stages() -> str:
         for _, label, says in STAGES))
 
 
+def _second(runs) -> str:
+    """A short section on the second venue, once it has a run on show."""
+    if not any(one["source"] == "polymarket" for one in runs):
+        return ""
+    return ("<h2>A second venue: Polymarket</h2>\n<p>The same inspection, on a "
+            "prediction market. Ten minutes of the venue's public trade feed "
+            "give the first 25 distinct wallets; each one's public trades are "
+            "read from 180 days before the window, never from before 1 "
+            "October 2026, with how each market resolved. A wallet with fewer "
+            "than {} trades is set aside, and so is one with too many to read "
+            "in a run; both are about size. The trading fee is taken as zero. "
+            "Display names, pictures and biographies are discarded the moment "
+            "they arrive. The plan was written before the code: <a "
+            "href=\"{}/blob/main/docs/preregistration-directory-polymarket.md\">"
+            "the Polymarket pre-registration</a>. It runs on Wednesdays.</p>\n"
+            ).format(plan.FEWEST_FILLS, posts.REPO)
+
+
 def page(runs: Iterable[Mapping]) -> str:
+    # A held run is kept in the data and shown nowhere until it is let go.
+    runs = [one for one in runs if one["status"] != entries.HELD]
     runs = sorted(runs, key=lambda one: one["opened_at"], reverse=True)
     if runs:
         table = ("<table><thead><tr><th>Date (UTC)</th><th>Source</th>"
@@ -325,7 +348,7 @@ or any other venue.</li>
 A single week moves a lot; read the series, not one row.</li>
 </ul>
 
-<h2>Questions</h2>
+{second}<h2>Questions</h2>
 <dl>
 <dt>Why is the spread zero?</dt>
 <dd>Nobody can be asked what spread they crossed, and the model will not
@@ -357,7 +380,7 @@ pre-registration</a>, committed before the code. Data:
 Everything is in <a href="{repo}">the repository</a>.</p>
 </body></html>
 """.format(style=STYLE, latest=_latest(runs), chart=_chart(runs), table=table,
-           details=details, lines=_lines(), stages=_stages(), repo=posts.REPO,
+           details=details, second=_second(runs), lines=_lines(), stages=_stages(), repo=posts.REPO,
            minutes=plan.WINDOW_MINUTES, coin=_esc(plan.COIN),
            taken=plan.ADDRESSES_TAKEN, days=plan.HISTORY_DAYS,
            fewest=plan.FEWEST_FILLS, few=plan.FEWEST_USABLE_TO_PUBLISH,

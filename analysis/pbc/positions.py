@@ -65,7 +65,8 @@ def _listed(value):
 
 
 def fills_for(rows: List[Mapping], markets: Mapping[str, Mapping],
-              unpriced: set, dropped: Dropped) -> List[Fill]:
+              unpriced: set, dropped: Dropped,
+              excluded=design.excluded, until=design.AFTER_END) -> List[Fill]:
     """Trades as fills, with resolution fills added, sales without a lot cut."""
     by_token = defaultdict(list)
     condition_of = {}
@@ -75,7 +76,7 @@ def fills_for(rows: List[Mapping], markets: Mapping[str, Mapping],
         if market is None:
             dropped.fills_in_markets_the_venue_did_not_list += 1
             continue
-        if design.excluded(market):
+        if excluded(market):
             dropped.fills_in_excluded_markets += 1
             continue
         if condition in unpriced:
@@ -109,7 +110,7 @@ def fills_for(rows: List[Mapping], markets: Mapping[str, Mapping],
                 continue
             held += size if side == BUY else -size
             fills.append(Fill(token, at, side, size, price))
-        if (resolved is not None and held > 0 and resolved.at <= design.AFTER_END
+        if (resolved is not None and held > 0 and resolved.at <= until
                 and token in resolved.price):
             fills.append(Fill(token, resolved.at, SELL, held, resolved.price[token]))
     return fills, condition_of

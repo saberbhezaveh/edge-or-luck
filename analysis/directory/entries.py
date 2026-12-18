@@ -19,7 +19,10 @@ PUBLISHED = "published"
 PIPELINE_FAILED = "pipeline_failed"
 TOO_FEW = "too_few"
 NOT_RUN = "not_run"
-STATUSES = (PUBLISHED, PIPELINE_FAILED, TOO_FEW, NOT_RUN)
+#: Recorded and kept, and not shown anywhere yet: a venue's first runs, until
+#: the owner has looked at them and said it may go live.
+HELD = "held"
+STATUSES = (PUBLISHED, PIPELINE_FAILED, TOO_FEW, NOT_RUN, HELD)
 
 #: Every key an entry may have. Nothing else is saved.
 KEYS = frozenset({
@@ -29,7 +32,9 @@ KEYS = frozenset({
     # added by the third wording of the plan (volume read); older runs lack them
     "fills_total", "trades_total", "trades_median", "span_days_median",
     # added by the watch list: how many of this run's passers joined it
-    "watch_joined"})
+    "watch_joined",
+    # added by the second source: wallets with too many trades to read in a run
+    "dropped_large"})
 
 #: The volume counts. Totals across the sample and medians: never a minimum,
 #: a maximum or anything else that would describe one record.
@@ -65,7 +70,7 @@ def check(entry: Mapping) -> None:
     for where, value in _walk(entry):
         if isinstance(value, str) and ADDRESS.search(value):
             raise Refused("something shaped like an address at {}".format(where))
-    for key in VOLUME + ("watch_joined",):
+    for key in VOLUME + ("watch_joined", "dropped_large"):
         if key in entry and (not isinstance(entry[key], int) or entry[key] < 0):
             raise Refused("{} must be a whole number, not negative".format(key))
     verdicts = entry.get("verdicts") or {}
@@ -74,7 +79,8 @@ def check(entry: Mapping) -> None:
             sum(verdicts.values()), entry.get("read_end_to_end", 0)))
     if entry.get("read_end_to_end", 0) > entry.get("usable", 0):
         raise Refused("more records read than were usable")
-    if entry.get("usable", 0) + entry.get("dropped_thin", 0) > entry.get("taken", 0):
+    if (entry.get("usable", 0) + entry.get("dropped_thin", 0)
+            + entry.get("dropped_large", 0) > entry.get("taken", 0)):
         raise Refused("usable plus dropped is more than were taken")
 
 

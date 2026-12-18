@@ -70,6 +70,17 @@ def _stage_table(entry: Mapping) -> str:
             "<tbody>{}</tbody></table>").format(rows)
 
 
+def _steps(entry: Mapping) -> str:
+    """How this run was made, in the words of its venue."""
+    return words.source(entry)["steps"].format(
+        minutes=entry["window_minutes"], coin=_esc(entry["coin"]),
+        opened=_esc(entry["opened_at"][:16].replace("T", " ")),
+        taken=entry["taken"], days=entry["history_days"],
+        thin=entry["dropped_thin"], large=entry.get("dropped_large", 0),
+        fewest=plan.FEWEST_FILLS, usable=entry["usable"],
+        read=entry["read_end_to_end"])
+
+
 def _linked(escaped: str) -> str:
     """Addresses in an already escaped line become links."""
     return re.sub(r"(https?://[^\s<]+)", r'<a href="\1">\1</a>', escaped)
@@ -174,20 +185,10 @@ venue, and counts the answers. It says nothing about any single trader.</p>
 
 <h2>How this run was made</h2>
 <ol>
-<li><b>Listen.</b> {minutes} minutes of the public stream of {coin} trades on
-Hyperliquid, opening at {opened} UTC.</li>
-<li><b>Take.</b> The first {taken} distinct addresses, in order of
-appearance. No leaderboard.</li>
-<li><b>Fetch.</b> {days} days of fills and funding for each, both public.</li>
-<li><b>Set aside.</b> {thin} had fewer than {fewest} fills. That is about
-size, never about profit. {usable} were left.</li>
-<li><b>Inspect.</b> {read} of those {usable} were read end to end through the
-ten lines below.</li>
-<li><b>Count.</b> Only counts are kept; the records exist for the length of
-the run and are then discarded.</li>
+{steps}
 </ol>
 <p>The plan was written before the code, and before any data was fetched for
-it: <a href="{repo}/blob/main/docs/preregistration-directory.md">the
+it: <a href="{repo}/blob/main/{plan_doc}">the
 pre-registration</a>.</p>
 
 <h2>What came out</h2>
@@ -201,7 +202,7 @@ record stopped.</p>
 <h2>What this run does not say</h2>
 <ul>
 <li><b>It does not say who is good or bad.</b> {not_done}</li>
-<li><b>The spread is taken as zero and one version is assumed.</b> {assumptions}
+<li>{zero} {assumptions}
 So "did not pass" is the firm count and "passed" is a ceiling.</li>
 <li><b>The sample is a slice of activity, not of skill.</b> An address that
 trades more often is likelier to appear in ten minutes.</li>
@@ -233,13 +234,11 @@ run works, and the questions people ask.</p>
         neighbours=_neighbours(entry, runs), run_id=_esc(entry["id"]),
         opened=_esc(entry["opened_at"][:16].replace("T", " ")), lede=lede,
         tiles=tiles, figures=figures, minutes=entry["window_minutes"],
-        coin=_esc(entry["coin"]), taken=entry["taken"],
-        days=entry["history_days"], thin=entry["dropped_thin"],
-        fewest=plan.FEWEST_FILLS, usable=entry["usable"], read=read,
-        repo=posts.REPO, stage_table=(_stage_table(entry)
+        steps=_steps(entry), plan_doc=words.source(entry)["plan_doc"],
+        zero=words.source(entry)["zero"], repo=posts.REPO, stage_table=(_stage_table(entry)
                                       if not failed_run else ""),
-        lines=render._lines(), not_done=_esc(plan.NOT_DONE),
-        assumptions=_esc(plan.ASSUMPTIONS), record=_esc(record),
+        lines=render._lines(), not_done=_esc(words.source(entry).get("not_done", plan.NOT_DONE)),
+        assumptions=_esc(words.source(entry).get("assumptions", plan.ASSUMPTIONS)), record=_esc(record),
         links=_links(entry, held), said=_said(entry, held, runs, traders), more=more)
 
 

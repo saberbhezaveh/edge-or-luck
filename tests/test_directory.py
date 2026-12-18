@@ -52,7 +52,7 @@ def test_the_document_says_it_came_first():
 
 def test_the_document_agrees_with_the_constants():
     text = said()
-    assert "Hyperliquid" in text and plan.SOURCES == ("hyperliquid",)
+    assert "Hyperliquid" in text and plan.SUNDAY == ("hyperliquid",) and "polymarket" in plan.SOURCES
     assert "Ten minutes" in text and plan.WINDOW_MINUTES == 10
     assert "The first {} distinct addresses".format(plan.ADDRESSES_TAKEN) in text
     assert plan.ADDRESSES_TAKEN == 25
