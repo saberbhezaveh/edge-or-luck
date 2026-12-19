@@ -98,3 +98,12 @@ of at least $10,000 are in it, so it says nothing about small markets, sports
 score families, markets that resolved 50-50, or markets whose answer was
 already clear at the time. A price a week before closing is not the price that
 a trader at that moment would have faced for a market that was about to move.
+
+## Amendment, 19 December 2026 (before any result was kept)
+
+The first run stopped before counting anything: the venue's list of closed
+markets answers only about the first 2,100 rows when read by offset (it replies
+"offset too large, use /markets/keyset"). The list is now read with the venue's
+cursor paging (`/markets/keyset`, 100 per page, the cursor each page returns
+used for the next, same order and same volume floor). Nothing else changes:
+the same markets are listed, the same rules count them.

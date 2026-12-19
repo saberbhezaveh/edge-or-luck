@@ -68,11 +68,15 @@ class Venue:
 
     def __call__(self, url, params):
         self.calls.append((url, dict(params)))
-        if url.endswith("/markets"):
+        if url.endswith("/markets/keyset"):
+            assert "offset" not in params       # the venue refuses it
             rows = sorted(self.markets, key=lambda m: m["closedTime"],
                           reverse=True)
-            off, lim = int(params["offset"]), int(params["limit"])
-            return rows[off:off + lim]
+            off, lim = int(params.get("after_cursor") or 0), int(params["limit"])
+            got = {"markets": rows[off:off + lim]}
+            if len(got["markets"]) == lim:      # the venue omits it on the last page
+                got["next_cursor"] = str(off + lim)
+            return got
         token, as_of = params["token_id"], int(params["as_of"])
         point = self.prices(token, as_of)
         return {"data": [] if point is None else [
@@ -107,7 +111,7 @@ def test_a_week_is_counted_the_way_the_document_says():
     assert entry["status"] == entries.PUBLISHED
     assert entry["window_from"].startswith("2026-10-27")   # eight weeks back
     # the volume floor is asked of the venue, not guessed
-    first = [c for c in venue.calls if c[0].endswith("/markets")][0][1]
+    first = [c for c in venue.calls if c[0].endswith("/markets/keyset")][0][1]
     assert first["volume_num_min"] == 10_000
 
 
@@ -180,3 +184,17 @@ def test_the_workflow_agrees_with_the_document_and_posts_nothing():
     for word in ("TELEGRAM", "MASTODON", "BLUESKY", "DEVTO", "DIRECTORY_POST"):
         assert word not in flow
     assert "calib_run" in flow
+
+
+def test_a_long_list_is_read_with_the_cursor_to_the_end_of_the_window():
+    opened = dt.datetime(2026, 12, 22, 14, tzinfo=UTC)
+    markets = [_market(i, closed=opened - dt.timedelta(days=1, minutes=i))
+               for i in range(35)]
+    markets.append(_market(99, closed=opened - dt.timedelta(days=70)))
+    venue = Venue(markets, lambda token, as_of: None)
+    got = calib.list_closed(venue, opened - dt.timedelta(days=56), opened,
+                            page=10)
+    assert len(got) == 35                            # four pages, then it stops
+    pages = [c for c in venue.calls if c[0].endswith("/markets/keyset")]
+    assert len(pages) == 4 and "after_cursor" not in pages[0][1]
+    assert pages[1][1]["after_cursor"] == "10"

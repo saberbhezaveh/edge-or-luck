@@ -66,16 +66,20 @@ def classify(market: Mapping) -> Optional[str]:
 def list_closed(get: Get, since: dt.datetime, until: dt.datetime,
                 page: int = 100, safety: int = 5000) -> List[Mapping]:
     """Markets closed in [since, until), newest first, above the volume floor.
-    The list can shift while it is read, so a market seen twice counts once."""
-    out, seen, offset = [], set(), 0
+    Read with the venue's cursor paging (`/markets/keyset`): the offset paging
+    stops answering after about 2,000 rows. The list can shift while it is
+    read, so a market seen twice counts once."""
+    out, seen, cursor = [], set(), None
     for _ in range(safety):
-        rows = get(P.GAMMA + "/markets", {
-            "closed": "true", "volume_num_min": P.VOLUME_FLOOR,
-            "order": "closedTime", "ascending": "false",
-            "limit": page, "offset": offset}) or []
+        params = {"closed": "true", "volume_num_min": P.VOLUME_FLOOR,
+                  "order": "closedTime", "ascending": "false",
+                  "limit": page}
+        if cursor:
+            params["after_cursor"] = cursor
+        got = get(P.GAMMA + "/markets/keyset", params) or {}
+        rows = got.get("markets") or []
         if not rows:
             break
-        offset += len(rows)
         oldest = None
         for m in rows:
             if not m.get("closedTime"):
@@ -86,6 +90,9 @@ def list_closed(get: Get, since: dt.datetime, until: dt.datetime,
                 seen.add(m.get("id"))
                 out.append(m)
         if oldest is not None and oldest < since:
+            break
+        cursor = got.get("next_cursor")
+        if not cursor:
             break
     return out
 
