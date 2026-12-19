@@ -131,7 +131,7 @@ def telegram(f: Mapping, link: str) -> str:
         "the model allows, one cent a share, so a pass would be an upper "
         "bound. Nobody is named, and no name, company or ticker was kept.\n\n"
         "{source}\n"
-        "Full Article (Method and data): {link}\n"
+        "Full Article (Method and data): {link}\n\n"
         "Code, and the plan written before it: {repo}").format(
             years=f["quarters"] // 4, quarters=f["quarters"],
             people=_n(f["people"]), pop=_n(f["population"]), floor=f["floor"],

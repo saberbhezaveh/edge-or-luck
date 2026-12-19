@@ -102,3 +102,10 @@ def test_the_workflow_and_the_site_hook_exist():
     assert "workflow_dispatch" in text and "schedule" not in text
     assert "studies.write" in (root / "analysis" / "directory"
                                / "render.py").read_text(encoding="utf-8")
+
+
+def test_telegram_links_are_set_apart():
+    from analysis.directory import voices
+    urls = {"telegram": "t", "mastodon": "m", "devto": "d", "bluesky": "b"}
+    assert voices.also_on("telegram", urls) == "Also: Mastodon: m\n\nDev.to: d\n\nBluesky: b"
+    assert "\n\nMastodon" not in voices.also_on("devto", urls)
