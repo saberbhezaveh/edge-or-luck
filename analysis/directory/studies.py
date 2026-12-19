@@ -14,6 +14,8 @@ from analysis.directory import entries, form4_plan, links, posts, render
 
 ROOT = Path(__file__).resolve().parents[2]
 FORM4_ID = "study-form4"
+ID = FORM4_ID
+MARKER = "SEC Form 4"
 FORM4_PAGE = "studies/form4.html"
 PLAN_DOC = "docs/preregistration-form4-study.md"
 DATA_FILE = "data/directory/form4-study.json"
@@ -277,11 +279,13 @@ nothing finer.</p>
 
 def write(into: Path, held: Mapping = None) -> List[Path]:
     """`studies/form4.html`, if the study has been run."""
+    from analysis.directory import coinflip
+    held = links.load() if held is None else held
+    done = coinflip.write(into, held)
     result = load()
     if result is None:
-        return []
-    held = links.load() if held is None else held
+        return done
     target = Path(into) / FORM4_PAGE
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page(result, held), encoding="utf-8")
-    return [target]
+    return [target] + done

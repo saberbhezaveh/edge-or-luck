@@ -1,4 +1,5 @@
-# Say the Form 4 study on the four platforms, once, and nothing else.
+# Say a one-off study (Form 4, or coin-flip) on the four platforms, once, and
+# nothing else. Pick which one when you run it; a study already said is skipped.
 #
 # Records no run. Run it AFTER the site has been put up with the study's page
 # (the `site` workflow does that when the study's files are pushed): it checks
@@ -9,6 +10,12 @@ name: post-study
 
 on:
   workflow_dispatch:
+    inputs:
+      study:
+        description: "Which study to say"
+        type: choice
+        options: [coin-flip, form4]
+        default: coin-flip
 
 permissions:
   contents: write
@@ -43,7 +50,7 @@ jobs:
           DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python -m analysis.directory.publish_study form4
+        run: python -m analysis.directory.publish_study "${{ inputs.study }}"
 
       - name: Keep where it was said
         run: |
@@ -53,7 +60,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "nothing new to keep"
           else
-            git commit -m "Form 4 study: where it was said"
+            git commit -m "Study ${{ inputs.study }}: where it was said"
             git push
           fi
 

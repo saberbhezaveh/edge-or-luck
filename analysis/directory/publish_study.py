@@ -15,7 +15,11 @@ import urllib.request
 from pathlib import Path
 from typing import Callable, List, Mapping
 
-from analysis.directory import entries, links, post, posts, publish, studies, voices
+from analysis.directory import (coinflip, entries, links, post, posts, publish,
+                                studies, voices)
+
+#: The studies that can be said, by the name the workflow gives.
+STUDIES = {"form4": studies, "coin-flip": coinflip}
 
 
 def page_is_up(address: str, opener: Callable = urllib.request.urlopen) -> bool:
@@ -28,11 +32,12 @@ def page_is_up(address: str, opener: Callable = urllib.request.urlopen) -> bool:
         return False
 
 
-def sane(text: str, limit: int, length: Callable = len) -> List[str]:
+def sane(text: str, limit: int, length: Callable = len,
+         marker: str = "SEC Form 4") -> List[str]:
     wrong = []
     if entries.ADDRESS.search(text):
         wrong.append("the text contains something shaped like an address")
-    if "SEC Form 4" not in text:
+    if marker not in text:
         wrong.append("the text does not say where the data comes from")
     if length(text) > limit:
         wrong.append("the text is {} characters and the limit is {}".format(
@@ -40,17 +45,17 @@ def sane(text: str, limit: int, length: Callable = len) -> List[str]:
     return wrong
 
 
-def say(result: Mapping, *, live: bool, environ: Mapping = None,
+def say(result: Mapping, *, live: bool, study=studies, environ: Mapping = None,
         send: post.Send = post._send, out: Callable = print,
         store: Path = None, sleep: Callable = time.sleep,
         now: Callable = lambda: dt.datetime.now(dt.timezone.utc),
         up: Callable = page_is_up) -> List[Mapping]:
     environ = os.environ if environ is None else environ
-    run_id = studies.FORM4_ID
+    run_id = study.ID
     held = links.load(store)
-    said = studies.texts(result)
+    said = study.texts(result)
     title, markdown = said["devto"]
-    article = studies.article_url()
+    article = study.article_url()
     if live and not up(article):
         out("the study's page is not up at {}; nothing was said".format(article))
         return [{"platform": "all", "ok": False, "detail": "page not up"}]
@@ -86,7 +91,7 @@ def say(result: Mapping, *, live: bool, environ: Mapping = None,
             results.append({"platform": platform, "ok": False,
                             "detail": "gave up"})
             continue
-        wrong = sane(text, limit, length)
+        wrong = sane(text, limit, length, study.MARKER)
         if wrong:
             results.append({"platform": platform, "ok": False,
                             "detail": "not sent: " + "; ".join(wrong)})
@@ -124,14 +129,16 @@ def say(result: Mapping, *, live: bool, environ: Mapping = None,
 
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else list(argv)
-    if argv != ["form4"]:
-        print("usage: python -m analysis.directory.publish_study form4")
+    if len(argv) != 1 or argv[0] not in STUDIES:
+        print("usage: python -m analysis.directory.publish_study "
+              "{}".format("|".join(STUDIES)))
         return 2
-    result = studies.load()
+    study = STUDIES[argv[0]]
+    result = study.load()
     if result is None:
         print("the study has not been run")
         return 1
-    say(result, live=post.is_live())
+    say(result, live=post.is_live(), study=study)
     return 0
 
 

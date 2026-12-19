@@ -98,7 +98,7 @@ def test_the_workflow_and_the_site_hook_exist():
     root = Path(__file__).resolve().parents[1]
     text = (root / ".github" / "workflows" / "post-study.yml").read_text(
         encoding="utf-8")
-    assert "analysis.directory.publish_study form4" in text
+    assert "analysis.directory.publish_study" in text and "coin-flip" in text
     assert "workflow_dispatch" in text and "schedule" not in text
     assert "studies.write" in (root / "analysis" / "directory"
                                / "render.py").read_text(encoding="utf-8")
@@ -118,3 +118,51 @@ def test_venue_notes_are_counted_by_kind_without_addresses():
         {"said": ["attempt 1: status 429 body ''", "attempt 2: status 500 body ''"]},
         {"said": ["forward: stopped after 40 pages"]}, {"said": []}])
     assert got == "status 429: 2, status 500: 1, stopped early: 1"
+
+
+# --- the coin-flip study --------------------------------------------------
+
+import json as _json
+from pathlib import Path as _Path
+
+from analysis.directory import coinflip, publish_study, posts as _posts
+
+
+def _bench():
+    return _json.loads((_Path(__file__).resolve().parents[1] / "data" /
+                        "directory" / "null-benchmark.json").read_text())
+
+
+def test_coin_flip_texts_fit_and_say_where_the_data_is_from():
+    said = coinflip.texts(_bench())
+    link = coinflip.article_url()
+    assert publish_study.sane(said["bluesky"], _posts.BLUESKY_LIMIT,
+                              marker=coinflip.MARKER) == []
+    assert publish_study.sane(said["mastodon"], _posts.MASTODON_LIMIT,
+                              _posts.mastodon_length, coinflip.MARKER) == []
+    assert publish_study.sane(said["telegram"], _posts.TELEGRAM_LIMIT,
+                              marker=coinflip.MARKER) == []
+    title, body = said["devto"]
+    assert publish_study.sane(body, _posts.DEVTO_LIMIT,
+                              marker=coinflip.MARKER) == []
+    assert link in said["telegram"] and "1.6%" in said["telegram"]
+    assert "0.0%" not in said["telegram"]       # disposition: not graded
+
+
+def test_coin_flip_refuses_numbers_that_do_not_add_up():
+    import copy
+    import pytest
+    bad = copy.deepcopy(_bench())
+    bad["kinds"]["fair"]["passed"] = 400
+    with pytest.raises(coinflip.Inconsistent):
+        coinflip.texts(bad)
+    bad = copy.deepcopy(_bench())
+    bad["may_publish"] = False
+    with pytest.raises(coinflip.Inconsistent):
+        coinflip.texts(bad)
+
+
+def test_coin_flip_page_holds_no_address_and_lists_every_kind():
+    text = coinflip.page(_bench())
+    assert text.count("<tr>") == 6
+    assert "0x" not in text
