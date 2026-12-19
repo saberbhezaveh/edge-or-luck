@@ -202,7 +202,7 @@ def test_a_futures_record_is_unchanged_by_any_of_this():
 def test_the_page_asks_which_market_and_asks_the_right_question_for_it():
     from pathlib import Path
 
-    page = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text()
+    page = (Path(__file__).resolve().parents[1] / "web" / "inspect.html").read_text()
     assert 'id="market"' in page
     for market in ("cme_futures", "crypto_perpetual", "crypto_spot"):
         assert market in page

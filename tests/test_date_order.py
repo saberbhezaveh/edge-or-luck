@@ -237,7 +237,7 @@ def test_an_answer_from_the_page_reaches_the_reader():
 
 
 def test_the_page_carries_the_question_and_takes_its_words_from_the_engine():
-    page = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(
+    page = (Path(__file__).resolve().parents[1] / "web" / "inspect.html").read_text(
         encoding="utf-8")
     assert 'id="date_order"' in page
     assert "ask_date_order" in page

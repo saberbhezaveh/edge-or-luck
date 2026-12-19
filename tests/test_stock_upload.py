@@ -152,7 +152,7 @@ def _a_resting_trip():
 
 def _page():
     import pathlib
-    return (pathlib.Path(__file__).resolve().parents[1] / "web" / "index.html"
+    return (pathlib.Path(__file__).resolve().parents[1] / "web" / "inspect.html"
             ).read_text(encoding="utf-8")
 
 

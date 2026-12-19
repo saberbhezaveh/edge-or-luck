@@ -17,7 +17,7 @@ an ES module and fetches `app.zip`, and browsers refuse both from a file.
 | `pyodide/` | the Pyodide core, version pinned in `build.py`. Five files, about 6.1 MB on the wire |
 | `app.zip` | the engine's own source, as its imports report it, plus `config.toml` |
 | `door-one.html` | door one: six questions, no file |
-| `index.html` | door two: a record, inspected -- closed positions or single fills |
+| `inspect.html` | door two: a record, inspected -- closed positions or single fills |
 | `directory.html`, `posts/<run>.html`, `charts/<run>/` | the directory and one article per run: built from `data/directory/entries.json`, `posts.json` and the charts at build time |
 
 No wheels. The engine carries no numpy and no pandas -- that was task `p4c`,

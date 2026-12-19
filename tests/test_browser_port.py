@@ -153,7 +153,7 @@ def built(tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def served(built):
-    return built + "index.html"
+    return built + "inspect.html"
 
 
 @pytest.fixture(scope="module")
@@ -188,7 +188,7 @@ def mistyped(built):
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        yield "http://127.0.0.1:{}/index.html".format(port)
+        yield "http://127.0.0.1:{}/inspect.html".format(port)
     finally:
         server.shutdown()
 
@@ -1211,7 +1211,7 @@ def test_the_page_shows_the_decision_above_the_sheet_and_not_below_it():
     """Read off the page itself. The sentences and the frame go into `#out` in
     one replace, sentences first, so there is no moment in which the numbers
     are on the screen and the decision is not."""
-    page = (ROOT / "web" / "index.html").read_text()
+    page = (ROOT / "web" / "inspect.html").read_text()
     assert "window.fillsFrom" in page
     assert "sheet_from_fills" in page
     assert "pairing_decides" in page, "the mapping step says it before the button"
@@ -1280,7 +1280,7 @@ def test_the_promise_lives_in_one_place():
     softer = ("not sent anywhere", "nothing is uploaded", "nothing uploaded",
               "nothing is stored", "nothing stored", "leaves your computer",
               "never leaves", "is not uploaded", "stays on your computer")
-    for name in ("index.html", "door-one.html"):
+    for name in ("inspect.html", "door-one.html"):
         page = (ROOT / "web" / name).read_text()
         assert 'id="privacy"' in page
         assert "from engine.browser import PRIVACY" in page

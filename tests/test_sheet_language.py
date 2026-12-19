@@ -341,7 +341,7 @@ def test_the_rendered_page_has_no_sentence_that_breaks_either_rule(provenance):
     check(visible, "the rendered page")
 
 
-PAGES = ("index.html", "door-one.html")
+PAGES = ("inspect.html", "door-one.html")
 
 
 def visible_text(path):
@@ -460,8 +460,8 @@ def test_what_this_is_draws_the_line_it_exists_to_draw():
     assert "this record" not in low
 
 
-@pytest.mark.parametrize("path,other", [("index.html", "door-one.html"),
-                                        ("door-one.html", "index.html")])
+@pytest.mark.parametrize("path,other", [("inspect.html", "door-one.html"),
+                                        ("door-one.html", "inspect.html")])
 def test_each_door_points_at_the_other_one(path, other):
     """Somebody with no record who lands on the upload form, and somebody with
     a record who lands on the six questions, are both in the wrong place. A

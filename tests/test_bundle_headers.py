@@ -87,7 +87,7 @@ def test_the_build_writes_it_at_the_root_of_the_output(build):
 
 def _pages():
     return {name: (ROOT / "web" / name).read_text(encoding="utf-8")
-            for name in ("index.html", "door-one.html")}
+            for name in ("inspect.html", "door-one.html")}
 
 
 def test_both_pages_fall_back_when_the_runtime_arrives_mistyped():

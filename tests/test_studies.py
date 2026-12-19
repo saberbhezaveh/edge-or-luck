@@ -166,3 +166,54 @@ def test_coin_flip_page_holds_no_address_and_lists_every_kind():
     text = coinflip.page(_bench())
     assert text.count("<tr>") == 6
     assert "0x" not in text
+
+
+# --- the front page, the articles page and the menu ---------------------------
+
+from analysis.directory import home
+
+
+def _runs():
+    import datetime as dt
+    from analysis.directory import run
+    one = lambda src, h, m, status, read, passed: run._entry(
+        src, dt.datetime(2026, 12, 19, h, m), status, read_end_to_end=read,
+        taken=25, usable=read, verdicts={"proven": passed,
+                                         "not_proven": read - passed})
+    return [one("polymarket", 8, 2, "published", 18, 2),
+            one("hip3", 8, 29, "published", 24, 2),
+            one("hip3", 5, 32, "held", 23, 0)]
+
+
+def test_front_page_links_every_part_and_hides_held_runs():
+    page = home.page(_runs())
+    for target in ("directory.html", "inspect.html", "articles.html",
+                   "door-one.html", "posts/polymarket-20261219T0802.html"):
+        assert target in page
+    assert "hip3-20261219T0532" not in page
+    assert "builder-deployed" in page
+
+
+def test_menu_is_added_once_and_only_to_pages_without_one(tmp_path):
+    (tmp_path / "posts").mkdir()
+    one = tmp_path / "posts" / "x.html"
+    one.write_text("<html><head><style>a{}</style></head><body><h1>x</h1>",
+                   encoding="utf-8")
+    tool = tmp_path / "inspect.html"
+    tool.write_text("<html><head><style>a{}</style></head><body>t",
+                    encoding="utf-8")
+    home.add_menu(tmp_path)
+    home.add_menu(tmp_path)
+    text = one.read_text(encoding="utf-8")
+    assert text.count("site-menu") == 1 and 'href="../index.html"' in text
+    assert "site-menu" not in tool.read_text(encoding="utf-8")
+
+
+def test_no_address_a_post_already_links_to_goes_missing(tmp_path):
+    """The posts on four platforms link to these. They must stay."""
+    from analysis.directory import render
+    render.write(tmp_path, _runs())
+    for name in ("directory.html", "index.html", "articles.html",
+                 "studies/coin-flip.html"):
+        assert (tmp_path / name).exists(), name
+    assert (tmp_path / "posts" / "polymarket-20261219T0802.html").exists()

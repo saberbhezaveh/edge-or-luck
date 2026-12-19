@@ -154,7 +154,7 @@ def test_every_door_is_offered_on_the_page():
 
     from engine.browser import MARKETS
 
-    page = Path(__file__).resolve().parent.parent / "web" / "index.html"
+    page = Path(__file__).resolve().parent.parent / "web" / "inspect.html"
     html = page.read_text(encoding="utf-8")
     offered = html[html.index('<select id="market">'):]
     offered = offered[:offered.index("</select>")]

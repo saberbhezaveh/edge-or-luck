@@ -34,7 +34,7 @@ from engine.record import BACKTEST, EXAMPLE, LIVE, NOT_A_RECORD, read
 from engine.sheet import VOID
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGE = ROOT / "web" / "index.html"
+PAGE = ROOT / "web" / "inspect.html"
 ISSUED = dt.date(2026, 11, 14)
 
 

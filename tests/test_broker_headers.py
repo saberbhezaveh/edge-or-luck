@@ -184,7 +184,7 @@ def test_a_round_trip_file_says_nothing_of_the_kind():
 
 def test_the_page_renders_the_sentences_the_engine_put_on_the_file():
     from pathlib import Path
-    page = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(
+    page = (Path(__file__).resolve().parents[1] / "web" / "inspect.html").read_text(
         encoding="utf-8")
     assert 'id="said"' in page
     assert "looked.says" in page
