@@ -148,7 +148,7 @@ def page(runs: Iterable[Mapping]) -> str:
         '<span>Read the full article, with the method and the numbers.</span>'
         '</a>'.format(id=_esc(one["id"]), src=_esc(_name(one)),
                       day=_esc(_day(one)), line=_esc(_line(one)))
-        for one in _latest(runs)) or '<p class="soft">The first results are on their way.</p>'
+        for one in _latest(runs)) or '<p class="note">The first results are on their way.</p>'
     studies_html = _study_cards()
     follow = "".join('<a href="{}">{}</a>'.format(_esc(u), _esc(n))
                      for n, u in PLATFORMS)
@@ -157,42 +157,34 @@ def page(runs: Iterable[Mapping]) -> str:
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Qarbeq: skill, or luck?</title>
 <style>{style}{menu_style}
-body{{max-width:none;margin:0;padding:0;background:#0f1419;color:#e8ecf1}}
-.in{{max-width:62rem;margin:0 auto;padding:0 1.2rem}}
-nav.site{{margin:0;border-bottom:1px solid #26303b}}
-nav.site a{{color:#e8ecf1}}nav.site a:hover,nav.site a.on{{color:#7fb2ff}}
-.hero{{padding:4.5rem 0 3.5rem;background:radial-gradient(60rem 22rem at 20% -10%,#1d3a63 0,#0f1419 70%)}}
-.hero h1{{font-size:clamp(2.2rem,6vw,3.6rem);line-height:1.08;margin:0 0 1rem;letter-spacing:-.02em}}
-.hero h1 em{{font-style:normal;color:#7fb2ff}}
-.hero p{{font-size:1.2rem;color:#b8c2cf;max-width:40rem;margin:.4rem 0}}
-.go{{display:flex;gap:.8rem;flex-wrap:wrap;margin-top:1.8rem}}
-.btn{{display:inline-block;padding:.75rem 1.3rem;border-radius:.5rem;font-weight:600;text-decoration:none;border:1px solid #7fb2ff;color:#0f1419;background:#7fb2ff}}
-.btn.ghost{{background:transparent;color:#7fb2ff}}
-h2{{border:0;font-size:1.5rem;margin:3rem 0 1rem;color:#fff}}
-.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:1rem}}
-a.card{{display:flex;flex-direction:column;gap:.45rem;padding:1.1rem 1.2rem;border:1px solid #26303b;border-radius:.7rem;background:#151c24;color:#e8ecf1;text-decoration:none}}
-a.card:hover{{border-color:#7fb2ff;transform:translateY(-1px)}}
-a.card b{{font-size:1.1rem}}a.card span{{color:#b8c2cf}}
-a.card .tag{{font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:#7fb2ff}}
-.steps{{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem;padding:0;list-style:none}}
-.steps li{{counter-increment:s;padding:1rem 1.1rem;border-left:3px solid #7fb2ff;background:#151c24;border-radius:0 .5rem .5rem 0;color:#b8c2cf}}
-.steps li:before{{content:counter(s);display:block;font-size:1.6rem;font-weight:700;color:#7fb2ff}}
-.steps b{{color:#fff}}
-.soft{{color:#8a96a5}}
-.follow{{display:flex;gap:1.2rem;flex-wrap:wrap}}.follow a{{color:#7fb2ff}}
-a{{color:#7fb2ff}}
-footer{{margin:3.5rem 0 2.5rem;padding-top:1.2rem;border-top:1px solid #26303b;color:#8a96a5;font-size:.9rem}}
+.hero{{padding:1.2rem 0 .6rem}}
+.hero h1{{font-size:clamp(2.1rem,6vw,3.2rem);line-height:1.1;margin:.4rem 0 .8rem;letter-spacing:-.02em}}
+.hero h1 em{{font-style:normal;color:var(--link)}}
+.hero p{{font-size:1.15rem;color:var(--soft);max-width:42rem}}
+.go{{display:flex;gap:.8rem;flex-wrap:wrap;margin:1.4rem 0 .6rem}}
+.btn{{display:inline-block;padding:.65rem 1.2rem;border-radius:6px;font-weight:600;text-decoration:none;border:1px solid var(--link);color:#fff;background:var(--link)}}
+.btn.ghost{{background:#fff;color:var(--link)}}
+.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1rem;margin:1rem 0}}
+a.card{{display:flex;flex-direction:column;gap:.35rem;padding:.8rem 1rem;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);text-decoration:none}}
+a.card:hover{{border-color:var(--link)}}
+a.card b{{font-size:1.05rem}}a.card span{{color:var(--soft);font-size:.95rem}}
+a.card .tag{{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--link)}}
+.steps{{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem;padding:0;list-style:none;counter-reset:s}}
+.steps li{{counter-increment:s;border-left:4px solid var(--soft);background:#fff;padding:.6rem .9rem}}
+.steps li:before{{content:counter(s);display:block;font-size:1.6rem;font-weight:700;line-height:1.1}}
+.follow{{display:flex;gap:1.2rem;flex-wrap:wrap}}
+footer{{margin:2.4rem 0 1rem;padding-top:.8rem;border-top:1px solid var(--line);color:var(--soft);font-size:.9rem}}
 </style></head><body>
-<div class="in">{menu}</div>
-<header class="hero"><div class="in">
+{menu}
+<header class="hero">
 <h1>Skill, <em>or luck?</em></h1>
 <p>Anybody can show a good-looking track record. We take public trading
 records, put them through one fixed inspection, and count how many could be
 told apart from luck. Every week, in the open, naming nobody.</p>
 <div class="go"><a class="btn" href="directory.html">See the weekly results</a>
 <a class="btn ghost" href="inspect.html">Inspect your own record</a></div>
-</div></header>
-<main class="in">
+</header>
+<main>
 <h2>Latest results</h2>
 <div class="grid">{latest}</div>
 
@@ -222,7 +214,7 @@ it flatters the instrument.</li>
 the plans written before it are in <a href="{repo}">the repository</a>.</footer>
 </main></body></html>
 """.format(style=render.STYLE, menu_style=MENU_STYLE, menu=menu("index.html"),
-           latest=latest, studies=studies_html or '<p class="soft">None yet.</p>',
+           latest=latest, studies=studies_html or '<p class="note">None yet.</p>',
            follow=follow, repo=posts.REPO)
 
 
