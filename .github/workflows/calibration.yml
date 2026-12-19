@@ -1,0 +1,53 @@
+# Is a Polymarket price a fair probability? Weekly, Tuesdays at 14:00 UTC.
+# Written in `docs/preregistration-calibration-weekly.md`.
+#
+# This workflow RECORDS counts and says nothing: it posts nowhere. The first
+# run looks back eight weeks. It involves no wallet and no person, only public
+# markets; no market identifier is kept, only the bin counts and the instant
+# where the window ended.
+name: calibration
+
+on:
+  schedule:
+    - cron: "0 14 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: directory-calibration
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: pip install -r requirements.txt -r requirements-dev.txt -r requirements-directory.txt
+
+      - name: The plan and the code still agree
+        run: python -m pytest -q tests/test_calibration_weekly.py
+
+      - name: Count the week (counts only)
+        run: python -m analysis.directory.calib_run
+
+      - name: Keep the counts
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/directory/calibration
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Calibration: one more week of Polymarket markets counted"
+            git pull --rebase
+            git push
+          fi
