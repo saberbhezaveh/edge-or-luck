@@ -64,19 +64,27 @@ def classify(market: Mapping) -> Optional[str]:
 
 
 def list_closed(get: Get, since: dt.datetime, until: dt.datetime,
-                page: int = 100, safety: int = 5000) -> List[Mapping]:
+                page: int = 50, safety: int = 20000) -> List[Mapping]:
     """Markets closed in [since, until), newest first, above the volume floor.
     Read with the venue's cursor paging (`/markets/keyset`): the offset paging
-    stops answering after about 2,000 rows. The list can shift while it is
-    read, so a market seen twice counts once."""
-    out, seen, cursor = [], set(), None
+    stops answering after about 2,000 rows. The venue sometimes answers a big
+    page with an internal error and a smaller one with rows; when a page keeps
+    failing, the same page is asked again at half the size (down to 5). The
+    list can shift while it is read, so a market seen twice counts once."""
+    out, seen, cursor, size = [], set(), None, page
     for _ in range(safety):
         params = {"closed": "true", "volume_num_min": P.VOLUME_FLOOR,
                   "order": "closedTime", "ascending": "false",
-                  "limit": page}
+                  "limit": size}
         if cursor:
             params["after_cursor"] = cursor
-        got = get(P.GAMMA + "/markets/keyset", params) or {}
+        try:
+            got = get(P.GAMMA + "/markets/keyset", params) or {}
+        except RuntimeError:
+            if size <= 5:
+                raise
+            size = max(5, size // 2)
+            continue
         rows = got.get("markets") or []
         if not rows:
             break

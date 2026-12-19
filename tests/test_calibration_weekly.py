@@ -198,3 +198,35 @@ def test_a_long_list_is_read_with_the_cursor_to_the_end_of_the_window():
     pages = [c for c in venue.calls if c[0].endswith("/markets/keyset")]
     assert len(pages) == 4 and "after_cursor" not in pages[0][1]
     assert pages[1][1]["after_cursor"] == "10"
+
+
+def test_a_page_the_venue_keeps_refusing_is_asked_again_at_half_the_size():
+    opened = dt.datetime(2026, 12, 22, 14, tzinfo=UTC)
+    markets = [_market(i, closed=opened - dt.timedelta(days=1, minutes=i))
+               for i in range(60)]
+    venue = Venue(markets, lambda token, as_of: None)
+    real = venue.__call__
+
+    def fussy(url, params):
+        if url.endswith("/markets/keyset") and int(params["limit"]) > 20:
+            venue.calls.append((url, dict(params)))
+            raise RuntimeError("500 internal server error")
+        return real(url, params)
+
+    got = calib.list_closed(fussy, opened - dt.timedelta(days=56), opened,
+                            page=50)
+    assert len(got) == 60                      # nothing lost, nothing doubled
+    sizes = [int(c[1]["limit"]) for c in venue.calls]
+    assert sizes[:3] == [50, 25, 12] or sizes[:2] == [50, 25]
+    assert min(sizes) <= 20
+
+
+def test_a_page_that_fails_at_the_smallest_size_stops_the_run():
+    import pytest
+    opened = dt.datetime(2026, 12, 22, 14, tzinfo=UTC)
+
+    def broken(url, params):
+        raise RuntimeError("500")
+
+    with pytest.raises(RuntimeError):
+        calib.list_closed(broken, opened - dt.timedelta(days=56), opened)

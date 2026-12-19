@@ -107,3 +107,12 @@ markets answers only about the first 2,100 rows when read by offset (it replies
 cursor paging (`/markets/keyset`, 100 per page, the cursor each page returns
 used for the next, same order and same volume floor). Nothing else changes:
 the same markets are listed, the same rules count them.
+
+## Second amendment, 19 December 2026 (before any result was kept)
+
+The second run listed about forty days of closed markets and then stopped: the
+venue answered one page of 100 with an internal error, every time, but answered
+the same place at 50 rows. The list is now asked 50 rows at a time, and a page
+that keeps failing is asked again, from the same place, at half the size (down
+to 5 rows). If even 5 rows fail, the run stops and keeps nothing. The same
+markets are listed and the same rules count them.
