@@ -110,9 +110,12 @@ the same markets are listed, the same rules count them.
 
 ## Second amendment, 19 December 2026 (before any result was kept)
 
-The second run listed about forty days of closed markets and then stopped: the
-venue answered one page of 100 with an internal error, every time, but answered
-the same place at 50 rows. The list is now asked 50 rows at a time, and a page
-that keeps failing is asked again, from the same place, at half the size (down
-to 5 rows). If even 5 rows fail, the run stops and keeps nothing. The same
+The second and third runs listed about forty days of closed markets and then
+stopped: the venue answered a page with an internal error, for one page size
+and not for another, with no pattern that held from one try to the next (the
+same place answered at 5 and at 30 rows and failed at 10, 20, 40, 50 and 100).
+The list is now asked 50 rows at a time, and a page that is refused is asked
+again, from the same place, at the next size in the order 50, 30, 25, 20, 12,
+10, 5. When every size has been refused the run waits 30 seconds and goes round
+again, six rounds in all; after that it stops and keeps nothing. The same
 markets are listed and the same rules count them.

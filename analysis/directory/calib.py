@@ -11,6 +11,7 @@ between runs is the instant where the last window ended.
 """
 import datetime as dt
 import json
+import time
 from pathlib import Path
 from typing import Callable, Dict, List, Mapping, Optional, Sequence
 
@@ -63,28 +64,46 @@ def classify(market: Mapping) -> Optional[str]:
     return None
 
 
+PAGE_SIZES = (50, 30, 25, 20, 12, 10, 5)   # tried in this order when one fails
+GIVE_UP_AFTER = 6                           # full rounds of every size, 30 s apart
+
+
 def list_closed(get: Get, since: dt.datetime, until: dt.datetime,
-                page: int = 50, safety: int = 20000) -> List[Mapping]:
+                sizes: Sequence[int] = PAGE_SIZES, quick: Optional[Get] = None,
+                pause: Callable = time.sleep,
+                note: Callable = lambda line: None,
+                safety: int = 20000) -> List[Mapping]:
     """Markets closed in [since, until), newest first, above the volume floor.
     Read with the venue's cursor paging (`/markets/keyset`): the offset paging
-    stops answering after about 2,000 rows. The venue sometimes answers a big
-    page with an internal error and a smaller one with rows; when a page keeps
-    failing, the same page is asked again at half the size (down to 5). The
-    list can shift while it is read, so a market seen twice counts once."""
-    out, seen, cursor, size = [], set(), None, page
+    stops answering after about 2,000 rows. The venue answers some pages with an
+    internal error for one page size and not for another, with no pattern that
+    holds from one try to the next. When a page fails, the same page is asked
+    again at the next size on the list; when every size has failed, the run
+    waits 30 seconds and goes round again, six rounds in all, and only then
+    stops (keeping nothing). `quick` is a `get` that gives up fast, so that
+    changing size is cheap. The list can shift while it is read, so a market
+    seen twice counts once."""
+    ask = quick or get
+    out, seen, cursor, at = [], set(), None, 0
     for _ in range(safety):
-        params = {"closed": "true", "volume_num_min": P.VOLUME_FLOOR,
-                  "order": "closedTime", "ascending": "false",
-                  "limit": size}
-        if cursor:
-            params["after_cursor"] = cursor
-        try:
-            got = get(P.GAMMA + "/markets/keyset", params) or {}
-        except RuntimeError:
-            if size <= 5:
-                raise
-            size = max(5, size // 2)
-            continue
+        got, failed = None, 0
+        while got is None:
+            params = {"closed": "true", "volume_num_min": P.VOLUME_FLOOR,
+                      "order": "closedTime", "ascending": "false",
+                      "limit": sizes[at]}
+            if cursor:
+                params["after_cursor"] = cursor
+            try:
+                got = ask(P.GAMMA + "/markets/keyset", params) or {}
+            except RuntimeError as error:
+                failed += 1
+                note("page of {} refused ({} so far): {}".format(
+                    sizes[at], failed, str(error).splitlines()[-1][:80]))
+                if failed >= GIVE_UP_AFTER * len(sizes):
+                    raise
+                at = (at + 1) % len(sizes)
+                if failed % len(sizes) == 0:
+                    pause(30)
         rows = got.get("markets") or []
         if not rows:
             break
@@ -150,12 +169,14 @@ def add(horizon: dict, price: Optional[float], why: Optional[str],
 # ---------------------------------------------------------------------- run
 
 def run(get: Get, opened: dt.datetime, state: Mapping = None,
-        progress: Callable = lambda line: None) -> Mapping:
+        progress: Callable = lambda line: None,
+        quick: Optional[Get] = None, pause: Callable = time.sleep) -> Mapping:
     """One week: the entry for it. Nothing is written here."""
     state = state or {}
     since = parse_time(state["window_end"]) if state.get("window_end") else (
         opened - dt.timedelta(weeks=P.FIRST_WINDOW_WEEKS))
-    listed = list_closed(get, since, opened)
+    listed = list_closed(get, since, opened, quick=quick, pause=pause,
+                         note=progress)
     progress("{} markets closed in the window above the volume floor".format(
         len(listed)))
     rejected = {r: 0 for r in P.REJECTIONS}

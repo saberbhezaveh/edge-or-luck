@@ -19,7 +19,8 @@ def main(argv=None) -> int:
         dt.timezone.utc)
     state = calib.load()
     entry = calib.run(fetch.get, opened, state,
-                      progress=lambda line: print(line, flush=True))
+                      progress=lambda line: print(line, flush=True),
+                      quick=lambda url, params: fetch.get(url, params, tries=3))
     calib.save(calib.record(state, entry))
     one = entry["horizons"]["1"]
     print("{}: {} listed, {} counted, {} in the table at 1 day ({})".format(

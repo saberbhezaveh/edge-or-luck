@@ -193,40 +193,49 @@ def test_a_long_list_is_read_with_the_cursor_to_the_end_of_the_window():
     markets.append(_market(99, closed=opened - dt.timedelta(days=70)))
     venue = Venue(markets, lambda token, as_of: None)
     got = calib.list_closed(venue, opened - dt.timedelta(days=56), opened,
-                            page=10)
+                            sizes=(10,))
     assert len(got) == 35                            # four pages, then it stops
     pages = [c for c in venue.calls if c[0].endswith("/markets/keyset")]
     assert len(pages) == 4 and "after_cursor" not in pages[0][1]
     assert pages[1][1]["after_cursor"] == "10"
 
 
-def test_a_page_the_venue_keeps_refusing_is_asked_again_at_half_the_size():
+def _fussy(venue, refuse):
+    real = venue.__call__
+
+    def call(url, params):
+        if url.endswith("/markets/keyset") and refuse(int(params["limit"])):
+            venue.calls.append((url, dict(params)))
+            raise RuntimeError("x\n  500 internal server error")
+        return real(url, params)
+    return call
+
+
+def test_a_page_the_venue_refuses_is_asked_again_at_the_next_size():
     opened = dt.datetime(2026, 12, 22, 14, tzinfo=UTC)
     markets = [_market(i, closed=opened - dt.timedelta(days=1, minutes=i))
                for i in range(60)]
     venue = Venue(markets, lambda token, as_of: None)
-    real = venue.__call__
-
-    def fussy(url, params):
-        if url.endswith("/markets/keyset") and int(params["limit"]) > 20:
-            venue.calls.append((url, dict(params)))
-            raise RuntimeError("500 internal server error")
-        return real(url, params)
-
-    got = calib.list_closed(fussy, opened - dt.timedelta(days=56), opened,
-                            page=50)
-    assert len(got) == 60                      # nothing lost, nothing doubled
+    notes, pauses = [], []
+    got = calib.list_closed(
+        _fussy(venue, lambda n: n in (50, 30, 20)),
+        opened - dt.timedelta(days=56), opened,
+        pause=pauses.append, note=notes.append)
+    assert len(got) == 60                       # nothing lost, nothing doubled
     sizes = [int(c[1]["limit"]) for c in venue.calls]
-    assert sizes[:3] == [50, 25, 12] or sizes[:2] == [50, 25]
-    assert min(sizes) <= 20
+    assert sizes[:3] == [50, 30, 25]            # the list order, not halving
+    assert notes and "refused" in notes[0] and not pauses
 
 
-def test_a_page_that_fails_at_the_smallest_size_stops_the_run():
+def test_when_every_size_fails_it_waits_and_goes_round_again_then_stops():
     import pytest
     opened = dt.datetime(2026, 12, 22, 14, tzinfo=UTC)
-
-    def broken(url, params):
-        raise RuntimeError("500")
-
+    venue = Venue([], lambda token, as_of: None)
+    pauses = []
     with pytest.raises(RuntimeError):
-        calib.list_closed(broken, opened - dt.timedelta(days=56), opened)
+        calib.list_closed(_fussy(venue, lambda n: True),
+                          opened - dt.timedelta(days=56), opened,
+                          pause=pauses.append)
+    rounds = len(venue.calls) // len(calib.PAGE_SIZES)
+    assert rounds == calib.GIVE_UP_AFTER
+    assert pauses and set(pauses) == {30}
