@@ -1,0 +1,22 @@
+# One ten-minute look at Hyperliquid's builder-deployed markets (HIP-3).
+# Run by hand; read the log. It prints counts only and no address.
+name: probe-hip3
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install websockets==17.1
+      - name: Look at the builder-deployed markets
+        run: python scripts/probe_hip3.py
