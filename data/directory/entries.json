@@ -208,6 +208,35 @@
     "proven": 2
    },
    "window_minutes": 10
+  },
+  {
+   "coin": "xyz:ANT, xyz:XYZ100, xyz:SP500, xyz:SOXL, xyz:MU",
+   "dropped_thin": 1,
+   "fills_total": 211287,
+   "history_days": 180,
+   "id": "hip3-20261219T0829",
+   "opened_at": "2026-12-19T08:29:22+00:00",
+   "read_end_to_end": 24,
+   "said": [
+    "18 of 25 records came back with a note from the venue (status 429: 18, stopped early: 1)"
+   ],
+   "source": "hip3",
+   "span_days_median": 24,
+   "spread": 0.0,
+   "stages": {
+    "cleared_luck_below_bar": 12,
+    "too_little_data": 12
+   },
+   "status": "published",
+   "taken": 25,
+   "trades_median": 4410,
+   "trades_total": 181331,
+   "usable": 24,
+   "variants": 1,
+   "verdicts": {
+    "not_proven": 24
+   },
+   "window_minutes": 10
   }
  ],
  "version": 1
