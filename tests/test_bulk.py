@@ -30,7 +30,8 @@ def test_the_document_agrees_with_the_constants():
     assert "first Saturday of each month at 14:00 UTC" in d
     assert P.CADENCE == "monthly, the first Saturday at 14:00 UTC"
     assert "70 GB for the backfill, 12 GB for a monthly run" in d
-    assert P.BYTES_BUDGET_GB == {"backfill": 70, "monthly": 12}
+    assert "**90 GB**" in d                     # the amendment of 19 December
+    assert P.BYTES_BUDGET_GB == {"backfill": 90, "monthly": 12}
     assert "20 wallets" in d and P.CHECK_WALLETS == 20
     assert "Fewer than 19 matching" in d and P.CHECK_MATCH_AT_LEAST == 19
     assert "at most 2,000 fills" in d and P.CHECK_MOST_FILLS == 2000
@@ -71,7 +72,8 @@ def test_chunks_cover_every_pair_once():
     assert pairs == list(zip(months, months[1:]))
     assert len(months) == 16
     reads = sum(len(bulk.months_through(c["last"], c["first"])) for c in chunks)
-    assert reads == 23
+    assert reads == 30                  # two months a run, one pair each
+    assert len(chunks) == 15
 
 
 # -------------------------------------------------------------- persistence

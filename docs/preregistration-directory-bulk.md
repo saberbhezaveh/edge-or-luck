@@ -237,3 +237,22 @@ divided, and what that does to the numbers above:
   month, not five, so a run holds two pairs and fits in the runner's time. That
   reads 23 months for 16, about 62 GB, so the budget for the backfill is **70
   GB** instead of 60. The budget for a monthly run is unchanged.
+
+## Amendment, 19 December 2026 (before any result of the backfill was kept)
+
+The first backfill, in runs of three months, started at 11:39 on 19 December and
+ended at 17:30 the same day: four of its eight runs finished (after 2 h 50 min to
+5 h 45 min) and four reached the six-hour limit of the hosted runner and were
+cancelled. A cancelled run keeps nothing. The four that finished were not used
+either: the backfill is one piece of work and is done again whole, so that all
+of it was read the same way. No count from it was seen beyond this.
+
+What changes is only how the work is divided:
+
+* **The backfill is read in runs of two months**, one pair each, so there are
+  fifteen runs and none holds more than one pair. That reads 30 months, about 81
+  GB, so the budget for the backfill is **90 GB** instead of 70. The budget for a
+  monthly run is unchanged.
+
+Nothing about what is counted changes.
+

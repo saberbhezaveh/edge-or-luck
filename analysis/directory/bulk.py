@@ -391,7 +391,7 @@ def chunk_of(months: Sequence[str], judge_one: Callable = judge, *,
     return {"months": done, "pairs": steps}
 
 
-def chunks_for(months: Sequence[str], size: int = 3) -> List[Mapping]:
+def chunks_for(months: Sequence[str], size: int = 2) -> List[Mapping]:
     """Runs of `size` months that share their boundary month, so that every
     consecutive pair is covered by exactly one run."""
     out, i = [], 0

@@ -37,7 +37,7 @@ WILSON_Z = plan.WILSON_Z
 FEWEST_PASSERS = 30
 
 #: Refuse to start if the columns to be read exceed this, in gigabytes.
-BYTES_BUDGET_GB = {"backfill": 70, "monthly": 12}
+BYTES_BUDGET_GB = {"backfill": 90, "monthly": 12}
 
 #: The check on the source.
 CHECK_WALLETS = 20
