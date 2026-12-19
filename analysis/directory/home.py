@@ -38,7 +38,7 @@ def menu(active: str = "", up: str = "") -> str:
             up, target, ' class="on"' if target == active else "", label)
         for label, target in _MENU)
     links += '<a href="{}">Code</a>'.format(posts.REPO)
-    return ('{mark}<nav class="site"><span class="brand">Qarbeq</span>'
+    return ('{mark}<nav class="site"><span class="brand">QarbeQ</span>'
             '{links}</nav>').format(mark=_MARK, links=links)
 
 
