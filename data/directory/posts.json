@@ -44,6 +44,48 @@
     "text": "We put 23 public crypto trading records through the same inspection.\n\n1 passed; 22 did not.\n\nWhere the 23 stopped:\n- Too little data to tell anything: 10\n- No better than luck: 0\n- Beat luck, fell short elsewhere: 11\n- Could not be fully measured: 1\n- Passed everything: 1\n\nWhere the data comes from: Hyperliquid (api.hyperliquid.xyz). We took the first 25 wallets seen trading BTC in a ten-minute window and read 180 days of their public trades and funding payments. No address is kept.\n\nHow to read it. We gave every record the kindest case -- zero trading costs, and only one idea tried -- so the number that passed is an upper bound, never proof of skill. This is 23 records from one ten-minute window on one exchange, so it says nothing about anyone else. Nobody is named.\n\nMethod, charts and data: https://flat-sky-673e.qebraq-general.workers.dev/posts/hyperliquid-20261216T0242.html\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117794269461383619  Dev.to: https://dev.to/qarbeq/22-of-23-public-records-did-not-pass-1-did-16-december-2026-1ika  Bluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n4r7c3kfay2h",
     "url": "https://t.me/QARBEQ/4"
    }
+  },
+  "study-form4": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n4ywedbp4q2f|bafyreihqzkzmxdn6xkyqql5u3rxxgisxmoszk55ymangvgxzxlvlfk2xee",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-19T06:53:21+00:00",
+    "text": "We tested company insiders' open-market stock trades against luck. 169 people had 10+ completed round trips in 3 years; 162 still held over a tenth of what they bought, so could not be graded. None of the other 7 passed.\n\nData: SEC Form 4 filings.\nNobody is named.\n\nFull article · Code",
+    "url": "https://bsky.app/profile/qarbeq.bsky.social/post/3n4ywedbp4q2f"
+   },
+   "devto": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "5309798",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-19T06:53:21+00:00",
+    "text": "We asked once whether company insiders' open-market stock trades can be told apart from luck, using the same inspection the directory gives every public record. 0 of the 7 that could be graded passed.\n\n## Where the data comes from\n\nThe SEC's Insider Transactions Data Sets: the structured form of every Form 4 filing, posted quarterly on sec.gov. We read the 12 newest quarters, 3 years. No account or key is involved, and no name, address, company or ticker is kept.\n\n## What we did\n\n33,327 people reported an open-market purchase or sale (codes P and S; grants, exercises and gifts are not trades). We matched each person's sales to their purchases, first in first out, and kept everyone with at least 10 completed round trips: 169 people, with a median of 15 round trips. The spread was taken as one cent a share, the lowest the cost model allows.\n\n## What came out\n\n| | People |\n|---|---|\n| Completed 10+ round trips | 169 |\n| Still held over a tenth of what they bought (not graded) | 162 |\n| Graded | 7 |\n| Passed | 0 |\n\nOf the 7 graded, 2 did better than luck but fell short of the bar; for 5 a line of the inspection could not be read.\n\n## How to read it\n\nThis does not say insiders' trades are uninformed. It says very few insiders make enough completed trades for this method to judge them: most buy and hold, and much of what they sell came as pay (grants, exercised options), not as a purchase on the market. 22,708 people sold more shares than they bought there. A pass would be an upper bound, since the cost was the kindest allowed.\n\n## Check it yourself\n\n- The article, with the method and the numbers: https://flat-sky-673e.qebraq-general.workers.dev/studies/form4.html\n- The plan, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-form4-study.md\n- The code and the data: https://github.com/saberbhezaveh/edge-or-luck\n\nData: SEC Form 4 filings (Insider Transactions Data Sets, sec.gov).\n\n\n---\n\nAlso: Telegram: https://t.me/QARBEQ/5\nMastodon: https://mastodon.social/@qarbeq/117811655545291385\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n4ywedbp4q2f",
+    "url": "https://dev.to/qarbeq/company-insiders-stock-trades-162-of-169-could-not-even-be-graded-41j0"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "117811655545291385",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-19T06:53:21+00:00",
+    "text": "We tested company insiders' open-market stock trades against luck, once. 169 people had 10+ completed round trips; 162 still held over a tenth of what they bought and were not graded. None of the other 7 passed.\n\nData: SEC Form 4 filings. Nobody is named.\n\nFull article: https://flat-sky-673e.qebraq-general.workers.dev/studies/form4.html\nCode: https://github.com/saberbhezaveh/edge-or-luck\n\n#Statistics #Stocks #OpenData\n\nAlso: Telegram: https://t.me/QARBEQ/5\nDev.to: https://dev.to/qarbeq/company-insiders-stock-trades-162-of-169-could-not-even-be-graded-41j0\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n4ywedbp4q2f",
+    "url": "https://mastodon.social/@qarbeq/117811655545291385"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "5",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-19T06:53:20+00:00",
+    "text": "Do company insiders' open-market stock trades show skill, or just luck?\n\nWe tested it once, on public SEC Form 4 filings from the last 3 years (12 quarters).\n\n33,327 people reported an open-market purchase or sale. Only 169 of them completed at least 10 buy-then-sell round trips, so those are the ones the inspection can look at.\n\nWhat came out:\n- 162 of the 169 still held more than a tenth of what they had bought, so they were not graded. Their closed trades alone would flatter them.\n- 7 were graded: 2 did better than luck but fell short of the bar; for 5 a line of the inspection could not be read.\n- 0 passed.\n\nHow to read it. This does not say insiders' trades are uninformed. It says very few insiders make enough completed trades for this method to judge them: most buy and hold, and much of what they sell came as pay, not as a purchase (22,708 people sold more shares than they bought on the market). We gave every record the kindest cost the model allows, one cent a share, so a pass would be an upper bound. Nobody is named, and no name, company or ticker was kept.\n\nData: SEC Form 4 filings (Insider Transactions Data Sets, sec.gov).\nFull Article (Method and data): https://flat-sky-673e.qebraq-general.workers.dev/studies/form4.html\nCode, and the plan written before it: https://github.com/saberbhezaveh/edge-or-luck\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117811655545291385\nDev.to: https://dev.to/qarbeq/company-insiders-stock-trades-162-of-169-could-not-even-be-graded-41j0\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n4ywedbp4q2f",
+    "url": "https://t.me/QARBEQ/5"
+   }
   }
  },
  "version": 1
