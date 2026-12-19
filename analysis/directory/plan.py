@@ -11,7 +11,7 @@ a commit is not pre-registered.
 """
 
 #: One source at the start. Another is added by a new document, not an edit.
-SOURCES = ("hyperliquid", "polymarket")
+SOURCES = ("hyperliquid", "polymarket", "hip3")
 
 #: The sources one scheduled run of the Sunday workflow records. The second
 #: source has its own document, its own cadence and its own workflow.

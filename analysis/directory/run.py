@@ -23,7 +23,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Callable, Mapping, Optional
 
-from analysis.directory import entries, plan, polymarket, polymarket_plan, traders
+from analysis.directory import entries, hip3, plan, polymarket, polymarket_plan, traders
 from analysis.real_record import fetch, study
 
 
@@ -107,9 +107,17 @@ def _entry_polymarket(opened: dt.datetime, status: str, **more) -> dict:
     return out
 
 
-def _live_polymarket(environ: Mapping = None) -> bool:
+#: The variable that lets a held source be shown and said.
+RELEASED_BY = {"polymarket": "POLYMARKET_POST", "hip3": "HIP3_POST"}
+
+
+def _released(source: str, environ: Mapping = None) -> bool:
     environ = os.environ if environ is None else environ
-    return environ.get("POLYMARKET_POST", "").strip().lower() == "live"
+    return environ.get(RELEASED_BY[source], "").strip().lower() == "live"
+
+
+def _live_polymarket(environ: Mapping = None) -> bool:
+    return _released("polymarket", environ)
 
 
 def run_polymarket(opened: dt.datetime, *, get: Callable = None,
@@ -193,19 +201,27 @@ def run_source(source: str, opened: dt.datetime, workdir: Path, *,
     for the watch list, and nowhere else. They never reach the entry."""
     if source == "polymarket":
         return run_polymarket(opened, live=_live_polymarket(), passed=None)
-    if source != "hyperliquid":
+    if source not in ("hyperliquid", "hip3"):
         raise ValueError("no such source: {!r}".format(source))
     stream = fetch._live_stream if stream is None else stream
     how = dict(how or {})
     workdir = Path(workdir)
 
+    markets = None
+    names = {}
+    if source == "hip3":
+        markets = hip3.busiest(how=how)
+        if not markets:
+            return _entry(source, opened, entries.NOT_RUN, said=[
+                "no builder-deployed market was eligible"])
+        names = {"coin": ", ".join(markets)}
     got = fetch.collect(stream, starts=opened, minutes=plan.WINDOW_MINUTES,
                         coin=plan.COIN, into=workdir / "addresses.json",
-                        now=now, sleep=sleep)
+                        now=now, sleep=sleep, coins=markets)
     said = [_clean(one) for one in got.get("said", ())][:5]
     if not got.get("ok"):
         return _entry(source, opened, entries.NOT_RUN, said=said or [
-            "no address was seen in the window"])
+            "no address was seen in the window"], **names)
 
     taken = list(got["addresses"])[:plan.ADDRESSES_TAKEN]
     manifest = fetch.history(taken, ends=opened, days=plan.HISTORY_DAYS,
@@ -227,7 +243,10 @@ def run_source(source: str, opened: dt.datetime, workdir: Path, *,
     if trouble:
         said.append("{} of {} records came back with a note from the venue".format(
             trouble, len(taken)))
-    return _entry(source, opened, status_of(counts), said=said, **counts)
+    status = status_of(counts)
+    if source == "hip3" and not _released("hip3"):
+        status = entries.HELD
+    return _entry(source, opened, status, said=said, **names, **counts)
 
 
 def main(argv=None) -> int:

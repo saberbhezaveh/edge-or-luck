@@ -33,7 +33,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Callable, Iterable, List, Mapping, Optional, Tuple
+from typing import Callable, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from analysis.real_record import plan
 
@@ -148,7 +148,7 @@ def addresses_from(messages: Iterable[Mapping]) -> List[str]:
 def collect(stream: Callable, starts: dt.datetime = None,
             minutes: int = None, coin: str = None,
             into: Path = None, now: Callable = _now,
-            sleep: Callable = time.sleep) -> Mapping:
+            sleep: Callable = time.sleep, coins: Sequence[str] = None) -> Mapping:
     """Wait for the window, listen through it, write the addresses down.
 
     `stream(url, subscription, until)` yields parsed messages and stops at
@@ -171,6 +171,12 @@ def collect(stream: Callable, starts: dt.datetime = None,
 
     subscription = {"method": "subscribe",
                     "subscription": {"type": "trades", "coin": coin}}
+    if coins:
+        # Several markets on one connection; one subscription for each.
+        coin = ", ".join(coins)
+        subscription = [{"method": "subscribe",
+                         "subscription": {"type": "trades", "coin": one}}
+                        for one in coins]
     seen, out, said = set(), [], []
     into.parent.mkdir(parents=True, exist_ok=True)
     last_written = 0.0
@@ -217,7 +223,9 @@ def _live_stream(url: str, subscription: Mapping, until: dt.datetime):
         # out of `asyncio.run` and the buffer went with it.
         try:
             async with websockets.connect(url, open_timeout=30) as socket:
-                await socket.send(json.dumps(subscription))
+                for one in (subscription if isinstance(subscription, list)
+                            else [subscription]):
+                    await socket.send(json.dumps(one))
                 while _now() < until:
                     left = (until - _now()).total_seconds()
                     if left <= 0:

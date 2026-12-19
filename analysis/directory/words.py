@@ -83,6 +83,54 @@ the run and are then discarded.</li>""",
         "trend_foot": "Public Hyperliquid records. The first look is the 25 "
                       "read in October 2026, before the weekly runs began.",
     },
+    "hip3": {
+        "name": "Hyperliquid",
+        "host": "api.hyperliquid.xyz",
+        "short": "Data: Hyperliquid's public API.",
+        "medium": "Data: Hyperliquid's public API (wallet trades and "
+                  "funding payments).",
+        "records": "trading records in Hyperliquid's builder-deployed markets",
+        "tag": "#Stocks",
+        "first_look": False,
+        "plan_doc": "docs/preregistration-directory-hip3.md",
+        "zero": "<b>The spread is taken as zero and one version is "
+                "assumed.</b>",
+        "steps": """<li><b>Listen.</b> {minutes} minutes of the public trade stream of the five busiest
+builder-deployed markets ({coin}), opening at {opened} UTC. The five are the
+largest by the venue's own trailing 24-hour traded value at that moment.</li>
+<li><b>Take.</b> The first {taken} distinct addresses, in order of
+appearance. No leaderboard.</li>
+<li><b>Fetch.</b> {days} days of fills and funding for each, both public.</li>
+<li><b>Set aside.</b> {thin} had fewer than {fewest} fills. That is about
+size, never about profit. {usable} were left.</li>
+<li><b>Inspect.</b> {read} of those {usable} were read end to end through the
+ten lines below.</li>
+<li><b>Count.</b> Only counts are kept; the records exist for the length of
+the run and are then discarded.</li>""",
+        "seen": "We took the first {taken} wallets seen trading in the five "
+                "busiest builder-deployed markets in a ten-minute window and "
+                "read {days} days of their public trades and funding "
+                "payments.",
+        "where": "{name}'s public API ({host}): the live trade stream of the "
+                 "five busiest builder-deployed markets ({coin}), and for "
+                 "each wallet it showed, that wallet's own public fills and "
+                 "funding payments. No account, key or purchase is involved, "
+                 "and no address is kept.",
+        "did": "A ten-minute window of the public trade stream of the five "
+               "busiest builder-deployed markets on {name} ({coin}) gave us "
+               "{taken} distinct addresses, in order of appearance. No "
+               "leaderboard. For each we fetched {days} days of fills and "
+               "funding payments, both public. {thin} had fewer than "
+               "{fewest} fills and were set aside, which is about size and "
+               "never about profit. That left {usable}, and {read} of them "
+               "were read end to end. Each went through the same ten-line "
+               "inspection a submitted record gets.",
+        "chart_foot": "Public Hyperliquid records in builder-deployed "
+                      "markets, read end to end. {taken} addresses taken, "
+                      "{thin} set aside as too small.",
+        "trend_foot": "Public Hyperliquid records in builder-deployed "
+                      "markets, run by run.",
+    },
     "polymarket": {
         "name": "Polymarket",
         "host": "data-api.polymarket.com",
