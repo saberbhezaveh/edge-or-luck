@@ -1,0 +1,139 @@
+"""Say a one-off study on the four platforms, once.
+
+    python -m analysis.directory.publish_study form4
+
+The same order, the same retries and the same linking as a run
+(`publish.py`), with the words of `studies.py`. Nothing is posted unless
+`DIRECTORY_POST` is `live`, and not unless the study's page is already up: a
+post that links to a page that does not exist is worse than no post.
+"""
+import datetime as dt
+import os
+import sys
+import time
+import urllib.request
+from pathlib import Path
+from typing import Callable, List, Mapping
+
+from analysis.directory import entries, links, post, posts, publish, studies, voices
+
+
+def page_is_up(address: str, opener: Callable = urllib.request.urlopen) -> bool:
+    request = urllib.request.Request(address, headers={
+        "User-Agent": post.USER_AGENT})
+    try:
+        with opener(request, timeout=30) as reply:
+            return reply.status == 200
+    except Exception:                               # noqa: BLE001
+        return False
+
+
+def sane(text: str, limit: int, length: Callable = len) -> List[str]:
+    wrong = []
+    if entries.ADDRESS.search(text):
+        wrong.append("the text contains something shaped like an address")
+    if "SEC Form 4" not in text:
+        wrong.append("the text does not say where the data comes from")
+    if length(text) > limit:
+        wrong.append("the text is {} characters and the limit is {}".format(
+            length(text), limit))
+    return wrong
+
+
+def say(result: Mapping, *, live: bool, environ: Mapping = None,
+        send: post.Send = post._send, out: Callable = print,
+        store: Path = None, sleep: Callable = time.sleep,
+        now: Callable = lambda: dt.datetime.now(dt.timezone.utc),
+        up: Callable = page_is_up) -> List[Mapping]:
+    environ = os.environ if environ is None else environ
+    run_id = studies.FORM4_ID
+    held = links.load(store)
+    said = studies.texts(result)
+    title, markdown = said["devto"]
+    article = studies.article_url()
+    if live and not up(article):
+        out("the study's page is not up at {}; nothing was said".format(article))
+        return [{"platform": "all", "ok": False, "detail": "page not up"}]
+    results = []
+    session = {}
+
+    def bluesky_session():
+        if not session:
+            session.update(post.bluesky_session(environ, send))
+        return session
+
+    jobs = {
+        "telegram": (said["telegram"], posts.TELEGRAM_LIMIT, len,
+                     lambda: post.telegram(said["telegram"], [], environ, send)),
+        "mastodon": (said["mastodon"], posts.MASTODON_LIMIT,
+                     posts.mastodon_length,
+                     lambda: post.mastodon(said["mastodon"], [], environ, send,
+                                           sleep, key=run_id)),
+        "devto": (markdown, posts.DEVTO_LIMIT, len,
+                  lambda: post.devto(title, markdown, environ, send, "")),
+        "bluesky": (said["bluesky"], posts.BLUESKY_LIMIT, len,
+                    lambda: publish._bluesky(bluesky_session(), said["bluesky"],
+                                             article, [], send, now)),
+    }
+    for platform in links.PLATFORMS:
+        text, limit, length, go = jobs[platform]
+        have = links.record(held, run_id, platform)
+        if have.get("id"):
+            results.append({"platform": platform, "ok": True,
+                            "detail": "already said"})
+            continue
+        if have.get("attempts", 0) >= publish.MAX_ATTEMPTS:
+            results.append({"platform": platform, "ok": False,
+                            "detail": "gave up"})
+            continue
+        wrong = sane(text, limit, length)
+        if wrong:
+            results.append({"platform": platform, "ok": False,
+                            "detail": "not sent: " + "; ".join(wrong)})
+            continue
+        if not live:
+            out("DRY RUN, {} would say:\n{}\n".format(platform, text))
+            results.append({"platform": platform, "ok": None,
+                            "detail": "dry run"})
+            continue
+        got = go()
+        results.append({"platform": platform, "ok": got["ok"],
+                        "detail": got["detail"]})
+        if got["ok"] is None:
+            continue
+        if got["ok"]:
+            links.put(held, run_id, platform, {
+                "id": got["id"], "url": got.get("url"),
+                "media": got.get("media", []), "text": text,
+                "posted_at": now().isoformat(timespec="seconds"),
+                "attempts": have.get("attempts", 0), "linked": False,
+                "detail": "posted"})
+        else:
+            links.put(held, run_id, platform, {
+                "attempts": have.get("attempts", 0) + 1,
+                "detail": got["detail"], "linked": False})
+        links.save(held, store)
+    if live and publish._settled(held, run_id, environ):
+        results += publish._link({"id": run_id}, held, title, markdown, article,
+                                 "", environ, send, bluesky_session, now)
+        links.save(held, store)
+    for one in results:
+        out("{:9s} {}".format(one["platform"], one["detail"]))
+    return results
+
+
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv != ["form4"]:
+        print("usage: python -m analysis.directory.publish_study form4")
+        return 2
+    result = studies.load()
+    if result is None:
+        print("the study has not been run")
+        return 1
+    say(result, live=post.is_live())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
