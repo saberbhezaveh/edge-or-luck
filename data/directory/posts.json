@@ -45,6 +45,51 @@
     "url": "https://t.me/QARBEQ/4"
    }
   },
+  "polymarket-20261219T0802": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n4z3jbco7k2w|bafyreigvap5xtxcqwttorlcj5grte527cutync6l3fzxgchp546zkeovc4",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-19T08:25:36+00:00",
+    "text": "We put 18 public prediction-market trading records through the same inspection.\n\n2 passed; 16 did not. Where they stopped: 10 with too little data, 5 beat luck but failed elsewhere.\n\nData: Polymarket's public API. A pass only means \"not ruled out\". Nobody is named.\n\nFull article · Code",
+    "url": "https://bsky.app/profile/qarbeq.bsky.social/post/3n4z3jbco7k2w"
+   },
+   "devto": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "5310353",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-19T08:25:34+00:00",
+    "text": "We put 18 public prediction-market trading records through the same inspection. 2 passed; 16 did not.\n\n![Horizontal bar chart. 16 of 18 public records did not pass; 2 did. Where 18 public records stopped in the inspection, Too little data: 10; Below the luck floor: 0; Cleared luck, fell short elsewhere: 5; A line could not be read: 0; Passed everything: 2; Another stage: 1. Assumptions: zero spread, one version tried; the count of records that passed is an upper bound. Nobody is named.](https://raw.githubusercontent.com/saberbhezaveh/edge-or-luck/main/data/directory/charts/polymarket-20261219T0802/stages.png)\n\n## Where the data comes from\n\nPolymarket's public API (data-api.polymarket.com): the venue's own trade feed, and for each wallet it showed, that wallet's own public trades and activity, plus how each market resolved. No account, key or purchase is involved, and no address, name or profile is kept.\n\n## What we did\n\nA ten-minute window of the public trade feed on Polymarket gave us 25 distinct wallets, in order of appearance. No leaderboard. For each we fetched 79 days of trades and activity, all public. 0 had fewer than 50 trades and 6 had too many to read in one run; both are about size and never about profit. That left 19, and 18 of them were read end to end. Each went through the same ten-line inspection a submitted record gets, with the venue's trading fee taken as zero.\n\n## What came out\n\n| Where a record stopped | Records |\n|---|---|\n| Too little data | 10 |\n| Below the luck floor | 0 |\n| Cleared luck, fell short elsewhere | 5 |\n| A line could not be read | 0 |\n| Passed everything | 2 |\n| Another stage | 1 |\n\n10 had too little data to tell anything, 5 beat luck but fell short on costs or another check.\n\nTogether the 18 records read hold 245,744 fills, which make 207,149 completed round trips. The middle record has 4,532 round trips over 76 days.\n\nSince this venue's first run: 18 records inspected in 1 samples, 2 passed. We keep no addresses, so a wallet seen in two samples is counted twice.\n\n![Share of records that passed, run by run.](https://raw.githubusercontent.com/saberbhezaveh/edge-or-luck/main/data/directory/charts/polymarket-20261219T0802/trend.png)\n\n## How to read it\n\nThe trading fee is taken as zero and one version of the idea is assumed, the kindest possible pricing: a record that fails anyway fails even then, but one that clears has not been shown to clear at the fee it really paid.\n\n## What this does not say\n\nNo address or name is attached to any individual record, and none is kept: the feed's display names, pictures and biographies are discarded the moment they arrive. Nobody is followed from one week to the next.\n\n## Check it yourself\n\n- The article, with every number and chart: https://flat-sky-673e.qebraq-general.workers.dev/posts/polymarket-20261219T0802.html\n- The plan, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory-polymarket.md\n- The code and the data: https://github.com/saberbhezaveh/edge-or-luck\n\n\n---\n\nAlso: Telegram: https://t.me/QARBEQ/8\nMastodon: https://mastodon.social/@qarbeq/117812018159620155\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n4z3jbco7k2w",
+    "url": "https://dev.to/qarbeq/16-of-18-public-records-did-not-pass-2-did-19-december-2026-12ln"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "no room for the other links",
+    "id": "117812018159620155",
+    "linked": true,
+    "media": [
+     "117812017925804947",
+     "117812018068055421"
+    ],
+    "posted_at": "2026-12-19T08:25:34+00:00",
+    "text": "We put 18 public prediction-market trading records through the same inspection.\n\n2 passed; 16 did not. Stopped: 10 with too little data, 5 beat luck but failed elsewhere.\n\nData: Polymarket's public API.\nA pass only means \"not ruled out\" (zero costs, one idea). One 10-min sample. Nobody is named.\n\nFull article: https://flat-sky-673e.qebraq-general.workers.dev/posts/polymarket-20261219T0802.html\nCode: https://github.com/saberbhezaveh/edge-or-luck\n\n#Statistics #PredictionMarkets #OpenData",
+    "url": "https://mastodon.social/@qarbeq/117812018159620155"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "8",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-19T08:25:29+00:00",
+    "text": "We put 18 public prediction-market trading records through the same inspection.\n\n2 passed; 16 did not.\n\nWhere the 18 stopped:\n- Too little data to tell anything: 10\n- No better than luck: 0\n- Beat luck, fell short elsewhere: 5\n- Could not be fully measured: 0\n- Passed everything: 2\n\nWhere the data comes from: Polymarket (data-api.polymarket.com). We took the first 25 wallets seen on the public trade feed in a ten-minute window and read 79 days of their public trades and activity, back to no earlier than 1 October 2026. Wallets with more than 100,000 trades in that span, usually bots and market makers, are set aside for size, never for results; this run set aside 6. No address is kept.\n\nTogether the 18 records read hold 245,744 fills, which make 207,149 completed round trips. The middle record has 4,532 round trips over 76 days.\n\nSince this venue's first run: 18 records inspected in 1 samples, 2 passed. We keep no addresses, so a wallet seen in two samples is counted twice.\n\nHow to read it. We gave every record the kindest case -- zero trading costs, and only one idea tried -- so the number that passed is an upper bound, never proof of skill. This is 18 records from one ten-minute window on one exchange, so it says nothing about anyone else. Nobody is named.\n\nFull Article (Method, charts and data): https://flat-sky-673e.qebraq-general.workers.dev/posts/polymarket-20261219T0802.html\n\nCode, and the plan written before it: https://github.com/saberbhezaveh/edge-or-luck\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117812018159620155\n\nDev.to: https://dev.to/qarbeq/16-of-18-public-records-did-not-pass-2-did-19-december-2026-12ln\n\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n4z3jbco7k2w",
+    "url": "https://t.me/QARBEQ/8"
+   }
+  },
   "study-form4": {
    "bluesky": {
     "attempts": 0,
