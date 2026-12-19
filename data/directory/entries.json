@@ -175,6 +175,39 @@
     "proven": 2
    },
    "window_minutes": 10
+  },
+  {
+   "coin": "all",
+   "dropped_large": 6,
+   "dropped_thin": 0,
+   "fills_total": 245744,
+   "history_days": 79,
+   "id": "polymarket-20261219T0802",
+   "opened_at": "2026-12-19T08:02:42+00:00",
+   "read_end_to_end": 18,
+   "said": [
+    "1 of 18 read wallets had more than a tenth of what they opened still open, and were not graded"
+   ],
+   "source": "polymarket",
+   "span_days_median": 76,
+   "spread": 0.0,
+   "stages": {
+    "cleared": 2,
+    "cleared_luck_below_bar": 5,
+    "left_open": 1,
+    "too_little_data": 10
+   },
+   "status": "published",
+   "taken": 25,
+   "trades_median": 4532,
+   "trades_total": 207149,
+   "usable": 19,
+   "variants": 1,
+   "verdicts": {
+    "not_proven": 16,
+    "proven": 2
+   },
+   "window_minutes": 10
   }
  ],
  "version": 1
