@@ -20,7 +20,7 @@ PLATFORMS = (
 )
 
 #: Pages that already carry their own menu, and must not get a second one.
-_OWN = ("index.html", "articles.html", "inspect.html", "door-one.html")
+_OWN = ("index.html", "articles.html")
 _MARK = "<!-- site-menu -->"
 
 _MENU = (("Home", "index.html"), ("Inspect a record", "inspect.html"),
@@ -38,8 +38,8 @@ def menu(active: str = "", up: str = "") -> str:
             up, target, ' class="on"' if target == active else "", label)
         for label, target in _MENU)
     links += '<a href="{}">Code</a>'.format(posts.REPO)
-    return ('{mark}<nav class="site"><a class="brand" href="{up}index.html">'
-            'Qarbeq</a>{links}</nav>').format(mark=_MARK, up=up, links=links)
+    return ('{mark}<nav class="site"><span class="brand">Qarbeq</span>'
+            '{links}</nav>').format(mark=_MARK, links=links)
 
 
 MENU_STYLE = """
@@ -49,7 +49,7 @@ font:600 .95rem system-ui,-apple-system,sans-serif}
 nav.site a{color:#1b1f24;text-decoration:none}
 nav.site a:hover,nav.site a.on{color:#1a4f8b}
 nav.site a.on{border-bottom:2px solid #1a4f8b}
-nav.site .brand{font-size:1.15rem;margin-right:.6rem;letter-spacing:.02em}
+nav.site .brand{font-size:1.15rem;margin-right:.6rem;letter-spacing:.02em;color:#1b1f24;cursor:default}
 """.strip()
 
 
@@ -74,6 +74,8 @@ def add_menu(into: Path) -> List[Path]:
 
 
 def active_for(rel: str) -> str:
+    if rel in ("inspect.html", "door-one.html"):
+        return "inspect.html"
     if rel == "directory.html" or rel.startswith(("traders", "posts/")):
         return "directory.html"
     return ""

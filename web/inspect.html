@@ -3,43 +3,42 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trade Record Inspection</title>
 <style>
- body{font:15px/1.6 system-ui,-apple-system,sans-serif;margin:0;padding:24px;
-      background:#eef0f4;color:#14171c}
- .wrap{max-width:900px;margin:0 auto}
- h1{font-size:22px;margin:0 0 4px}
- h2{font-size:16px;margin:0 0 10px}
- .lede{color:#5b6372;margin:0 0 18px}
+ body{font:16px/1.6 system-ui,-apple-system,sans-serif;max-width:60rem;
+      margin:2rem auto;padding:0 1rem;background:#fafafa;color:#1b1f24}
+ .wrap{max-width:none;margin:0}
+ h1{font-size:1.9rem;margin:.2rem 0}
+ h2{font-size:1.25rem;margin:2.4rem 0 .6rem;border-bottom:1px solid #d0d4da;padding-bottom:.3rem}
+ .lede{color:#4a5360;margin:0 0 18px}
  .what{margin:0 0 16px}
  .door{margin:0 0 20px;font-size:14px}
- .door a{color:#1d3f6e}
- .privacy{border-left:3px solid #1d3f6e;padding:2px 0 2px 12px;
-          margin:0 0 16px;color:#14171c}
- #status{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:#5b6372}
- fieldset{border:1px solid #d5dae2;background:#fff;padding:16px;margin:0 0 16px}
- legend{font-size:13px;color:#5b6372;padding:0 6px}
+ .door a{color:#1a4f8b}
+ .privacy{border-left:4px solid #4a5360;background:#fff;padding:.6rem .9rem;
+          margin:1rem 0}
+ #status{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:#4a5360}
+ fieldset{border:1px solid #d0d4da;border-radius:6px;background:#fff;padding:16px;margin:0 0 16px}
+ legend{font-size:13px;color:#4a5360;padding:0 6px}
  label{display:inline-block;margin:0 16px 10px 0}
  input,select{font:inherit;padding:5px 7px;border:1px solid #aab3c0;background:#fff;color:inherit}
- button{font:inherit;padding:8px 18px;border:1px solid #1d3f6e;background:#1d3f6e;
+ button{font:inherit;border-radius:6px;padding:8px 18px;border:1px solid #1a4f8b;background:#1a4f8b;
         color:#fff;cursor:pointer}
  button[disabled]{opacity:.5;cursor:default}
  table{border-collapse:collapse;width:100%;font-size:14px}
- th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e3e7ed;vertical-align:top}
- th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#5b6372}
+ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #d0d4da;vertical-align:top}
+ th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#4a5360}
  .ours{font-family:ui-monospace,Menlo,monospace}
- .sample{color:#5b6372;font-family:ui-monospace,Menlo,monospace;font-size:13px}
- .unused{color:#5b6372;font-size:13px}
- .hint{color:#5b6372;font-size:13px;margin:0}
+ .sample{color:#4a5360;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+ .unused{color:#4a5360;font-size:13px}
+ .hint{color:#4a5360;font-size:13px;margin:0}
  .hint + .hint{margin-top:6px}
  .hint button{padding:3px 10px;font-size:13px}
- #out{margin-top:20px;border:1px solid #d5dae2;background:#fff}
+ #out{margin-top:20px;border:1px solid #d0d4da;background:#fff}
  iframe{width:100%;height:70vh;border:0}
  .said{padding:16px}
  .said p{margin:0 0 10px}
- .decided{border-left:3px solid #8a5a12;padding:2px 0 2px 12px;color:#14171c}
+ .decided{border-left:3px solid #8a5a12;padding:2px 0 2px 12px;color:#1b1f24}
  .hidden{display:none}
 </style></head>
 <body><div class="wrap">
-<p class="door"><a href="./index.html">Qarbeq</a> &middot; <a href="./directory.html">Directory</a> &middot; <a href="./articles.html">Articles</a></p>
 <h1>Inspect a record</h1>
 <p id="what" class="what"></p>
 <p class="door">No record yet, or only a few weeks of one? <a href="./door-one.html">The

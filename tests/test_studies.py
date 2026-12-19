@@ -202,11 +202,22 @@ def test_menu_is_added_once_and_only_to_pages_without_one(tmp_path):
     tool = tmp_path / "inspect.html"
     tool.write_text("<html><head><style>a{}</style></head><body>t",
                     encoding="utf-8")
+    own = tmp_path / "index.html"
+    own.write_text("<html><head><style>a{}</style></head><body>mine",
+                   encoding="utf-8")
     home.add_menu(tmp_path)
     home.add_menu(tmp_path)
     text = one.read_text(encoding="utf-8")
     assert text.count("site-menu") == 1 and 'href="../index.html"' in text
-    assert "site-menu" not in tool.read_text(encoding="utf-8")
+    assert "site-menu" in tool.read_text(encoding="utf-8")
+    assert "site-menu" not in own.read_text(encoding="utf-8")
+
+
+def test_the_name_in_the_menu_is_not_a_link_and_home_is():
+    line = home.menu("index.html")
+    assert '<span class="brand">Qarbeq</span>' in line
+    assert 'class="brand" href' not in line
+    assert '<a href="index.html" class="on">Home</a>' in line
 
 
 def test_no_address_a_post_already_links_to_goes_missing(tmp_path):
