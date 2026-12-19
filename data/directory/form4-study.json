@@ -1,0 +1,35 @@
+{
+ "not_graded_for_open_volume": 162,
+ "people_who_sold_more_than_they_bought_on_the_market": 22708,
+ "persons_with_open_market_fills": 33327,
+ "pools": {
+  "10": 169,
+  "100": 9,
+  "25": 41,
+  "50": 17
+ },
+ "population": 169,
+ "quarters": [
+  "2026q3",
+  "2026q2",
+  "2026q1",
+  "2025q4",
+  "2025q3",
+  "2025q2",
+  "2025q1",
+  "2024q4",
+  "2024q3",
+  "2024q2",
+  "2024q1",
+  "2023q4"
+ ],
+ "span_days_median": 649,
+ "stages": {
+  "a line could not be read": 5,
+  "cleared_luck_below_bar": 2
+ },
+ "trips_median": 15,
+ "verdicts": {
+  "not_proven": 7
+ }
+}
