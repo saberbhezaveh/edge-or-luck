@@ -1,0 +1,24 @@
+# One look at the SEC's insider-transactions data sets. Run by hand; read the
+# log. It prints counts only. The contact the SEC asks for comes from the
+# repository secret SEC_USER_AGENT.
+name: probe-form4
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Look at the insider transactions
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: python scripts/probe_form4.py
