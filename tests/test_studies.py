@@ -109,3 +109,12 @@ def test_telegram_links_are_set_apart():
     urls = {"telegram": "t", "mastodon": "m", "devto": "d", "bluesky": "b"}
     assert voices.also_on("telegram", urls) == "Also: Mastodon: m\n\nDev.to: d\n\nBluesky: b"
     assert "\n\nMastodon" not in voices.also_on("devto", urls)
+
+
+def test_venue_notes_are_counted_by_kind_without_addresses():
+    from analysis.directory import run
+    got = run._kinds([
+        {"said": ["forward page 0: attempt 1: status 429 body ''"]},
+        {"said": ["attempt 1: status 429 body ''", "attempt 2: status 500 body ''"]},
+        {"said": ["forward: stopped after 40 pages"]}, {"said": []}])
+    assert got == "status 429: 2, status 500: 1, stopped early: 1"

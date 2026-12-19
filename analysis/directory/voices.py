@@ -238,7 +238,8 @@ def telegram(entry: Mapping, runs: Sequence[Mapping] = None,
                 host=words.source(entry)["host"],
                 seen=words.source(entry)["seen"].format(
                     taken=entry["taken"], coin=entry["coin"],
-                    days=entry["history_days"]),
+                    days=entry["history_days"],
+                    large=entry.get("dropped_large", 0)),
                 link=link)
 
 

@@ -32,6 +32,23 @@ def _clean(line: str) -> str:
     return entries.ADDRESS.sub("<address>", str(line))[:200]
 
 
+def _kinds(records) -> str:
+    """What the venue's notes were, by kind, so nobody has to guess: how many
+    records had a refused request (and which status), a stopped walk, or
+    something else. Counts only; no address."""
+    import re
+    kinds = {}
+    for one in records:
+        seen = set()
+        for line in one["said"]:
+            found = re.search(r"status (\d+)", line)
+            seen.add("status " + found.group(1) if found else
+                     "stopped early" if "stopped" in line else "other")
+        for kind in seen:
+            kinds[kind] = kinds.get(kind, 0) + 1
+    return ", ".join("{}: {}".format(k, kinds[k]) for k in sorted(kinds))
+
+
 def aggregate(told, taken: int, dropped_thin: int) -> Mapping:
     """Counts across the whole sample, and nothing finer."""
     read = [one for one in told if not one.get("broke")]
@@ -241,8 +258,9 @@ def run_source(source: str, opened: dt.datetime, workdir: Path, *,
     counts = aggregate(told, len(taken), len(taken) - len(kept))
     trouble = sum(1 for one in manifest["records"] if one["said"])
     if trouble:
-        said.append("{} of {} records came back with a note from the venue".format(
-            trouble, len(taken)))
+        said.append("{} of {} records came back with a note from the venue "
+                    "({})".format(trouble, len(taken),
+                                  _kinds(manifest["records"])))
     status = status_of(counts)
     if source == "hip3" and not _released("hip3"):
         status = entries.HELD

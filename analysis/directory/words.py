@@ -170,7 +170,9 @@ the run and are then discarded.</li>""",
         "seen": "We took the first {taken} wallets seen on the public trade "
                 "feed in a ten-minute window and read {days} days of their "
                 "public trades and activity, back to no earlier than 1 "
-                "October 2026.",
+                "October 2026. Wallets with more than 100,000 trades in that span, "
+                "usually bots and market makers, are set aside for size, "
+                "never for results; this run set aside {large}.",
         "where": "{name}'s public API ({host}): the venue's own trade feed, "
                  "and for each wallet it showed, that wallet's own public "
                  "trades and activity, plus how each market resolved. No "
