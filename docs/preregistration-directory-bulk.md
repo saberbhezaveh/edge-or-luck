@@ -156,7 +156,7 @@ Raw files are never committed and are deleted when the run ends.
   monthly run (two months are read). At AWS's published transfer price that is
   a few dollars once and well under two dollars a month; this is an estimate,
   not a bill. A run **refuses to start** if the files it would read exceed a
-  budget: 60 GB for the backfill, 12 GB for a monthly run.
+  budget: 70 GB for the backfill, 12 GB for a monthly run.
 * **Credentials.** A read-only AWS user whose keys are stored as repository
   secrets (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) by the owner. They are
   never printed, never written to a file and never seen by the assistant that
@@ -208,7 +208,7 @@ Written after the code and before any run of it; it changes no number above.
   `direction` column holds the venue's own words (Open Long, Close Short,
   Short > Long, Settlement, ...) and `side` is `buy` or `sell`; the code turns
   `side` into the venue's `B` or `A` and passes `direction` through unchanged.
-* **The backfill is read in runs of five months that share their boundary
+* **(Superseded by the next amendment.) The backfill is read in runs of five months that share their boundary
   month,** so that every consecutive pair is covered by exactly one run and each
   run holds only two months' verdicts in memory. That reads 19 months for 16:
   about 51 GB, inside the 60 GB budget. A month with any day missing from the
@@ -218,3 +218,22 @@ Written after the code and before any run of it; it changes no number above.
 * **The workflow records counts and posts nowhere.** The texts, the page and the
   posts for these counts are written after the first numbers exist, and the
   owner reads the backfill before anything is said.
+
+## Amendment (19 December 2026, after a first test run was stopped, before any run completed)
+
+The first version read the wallets one after another on one core. A test run of
+two months, started at 08:45 UTC on 19 December, was after 3 hours 15 minutes
+only three quarters through its first month, so a two-month job would have
+needed about nine hours and the hosted runner stops a job at six. The test run
+was cancelled. No count from it was seen and none was used.
+
+Nothing about what is counted changes. What changes is how the work is
+divided, and what that does to the numbers above:
+
+* **Four worker processes** read the wallets of a month (one bucket each at a
+  time). Each wallet is still judged alone, by the same code, so a month's
+  counts are the same whatever the number of workers.
+* **The backfill is read in runs of three months** that share their boundary
+  month, not five, so a run holds two pairs and fits in the runner's time. That
+  reads 23 months for 16, about 62 GB, so the budget for the backfill is **70
+  GB** instead of 60. The budget for a monthly run is unchanged.

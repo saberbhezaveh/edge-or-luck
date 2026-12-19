@@ -13,7 +13,10 @@ persistence question can be asked; it is never written anywhere.
 import datetime as dt
 import hashlib
 import itertools
+import multiprocessing
+import os
 import shutil
+import time
 from collections import Counter
 from pathlib import Path
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
@@ -158,9 +161,45 @@ def _small(told: Mapping) -> Mapping:
             "from": told.get("from"), "to": told.get("to")}
 
 
+def _bucket_job(job):
+    """One bucket of one month: every wallet in it, through the pipeline.
+    Runs in a worker process with its own connection to the local copy."""
+    import duckdb
+    folder, judge_one, floor, ceiling = job
+    judge_one = judge_one or judge
+    con = duckdb.connect()
+    rows = con.execute(
+        "SELECT address, coin, price, size, side, t, direction, fee "
+        "FROM read_parquet('{}/*.parquet') ORDER BY address, t"
+        .format(folder)).fetchall()
+    seen = below = aside = 0
+    small, verdicts = [], {}
+    for address, group in itertools.groupby(rows, key=lambda r: r[0]):
+        fills = list(group)
+        seen += 1
+        if len(fills) < floor:
+            below += 1
+            continue
+        if len(fills) > ceiling:
+            aside += 1
+            continue
+        told = _small(judge_one(_raw(fills)))
+        small.append(told)
+        if not told["broke"]:
+            verdicts[address] = told["verdict"] == "proven"
+    return seen, below, aside, small, verdicts
+
+
+def workers_wanted() -> int:
+    """Four by default (what the hosted runner has), or BULK_WORKERS."""
+    return int(os.environ.get("BULK_WORKERS") or 0) or min(
+        4, os.cpu_count() or 1)
+
+
 def analyse_month(con, month: str, workdir: Path, *, urls: Sequence[str] = None,
                   judge_one: Callable = judge,
-                  progress: Callable = lambda line: None
+                  progress: Callable = lambda line: None,
+                  workers: int = None
                   ) -> Tuple[Mapping, Dict[str, bool]]:
     """(counts for the month, {address: passed} for wallets read end to end).
     The dict is for the persistence test and lives in memory only."""
@@ -173,33 +212,38 @@ def analyse_month(con, month: str, workdir: Path, *, urls: Sequence[str] = None,
     if missing or not urls:
         stats["status"] = "incomplete"
         return stats, {}
+    started = time.monotonic()
     into = Path(workdir) / month
     not_perp = localise(con, urls, into)
+    progress("{} copied in {:.0f} s".format(month, time.monotonic() - started))
+    folders = [into / "b={}".format(b) for b in range(BUCKETS)
+               if (into / "b={}".format(b)).exists()]
+    workers = workers or workers_wanted()
+    # A function that is not the module's own cannot be sent to a worker, so a
+    # test's stand-in runs here, one bucket after another.
+    jobs = [(str(f), None if judge_one is judge else judge_one,
+             P.FEWEST_FILLS, P.SET_ASIDE_ABOVE) for f in folders]
     seen = below = aside = 0
     small, verdicts = [], {}
-    for b in range(BUCKETS):
-        folder = into / "b={}".format(b)
-        if not folder.exists():
-            continue
-        rows = con.execute(
-            "SELECT address, coin, price, size, side, t, direction, fee "
-            "FROM read_parquet('{}/*.parquet') ORDER BY address, t"
-            .format(folder)).fetchall()
-        for address, group in itertools.groupby(rows, key=lambda r: r[0]):
-            fills = list(group)
-            seen += 1
-            if len(fills) < P.FEWEST_FILLS:
-                below += 1
-                continue
-            if len(fills) > P.SET_ASIDE_ABOVE:
-                aside += 1
-                continue
-            told = _small(judge_one(_raw(fills)))
-            small.append(told)
-            if not told["broke"]:
-                verdicts[address] = told["verdict"] == "proven"
-        progress("{} bucket {}/{}: {} wallets so far".format(
-            month, b + 1, BUCKETS, seen))
+    if workers > 1 and judge_one is judge:
+        pool = multiprocessing.get_context("spawn").Pool(workers)
+        results = pool.imap_unordered(_bucket_job, jobs)
+    else:
+        pool, results = None, map(_bucket_job, jobs)
+    try:
+        for number, got in enumerate(results, 1):
+            a, b, c, one, held = got
+            seen, below, aside = seen + a, below + b, aside + c
+            small += one
+            verdicts.update(held)
+            if number % 4 == 0 or number == len(jobs):
+                progress("{} bucket {}/{}: {} wallets so far, {:.0f} min".format(
+                    month, number, len(jobs), seen,
+                    (time.monotonic() - started) / 60))
+    finally:
+        if pool is not None:
+            pool.close()
+            pool.join()
     shutil.rmtree(into, ignore_errors=True)
     read_ok = [one for one in small if not one["broke"]]
     stats.update({
@@ -347,7 +391,7 @@ def chunk_of(months: Sequence[str], judge_one: Callable = judge, *,
     return {"months": done, "pairs": steps}
 
 
-def chunks_for(months: Sequence[str], size: int = 5) -> List[Mapping]:
+def chunks_for(months: Sequence[str], size: int = 3) -> List[Mapping]:
     """Runs of `size` months that share their boundary month, so that every
     consecutive pair is covered by exactly one run."""
     out, i = [], 0
