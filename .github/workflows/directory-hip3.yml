@@ -1,7 +1,7 @@
 # The directory's third source, Hyperliquid's builder-deployed markets (HIP-3):
 # the same order of steps as the Sunday workflow, on Fridays, with no watch list.
 #
-# Written in `docs/preregistration-directory-hip3.md`: weekly, Fridays 00:00 UTC.
+# Written in `docs/preregistration-directory-hip3.md`: weekly, Fridays 14:00 UTC.
 #
 # NOTHING OF IT IS SHOWN OR SAID until the repository variable HIP3_POST is
 # `live`: until then a run is recorded as "held", which no page, chart or post
@@ -10,7 +10,7 @@ name: directory-hip3
 
 on:
   schedule:
-    - cron: "0 0 * * 5"
+    - cron: "0 14 * * 5"
   workflow_dispatch:
 
 permissions:

@@ -61,8 +61,8 @@ def test_the_document_agrees_with_the_constants():
     assert "fewer than {} usable records".format(plan.FEWEST_USABLE_TO_PUBLISH) in text
     assert "fewer than half of the usable records" in text
     assert plan.LEAST_READ_SHARE == 0.5
-    assert "Weekly, Sundays at 00:00 UTC" in text
-    assert plan.CADENCE == "weekly, Sundays at 00:00 UTC"
+    assert "Weekly, Sundays at 14:00 UTC" in text
+    assert plan.CADENCE == "weekly, Sundays at 14:00 UTC"
     assert "The spread is zero" in text and plan.SPREAD == 0.0
     assert "One version was tried" in text and plan.VARIANTS == 1
     assert "No leaderboard" in text

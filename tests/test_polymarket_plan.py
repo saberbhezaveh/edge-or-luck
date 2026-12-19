@@ -30,8 +30,8 @@ def test_the_document_agrees_with_the_constants():
     assert plan.HISTORY_NOT_BEFORE == prediction.TABLE_IN_FORCE_FROM
     assert "Fewer than {} trades is not a record".format(plan.FEWEST_FILLS) in text
     assert "more than {:,} trades".format(plan.MOST_FILLS) in text
-    assert "Weekly, Wednesdays at 00:00 UTC" in text
-    assert plan.CADENCE == "weekly, Wednesdays at 00:00 UTC"
+    assert "Weekly, Wednesdays at 14:00 UTC" in text
+    assert plan.CADENCE == "weekly, Wednesdays at 14:00 UTC"
     assert "No leaderboard" in text
     assert "taken as zero" in text
     assert prediction.POLYMARKET_RATES[plan.PRICED_AS] == 0.0

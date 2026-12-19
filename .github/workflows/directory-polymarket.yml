@@ -2,7 +2,7 @@
 # Sunday workflow, on Wednesdays, with no watch list.
 #
 # Written in `docs/preregistration-directory-polymarket.md`: weekly,
-# Wednesdays 00:00 UTC.
+# Wednesdays 14:00 UTC.
 #
 # NOTHING OF IT IS SHOWN OR SAID until the repository variable POLYMARKET_POST
 # is `live`: until then a run is recorded as "held", which no page, chart or
@@ -32,7 +32,7 @@ name: directory-polymarket
 
 on:
   schedule:
-    - cron: "0 0 * * 3"
+    - cron: "0 14 * * 3"
   workflow_dispatch:
 
 permissions:

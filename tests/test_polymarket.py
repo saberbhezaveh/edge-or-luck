@@ -166,7 +166,7 @@ def test_the_wednesday_workflow_is_the_documents():
     from pathlib import Path
     text = (Path(__file__).resolve().parents[1] / ".github" / "workflows"
             / "directory-polymarket.yml").read_text(encoding="utf-8")
-    assert 'cron: "0 0 * * 3"' in text
+    assert 'cron: "0 14 * * 3"' in text
     assert "--source polymarket --no-post" in text
     assert "group: directory" in text
     assert "POLYMARKET_POST" in text

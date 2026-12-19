@@ -42,7 +42,7 @@ The same question as the first source, word for word.
   first source: 180 days of fills and funding, fewer than 50 fills is set aside
   for size, the spread taken as zero and one version assumed, fewer than 10
   usable records is "too few" and nothing is posted.
-* **Cadence.** Weekly, Fridays at 00:00 UTC, so that the three sources do not
+* **Cadence.** Weekly, Fridays at 14:00 UTC, so that the three sources do not
   say the same day. A missed run is recorded as missed.
 * **No watch list yet.** A Trader is followed only for the first source until a
   rule for this one is written.
@@ -62,3 +62,13 @@ trader's whole book: a position hedged elsewhere looks like a loss here.
 Funding on a builder-deployed market is read as on the others and its sign and
 coverage are checked the same way; if the instrument cannot read most of what
 it is given, the run says so in its first line.
+
+## Amendment (19 December 2026, before the first scheduled run)
+
+The run time moves from 00:00 UTC to 14:00 UTC on the same weekday. The owner
+lives in Houston and wants the three sources to go out on Sunday, Wednesday and
+Friday by Houston's calendar, in the morning (14:00 UTC is 8 am in winter, 9 am
+in summer). The sampling window opens when a run starts, so it now opens at
+14:00 UTC, when more of the venue's traders are awake than at midnight; the
+wallets taken can therefore differ from those a midnight run would take. Nothing
+else about the method changes.

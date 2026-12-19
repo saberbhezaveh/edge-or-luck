@@ -10,6 +10,6 @@ SOURCE = "hip3"
 MARKETS = 5
 
 #: Ten minutes, 25 addresses, 180 days, 50 fills: those of the first source.
-CADENCE = "weekly, Fridays at 00:00 UTC"
+CADENCE = "weekly, Fridays at 14:00 UTC"
 
 __all__ = ["SOURCE", "MARKETS", "CADENCE"]

@@ -54,7 +54,7 @@ Two things are supplied that no submitter is here to supply, exactly as in
 * **History.** 180 days of fills and funding for each.
 * **Usability filter.** Fewer than 50 fills is not a record. It is about size
   and never about profit; the number dropped is reported.
-* **Cadence.** Weekly, Sundays at 00:00 UTC. The schedule is a commitment
+* **Cadence.** Weekly, Sundays at 14:00 UTC. The schedule is a commitment
   made here; a missed run is recorded as missed.
 
 ## When a run is published and when it is not
@@ -249,3 +249,13 @@ Nothing here is a statement about any trader's net result. Nothing here says
 a record is good because it cleared. The directory is a measurement of how
 much of what is publicly visible can be told apart from luck, under stated
 assumptions, and of how well the instrument reads it.
+
+## Amendment (19 December 2026, before the first scheduled run)
+
+The run time moves from 00:00 UTC to 14:00 UTC on the same weekday. The owner
+lives in Houston and wants the three sources to go out on Sunday, Wednesday and
+Friday by Houston's calendar, in the morning (14:00 UTC is 8 am in winter, 9 am
+in summer). The sampling window opens when a run starts, so it now opens at
+14:00 UTC, when more of the venue's traders are awake than at midnight; the
+wallets taken can therefore differ from those a midnight run would take. Nothing
+else about the method changes.

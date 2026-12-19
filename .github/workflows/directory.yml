@@ -1,6 +1,6 @@
 # The directory: record one run, draw its charts, put the page up, then say it.
 #
-# Written in `docs/preregistration-directory.md`: weekly, Sundays 00:00 UTC.
+# Written in `docs/preregistration-directory.md`: weekly, Sundays 14:00 UTC.
 # GitHub may start a scheduled run late; the window opens when the run starts
 # and is recorded to the second, so a late start is visible, not hidden.
 #
@@ -23,7 +23,7 @@ name: directory
 
 on:
   schedule:
-    - cron: "0 0 * * 0"
+    - cron: "0 14 * * 0"
   workflow_dispatch:
 
 permissions:

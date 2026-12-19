@@ -53,7 +53,7 @@ inspection even under the most generous assumptions, and how many did.
   before any wallet was read, and will be reviewed after the first dry run,
   which is not published; a change to it is written here as an amendment
   before any run is published.*
-* **Cadence.** Weekly, Wednesdays at 00:00 UTC, so that the two sources do not
+* **Cadence.** Weekly, Wednesdays at 14:00 UTC, so that the two sources do not
   say the same day. A missed run is recorded as missed.
 
 ## What a position is, and what is priced
@@ -148,3 +148,13 @@ Two changes, both made before anything about wallets was published.
    `docs/preregistration-null-benchmark.md` allows it. That document is the
    control for this source, and it is rerun whenever the inspection or the
    reader changes.
+
+## Amendment (19 December 2026, before the first scheduled run)
+
+The run time moves from 00:00 UTC to 14:00 UTC on the same weekday. The owner
+lives in Houston and wants the three sources to go out on Sunday, Wednesday and
+Friday by Houston's calendar, in the morning (14:00 UTC is 8 am in winter, 9 am
+in summer). The sampling window opens when a run starts, so it now opens at
+14:00 UTC, when more of the venue's traders are awake than at midnight; the
+wallets taken can therefore differ from those a midnight run would take. Nothing
+else about the method changes.

@@ -41,7 +41,7 @@ FEWEST_USABLE_TO_PUBLISH = 10
 LEAST_READ_SHARE = 0.5
 
 #: The cadence the workflow commits to.
-CADENCE = "weekly, Sundays at 00:00 UTC"
+CADENCE = "weekly, Sundays at 14:00 UTC"
 
 #: The assumptions the numbers are measured under.
 SPREAD = 0.0

@@ -31,7 +31,7 @@ FEWEST_USABLE_TO_PUBLISH = 10
 LEAST_READ_SHARE = 0.5
 
 #: The cadence the workflow commits to.
-CADENCE = "weekly, Wednesdays at 00:00 UTC"
+CADENCE = "weekly, Wednesdays at 14:00 UTC"
 
 #: Every trade is priced at this category's published rate, which is zero:
 #: the kindest case, stated, as the zero spread is on the other venue.

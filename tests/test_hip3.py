@@ -20,8 +20,8 @@ def test_the_document_agrees_with_the_constants():
     assert "before any line of the code it describes" in text
     assert plan.SOURCE == "hip3" and plan.MARKETS == 5
     assert "the five with the largest trailing 24-hour traded value" in text
-    assert plan.CADENCE == "weekly, Fridays at 00:00 UTC"
-    assert "Fridays at 00:00 UTC" in text
+    assert plan.CADENCE == "weekly, Fridays at 14:00 UTC"
+    assert "Fridays at 14:00 UTC" in text
     assert "The first 25 distinct addresses" in text
 
 
@@ -93,7 +93,7 @@ def test_the_third_source_is_told_in_its_own_words():
 def test_the_friday_workflow_is_the_documents():
     text = (ROOT / ".github" / "workflows" / "directory-hip3.yml").read_text(
         encoding="utf-8")
-    assert 'cron: "0 0 * * 5"' in text
+    assert 'cron: "0 14 * * 5"' in text
     assert "--source hip3 --no-post" in text
     assert "group: directory" in text and "HIP3_POST" in text
     assert "DIRECTORY_KEY" not in text and "PRIVATE_REPO_TOKEN" not in text
