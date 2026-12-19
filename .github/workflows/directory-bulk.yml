@@ -1,0 +1,150 @@
+# The whole of Hyperliquid, month by month. Written in
+# `docs/preregistration-directory-bulk.md`: a backfill by hand once, then monthly
+# on the first Saturday at 14:00 UTC.
+#
+# This workflow RECORDS counts and says nothing: it posts nowhere. Every number
+# is a count; no address is saved, printed or kept past the end of a job.
+#
+# The archive is requester-pays: the read-only AWS keys in the repository secrets
+# pay for the transfer. A run refuses to start if the columns it would read
+# exceed the budget in the document.
+name: directory-bulk
+
+on:
+  schedule:
+    - cron: "0 14 * * 6"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "backfill = every complete month since August 2025 (once); monthly = the last month and the one before"
+        type: choice
+        options: [monthly, backfill]
+        default: monthly
+
+permissions:
+  contents: write
+
+concurrency:
+  group: directory-bulk
+  cancel-in-progress: false
+
+env:
+  MODE: ${{ inputs.mode || 'monthly' }}
+  AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+  AWS_DEFAULT_REGION: ap-northeast-1
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      go: ${{ steps.when.outputs.go }}
+      chunks: ${{ steps.plan.outputs.chunks }}
+      last: ${{ steps.plan.outputs.last }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Only the first Saturday, when it is the schedule that started it
+        id: when
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%d)" -gt 7 ]; then
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "not the first Saturday of the month; nothing to do"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install
+        if: steps.when.outputs.go == 'true'
+        run: pip install -r requirements.txt -r requirements-dev.txt -r requirements-directory.txt -r requirements-bulk.txt
+      - name: The plan and the code still agree
+        if: steps.when.outputs.go == 'true'
+        run: python -m pytest -q tests/test_bulk.py tests/test_directory.py
+      - name: Plan the months, and refuse if the bytes are over the budget
+        id: plan
+        if: steps.when.outputs.go == 'true'
+        run: |
+          python -m analysis.directory.bulk_run plan "$MODE" > plan.json
+          echo "chunks=$(jq -c .chunks plan.json)" >> "$GITHUB_OUTPUT"
+          echo "last=$(jq -r .last plan.json)" >> "$GITHUB_OUTPUT"
+
+  chunk:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: ${{ fromJson(needs.plan.outputs.chunks) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: pip install -r requirements.txt -r requirements-dev.txt -r requirements-directory.txt -r requirements-bulk.txt
+      - name: Count the months (counts only; nothing is saved but the counts)
+        env:
+          BULK_WORK: ${{ runner.temp }}/bulk
+        run: python -m analysis.directory.bulk_run chunk "${{ matrix.chunk.first }}" "${{ matrix.chunk.last }}" --out "chunk-${{ matrix.chunk.first }}.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.chunk.first }}
+          path: chunk-${{ matrix.chunk.first }}.json
+
+  source-check:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: pip install -r requirements.txt -r requirements-dev.txt -r requirements-directory.txt -r requirements-bulk.txt
+      - name: Compare 20 wallets with the venue's own API (counts only)
+        run: python -m analysis.directory.bulk_run check --out source-check.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-check
+          path: source-check.json
+
+  record:
+    needs: [plan, chunk, source-check]
+    if: needs.plan.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: pip install -r requirements.txt -r requirements-dev.txt -r requirements-directory.txt -r requirements-bulk.txt
+      - uses: actions/download-artifact@v4
+        with:
+          path: parts
+      - name: Put the counts together
+        run: |
+          mkdir -p chunks
+          cp parts/chunk-*/chunk-*.json chunks/
+          python -m analysis.directory.bulk_run assemble chunks \
+            --check parts/source-check/source-check.json \
+            --out "data/directory/bulk/${MODE}-${{ needs.plan.outputs.last }}.json"
+      - name: Keep the counts
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/directory/bulk
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Directory, whole Hyperliquid: ${MODE} counts through ${{ needs.plan.outputs.last }}"
+            git pull --rebase
+            git push
+          fi

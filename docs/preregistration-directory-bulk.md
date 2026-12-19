@@ -194,3 +194,27 @@ That any wallet is skilled or unskilled; that a pass is a profit; that the
 funding it leaves out is small; that a month is a long enough record to judge
 anyone; or anything about wallets below 50 fills in a month, above 100,000, or
 on Hyperliquid's builder-deployed markets, which the HIP-3 directory covers.
+
+## Amendment (19 December 2026, before any run): what the code does that the text left open
+
+Written after the code and before any run of it; it changes no number above.
+
+* **The floor counts perpetual fills.** "At least 50 fills" and "more than
+  100,000 fills" count the wallet's perpetual fills in the month (the
+  directions the pipeline reads: Open Long, Open Short, Close Long, Close Short,
+  Long > Short, Short > Long). Settlements and other non-trade lines are
+  counted once, in total, as left out, and play no part in the floor.
+* **The archive's labels match the venue's.** For 17 December 2026 the
+  `direction` column holds the venue's own words (Open Long, Close Short,
+  Short > Long, Settlement, ...) and `side` is `buy` or `sell`; the code turns
+  `side` into the venue's `B` or `A` and passes `direction` through unchanged.
+* **The backfill is read in runs of five months that share their boundary
+  month,** so that every consecutive pair is covered by exactly one run and each
+  run holds only two months' verdicts in memory. That reads 19 months for 16:
+  about 51 GB, inside the 60 GB budget. A month with any day missing from the
+  archive is recorded as incomplete and counted in nothing.
+* **A record is shown to the pipeline as the venue's own fill lines with an
+  empty funding list.** Nothing is added to it and nothing is taken away.
+* **The workflow records counts and posts nowhere.** The texts, the page and the
+  posts for these counts are written after the first numbers exist, and the
+  owner reads the backfill before anything is said.

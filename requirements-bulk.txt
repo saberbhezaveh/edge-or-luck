@@ -1,0 +1,3 @@
+# Reading the bulk directory's archive (analysis/directory/bulk.py). Only the
+# monthly workflow and the bulk tests need it.
+duckdb==2.0.1
