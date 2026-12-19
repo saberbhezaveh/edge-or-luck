@@ -319,3 +319,93 @@ def test_the_workflow_agrees_with_the_document():
     assert "AWS_SECRET_ACCESS_KEY" in flow
     assert "post" not in re.sub(r"[^a-z]+", " ", flow.split("jobs:")[1]
                                 ).split()           # records, says nothing
+
+
+# ----------------------------------------------------- the words and the page
+
+SAMPLE = Path(__file__).resolve().parent / "fixtures" / "bulk_sample.json"
+
+
+def _sample():
+    return json.loads(SAMPLE.read_text(encoding="utf-8"))
+
+
+def test_the_texts_fit_and_name_their_source():
+    from analysis.directory import bulkstudy, posts, publish_study
+    said = bulkstudy.texts(_sample())
+    title, body = said["devto"]
+    jobs = {"bluesky": (said["bluesky"], posts.BLUESKY_LIMIT, len),
+            "mastodon": (said["mastodon"], posts.MASTODON_LIMIT,
+                         posts.mastodon_length),
+            "telegram": (said["telegram"], posts.TELEGRAM_LIMIT, len),
+            "devto": (body, posts.DEVTO_LIMIT, len)}
+    for name, (text, limit, length) in jobs.items():
+        assert publish_study.sane(text, limit, length, bulkstudy.MARKER) == [], name
+        assert "without funding" in text.lower() or "no funding" in text.lower() \
+            or "funding" in text.lower(), name
+        assert "0x" not in text
+
+
+def test_the_numbers_in_the_texts_are_the_runs_own():
+    from analysis.directory import bulkstudy
+    said = bulkstudy.texts(_sample())
+    f = said["facts"]
+    assert f["read"] == 72370 + 71183 and f["passed"] == 3160 + 1949
+    assert f["share"] == "3.6%"
+    for text in (said["telegram"], said["devto"][1]):
+        assert "143,553" in text and "5,109" in text
+        assert "2,001" in text and "207" in text and "33,188" in text
+    assert "10.3%" in said["bluesky"] and "2.6%" in said["bluesky"]
+
+
+def test_the_sentence_follows_the_reading():
+    from analysis.directory import bulkstudy
+    for reading, words in (("higher", "more often than the rest"),
+                           ("lower", "less often than the rest"),
+                           ("no_difference", "cannot tell from chance")):
+        r = _sample()
+        r["pooled"]["reading"] = reading
+        assert words in bulkstudy.texts(r)["telegram"]
+    r = _sample()
+    r["pooled"] = {"passers": 12, "passers_again": 3, "others": 900,
+                   "others_passed": 20, "reading": "too_few"}
+    said = bulkstudy.texts(r)
+    assert "Too few" in said["telegram"] and "Too few" in said["bluesky"]
+
+
+def test_a_result_that_does_not_add_up_says_nothing():
+    from analysis.directory import bulkstudy
+    r = _sample()
+    r["months"][0]["verdicts"]["proven"] += 1
+    with pytest.raises(bulkstudy.Inconsistent):
+        bulkstudy.texts(r)
+    r = _sample()
+    r["source_check"]["status"] = "disagrees"
+    with pytest.raises(bulkstudy.Inconsistent):
+        bulkstudy.texts(r)
+
+
+def test_nothing_is_shown_until_the_owner_releases_it(tmp_path):
+    from analysis.directory import bulkstudy
+    (tmp_path / "backfill-2026-11.json").write_text(SAMPLE.read_text())
+    assert bulkstudy.load(folder=tmp_path) is None
+    (tmp_path / "released.json").write_text(
+        json.dumps({"backfill": ["backfill-2026-11.json"]}))
+    assert bulkstudy.load(folder=tmp_path)["source"] == "hyperliquid_bulk"
+    assert bulkstudy.load() is None          # the repository has released none
+
+
+def test_the_page_has_every_month_and_no_address():
+    from analysis.directory import bulkstudy
+    page = bulkstudy.page(_sample())
+    assert "October 2026" in page and "November 2026" in page
+    assert "pre-registration" in page and "Hydromancer" in page
+    assert not entries.ADDRESS.search(page)
+
+
+def test_the_study_is_wired_to_the_posting_command_and_the_workflow():
+    from analysis.directory import bulkstudy, publish_study
+    assert publish_study.STUDIES["hyperliquid-bulk"] is bulkstudy
+    flow = (Path(__file__).resolve().parents[1] / ".github" / "workflows"
+            / "post-study.yml").read_text(encoding="utf-8")
+    assert "hyperliquid-bulk" in flow

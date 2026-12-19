@@ -393,7 +393,7 @@ def write(into: Path, runs: Iterable[Mapping] = None, held: Mapping = None,
     """Write `directory.html`, one article per run that is said, and the watch
     list with a page for each Trader, into a folder. Returns the path of the
     directory page."""
-    from analysis.directory import article, home, studies, watch
+    from analysis.directory import article, bulkstudy, home, studies, watch
 
     runs = list(entries.load() if runs is None else runs)
     target = Path(into) / "directory.html"
@@ -401,6 +401,7 @@ def write(into: Path, runs: Iterable[Mapping] = None, held: Mapping = None,
     target.write_text(page(runs), encoding="utf-8")
     article.write(into, runs, held, charts_base, traders)
     studies.write(into, held)
+    bulkstudy.write(into, held)
     watch.write(into, traders)
     home.write(into, runs)
     return target

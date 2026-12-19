@@ -1,0 +1,99 @@
+{
+ "source": "hyperliquid_bulk",
+ "credit": "Hydromancer Reservoir (CC BY 4.0)",
+ "months": [
+  {
+   "month": "2026-10",
+   "days": 31,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 244313,
+   "below_floor": 170702,
+   "set_aside": 221,
+   "readable": 73390,
+   "read_end_to_end": 72370,
+   "not_read": 1020,
+   "not_perpetual_fills": 2618,
+   "verdicts": {
+    "not_proven": 69210,
+    "proven": 3160
+   },
+   "stages": {
+    "too_little_data": 27434,
+    "cleared_luck_below_bar": 39029,
+    "a line could not be read": 2747,
+    "cleared": 3160
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 78491099,
+   "trades_total": 70241376,
+   "trades_median": 137,
+   "span_days_median": 23
+  },
+  {
+   "month": "2026-11",
+   "days": 30,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 267364,
+   "below_floor": 194924,
+   "set_aside": 205,
+   "readable": 72235,
+   "read_end_to_end": 71183,
+   "not_read": 1052,
+   "not_perpetual_fills": 14676,
+   "verdicts": {
+    "not_proven": 69234,
+    "proven": 1949
+   },
+   "stages": {
+    "too_little_data": 27476,
+    "cleared_luck_below_bar": 39266,
+    "a line could not be read": 2492,
+    "cleared": 1949
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 68928644,
+   "trades_total": 62447903,
+   "trades_median": 125,
+   "span_days_median": 19
+  }
+ ],
+ "pairs": [
+  {
+   "passers": 2001,
+   "passers_again": 207,
+   "others": 33188,
+   "others_passed": 863,
+   "a_low": 0.0909,
+   "a_high": 0.1176,
+   "b_low": 0.0243,
+   "b_high": 0.0278,
+   "reading": "higher",
+   "first": "2026-10",
+   "second": "2026-11"
+  }
+ ],
+ "pooled": {
+  "passers": 2001,
+  "passers_again": 207,
+  "others": 33188,
+  "others_passed": 863,
+  "a_low": 0.0909,
+  "a_high": 0.1176,
+  "b_low": 0.0243,
+  "b_high": 0.0278,
+  "reading": "higher"
+ },
+ "spread": 0.0,
+ "variants": 1,
+ "source_check": {
+  "compared": 20,
+  "matched": 20,
+  "week_from": "2026-12-12",
+  "week_to": "2026-12-18",
+  "status": "agrees"
+ }
+}

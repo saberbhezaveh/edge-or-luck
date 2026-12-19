@@ -1,4 +1,4 @@
-# Say a one-off study (Form 4, or coin-flip) on the four platforms, once, and
+# Say a one-off study (Form 4, coin-flip, or the whole of Hyperliquid) on the four platforms, once, and
 # nothing else. Pick which one when you run it; a study already said is skipped.
 #
 # Records no run. Run it AFTER the site has been put up with the study's page
@@ -14,7 +14,7 @@ on:
       study:
         description: "Which study to say"
         type: choice
-        options: [coin-flip, form4]
+        options: [coin-flip, form4, hyperliquid-bulk]
         default: coin-flip
 
 permissions:

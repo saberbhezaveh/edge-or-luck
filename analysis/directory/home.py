@@ -10,7 +10,8 @@ import html
 from pathlib import Path
 from typing import Iterable, List, Mapping
 
-from analysis.directory import coinflip, entries, posts, render, studies, words
+from analysis.directory import (bulkstudy, coinflip, entries, posts, render,
+                                studies, words)
 
 PLATFORMS = (
     ("Telegram", "https://t.me/QARBEQ"),
@@ -116,6 +117,10 @@ def _latest(runs: List[Mapping]) -> List[Mapping]:
     return sorted(out, key=lambda one: one["opened_at"], reverse=True)
 
 
+def _n(number: int) -> str:
+    return "{:,}".format(number)
+
+
 def _study_cards() -> str:
     cards = []
     result = studies.load()
@@ -136,6 +141,14 @@ def _study_cards() -> str:
             "{} pretend traders. Pure luck passed {}; a real {}-point edge "
             "passed {}.".format(f["total"], f["kinds"]["fair"]["share"],
                                 f["edge"], f["kinds"]["skilled"]["share"])))
+    big = bulkstudy.load()
+    if big is not None:
+        f = bulkstudy.facts(big)
+        cards.append((
+            bulkstudy.PAGE, "Whole venue",
+            "Every Hyperliquid wallet, month by month",
+            "{} wallet-months, {} to {}: {} passed. Does passing repeat?"
+            .format(_n(f["read"]), f["first"], f["last"], f["share"])))
     return "".join(
         '<a class="card" href="{}"><span class="tag">{}</span><b>{}</b>'
         '<span>{}</span></a>'.format(_esc(h), _esc(t), _esc(title), _esc(body))
@@ -231,7 +244,10 @@ def articles_page(runs: Iterable[Mapping]) -> str:
                 'trades: could they be told apart from luck?</a></li>'
                 if studies.load() is not None else "",
                 '<li><a href="studies/coin-flip.html">{}</a></li>'.format(
-                    _esc(coinflip.TITLE)) if coinflip.load() is not None else ""]
+                    _esc(coinflip.TITLE)) if coinflip.load() is not None else "",
+                '<li><a href="{}">{}</a></li>'.format(
+                    bulkstudy.PAGE, _esc(bulkstudy.TITLE))
+                if bulkstudy.load() is not None else ""]
     return """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
