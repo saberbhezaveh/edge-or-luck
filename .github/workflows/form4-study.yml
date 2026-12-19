@@ -1,0 +1,41 @@
+# The one-off study of insiders' open-market trades (SEC Form 4).
+# Written in `docs/preregistration-form4-study.md`. Run by hand, once: it
+# downloads the twelve newest quarterly files from sec.gov (about a minute and
+# a half), prints counts, and commits `data/directory/form4-study.json`.
+# The contact the SEC asks for comes from the repository secret SEC_USER_AGENT.
+name: form4-study
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: The plan and the code still agree
+        run: python -m pytest -q tests/test_form4.py
+      - name: Run the study
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: python -m analysis.directory.form4
+      - name: Keep the result
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/directory/form4-study.json
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Form 4 study: the result, counts only"
+            git push
+          fi
