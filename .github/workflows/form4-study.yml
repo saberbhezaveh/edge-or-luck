@@ -37,5 +37,6 @@ jobs:
             echo "nothing new to keep"
           else
             git commit -m "Form 4 study: the result, counts only"
+            git pull --rebase
             git push
           fi

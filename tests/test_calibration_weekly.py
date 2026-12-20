@@ -282,3 +282,19 @@ def test_a_tail_page_the_venue_refuses_is_asked_again_at_the_next_size():
     got = calib.list_closed(fussy, opened - dt.timedelta(days=56), opened,
                             look_back_days=0, look_ahead_days=0)
     assert len(got) == 60 and seen[:2] == [50, 30]
+
+
+def test_every_push_to_the_repository_first_takes_in_what_others_pushed():
+    """Two workflows can finish at the same moment; the second push is refused
+    unless it first pulls (the Sunday directory run lost its entry that way)."""
+    flows = (Path(__file__).resolve().parents[1] / ".github" / "workflows")
+    for flow in flows.glob("*.yml"):
+        lines = [l.strip() for l in flow.read_text(encoding="utf-8").split("\n")]
+        in_private = False
+        for i, line in enumerate(lines):
+            if line == "cd private-store":
+                in_private = True
+            if line == "git push" and not in_private:
+                assert lines[i - 1] == "git pull --rebase", (flow.name, i)
+            if line in ("fi", "- name:") or line.startswith("- name:"):
+                in_private = False

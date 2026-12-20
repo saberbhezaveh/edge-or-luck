@@ -100,6 +100,7 @@ jobs:
             echo "nothing new to keep"
           else
             git commit -m "Directory: one more run recorded"
+            git pull --rebase
             git push
           fi
 
@@ -132,6 +133,7 @@ jobs:
             echo "nothing new to keep"
           else
             git commit -m "Directory: where a run was said"
+            git pull --rebase
             git push
           fi
 

@@ -61,6 +61,7 @@ jobs:
             echo "nothing new to keep"
           else
             git commit -m "Study ${{ inputs.study }}: where it was said"
+            git pull --rebase
             git push
           fi
 
