@@ -218,6 +218,48 @@
     "text": "Do company insiders' open-market stock trades show skill, or just luck?\n\nWe tested it once, on public SEC Form 4 filings from the last 3 years (12 quarters).\n\n33,327 people reported an open-market purchase or sale. Only 169 of them completed at least 10 buy-then-sell round trips, so those are the ones the inspection can look at.\n\nWhat came out:\n- 162 of the 169 still held more than a tenth of what they had bought, so they were not graded. Their closed trades alone would flatter them.\n- 7 were graded: 2 did better than luck but fell short of the bar; for 5 a line of the inspection could not be read.\n- 0 passed.\n\nHow to read it. This does not say insiders' trades are uninformed. It says very few insiders make enough completed trades for this method to judge them: most buy and hold, and much of what they sell came as pay, not as a purchase (22,708 people sold more shares than they bought on the market). We gave every record the kindest cost the model allows, one cent a share, so a pass would be an upper bound. Nobody is named, and no name, company or ticker was kept.\n\nData: SEC Form 4 filings (Insider Transactions Data Sets, sec.gov).\nFull Article (Method and data): https://flat-sky-673e.qebraq-general.workers.dev/studies/form4.html\nCode, and the plan written before it: https://github.com/saberbhezaveh/edge-or-luck\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117811655545291385\nDev.to: https://dev.to/qarbeq/company-insiders-stock-trades-162-of-169-could-not-even-be-graded-41j0\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n4ywedbp4q2f",
     "url": "https://t.me/QARBEQ/5"
    }
+  },
+  "study-polymarket-calibration-20261220T1815": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n54qfnjneb2y|bafyreiadtnor72dma4unsyoxz7227kzft5igyjyuhty3sqnjav6qro2lom",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-20T19:17:22+00:00",
+    "text": "Polymarket prices vs what happened: 4,044 resolved Yes/No markets since 2026-10-25. At 1 day before close the Brier score is 0.137 (0.25 = always saying 50%); 9 of 10 price bins were consistent with their price, 1 above, 0 below.\n\nData: Polymarket's public APIs.\n\nFull article · Code",
+    "url": "https://bsky.app/profile/qarbeq.bsky.social/post/3n54qfnjneb2y"
+   },
+   "devto": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "5321404",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-20T19:17:22+00:00",
+    "text": "When Polymarket's price said X%, how often did Yes happen? 4,044 markets that closed 2026-10-25 to 2026-12-20 were counted.\n\n## What we did\n\nEvery Polymarket market that closed from 2026-10-25 to 2026-12-20, was a Yes/No question that resolved fully (a final price of exactly 1 and 0), was not one of a linked family of candidates, and had traded at least $10,000. For each we read the Yes price 7 days and 1 day before it closed and put it in one of ten price bins, then counted how often Yes happened. The plan was written before the first run.\n\n## 1 day before close\n\n1 day before close, 2,683 markets: Brier score 0.137; 9 of 10 price bins were consistent with their price, 1 above, 0 below.\n\n| Price bin | Markets | Average price | Yes share | 95% range | Reading |\n|---|---|---|---|---|---|\n| 0.0 to 0.1 | 823 | 3.6% | 4.9% | 3.6% to 6.6% | above |\n| 0.1 to 0.2 | 232 | 14.2% | 18.5% | 14.1% to 24.0% | no difference |\n| 0.2 to 0.3 | 161 | 25.1% | 28.0% | 21.6% to 35.3% | no difference |\n| 0.3 to 0.4 | 151 | 34.3% | 37.1% | 29.8% to 45.0% | no difference |\n| 0.4 to 0.5 | 158 | 45.7% | 52.5% | 44.8% to 60.2% | no difference |\n| 0.5 to 0.6 | 310 | 55.4% | 60.7% | 55.1% to 65.9% | no difference |\n| 0.6 to 0.7 | 245 | 64.3% | 66.1% | 60.0% to 71.8% | no difference |\n| 0.7 to 0.8 | 118 | 74.1% | 70.3% | 61.6% to 77.8% | no difference |\n| 0.8 to 0.9 | 136 | 85.1% | 83.8% | 76.7% to 89.1% | no difference |\n| 0.9 to 1.0 | 349 | 95.9% | 95.4% | 92.7% to 97.2% | no difference |\n\n## 7 days before close\n\n7 days before close, 2,604 markets: Brier score 0.161; 8 of 10 price bins were consistent with their price, 1 above, 1 below.\n\n| Price bin | Markets | Average price | Yes share | 95% range | Reading |\n|---|---|---|---|---|---|\n| 0.0 to 0.1 | 612 | 4.0% | 4.6% | 3.2% to 6.5% | no difference |\n| 0.1 to 0.2 | 220 | 14.3% | 22.7% | 17.7% to 28.7% | above |\n| 0.2 to 0.3 | 145 | 25.0% | 31.0% | 24.1% to 39.0% | no difference |\n| 0.3 to 0.4 | 188 | 34.1% | 28.7% | 22.7% to 35.6% | no difference |\n| 0.4 to 0.5 | 262 | 46.1% | 41.6% | 35.8% to 47.6% | no difference |\n| 0.5 to 0.6 | 315 | 54.2% | 53.6% | 48.1% to 59.1% | no difference |\n| 0.6 to 0.7 | 324 | 65.2% | 59.9% | 54.4% to 65.1% | below |\n| 0.7 to 0.8 | 157 | 73.4% | 69.4% | 61.8% to 76.1% | no difference |\n| 0.8 to 0.9 | 136 | 84.9% | 82.3% | 75.1% to 87.8% | no difference |\n| 0.9 to 1.0 | 245 | 95.2% | 95.1% | 91.6% to 97.2% | no difference |\n\n## How to read it\n\nThe Brier score is the average squared miss; 0.25 is what always saying 50% scores, and lower is better. A bin is called above or below its price only when the gap is larger than a Wilson 95% range explains and the bin holds at least 30 markets. Markets already priced below 1% or above 99% are left out and counted, and so are markets with no price that early. This says nothing about profit: fees, spreads and the market's own movement are not in it. Only Yes/No markets of at least $10,000 are in it, so it says nothing about small markets, score families, or markets that resolved 50-50.\n\nNo market is named and no identifier is kept: only the counts.\n\n## Check it yourself\n\n- The article, with the method and every number: https://flat-sky-673e.qebraq-general.workers.dev/studies/polymarket-calibration.html\n- The plan, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-calibration-weekly.md\n- The code and the counts: https://github.com/saberbhezaveh/edge-or-luck\n\nData: Polymarket's public Gamma and Data APIs. No account, no order.\n\n\n---\n\nAlso: Telegram: https://t.me/QARBEQ/13\nMastodon: https://mastodon.social/@qarbeq/117820243364960873\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n54qfnjneb2y",
+    "url": "https://dev.to/qarbeq/polymarket-prices-vs-what-happened-brier-score-0137-at-1-day-before-close-o50"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "117820243364960873",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-20T19:17:21+00:00",
+    "text": "When Polymarket's price said X%, how often did Yes happen? 4,044 resolved Yes/No markets since 2026-10-25: at 1 day before close the Brier score is 0.137 (0.25 = always saying 50%), and 9 of 10 price bins were consistent with their price (1 above, 0 below).\n\nData: Polymarket's public APIs.\n\nFull article: https://flat-sky-673e.qebraq-general.workers.dev/studies/polymarket-calibration.html\nCode: https://github.com/saberbhezaveh/edge-or-luck\n\n#OpenData #Statistics\n\nAlso: Telegram: https://t.me/QARBEQ/13\nDev.to: https://dev.to/qarbeq/polymarket-prices-vs-what-happened-brier-score-0137-at-1-day-before-close-o50\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n54qfnjneb2y",
+    "url": "https://mastodon.social/@qarbeq/117820243364960873"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "13",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-20T19:17:19+00:00",
+    "text": "Are Polymarket prices fair probabilities?\n\n4,044 markets that closed 2026-10-25 to 2026-12-20 were counted. Every market counted is a Yes/No question that resolved fully, is not one of a linked family of candidates, and traded at least $10,000. For each we read the Yes price 7 days and 1 day before it closed and asked how often Yes then happened, in ten price bins.\n\n1 day before close, 2,683 markets: Brier score 0.137; 9 of 10 price bins were consistent with their price, 1 above, 0 below.\n7 days before close, 2,604 markets: Brier score 0.161; 8 of 10 price bins were consistent with their price, 1 above, 1 below.\n\nHow to read it. A bin is called above or below its price only when the gap is larger than chance explains (a Wilson 95% range) and the bin holds at least 30 markets; otherwise it is called no difference or too few. Markets already priced below 1% or above 99% are left out, counted. This says nothing about profit: fees, spreads and the market's own movement are not in it, and nobody is named.\n\nData: Polymarket's public Gamma and Data APIs. No account, no order.\nFull Article (Method, every bin and data): https://flat-sky-673e.qebraq-general.workers.dev/studies/polymarket-calibration.html\n\nCode, and the plan written before it: https://github.com/saberbhezaveh/edge-or-luck\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117820243364960873\n\nDev.to: https://dev.to/qarbeq/polymarket-prices-vs-what-happened-brier-score-0137-at-1-day-before-close-o50\n\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n54qfnjneb2y",
+    "url": "https://t.me/QARBEQ/13"
+   }
   }
  },
  "version": 1
