@@ -15,19 +15,19 @@
    "not_read": 1020,
    "not_perpetual_fills": 2618,
    "verdicts": {
-    "not_proven": 69210,
-    "proven": 3160
+    "not_proven": 69245,
+    "proven": 3125
    },
    "stages": {
-    "too_little_data": 27434,
-    "cleared_luck_below_bar": 39029,
-    "a line could not be read": 2747,
-    "cleared": 3160
+    "too_little_data": 27484,
+    "cleared_luck_below_bar": 39012,
+    "a line could not be read": 2749,
+    "cleared": 3125
    },
    "spread": 0.0,
    "variants": 1,
    "fills_total": 78491099,
-   "trades_total": 70241376,
+   "trades_total": 70239424,
    "trades_median": 137,
    "span_days_median": 23
   },
@@ -44,47 +44,47 @@
    "not_read": 1052,
    "not_perpetual_fills": 14676,
    "verdicts": {
-    "not_proven": 69234,
-    "proven": 1949
+    "not_proven": 69253,
+    "proven": 1930
    },
    "stages": {
-    "too_little_data": 27476,
-    "cleared_luck_below_bar": 39266,
-    "a line could not be read": 2492,
-    "cleared": 1949
+    "too_little_data": 27492,
+    "cleared_luck_below_bar": 39239,
+    "a line could not be read": 2522,
+    "cleared": 1930
    },
    "spread": 0.0,
    "variants": 1,
    "fills_total": 68928644,
-   "trades_total": 62447903,
-   "trades_median": 125,
+   "trades_total": 62445156,
+   "trades_median": 124,
    "span_days_median": 19
   }
  ],
  "pairs": [
   {
-   "passers": 2001,
-   "passers_again": 207,
-   "others": 33188,
-   "others_passed": 863,
-   "a_low": 0.0909,
-   "a_high": 0.1176,
-   "b_low": 0.0243,
-   "b_high": 0.0278,
+   "passers": 1972,
+   "passers_again": 205,
+   "others": 33217,
+   "others_passed": 838,
+   "a_low": 0.0912,
+   "a_high": 0.1182,
+   "b_low": 0.0236,
+   "b_high": 0.027,
    "reading": "higher",
    "first": "2026-10",
    "second": "2026-11"
   }
  ],
  "pooled": {
-  "passers": 2001,
-  "passers_again": 207,
-  "others": 33188,
-  "others_passed": 863,
-  "a_low": 0.0909,
-  "a_high": 0.1176,
-  "b_low": 0.0243,
-  "b_high": 0.0278,
+  "passers": 1972,
+  "passers_again": 205,
+  "others": 33217,
+  "others_passed": 838,
+  "a_low": 0.0912,
+  "a_high": 0.1182,
+  "b_low": 0.0236,
+  "b_high": 0.027,
   "reading": "higher"
  },
  "spread": 0.0,
