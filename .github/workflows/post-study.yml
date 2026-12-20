@@ -14,7 +14,7 @@ on:
       study:
         description: "Which study to say"
         type: choice
-        options: [coin-flip, form4, hyperliquid-bulk]
+        options: [coin-flip, form4, hyperliquid-bulk, polymarket-calibration]
         default: coin-flip
 
 permissions:
