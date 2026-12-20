@@ -10,7 +10,7 @@ import html
 from pathlib import Path
 from typing import Iterable, List, Mapping
 
-from analysis.directory import (bulkstudy, coinflip, entries, posts, render,
+from analysis.directory import (bulkstudy, calibstudy, coinflip, entries, posts, render,
                                 studies, words)
 
 PLATFORMS = (
@@ -149,6 +149,16 @@ def _study_cards() -> str:
             "Every Hyperliquid wallet, month by month",
             "{} wallet-months, {} to {}: {} passed. Does passing repeat?"
             .format(_n(f["read"]), f["first"], f["last"], f["share"])))
+    cal = calibstudy.load()
+    if cal is not None:
+        f = calibstudy.facts(cal)
+        cards.append((
+            calibstudy.PAGE, "Weekly, kept running",
+            "Are Polymarket prices fair probabilities?",
+            "{} markets since {}: Brier score {} at 1 day before close "
+            "(0.25 is always saying 50%).".format(
+                _n(f["counted"]), f["from"],
+                "{:.3f}".format(f["tables"]["1"]["brier"]))))
     return "".join(
         '<a class="card" href="{}"><span class="tag">{}</span><b>{}</b>'
         '<span>{}</span></a>'.format(_esc(h), _esc(t), _esc(title), _esc(body))
@@ -247,7 +257,10 @@ def articles_page(runs: Iterable[Mapping]) -> str:
                     _esc(coinflip.TITLE)) if coinflip.load() is not None else "",
                 '<li><a href="{}">{}</a></li>'.format(
                     bulkstudy.PAGE, _esc(bulkstudy.TITLE))
-                if bulkstudy.load() is not None else ""]
+                if bulkstudy.load() is not None else "",
+                '<li><a href="{}">{}</a></li>'.format(
+                    calibstudy.PAGE, _esc(calibstudy.TITLE))
+                if calibstudy.load() is not None else ""]
     return """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

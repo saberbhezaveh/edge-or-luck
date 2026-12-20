@@ -139,3 +139,20 @@ become older than the window. What this changes: a market that closed more than
 closed in the five days before this was written, that was about 0.3 percent,
 and it is not related to how the market resolved. Nothing else changes: the
 same volume floor, the same rules, the same window.
+
+## Fourth amendment, 20 December 2026 (before anything was said)
+
+The workflow that counts the week now also says it. This changes where the
+result goes, not what is counted. Nothing is shown on the site or said anywhere
+until the owner has read the first run (the eight-week look-back) and has
+released it by committing the file `data/directory/calibration/released.json`,
+which names the first week that may be shown. From then on **every Tuesday**,
+after the week is counted, the workflow puts up the page (the running table, at
+both horizons, with every bin) and says that week on the four platforms, in
+words that are a fixed template filled with the counts: how many markets were
+counted, the Brier score at each horizon, and how many of the ten price bins
+were above, below or consistent with their price by the rule above. A week with
+status `published` (at least 30 markets at the 1-day horizon) is said; a week
+with fewer is not said and its counts stay in the running table. Posts are
+dry-run unless the repository variable `DIRECTORY_POST` is `live`, as for every
+other post, and no market, wallet or person is named anywhere.

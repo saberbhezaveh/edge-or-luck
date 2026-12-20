@@ -1,10 +1,13 @@
 # Is a Polymarket price a fair probability? Weekly, Tuesdays at 14:00 UTC.
 # Written in `docs/preregistration-calibration-weekly.md`.
 #
-# This workflow RECORDS counts and says nothing: it posts nowhere. The first
-# run looks back eight weeks. It involves no wallet and no person, only public
-# markets; no market identifier is kept, only the bin counts and the instant
-# where the window ended.
+# This workflow RECORDS the counts of the week and, once the owner has released
+# the first edition (the file data/directory/calibration/released.json), says each
+# counted week on the four platforms. Until that file exists it says nothing.
+# NOTHING IS POSTED UNTIL THE REPOSITORY VARIABLE DIRECTORY_POST IS `live`.
+# The first run looks back eight weeks. It involves no wallet and no person, only
+# public markets; no market identifier is kept, only the bin counts and the
+# instant where the window ended.
 name: calibration
 
 on:
@@ -22,7 +25,10 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 300
+    env:
+      DIRECTORY_POST: ${{ vars.DIRECTORY_POST }}
+      DIRECTORY_URL: ${{ vars.DIRECTORY_URL }}
     steps:
       - uses: actions/checkout@v4
 
@@ -51,3 +57,49 @@ jobs:
             git pull --rebase
             git push
           fi
+
+      - name: Build the site, with the page
+        if: ${{ vars.DEPLOY_SITE == 'true' }}
+        run: python web/build.py
+
+      - name: Put the site up
+        if: ${{ vars.DEPLOY_SITE == 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --assets=./web/dist --name flat-sky-673e --compatibility-date=2026-12-01
+
+      - name: Say each counted week, and link the posts (nothing until released; a dry run unless DIRECTORY_POST is live)
+        env:
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          MASTODON_INSTANCE: ${{ secrets.MASTODON_INSTANCE }}
+          MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
+          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m analysis.directory.publish_study polymarket-calibration
+
+      - name: Keep where it was said
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/directory/posts.json
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Calibration: where a week was said"
+            git pull --rebase
+            git push
+          fi
+
+      - name: Build the site again, so the page lists the posts
+        if: ${{ vars.DEPLOY_SITE == 'true' }}
+        run: python web/build.py
+
+      - name: Put the site up again
+        if: ${{ vars.DEPLOY_SITE == 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --assets=./web/dist --name flat-sky-673e --compatibility-date=2026-12-01

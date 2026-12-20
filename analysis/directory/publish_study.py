@@ -15,12 +15,13 @@ import urllib.request
 from pathlib import Path
 from typing import Callable, List, Mapping
 
-from analysis.directory import (bulkstudy, coinflip, entries, links, post,
+from analysis.directory import (bulkstudy, calibstudy, coinflip, entries, links, post,
                                 posts, publish, studies, voices)
 
 #: The studies that can be said, by the name the workflow gives.
 STUDIES = {"form4": studies, "coin-flip": coinflip,
-           "hyperliquid-bulk": bulkstudy}
+           "hyperliquid-bulk": bulkstudy,
+           "polymarket-calibration": calibstudy}
 
 
 def page_is_up(address: str, opener: Callable = urllib.request.urlopen) -> bool:
@@ -135,6 +136,14 @@ def main(argv=None) -> int:
               "{}".format("|".join(STUDIES)))
         return 2
     study = STUDIES[argv[0]]
+    if study is calibstudy:                 # one edition per counted week
+        state = study.load()
+        if state is None:
+            print("no week has been released; nothing was said")
+            return 0
+        for edition in study.editions(state):
+            say(state, live=post.is_live(), study=edition)
+        return 0
     result = study.load()
     if result is None:
         print("the study has not been run")
