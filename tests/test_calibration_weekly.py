@@ -31,6 +31,8 @@ def test_the_document_agrees_with_the_constants():
     assert "Tuesdays at 14:00 UTC" in d and "Tuesdays at 14:00 UTC" in P.CADENCE
     assert "Wilson 95%" in d and P.WILSON_Z == 1.96
     assert "(`negRisk` false)" in d
+    assert "120 days before the window starts and 60 days after it ends" in d
+    assert (P.LOOK_BACK_DAYS, P.LOOK_AHEAD_DAYS) == (120, 60)
 
 
 def test_the_time_the_venue_writes_is_read():
@@ -40,9 +42,10 @@ def test_the_time_the_venue_writes_is_read():
 
 
 def _market(i, *, closed, yes=True, volume=20000, neg=False, uma="resolved",
-            outcomes=("Yes", "No"), prices=None):
+            outcomes=("Yes", "No"), prices=None, ends=None):
     prices = prices or (["1", "0"] if yes else ["0", "1"])
     return {"id": str(i), "closedTime": closed.strftime("%Y-%m-%d %H:%M:%S+00"),
+            "endDate": (ends or closed).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "umaResolutionStatus": uma, "negRisk": neg, "volumeNum": volume,
             "outcomes": json.dumps(list(outcomes)),
             "outcomePrices": json.dumps(prices),
@@ -69,14 +72,23 @@ class Venue:
     def __call__(self, url, params):
         self.calls.append((url, dict(params)))
         if url.endswith("/markets/keyset"):
-            assert "offset" not in params       # the venue refuses it
-            rows = sorted(self.markets, key=lambda m: m["closedTime"],
-                          reverse=True)
+            assert "offset" not in params       # the keyset list has no offset
+            lo = params.get("end_date_min", "0")
+            rows = sorted((m for m in self.markets if m["endDate"] >= lo),
+                          key=lambda m: m["closedTime"], reverse=True)
             off, lim = int(params.get("after_cursor") or 0), int(params["limit"])
             got = {"markets": rows[off:off + lim]}
             if len(got["markets"]) == lim:      # the venue omits it on the last page
                 got["next_cursor"] = str(off + lim)
             return got
+        if url.endswith("/markets"):
+            assert params["order"] == "id"      # a fixed order, so pages do not shift
+            off = int(params["offset"])
+            assert off < 2100                   # the venue refuses it
+            rows = sorted((m for m in self.markets
+                           if params["end_date_min"] <= m["endDate"]
+                           <= params["end_date_max"]), key=lambda m: int(m["id"]))
+            return rows[off:off + int(params["limit"])]
         token, as_of = params["token_id"], int(params["as_of"])
         point = self.prices(token, as_of)
         return {"data": [] if point is None else [
@@ -111,7 +123,7 @@ def test_a_week_is_counted_the_way_the_document_says():
     assert entry["status"] == entries.PUBLISHED
     assert entry["window_from"].startswith("2026-10-27")   # eight weeks back
     # the volume floor is asked of the venue, not guessed
-    first = [c for c in venue.calls if c[0].endswith("/markets/keyset")][0][1]
+    first = _span(venue)[0][1]
     assert first["volume_num_min"] == 10_000
 
 
@@ -186,56 +198,87 @@ def test_the_workflow_agrees_with_the_document_and_posts_nothing():
     assert "calib_run" in flow
 
 
-def test_a_long_list_is_read_with_the_cursor_to_the_end_of_the_window():
+def _span(venue):
+    return [c for c in venue.calls if c[0].endswith("/markets")]
+
+
+def test_the_list_is_read_one_day_of_scheduled_ends_at_a_time():
     opened = dt.datetime(2026, 12, 22, 14, tzinfo=UTC)
     markets = [_market(i, closed=opened - dt.timedelta(days=1, minutes=i))
-               for i in range(35)]
-    markets.append(_market(99, closed=opened - dt.timedelta(days=70)))
+               for i in range(250)]               # more than one page of 100
+    markets.append(_market(999, closed=opened - dt.timedelta(days=70)))
     venue = Venue(markets, lambda token, as_of: None)
-    got = calib.list_closed(venue, opened - dt.timedelta(days=56), opened,
-                            sizes=(10,))
-    assert len(got) == 35                            # four pages, then it stops
-    pages = [c for c in venue.calls if c[0].endswith("/markets/keyset")]
-    assert len(pages) == 4 and "after_cursor" not in pages[0][1]
-    assert pages[1][1]["after_cursor"] == "10"
+    got = calib.list_closed(venue, opened - dt.timedelta(days=56), opened)
+    assert len(got) == 250                         # the one 70 days back is out
+    days = {c[1]["end_date_min"][:10] for c in _span(venue)}
+    assert "2026-12-21" in days and "2026-06-29" in days
+    assert all(int(c[1]["limit"]) == 100 for c in _span(venue))
 
 
-def _fussy(venue, refuse):
-    real = venue.__call__
-
-    def call(url, params):
-        if url.endswith("/markets/keyset") and refuse(int(params["limit"])):
-            venue.calls.append((url, dict(params)))
-            raise RuntimeError("x\n  500 internal server error")
-        return real(url, params)
-    return call
-
-
-def test_a_page_the_venue_refuses_is_asked_again_at_the_next_size():
+def test_a_market_closed_long_after_or_before_its_scheduled_end_is_found():
     opened = dt.datetime(2026, 12, 22, 14, tzinfo=UTC)
-    markets = [_market(i, closed=opened - dt.timedelta(days=1, minutes=i))
-               for i in range(60)]
+    late = _market(1, closed=opened - dt.timedelta(days=2),
+                   ends=opened - dt.timedelta(days=100))   # within 120 days back
+    early = _market(2, closed=opened - dt.timedelta(days=3),
+                    ends=opened + dt.timedelta(days=400))  # the far-future tail
+    too_late = _market(3, closed=opened - dt.timedelta(days=4),
+                       ends=opened - dt.timedelta(days=300))  # beyond the look-back
+    venue = Venue([late, early, too_late], lambda token, as_of: None)
+    got = calib.list_closed(venue, opened - dt.timedelta(days=56), opened)
+    assert sorted(m["id"] for m in got) == ["1", "2"]
+
+
+def test_a_day_with_more_markets_than_the_offset_allows_is_cut_in_two(monkeypatch):
+    monkeypatch.setattr(calib, "OFFSET_LIMIT", 200)
+    monkeypatch.setattr(calib, "PAGE", 100)
+    opened = dt.datetime(2026, 12, 22, 14, tzinfo=UTC)
+    day = dt.datetime(2026, 12, 20, tzinfo=UTC)
+    markets = [_market(i, closed=day + dt.timedelta(seconds=i * 60 + 30))
+               for i in range(230)]
     venue = Venue(markets, lambda token, as_of: None)
-    notes, pauses = [], []
-    got = calib.list_closed(
-        _fussy(venue, lambda n: n in (50, 30, 20)),
-        opened - dt.timedelta(days=56), opened,
-        pause=pauses.append, note=notes.append)
-    assert len(got) == 60                       # nothing lost, nothing doubled
-    sizes = [int(c[1]["limit"]) for c in venue.calls]
-    assert sizes[:3] == [50, 30, 25]            # the list order, not halving
-    assert notes and "refused" in notes[0] and not pauses
+    got = calib.list_closed(venue, opened - dt.timedelta(days=5), opened,
+                            look_back_days=1, look_ahead_days=1)
+    assert len(got) == 230 and len({m["id"] for m in got}) == 230
 
 
-def test_when_every_size_fails_it_waits_and_goes_round_again_then_stops():
-    import pytest
+def test_a_refused_request_is_asked_again_after_30_seconds_then_given_up():
     opened = dt.datetime(2026, 12, 22, 14, tzinfo=UTC)
     venue = Venue([], lambda token, as_of: None)
+    calls = {"n": 0}
+
+    def flaky(url, params):
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            raise RuntimeError("x\n  500 internal server error")
+        return venue(url, params)
     pauses = []
+    calib.list_closed(flaky, opened - dt.timedelta(days=1), opened,
+                      look_back_days=0, look_ahead_days=0,
+                      pause=pauses.append)
+    assert pauses[:2] == [30, 30]
+
+    def never(url, params):
+        raise RuntimeError("x\n  500 internal server error")
+    pauses2 = []
     with pytest.raises(RuntimeError):
-        calib.list_closed(_fussy(venue, lambda n: True),
-                          opened - dt.timedelta(days=56), opened,
-                          pause=pauses.append)
-    rounds = len(venue.calls) // len(calib.PAGE_SIZES)
-    assert rounds == calib.GIVE_UP_AFTER
-    assert pauses and set(pauses) == {30}
+        calib.list_closed(never, opened - dt.timedelta(days=1), opened,
+                          look_back_days=0, look_ahead_days=0,
+                          pause=pauses2.append)
+    assert len(pauses2) == calib.GIVE_UP_AFTER - 1
+
+
+def test_a_tail_page_the_venue_refuses_is_asked_again_at_the_next_size():
+    opened = dt.datetime(2026, 12, 22, 14, tzinfo=UTC)
+    markets = [_market(i, closed=opened - dt.timedelta(days=1, minutes=i),
+                       ends=opened + dt.timedelta(days=300)) for i in range(60)]
+    venue = Venue(markets, lambda token, as_of: None)
+    real, seen = venue.__call__, []
+
+    def fussy(url, params):
+        if url.endswith("/markets/keyset") and int(params["limit"]) in (50, 30):
+            seen.append(int(params["limit"]))
+            raise RuntimeError("x\n  500 internal server error")
+        return real(url, params)
+    got = calib.list_closed(fussy, opened - dt.timedelta(days=56), opened,
+                            look_back_days=0, look_ahead_days=0)
+    assert len(got) == 60 and seen[:2] == [50, 30]

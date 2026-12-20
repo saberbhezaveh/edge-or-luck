@@ -64,40 +64,72 @@ def classify(market: Mapping) -> Optional[str]:
     return None
 
 
-PAGE_SIZES = (50, 30, 25, 20, 12, 10, 5)   # tried in this order when one fails
+PAGE_SIZES = (50, 30, 25, 20, 12, 10, 5)   # the far-future tail, when one fails
 GIVE_UP_AFTER = 6                           # full rounds of every size, 30 s apart
+PAGE = 100                                  # rows per page in a day's window
+OFFSET_LIMIT = 2000                         # the venue refuses offsets near 2,100
 
 
-def list_closed(get: Get, since: dt.datetime, until: dt.datetime,
-                sizes: Sequence[int] = PAGE_SIZES, quick: Optional[Get] = None,
-                pause: Callable = time.sleep,
-                note: Callable = lambda line: None,
-                safety: int = 20000) -> List[Mapping]:
-    """Markets closed in [since, until), newest first, above the volume floor.
-    Read with the venue's cursor paging (`/markets/keyset`): the offset paging
-    stops answering after about 2,000 rows. The venue answers some pages with an
-    internal error for one page size and not for another, with no pattern that
-    holds from one try to the next. When a page fails, the same page is asked
-    again at the next size on the list; when every size has failed, the run
-    waits 30 seconds and goes round again, six rounds in all, and only then
-    stops (keeping nothing). `quick` is a `get` that gives up fast, so that
-    changing size is cheap. The list can shift while it is read, so a market
-    seen twice counts once."""
-    ask = quick or get
-    out, seen, cursor, at = [], set(), None, 0
-    for _ in range(safety):
+def _tough(ask: Get, url: str, params: Mapping, pause: Callable,
+           note: Callable):
+    """One request, asked again after 30 seconds when the venue refuses it,
+    six times in all, and only then given up (the run keeps nothing)."""
+    for attempt in range(1, GIVE_UP_AFTER + 1):
+        try:
+            return ask(url, params) or {}
+        except RuntimeError as error:
+            note("refused ({} so far): {}".format(
+                attempt, str(error).splitlines()[-1][:80]))
+            if attempt == GIVE_UP_AFTER:
+                raise
+            pause(30)
+
+
+def _iso(moment: dt.datetime) -> str:
+    return moment.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _read_span(ask, start, end, pause, note) -> List[Mapping]:
+    """Every market whose scheduled end falls in [start, end), read by offset
+    in a fixed order. A span with more rows than the venue's offset allows is
+    cut in two and each half read again."""
+    rows = []
+    for offset in range(0, OFFSET_LIMIT, PAGE):
+        got = _tough(ask, P.GAMMA + "/markets",
+                     {"closed": "true", "volume_num_min": P.VOLUME_FLOOR,
+                      "order": "id", "ascending": "true", "limit": PAGE,
+                      "offset": offset, "end_date_min": _iso(start),
+                      "end_date_max": _iso(end)}, pause, note)
+        page = got if isinstance(got, list) else []
+        rows.extend(page)
+        if len(page) < PAGE:
+            return rows
+    if end - start <= dt.timedelta(minutes=1):
+        raise RuntimeError("more than {} markets end in one minute".format(
+            OFFSET_LIMIT))
+    middle = start + (end - start) / 2
+    return (_read_span(ask, start, middle, pause, note)
+            + _read_span(ask, middle, end, pause, note))
+
+
+def _read_tail(ask, first_end, since, sizes, pause, note) -> List[Mapping]:
+    """Markets scheduled to end at or after `first_end` that have closed, newest
+    close first, until the closes are older than `since`. These are few: a market
+    closed long before its date. Read with the venue's cursor paging."""
+    out, cursor, at = [], None, 0
+    for _ in range(2000):
         got, failed = None, 0
         while got is None:
             params = {"closed": "true", "volume_num_min": P.VOLUME_FLOOR,
                       "order": "closedTime", "ascending": "false",
-                      "limit": sizes[at]}
+                      "limit": sizes[at], "end_date_min": _iso(first_end)}
             if cursor:
                 params["after_cursor"] = cursor
             try:
                 got = ask(P.GAMMA + "/markets/keyset", params) or {}
             except RuntimeError as error:
                 failed += 1
-                note("page of {} refused ({} so far): {}".format(
+                note("tail page of {} refused ({} so far): {}".format(
                     sizes[at], failed, str(error).splitlines()[-1][:80]))
                 if failed >= GIVE_UP_AFTER * len(sizes):
                     raise
@@ -105,22 +137,48 @@ def list_closed(get: Get, since: dt.datetime, until: dt.datetime,
                 if failed % len(sizes) == 0:
                     pause(30)
         rows = got.get("markets") or []
-        if not rows:
-            break
-        oldest = None
-        for m in rows:
-            if not m.get("closedTime"):
-                continue
-            closed = parse_time(m["closedTime"])
-            oldest = closed if oldest is None else min(oldest, closed)
-            if since <= closed < until and m.get("id") not in seen:
-                seen.add(m.get("id"))
-                out.append(m)
-        if oldest is not None and oldest < since:
-            break
+        out.extend(rows)
+        times = [parse_time(m["closedTime"]) for m in rows if m.get("closedTime")]
         cursor = got.get("next_cursor")
-        if not cursor:
+        if not rows or not cursor or (times and min(times) < since):
             break
+    return out
+
+
+def list_closed(get: Get, since: dt.datetime, until: dt.datetime,
+                sizes: Sequence[int] = PAGE_SIZES, quick: Optional[Get] = None,
+                pause: Callable = time.sleep,
+                note: Callable = lambda line: None,
+                look_back_days: int = P.LOOK_BACK_DAYS,
+                look_ahead_days: int = P.LOOK_AHEAD_DAYS) -> List[Mapping]:
+    """Markets closed in [since, until), above the volume floor.
+
+    The venue cannot filter by closing time, and the list sorted by closing
+    time fails with an internal error deep into the sort. So the list is read
+    by scheduled end date instead, one day at a time (a day is short and
+    answers every time), from `look_back_days` before `since` to
+    `look_ahead_days` after `until`, and markets whose scheduled end is later
+    than that (closed long before their date) are read from a short cursor
+    list. Each market's own `closedTime` then decides whether it is in the
+    window, so the window is the same as before. A market seen twice counts
+    once."""
+    ask = quick or get
+    day = dt.timedelta(days=1)
+    start = (since - dt.timedelta(days=look_back_days)).replace(
+        hour=0, minute=0, second=0, microsecond=0)
+    stop = until + dt.timedelta(days=look_ahead_days)
+    rows, seen, out = [], set(), []
+    moment = start
+    while moment < stop:
+        rows += _read_span(ask, moment, min(moment + day, stop), pause, note)
+        moment += day
+    rows += _read_tail(ask, stop, since, sizes, pause, note)
+    for m in rows:
+        if not m.get("closedTime") or m.get("id") in seen:
+            continue
+        if since <= parse_time(m["closedTime"]) < until:
+            seen.add(m.get("id"))
+            out.append(m)
     return out
 
 

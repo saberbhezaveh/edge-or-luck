@@ -119,3 +119,23 @@ again, from the same place, at the next size in the order 50, 30, 25, 20, 12,
 10, 5. When every size has been refused the run waits 30 seconds and goes round
 again, six rounds in all; after that it stops and keeps nothing. The same
 markets are listed and the same rules count them.
+
+## Third amendment, 20 December 2026 (before any result was kept)
+
+The fourth run read the list for three and a half hours and stopped: past
+about five weeks back, the venue's list sorted by closing time answered every
+page, at every size, with an internal error (the same place failed at 50 and at
+30 rows, with the date filter and without it). Asking that list for a place deep
+in its sort is what fails; short, filtered requests answered every time (100
+requests in a row, no failure). The venue cannot filter by closing time, so the
+list is now read by **scheduled end date**, one day at a time, from **120 days
+before the window starts and 60 days after it ends**, by offset in a fixed
+order (a day with more rows than the venue's offset allows is cut in two). A
+market is then in the window by its own `closedTime`, exactly as before. Markets
+whose scheduled end is later than that (closed long before their date) are read
+from the closing-time list, which is short for them and stops where the closes
+become older than the window. What this changes: a market that closed more than
+120 days after its scheduled end is not listed. In the 5,597 markets that
+closed in the five days before this was written, that was about 0.3 percent,
+and it is not related to how the market resolved. Nothing else changes: the
+same volume floor, the same rules, the same window.

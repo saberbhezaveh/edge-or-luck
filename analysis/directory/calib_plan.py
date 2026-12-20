@@ -35,6 +35,11 @@ FEWEST_IN_WEEK = 30
 #: The first run looks back this many weeks.
 FIRST_WINDOW_WEEKS = 8
 
+#: The closed-market list is read by scheduled end date: this many days before
+#: the window starts and this many after it ends (see the third amendment).
+LOOK_BACK_DAYS = 120
+LOOK_AHEAD_DAYS = 60
+
 WILSON_Z = 1.96
 
 CADENCE = "weekly, Tuesdays at 14:00 UTC"
