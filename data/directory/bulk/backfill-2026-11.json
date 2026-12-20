@@ -1,0 +1,687 @@
+{
+ "source": "hyperliquid_bulk",
+ "credit": "Hydromancer Reservoir (CC BY 4.0)",
+ "months": [
+  {
+   "month": "2025-08",
+   "days": 31,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 141764,
+   "below_floor": 87276,
+   "set_aside": 264,
+   "readable": 54224,
+   "read_end_to_end": 53440,
+   "not_read": 784,
+   "not_perpetual_fills": 25462,
+   "verdicts": {
+    "not_proven": 51240,
+    "proven": 2200
+   },
+   "stages": {
+    "too_little_data": 20885,
+    "cleared_luck_below_bar": 28373,
+    "cleared": 2200,
+    "a line could not be read": 1982
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 78076700,
+   "trades_total": 71480170,
+   "trades_median": 170,
+   "span_days_median": 22
+  },
+  {
+   "month": "2025-09",
+   "days": 30,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 159288,
+   "below_floor": 98832,
+   "set_aside": 236,
+   "readable": 60220,
+   "read_end_to_end": 59496,
+   "not_read": 724,
+   "not_perpetual_fills": 5810,
+   "verdicts": {
+    "not_proven": 57490,
+    "proven": 2006
+   },
+   "stages": {
+    "cleared_luck_below_bar": 30629,
+    "too_little_data": 24445,
+    "a line could not be read": 2416,
+    "cleared": 2006
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 81157311,
+   "trades_total": 74543277,
+   "trades_median": 157,
+   "span_days_median": 21
+  },
+  {
+   "month": "2025-10",
+   "days": 31,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 192185,
+   "below_floor": 124748,
+   "set_aside": 285,
+   "readable": 67152,
+   "read_end_to_end": 66460,
+   "not_read": 692,
+   "not_perpetual_fills": 120594,
+   "verdicts": {
+    "not_proven": 64180,
+    "proven": 2280
+   },
+   "stages": {
+    "cleared_luck_below_bar": 37793,
+    "too_little_data": 24162,
+    "cleared": 2280,
+    "a line could not be read": 2225
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 90807480,
+   "trades_total": 84011674,
+   "trades_median": 163,
+   "span_days_median": 20
+  },
+  {
+   "month": "2025-11",
+   "days": 30,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 165638,
+   "below_floor": 105767,
+   "set_aside": 258,
+   "readable": 59613,
+   "read_end_to_end": 58991,
+   "not_read": 622,
+   "not_perpetual_fills": 15348,
+   "verdicts": {
+    "not_proven": 56952,
+    "proven": 2039
+   },
+   "stages": {
+    "a line could not be read": 2063,
+    "cleared_luck_below_bar": 33107,
+    "too_little_data": 21782,
+    "cleared": 2039
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 76665675,
+   "trades_total": 71808814,
+   "trades_median": 176,
+   "span_days_median": 19
+  },
+  {
+   "month": "2025-12",
+   "days": 31,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 126621,
+   "below_floor": 81444,
+   "set_aside": 169,
+   "readable": 45008,
+   "read_end_to_end": 44386,
+   "not_read": 622,
+   "not_perpetual_fills": 9160,
+   "verdicts": {
+    "not_proven": 42124,
+    "proven": 2262
+   },
+   "stages": {
+    "cleared_luck_below_bar": 25185,
+    "too_little_data": 14878,
+    "a line could not be read": 2061,
+    "cleared": 2262
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 52527128,
+   "trades_total": 48685490,
+   "trades_median": 172,
+   "span_days_median": 22
+  },
+  {
+   "month": "2026-01",
+   "days": 31,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 145268,
+   "below_floor": 99660,
+   "set_aside": 169,
+   "readable": 45439,
+   "read_end_to_end": 44927,
+   "not_read": 512,
+   "not_perpetual_fills": 2352,
+   "verdicts": {
+    "not_proven": 43439,
+    "proven": 1488
+   },
+   "stages": {
+    "cleared_luck_below_bar": 26075,
+    "too_little_data": 15824,
+    "cleared": 1488,
+    "a line could not be read": 1540
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 54952544,
+   "trades_total": 50985417,
+   "trades_median": 149,
+   "span_days_median": 23
+  },
+  {
+   "month": "2026-02",
+   "days": 28,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 143589,
+   "below_floor": 94872,
+   "set_aside": 174,
+   "readable": 48543,
+   "read_end_to_end": 48093,
+   "not_read": 450,
+   "not_perpetual_fills": 4400,
+   "verdicts": {
+    "not_proven": 45932,
+    "proven": 2161
+   },
+   "stages": {
+    "cleared_luck_below_bar": 25935,
+    "too_little_data": 18349,
+    "cleared": 2161,
+    "a line could not be read": 1648
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 54414864,
+   "trades_total": 50214013,
+   "trades_median": 166,
+   "span_days_median": 20
+  },
+  {
+   "month": "2026-03",
+   "days": 31,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 146978,
+   "below_floor": 97365,
+   "set_aside": 165,
+   "readable": 49448,
+   "read_end_to_end": 49005,
+   "not_read": 443,
+   "not_perpetual_fills": 18284,
+   "verdicts": {
+    "not_proven": 46884,
+    "proven": 2121
+   },
+   "stages": {
+    "cleared_luck_below_bar": 27455,
+    "too_little_data": 17679,
+    "a line could not be read": 1750,
+    "cleared": 2121
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 55868391,
+   "trades_total": 51841629,
+   "trades_median": 175,
+   "span_days_median": 22
+  },
+  {
+   "month": "2026-04",
+   "days": 30,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 134010,
+   "below_floor": 83977,
+   "set_aside": 161,
+   "readable": 49872,
+   "read_end_to_end": 49299,
+   "not_read": 573,
+   "not_perpetual_fills": 74604,
+   "verdicts": {
+    "not_proven": 47394,
+    "proven": 1905
+   },
+   "stages": {
+    "too_little_data": 18015,
+    "cleared_luck_below_bar": 27488,
+    "cleared": 1905,
+    "a line could not be read": 1891
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 55046794,
+   "trades_total": 50513801,
+   "trades_median": 155,
+   "span_days_median": 21
+  },
+  {
+   "month": "2026-05",
+   "days": 31,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 154447,
+   "below_floor": 99671,
+   "set_aside": 166,
+   "readable": 54610,
+   "read_end_to_end": 54018,
+   "not_read": 592,
+   "not_perpetual_fills": 52018,
+   "verdicts": {
+    "not_proven": 52160,
+    "proven": 1858
+   },
+   "stages": {
+    "too_little_data": 20408,
+    "cleared_luck_below_bar": 29442,
+    "cleared": 1858,
+    "a line could not be read": 2310
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 64625715,
+   "trades_total": 59203627,
+   "trades_median": 157,
+   "span_days_median": 22
+  },
+  {
+   "month": "2026-06",
+   "days": 30,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 184583,
+   "below_floor": 118053,
+   "set_aside": 203,
+   "readable": 66327,
+   "read_end_to_end": 65725,
+   "not_read": 602,
+   "not_perpetual_fills": 22082,
+   "verdicts": {
+    "not_proven": 63094,
+    "proven": 2631
+   },
+   "stages": {
+    "cleared_luck_below_bar": 34244,
+    "too_little_data": 26558,
+    "a line could not be read": 2292,
+    "cleared": 2631
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 71743370,
+   "trades_total": 66307059,
+   "trades_median": 144,
+   "span_days_median": 21
+  },
+  {
+   "month": "2026-07",
+   "days": 31,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 180511,
+   "below_floor": 117369,
+   "set_aside": 133,
+   "readable": 63009,
+   "read_end_to_end": 62383,
+   "not_read": 626,
+   "not_perpetual_fills": 17840,
+   "verdicts": {
+    "not_proven": 60078,
+    "proven": 2305
+   },
+   "stages": {
+    "cleared_luck_below_bar": 33216,
+    "too_little_data": 23943,
+    "a line could not be read": 2919,
+    "cleared": 2305
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 57163391,
+   "trades_total": 51324990,
+   "trades_median": 118,
+   "span_days_median": 21
+  },
+  {
+   "month": "2026-08",
+   "days": 31,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 220607,
+   "below_floor": 150028,
+   "set_aside": 183,
+   "readable": 70396,
+   "read_end_to_end": 69558,
+   "not_read": 838,
+   "not_perpetual_fills": 19446,
+   "verdicts": {
+    "not_proven": 67707,
+    "proven": 1851
+   },
+   "stages": {
+    "too_little_data": 27532,
+    "cleared_luck_below_bar": 37608,
+    "a line could not be read": 2567,
+    "cleared": 1851
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 66009494,
+   "trades_total": 58533522,
+   "trades_median": 127,
+   "span_days_median": 19
+  },
+  {
+   "month": "2026-09",
+   "days": 30,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 240087,
+   "below_floor": 164498,
+   "set_aside": 230,
+   "readable": 75359,
+   "read_end_to_end": 74407,
+   "not_read": 952,
+   "not_perpetual_fills": 6698,
+   "verdicts": {
+    "not_proven": 71454,
+    "proven": 2953
+   },
+   "stages": {
+    "too_little_data": 30666,
+    "cleared_luck_below_bar": 37732,
+    "a line could not be read": 3056,
+    "cleared": 2953
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 85224135,
+   "trades_total": 76367157,
+   "trades_median": 138,
+   "span_days_median": 22
+  },
+  {
+   "month": "2026-10",
+   "days": 31,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 244313,
+   "below_floor": 170702,
+   "set_aside": 221,
+   "readable": 73390,
+   "read_end_to_end": 72370,
+   "not_read": 1020,
+   "not_perpetual_fills": 2618,
+   "verdicts": {
+    "not_proven": 69233,
+    "proven": 3137
+   },
+   "stages": {
+    "too_little_data": 27356,
+    "cleared_luck_below_bar": 39130,
+    "a line could not be read": 2747,
+    "cleared": 3137
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 78491099,
+   "trades_total": 70241706,
+   "trades_median": 137,
+   "span_days_median": 23
+  },
+  {
+   "month": "2026-11",
+   "days": 30,
+   "days_missing": 0,
+   "status": "counted",
+   "wallets_seen": 267364,
+   "below_floor": 194924,
+   "set_aside": 205,
+   "readable": 72235,
+   "read_end_to_end": 71183,
+   "not_read": 1052,
+   "not_perpetual_fills": 14676,
+   "verdicts": {
+    "not_proven": 69234,
+    "proven": 1949
+   },
+   "stages": {
+    "too_little_data": 27476,
+    "cleared_luck_below_bar": 39253,
+    "a line could not be read": 2505,
+    "cleared": 1949
+   },
+   "spread": 0.0,
+   "variants": 1,
+   "fills_total": 68928644,
+   "trades_total": 62446437,
+   "trades_median": 124,
+   "span_days_median": 19
+  }
+ ],
+ "pairs": [
+  {
+   "passers": 1580,
+   "passers_again": 221,
+   "others": 29666,
+   "others_passed": 1030,
+   "a_low": 0.1236,
+   "a_high": 0.1579,
+   "b_low": 0.0327,
+   "b_high": 0.0369,
+   "reading": "higher",
+   "first": "2025-08",
+   "second": "2025-09"
+  },
+  {
+   "passers": 1352,
+   "passers_again": 154,
+   "others": 31915,
+   "others_passed": 990,
+   "a_low": 0.0981,
+   "a_high": 0.1319,
+   "b_low": 0.0292,
+   "b_high": 0.033,
+   "reading": "higher",
+   "first": "2025-09",
+   "second": "2025-10"
+  },
+  {
+   "passers": 1396,
+   "passers_again": 170,
+   "others": 30424,
+   "others_passed": 992,
+   "a_low": 0.1057,
+   "a_high": 0.14,
+   "b_low": 0.0307,
+   "b_high": 0.0347,
+   "reading": "higher",
+   "first": "2025-10",
+   "second": "2025-11"
+  },
+  {
+   "passers": 1167,
+   "passers_again": 182,
+   "others": 25822,
+   "others_passed": 1246,
+   "a_low": 0.1363,
+   "a_high": 0.1779,
+   "b_low": 0.0457,
+   "b_high": 0.0509,
+   "reading": "higher",
+   "first": "2025-11",
+   "second": "2025-12"
+  },
+  {
+   "passers": 1591,
+   "passers_again": 172,
+   "others": 21469,
+   "others_passed": 741,
+   "a_low": 0.0938,
+   "a_high": 0.1243,
+   "b_low": 0.0322,
+   "b_high": 0.037,
+   "reading": "higher",
+   "first": "2025-12",
+   "second": "2026-01"
+  },
+  {
+   "passers": 945,
+   "passers_again": 151,
+   "others": 20842,
+   "others_passed": 983,
+   "a_low": 0.1378,
+   "a_high": 0.1845,
+   "b_low": 0.0444,
+   "b_high": 0.0501,
+   "reading": "higher",
+   "first": "2026-01",
+   "second": "2026-02"
+  },
+  {
+   "passers": 1488,
+   "passers_again": 203,
+   "others": 24006,
+   "others_passed": 981,
+   "a_low": 0.1199,
+   "a_high": 0.1548,
+   "b_low": 0.0384,
+   "b_high": 0.0434,
+   "reading": "higher",
+   "first": "2026-02",
+   "second": "2026-03"
+  },
+  {
+   "passers": 1464,
+   "passers_again": 201,
+   "others": 24220,
+   "others_passed": 853,
+   "a_low": 0.1206,
+   "a_high": 0.1559,
+   "b_low": 0.033,
+   "b_high": 0.0376,
+   "reading": "higher",
+   "first": "2026-03",
+   "second": "2026-04"
+  },
+  {
+   "passers": 1335,
+   "passers_again": 139,
+   "others": 26047,
+   "others_passed": 884,
+   "a_low": 0.0889,
+   "a_high": 0.1217,
+   "b_low": 0.0318,
+   "b_high": 0.0362,
+   "reading": "higher",
+   "first": "2026-04",
+   "second": "2026-05"
+  },
+  {
+   "passers": 1301,
+   "passers_again": 196,
+   "others": 30032,
+   "others_passed": 1182,
+   "a_low": 0.1322,
+   "a_high": 0.1711,
+   "b_low": 0.0372,
+   "b_high": 0.0416,
+   "reading": "higher",
+   "first": "2026-05",
+   "second": "2026-06"
+  },
+  {
+   "passers": 1695,
+   "passers_again": 260,
+   "others": 28699,
+   "others_passed": 1047,
+   "a_low": 0.137,
+   "a_high": 0.1713,
+   "b_low": 0.0344,
+   "b_high": 0.0387,
+   "reading": "higher",
+   "first": "2026-06",
+   "second": "2026-07"
+  },
+  {
+   "passers": 1656,
+   "passers_again": 158,
+   "others": 30415,
+   "others_passed": 715,
+   "a_low": 0.0822,
+   "a_high": 0.1105,
+   "b_low": 0.0219,
+   "b_high": 0.0253,
+   "reading": "higher",
+   "first": "2026-07",
+   "second": "2026-08"
+  },
+  {
+   "passers": 1245,
+   "passers_again": 156,
+   "others": 34717,
+   "others_passed": 1365,
+   "a_low": 0.1081,
+   "a_high": 0.1449,
+   "b_low": 0.0373,
+   "b_high": 0.0414,
+   "reading": "higher",
+   "first": "2026-08",
+   "second": "2026-09"
+  },
+  {
+   "passers": 2095,
+   "passers_again": 347,
+   "others": 36925,
+   "others_passed": 1564,
+   "a_low": 0.1503,
+   "a_high": 0.1822,
+   "b_low": 0.0403,
+   "b_high": 0.0445,
+   "reading": "higher",
+   "first": "2026-09",
+   "second": "2026-10"
+  },
+  {
+   "passers": 1989,
+   "passers_again": 210,
+   "others": 33200,
+   "others_passed": 849,
+   "a_low": 0.0928,
+   "a_high": 0.1199,
+   "b_low": 0.0239,
+   "b_high": 0.0273,
+   "reading": "higher",
+   "first": "2026-10",
+   "second": "2026-11"
+  }
+ ],
+ "pooled": {
+  "passers": 12319,
+  "passers_again": 1531,
+  "others": 228228,
+  "others_passed": 7889,
+  "a_low": 0.1186,
+  "a_high": 0.1302,
+  "b_low": 0.0338,
+  "b_high": 0.0353,
+  "reading": "higher"
+ },
+ "spread": 0.0,
+ "variants": 1,
+ "source_check": {
+  "compared": 20,
+  "matched": 20,
+  "week_from": "2026-12-13",
+  "week_to": "2026-12-19",
+  "status": "agrees"
+ }
+}
