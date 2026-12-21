@@ -206,7 +206,7 @@ def _mastodon(environ: Mapping) -> Optional[Tuple[str, str]]:
 
 def mastodon(text: str, images: Sequence[Image], environ: Mapping,
              send: Send = _send, sleep: Callable = time.sleep,
-             key: str = "") -> Mapping:
+             key: str = "", reply_to: str = "") -> Mapping:
     held = _mastodon(environ)
     if not held:
         return _skipped("mastodon")
@@ -237,6 +237,8 @@ def mastodon(text: str, images: Sequence[Image], environ: Mapping,
     if key:
         headers["Idempotency-Key"] = key
     payload = {"status": text, "visibility": "public", "language": "en"}
+    if reply_to:
+        payload["in_reply_to_id"] = str(reply_to)
     if media:
         payload["media_ids"] = media
     status, answer = send(instance + "/api/v1/statuses", _json(payload),
@@ -279,7 +281,7 @@ def _telegram(environ: Mapping) -> Optional[Tuple[str, str]]:
 
 
 def telegram(text: str, images: Sequence[Image], environ: Mapping,
-             send: Send = _send) -> Mapping:
+             send: Send = _send, reply_to: str = "") -> Mapping:
     """The charts first, as one album, then the text. The text's message is
     the one that is kept, linked and edited."""
     held = _telegram(environ)
@@ -294,7 +296,10 @@ def telegram(text: str, images: Sequence[Image], environ: Mapping,
     pictures = list(images)[:10]
     if len(pictures) == 1:
         name, data, alt = pictures[0]
-        body, kind = multipart({"chat_id": chat, "caption": alt[:1000]},
+        fields = {"chat_id": chat, "caption": alt[:1000]}
+        if reply_to:
+            fields["reply_to_message_id"] = str(reply_to)
+        body, kind = multipart(fields,
                                [("photo", name + ".png", "image/png", data)])
         status, answer = call("sendPhoto", body, kind)
         if not 200 <= status < 300:
@@ -310,9 +315,10 @@ def telegram(text: str, images: Sequence[Image], environ: Mapping,
         status, answer = call("sendMediaGroup", body, kind)
         if not 200 <= status < 300:
             return _result("telegram", status, "pictures refused")
-    status, answer = call("sendMessage", _json(
-        {"chat_id": chat, "text": text, "disable_web_page_preview": True}),
-        "application/json")
+    message = {"chat_id": chat, "text": text, "disable_web_page_preview": True}
+    if reply_to:
+        message["reply_to_message_id"] = int(reply_to)
+    status, answer = call("sendMessage", _json(message), "application/json")
     out = _result("telegram", status, answer)
     if out["ok"]:
         try:

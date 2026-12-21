@@ -350,3 +350,36 @@ profile of the stretch it was found in by reading the same public history again
 (`watch-refill`) or at the start of any run that follows a list. The address is
 opened only in memory and never printed. If the second reading no longer passes,
 the profile is still the profile of what was read, and the run says how many.
+
+## Amendment, 21 December 2026: the watch list's own post
+
+*Written before the first run that says it (Wednesday 23 December 2026). It
+changes nothing about what is tested, scored or kept private.*
+
+The list is the most interesting thing the directory makes, and a line about it
+inside a run's post is easy to miss. So every run of a source that has a list
+(Hyperliquid on Sundays, Polymarket on Wednesdays, HIP-3 on Fridays) says its
+usual post, unchanged, and **immediately under it** a second post about the
+list. Runs opened before 22 December 2026 are left as they were.
+
+* **Where:** a reply in the same thread on Bluesky and Mastodon, and a reply to
+  the same message on Telegram. On Dev.to it is **one evergreen article per
+  list, edited in place** every week with the new counts, not a new article each
+  time; the first run makes it.
+* **What it says:** what the list is and why (passing once can be luck), how
+  the score works (out of 1000, the lower end of a 95% range, with the examples
+  of about 200, 570 and 720), how many are followed and how many tests have been
+  taken, what a page shows and never shows, the caution that the more are
+  followed the likelier one passes by luck alone, and the links to the list and
+  to this document. It never names a Trader and never gives an address, a
+  dollar figure or a single trade.
+* **The picture:** one, with alternative text. Until three Traders have a score
+  it is a diagram of how the list works with the score of a record that never
+  fails and today's counts; from three it is the ranking of the scores by rank
+  only. Each carries the caution above in its footer. It is drawn once per run
+  and never redrawn.
+* **When:** after the run's own post is said and the site is up, from the same
+  workflow. It is said only if the run's own post exists on that platform, and
+  never twice. A dry run unless `DIRECTORY_POST` is `live`.
+* **The words** are a fixed template filled with counts. Nothing writes text at
+  run time.

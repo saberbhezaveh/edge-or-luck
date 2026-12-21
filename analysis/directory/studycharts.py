@@ -156,3 +156,87 @@ def draw_repeat(pooled: Mapping, target: Path, *, first: str,
     axes.spines["left"].set_color(RULE)
     C._save(figure, target)
     return target
+
+
+# --- the watch list -------------------------------------------------------------
+
+
+def draw_watch_explainer(target: Path, *, noun: str, followed: int, tests: int,
+                         scored: int, venue: str, out_of: int = 1000) -> Path:
+    """How the list works, and what it holds today. Used until at least three
+    Traders have a score; after that the ranking replaces it."""
+    from analysis.directory import traders as book
+    plt = C._plt()
+    figure = C._frame(
+        plt, "The watch list: passing once can be luck",
+        "Followed: {}   Tests taken: {}   With a score: {}   ({})".format(
+            followed, tests, scored, venue),
+        "Pseudonyms only. No address, no money, nothing that finds a wallet.",
+        "Not a list of the best traders: the more are followed, the likelier "
+        "one passes several tests by luck alone. Not advice.")
+    steps = ["1  A record passes the weekly inspection",
+             "2  It joins the list under a pseudonym ({} N)".format(noun),
+             "3  Every week it is tested again, on data that did\n"
+             "    not exist when it passed",
+             "4  Its score says how sure we can be that\n"
+             "    passing was not luck"]
+    left = figure.add_axes([0.04, 0.25, 0.46, 0.50])
+    left.axis("off")
+    for place, line in enumerate(steps):
+        left.text(0, 0.92 - place * 0.27, line, size=19, color=INK, va="top",
+                  weight="bold" if place in (1, 3) else "normal")
+    axes = figure.add_axes([0.60, 0.30, 0.33, 0.42], facecolor=SURFACE)
+    xs = list(range(1, 13))
+    ys = [out_of * book.wilson_low(k, k) for k in xs]
+    axes.plot(xs, ys, color=BLUE, lw=3, marker="o", ms=7)
+    for k in (1, 5, 10):
+        axes.annotate(str(int(round(ys[k - 1]))), (k, ys[k - 1]),
+                      textcoords="offset points", xytext=(0, 12), size=16,
+                      color=INK, ha="center", weight="bold")
+    axes.set_ylim(0, out_of)
+    axes.set_xticks([1, 5, 10])
+    axes.set_yticks([0, 500, 1000])
+    axes.set_xlabel("tests, all passed", size=15, color=SOFT)
+    axes.set_title("The score of a record that never fails", size=15,
+                   color=INK, pad=10)
+    _bare(axes)
+    for tick in axes.get_xticklabels() + axes.get_yticklabels():
+        tick.set_size(15)
+        tick.set_color(SOFT)
+    C._save(figure, target)
+    return target
+
+
+def draw_watch_ranking(target: Path, *, scores: Sequence[Mapping],
+                       noun: str, followed: int, tests: int, venue: str,
+                       out_of: int = 1000) -> Path:
+    """The scored Traders, best first, by rank only (a short post names none)."""
+    plt = C._plt()
+    shown = list(scores)[:12]
+    figure = C._frame(
+        plt, "The watch list: scores so far",
+        "Followed: {}   Tests taken: {}   With a score: {}   ({})".format(
+            followed, tests, len(scores), venue),
+        "Score out of {}: how sure we can be that passing was not luck. "
+        "No address, no money.".format(out_of),
+        "Not a list of the best traders: the more are followed, the likelier "
+        "one passes several tests by luck alone. Not advice.")
+    axes = figure.add_axes([0.20, 0.25, 0.70, 0.50], facecolor=SURFACE)
+    for place, one in enumerate(shown):
+        y = len(shown) - 1 - place
+        axes.barh(y, one["score"], height=0.62, color=BLUE)
+        axes.text(one["score"] + out_of * 0.012, y,
+                  "{}   (passed {} of {})".format(
+                      one["score"], one["passed"], one["taken"]),
+                  va="center", size=16, color=INK, weight="bold")
+    axes.set_yticks(range(len(shown)))
+    axes.set_yticklabels(["#{}".format(len(shown) - i) for i in range(len(shown))],
+                         size=17, color=INK)
+    axes.set_xlim(0, out_of * 1.35)
+    axes.set_xticks([])
+    axes.tick_params(axis="y", length=0, pad=10)
+    for side in ("top", "right", "bottom"):
+        axes.spines[side].set_visible(False)
+    axes.spines["left"].set_color(RULE)
+    C._save(figure, target)
+    return target

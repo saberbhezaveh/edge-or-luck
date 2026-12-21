@@ -97,7 +97,9 @@ jobs:
           fi
 
       - name: 2. Draw the charts of every run that lacks them
-        run: python -m analysis.directory.charts
+        run: |
+          python -m analysis.directory.charts
+          python -m analysis.directory.watchpost
 
       - name: Keep the entry and the charts
         run: |
@@ -134,6 +136,17 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python -m analysis.directory.run --post-last
+
+      - name: 4b. Say the watch list's own post, under the run's post (a dry run unless DIRECTORY_POST is live)
+        env:
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          MASTODON_INSTANCE: ${{ secrets.MASTODON_INSTANCE }}
+          MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
+          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m analysis.directory.publish_watch
 
       - name: Keep where it was said
         run: |
