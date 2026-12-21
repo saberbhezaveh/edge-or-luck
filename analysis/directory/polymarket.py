@@ -228,3 +228,64 @@ def judge(fills: Sequence, names: Mapping = None) -> dict:
         told["verdict"], told["stage"] = "not_proven", sheet.stage
     told["lines"] = {one.code: one.outcome for one in sheet.findings}
     return told
+
+
+# --- the watch list: one stretch of one Bettor ------------------------------------
+
+
+def from_flat(trades: Sequence[Mapping]) -> List[Mapping]:
+    """Drop, per outcome token, every trade before the first purchase of it in
+    the stretch. A stretch that starts while a position is already held would
+    open with a sale, and the pairing would read it as something it was not."""
+    held = set()
+    out = []
+    for one in sorted(trades, key=lambda row: int(row.get("timestamp", 0))):
+        token = one.get("token_id")
+        if token not in held:
+            if str(one.get("side", "")).upper() != "BUY":
+                continue
+            held.add(token)
+        out.append(one)
+    return out
+
+
+def stretch(get: Get) -> Callable:
+    """The reader the watch list uses for Polymarket: `(wallet, since_ms,
+    until_ms)` to a taken test, or None if the new data is not enough yet.
+
+    The same inspection a run's wallets get, on the stretch of public trades
+    since the last test and nothing before it. A stretch with fewer than the
+    fewest trades, or that is too big to read, or that the inspection cannot
+    read, or in which more than a tenth of what was opened is still open (not
+    graded), is not a test: the Trader waits and nothing counts."""
+    from analysis.directory.traders import Trouble
+
+    def read(wallet: str, since_ms: int, until_ms: int):
+        since, until = since_ms // 1000, until_ms // 1000
+        try:
+            held = read_wallet(get, wallet, since, until)
+        except Exception:                           # noqa: BLE001
+            raise Trouble("the venue could not be read")
+        if held["too_big"] or held["count"] < plan.FEWEST_FILLS:
+            return None
+        trades = from_flat(held["trades"])
+        if len(trades) < plan.FEWEST_FILLS:
+            return None
+        try:
+            markets = read_markets(get, {row.get("condition_id")
+                                         for row in trades
+                                         if row.get("condition_id")})
+        except Exception:                           # noqa: BLE001
+            raise Trouble("the venue could not be read")
+        ended = dt.datetime.fromtimestamp(until, dt.timezone.utc)
+        told = one_record(trades, held["activity"], markets, ended)
+        if told.get("broke") or "stage" not in told:
+            return None
+        if told["stage"] == LEFT_OPEN_STAGE:
+            return None
+        days = (dt.date.fromisoformat(told["to"])
+                - dt.date.fromisoformat(told["from"])).days
+        return {"passed": told["verdict"] == "proven",
+                "trades": int(told["trades"]), "days": int(days),
+                "told": told, "fills": len(trades)}
+    return read

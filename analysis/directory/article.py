@@ -248,7 +248,7 @@ def write(into: Path, runs: Iterable[Mapping] = None, held: Mapping = None,
     charts beside the site. Returns the paths of the pages."""
     runs = entries.load() if runs is None else list(runs)
     held = links.load() if held is None else held
-    traders = book.load() if traders is None else list(traders)
+    given = None if traders is None else list(traders)
     base = charts.CHARTS if charts_base is None else Path(charts_base)
     into = Path(into)
     out = []
@@ -264,6 +264,11 @@ def write(into: Path, runs: Iterable[Mapping] = None, held: Mapping = None,
                             target / "{}.png".format(name))
         path = into / "posts" / "{}.html".format(entry["id"])
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(page(entry, runs, held, has, traders), encoding="utf-8")
+        if given is not None:
+            watch = given
+        else:                        # the list of the venue this run was on
+            venue = book.venue_of(entry.get("source"))
+            watch = book.load(venue=venue) if venue else []
+        path.write_text(page(entry, runs, held, has, watch), encoding="utf-8")
         out.append(path)
     return out

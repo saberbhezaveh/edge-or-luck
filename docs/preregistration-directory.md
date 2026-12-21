@@ -259,3 +259,46 @@ in summer). The sampling window opens when a run starts, so it now opens at
 14:00 UTC, when more of the venue's traders are awake than at midnight; the
 wallets taken can therefore differ from those a midnight run would take. Nothing
 else about the method changes.
+
+## Amendment, 21 December 2026: the watch list for the other two sources
+
+*Written before any run uses it. It changes nothing already recorded, and
+nothing about Hyperliquid's list.*
+
+**What changes.** The two sources that read public wallets, **Polymarket**
+(Wednesdays) and **Hyperliquid's builder-deployed markets, HIP-3** (Fridays),
+each get a watch list built by the rules above, with these differences only.
+The sources that hold no wallets, the weekly calibration and the monthly whole
+of Hyperliquid, get none: the first reads markets, not people, and the second
+keeps no address by design.
+
+* **One list for each source**, with its own numbers: "Trader N" on
+  Hyperliquid (as before), "Bettor N" on Polymarket, "HIP-3 Trader N" on HIP-3.
+  Each has its own public file (`data/directory/traders-polymarket.json`,
+  `data/directory/traders-hip3.json`), its own sealed file in the private
+  repository, the same key, the same cap of 200, the same score out of 1000
+  and the same rule that a failed test is kept and nobody is removed. A wallet
+  on two lists is two Traders; the lists are never joined.
+* **Who joins:** a wallet of that source's weekly run that is read end to end
+  and passes, in a run that is released (a source that is still held follows
+  and shows nobody). A held source has no page, not even an empty one.
+* **The test on HIP-3** is exactly Hyperliquid's: a HIP-3 record is a wallet's
+  Hyperliquid history, so a stretch is read and inspected the same way.
+* **The test on Polymarket** is the stretch of the wallet's public trades since
+  its last test, put through the Polymarket inspection of its own document
+  (zero fee, one version, closed positions). To keep a stretch from opening
+  mid-position, every trade of an outcome token before the first purchase of it
+  in the stretch is dropped. A test is **taken** only with at least 50 trades,
+  a stretch small enough to read, an inspection that gives an answer, and no
+  more than a tenth of what was opened still open (that is *not graded*, as in
+  the weekly run); otherwise the Bettor waits and nothing counts.
+* **What is shown** is the same and no more: pseudonym, run found in, score,
+  "passed k of n", and for each taken test its date, result, round trips and
+  days. No address, no size, no profit, no market or outcome.
+* **What the posts say** is the same sentence as Sunday's, about the list of
+  the source the run belongs to, with the link to that list.
+
+**What to expect.** Polymarket is the likeliest to see wallets that keep
+passing for reasons that are not skill (a wallet that buys near-certain
+outcomes passes often): the list is never a recommendation, and the
+benchmark's chance ceiling for Polymarket stays next to it wherever it is shown.

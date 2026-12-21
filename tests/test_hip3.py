@@ -96,4 +96,5 @@ def test_the_friday_workflow_is_the_documents():
     assert 'cron: "0 14 * * 5"' in text
     assert "--source hip3 --no-post" in text
     assert "group: directory" in text and "HIP3_POST" in text
-    assert "DIRECTORY_KEY" not in text and "PRIVATE_REPO_TOKEN" not in text
+    # its own watch list since the 21 December amendment (sealed, private)
+    assert "DIRECTORY_KEY" in text and "PRIVATE_REPO_TOKEN" in text

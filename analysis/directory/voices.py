@@ -152,14 +152,15 @@ def watch_line(entry: Mapping, traders: Sequence[Mapping] = None) -> str:
     sentence a run was said with does not change when later weeks arrive."""
     if traders is None or "watch_joined" not in entry:
         return ""
+    venue = book.venue_of(entry.get("source")) or book.HYPERLIQUID
     mine = sorted((one for one in traders if one["found_in"] == entry["id"]),
                   key=lambda one: one["n"])
-    link = posts.traders_url()
+    link = posts.traders_url(venue.stem)
     if not mine:
         return ("Nobody joined the watch list from this run. The list, with "
                 "every score: {}".format(link))
-    names = " and ".join(", ".join(book.label(one) for one in mine).rsplit(
-        ", ", 1))
+    names = " and ".join(", ".join(
+        book.label(one, venue) for one in mine).rsplit(", ", 1))
     return ("{count} of the records that passed {are} now on the watch list, "
             "as {names}. A record that passes is tested again every week on "
             "data that did not exist when it passed, and scored out of {out} "

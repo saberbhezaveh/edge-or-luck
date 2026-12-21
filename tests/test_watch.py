@@ -7,6 +7,7 @@ no address in any of them is a real one.
 """
 import datetime as dt
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -590,3 +591,113 @@ def test_there_is_a_check_for_the_private_repository_that_prints_no_secret():
     assert "workflow_dispatch" in text and "qarbeq-private" in text
     assert "PRIVATE_REPO_TOKEN" in text
     assert "echo ${{" not in text and "cat private" not in text
+
+
+# ------------------------------------------------- the other two sources' lists
+
+def test_every_source_with_wallets_has_its_own_list():
+    assert set(traders.VENUES) == {"hyperliquid", "polymarket", "hip3"}
+    labels = {traders.label({"n": 7}, v) for v in traders.VENUES.values()}
+    assert labels == {"Trader 7", "Bettor 7", "HIP-3 Trader 7"}
+    files = {v.file for v in traders.VENUES.values()}
+    secrets = {v.private_file for v in traders.VENUES.values()}
+    assert len(files) == len(secrets) == 3
+    assert traders.venue_of("calibration") is None      # no wallets, no list
+
+
+def test_each_list_saves_and_loads_by_itself(tmp_path):
+    key = Fernet.generate_key()
+    mine, theirs = [], []
+    when = dt.datetime(2026, 12, 23, 14, 0, tzinfo=dt.timezone.utc)
+    traders.add(mine, ["0x" + "a" * 40], "polymarket-20261223T1400", when, key)
+    traders.add(theirs, ["0x" + "b" * 40], "hip3-20261225T1400", when, key)
+    private = tmp_path / "private"
+    (private / ".git").mkdir(parents=True)
+    pm = tmp_path / "pm.json"
+    traders.save(mine, path=pm, private=private, venue=traders.POLYMARKET)
+    traders.save(theirs, path=tmp_path / "hp.json", private=private,
+                 venue=traders.HIP3)
+    assert (private / "secrets-polymarket.json").exists()
+    assert (private / "secrets-hip3.json").exists()
+    assert "0x" not in pm.read_text()
+    back = traders.load(path=pm, private=private, venue=traders.POLYMARKET)
+    assert traders.unseal(back[0]["sealed"], key) == "0x" + "a" * 40
+
+
+def test_a_polymarket_stretch_waits_when_it_is_not_enough():
+    from analysis.directory import polymarket
+    thin = lambda url, params: {"data": [], "pagination": {}}      # noqa: E731
+    assert polymarket.stretch(thin)("0x" + "c" * 40, 0, 10_000) is None
+
+
+def test_a_stretch_drops_trades_before_the_first_purchase():
+    from analysis.directory import polymarket
+    rows = [{"token_id": "t", "side": "SELL", "timestamp": 1},
+            {"token_id": "t", "side": "BUY", "timestamp": 2},
+            {"token_id": "t", "side": "SELL", "timestamp": 3},
+            {"token_id": "u", "side": "SELL", "timestamp": 4}]
+    kept = polymarket.from_flat(rows)
+    assert [r["timestamp"] for r in kept] == [2, 3]
+
+
+def test_retest_uses_the_reader_it_is_given_and_a_trouble_stops_nothing():
+    key = Fernet.generate_key()
+    when = dt.datetime(2026, 12, 23, 14, 0, tzinfo=dt.timezone.utc)
+    held = []
+    traders.add(held, ["0x" + "a" * 40, "0x" + "b" * 40], "polymarket-x",
+                when - dt.timedelta(days=7), key)
+    seen = []
+
+    def read(address, since, until):
+        seen.append(address)
+        if address.startswith("0x" + "a"):
+            raise traders.Trouble("the venue could not be read")
+        return {"passed": True, "trades": 60, "days": 7, "told": {"x": 1},
+                "fills": 60}
+    got = traders.retest(held, key, when, venue=traders.POLYMARKET,
+                         stretch=read, out=lambda *a: None)
+    assert got["taken"] == 1 and got["trouble"] == 1 and len(seen) == 2
+    assert held[1]["tests"][0]["passed"] is True and held[0]["tests"] == []
+    assert "Bettor" in watch.trader_page(held[1], 1, 200, traders.POLYMARKET)
+
+
+def test_another_venues_pages_exist_only_once_somebody_is_on_its_list(tmp_path):
+    out = watch.write(tmp_path)
+    names = {p.relative_to(tmp_path).as_posix() for p in out}
+    assert "traders.html" in names
+    assert "traders-polymarket.html" not in names       # held: nobody, no page
+    key = Fernet.generate_key()
+    held = []
+    traders.add(held, ["0x" + "a" * 40], "polymarket-x",
+                dt.datetime(2026, 12, 23, tzinfo=dt.timezone.utc), key)
+    got = watch._write_one(tmp_path, held, traders.POLYMARKET)
+    assert (tmp_path / "traders-polymarket" / "1.html").exists()
+    assert "Bettor 1" in (tmp_path / "traders-polymarket" / "1.html").read_text()
+    assert len(got) == 2
+
+
+def test_a_run_of_another_source_names_its_own_list():
+    entry = {"id": "polymarket-20261223T1400", "source": "polymarket",
+             "watch_joined": 1}
+    mine = [{"n": 1, "found_in": entry["id"]}]
+    line = voices.watch_line(entry, mine)
+    assert "as Bettor 1" in line and "traders-polymarket.html" in line
+
+
+def test_the_other_two_workflows_follow_their_list_and_keep_it_private():
+    root = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+    for name, stem in (("directory-polymarket.yml", "traders-polymarket"),
+                       ("directory-hip3.yml", "traders-hip3")):
+        flow = (root / name).read_text(encoding="utf-8")
+        assert "DIRECTORY_KEY" in flow and "qarbeq-private" in flow
+        assert stem + ".json" in flow
+        assert "Watch list: sealed files updated" in flow
+
+
+def test_the_amendment_names_the_two_sources_and_who_has_no_list():
+    flat = re.sub(r"\s+", " ", (Path(__file__).resolve().parents[1] / "docs"
+                                / "preregistration-directory.md").read_text(
+                                    encoding="utf-8"))
+    assert "the watch list for the other two sources" in flat
+    assert "Bettor N" in flat and "HIP-3 Trader N" in flat
+    assert "the first reads markets, not people" in flat

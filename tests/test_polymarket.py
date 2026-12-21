@@ -170,7 +170,8 @@ def test_the_wednesday_workflow_is_the_documents():
     assert "--source polymarket --no-post" in text
     assert "group: directory" in text
     assert "POLYMARKET_POST" in text
-    assert "DIRECTORY_KEY" not in text and "PRIVATE_REPO_TOKEN" not in text
+    # its own watch list since the 21 December amendment (sealed, private)
+    assert "DIRECTORY_KEY" in text and "PRIVATE_REPO_TOKEN" in text
 
 
 def test_the_second_venue_is_told_in_its_own_words():

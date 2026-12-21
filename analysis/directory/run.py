@@ -217,7 +217,7 @@ def run_source(source: str, opened: dt.datetime, workdir: Path, *,
     is a list, the addresses of the records that passed are appended to it --
     for the watch list, and nowhere else. They never reach the entry."""
     if source == "polymarket":
-        return run_polymarket(opened, live=_live_polymarket(), passed=None)
+        return run_polymarket(opened, live=_live_polymarket(), passed=passed)
     if source not in ("hyperliquid", "hip3"):
         raise ValueError("no such source: {!r}".format(source))
     stream = fetch._live_stream if stream is None else stream
@@ -267,6 +267,13 @@ def run_source(source: str, opened: dt.datetime, workdir: Path, *,
     return _entry(source, opened, status, said=said, **names, **counts)
 
 
+def _stretch(source: str):
+    """How a Trader of this source is read; None is Hyperliquid's own way."""
+    if source == "polymarket":
+        return polymarket.stretch(polymarket._default_get())
+    return None
+
+
 def main(argv=None) -> int:
     """`--no-post` records the run and says nothing; `--post-last` says what
     has not been said yet and runs nothing. Both exist so that a workflow can
@@ -285,8 +292,9 @@ def main(argv=None) -> int:
     chosen = plan.SUNDAY
     if "--source" in argv:
         chosen = (argv[argv.index("--source") + 1],)
-    # The watch list belongs to Hyperliquid until a rule for another is written.
-    key = traders.key_from(os.environ) if chosen == plan.SUNDAY else None
+    # Every source that has wallets has its own watch list, followed only once
+    # the source itself is released (a held source shows and follows nobody).
+    key = traders.key_from(os.environ)
     asked = key is not None
     private = traders.private_dir(os.environ)
     if key and private is None:
@@ -295,25 +303,37 @@ def main(argv=None) -> int:
         print("watch list: no private folder ({}), so nobody is followed and "
               "nobody joins".format("DIRECTORY_PRIVATE_DIR"))
         key = None
-    watch = traders.load(private=private) if key else []
-    if key:
-        got = traders.retest(watch, key, opened)
-        print("watch list: {} followed, {} tests taken, {} passed, {} waiting, "
-              "{} with trouble".format(got["followed"], got["taken"],
-                                        got["passed"], got["waiting"],
-                                        got["trouble"]))
-        traders.save(watch, private=private)
-    elif not asked and chosen == plan.SUNDAY:
-        print("watch list: no {} set, so nobody is followed and nobody "
-              "joins".format(plan.WATCH_KEY))
+    lists = {}
+    for source in chosen:
+        venue = traders.venue_of(source)
+        if venue is None:
+            continue
+        if not key:
+            if not asked:
+                print("watch list ({}): no {} set, so nobody is followed and "
+                      "nobody joins".format(source, plan.WATCH_KEY))
+            continue
+        if source in RELEASED_BY and not _released(source):
+            print("watch list ({}): the source is held, so nobody is followed "
+                  "and nobody joins".format(source))
+            continue
+        lists[source] = traders.load(private=private, venue=venue)
+        got = traders.retest(lists[source], key, opened, venue=venue,
+                             stretch=_stretch(source))
+        print("watch list ({}): {} followed, {} tests taken, {} passed, {} "
+              "waiting, {} with trouble".format(
+                  source, got["followed"], got["taken"], got["passed"],
+                  got["waiting"], got["trouble"]))
+        traders.save(lists[source], private=private, venue=venue)
     for source in chosen:
         found = []
         with tempfile.TemporaryDirectory() as workdir:
             entry = run_source(source, opened, Path(workdir), passed=found)
-        if key and source == "hyperliquid":
+        if source in lists:
             entry["watch_joined"] = traders.add(
-                watch, found, entry["id"], opened, key)
-            print("watch list: {} joined".format(entry["watch_joined"]))
+                lists[source], found, entry["id"], opened, key)
+            print("watch list ({}): {} joined".format(
+                source, entry["watch_joined"]))
         del found
         print("{}: {} -- {} taken, {} usable, {} read, verdicts {}".format(
             entry["id"], entry["status"], entry["taken"], entry["usable"],
@@ -321,8 +341,9 @@ def main(argv=None) -> int:
         for line in entry["said"]:
             print("  note:", line)
         entries.append(entry)
-        if key:
-            traders.save(watch, private=private)
+        if source in lists:
+            traders.save(lists[source], private=private,
+                         venue=traders.venue_of(source))
         if "--no-post" not in argv and entry["status"] in sayable:
             runs = entries.load()
             try:

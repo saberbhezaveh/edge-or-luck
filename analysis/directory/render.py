@@ -242,6 +242,19 @@ def _second(runs) -> str:
             ).format(plan.FEWEST_FILLS, posts.REPO)
 
 
+def _other_lists() -> str:
+    """Links to the watch lists of other venues, once they have anybody on
+    them. A venue that is still held has nobody, so nothing here names it."""
+    from analysis.directory import traders as book
+    found = [one for one in book.VENUES.values()
+             if one.source != "hyperliquid" and book.load(venue=one)]
+    if not found:
+        return ""
+    return " Also: {}.".format(", ".join(
+        '<a href="{}.html">{}</a>'.format(one.stem, _esc(one.title.split(": ")[1]))
+        for one in found))
+
+
 def page(runs: Iterable[Mapping]) -> str:
     # A held run is kept in the data and shown nowhere until it is let go.
     runs = [one for one in runs if one["status"] != entries.HELD]
@@ -275,7 +288,7 @@ openly, and it publishes the count even when the count is embarrassing for the
 instrument itself.</p></div>
 
 <p><a href="traders.html">The watch list</a>: records that passed, followed
-every week on new data, under pseudonyms.</p>
+every week on new data, under pseudonyms.{other_lists}</p>
 
 <h2>The latest run</h2>
 {latest}
@@ -380,6 +393,7 @@ pre-registration</a>, committed before the code. Data:
 Everything is in <a href="{repo}">the repository</a>.</p>
 </body></html>
 """.format(style=STYLE, latest=_latest(runs), chart=_chart(runs), table=table,
+           other_lists=_other_lists(),
            details=details, second=_second(runs), lines=_lines(), stages=_stages(), repo=posts.REPO,
            minutes=plan.WINDOW_MINUTES, coin=_esc(plan.COIN),
            taken=plan.ADDRESSES_TAKEN, days=plan.HISTORY_DAYS,

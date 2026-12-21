@@ -1,5 +1,5 @@
 # The directory's third source, Hyperliquid's builder-deployed markets (HIP-3):
-# the same order of steps as the Sunday workflow, on Fridays, with no watch list.
+# the same order of steps as the Sunday workflow, on Fridays, with its own watch list (Trader pages appear once somebody is on it).
 #
 # Written in `docs/preregistration-directory-hip3.md`: weekly, Fridays 14:00 UTC.
 #
@@ -35,14 +35,44 @@ jobs:
         with:
           python-version: "3.13"
 
+      # The sealed addresses and each Trader's private file live in a private
+      # repository, never in this one. If it cannot be reached the run still
+      # goes on and nobody is followed.
+      - name: The private repository (the watch list's sealed files)
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: saberbhezaveh/qarbeq-private
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: private-store
+
       - name: Install
         run: pip install -r requirements.txt -r requirements-dev.txt -r requirements-directory.txt websockets==17.1
 
       - name: The plan and the code still agree
         run: python -m pytest -q tests/test_directory.py tests/test_hip3.py tests/test_real_record.py
 
-      - name: 1. Record one run (nothing is said yet)
+      - name: 1. Record one run, and test the watch list (nothing is said yet)
+        env:
+          DIRECTORY_KEY: ${{ secrets.DIRECTORY_KEY }}
+          DIRECTORY_PRIVATE_DIR: ${{ github.workspace }}/private-store
         run: python -m analysis.directory.run --source hip3 --no-post
+
+      - name: Keep the private files (in the private repository)
+        continue-on-error: true
+        run: |
+          if [ -d private-store/.git ]; then
+            cd private-store
+            git config user.name "Saber Badkoobeh Hezaveh"
+            git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+            git add -A
+            if git diff --cached --quiet; then
+              echo "nothing new to keep"
+            else
+              git commit -m "Watch list: sealed files updated"
+              git push
+            fi
+          fi
 
       - name: 2. Draw the charts of every run that lacks them
         run: python -m analysis.directory.charts
@@ -52,6 +82,7 @@ jobs:
           git config user.name "Saber Badkoobeh Hezaveh"
           git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
           git add data/directory/entries.json data/directory/charts
+          for f in data/directory/traders-hip3.json; do if [ -f "$f" ]; then git add "$f"; fi; done
           if git diff --cached --quiet; then
             echo "nothing new to keep"
           else

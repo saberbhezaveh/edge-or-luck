@@ -39,13 +39,13 @@ def site() -> str:
         "directory.html") else here.rstrip("/")
 
 
-def traders_url() -> str:
-    """The watch list."""
-    return "{}/traders.html".format(site())
+def traders_url(stem: str = "traders") -> str:
+    """The watch list (Hyperliquid's by default; `stem` names another)."""
+    return "{}/{}.html".format(site(), stem)
 
 
-def trader_url(number: int) -> str:
-    return "{}/traders/{}.html".format(site(), number)
+def trader_url(number: int, stem: str = "traders") -> str:
+    return "{}/{}/{}.html".format(site(), stem, number)
 
 
 def article_url(entry: Mapping) -> str:

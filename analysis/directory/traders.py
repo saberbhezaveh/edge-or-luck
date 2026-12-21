@@ -23,7 +23,8 @@ import json
 import math
 import re
 from pathlib import Path
-from typing import Callable, Iterable, List, Mapping, Optional, Tuple
+from typing import (Callable, Iterable, List, Mapping, NamedTuple, Optional,
+                    Tuple)
 
 from analysis.directory import entries, plan
 from analysis.real_record import fetch, study
@@ -31,6 +32,40 @@ from engine import sheet as sheet_module
 
 ROOT = Path(__file__).resolve().parents[2]
 PATH = ROOT / "data" / "directory" / "traders.json"
+
+
+class Venue(NamedTuple):
+    """One watch list. Each source with wallets has its own: its own numbers,
+    its own public file, its own sealed file, its own pages."""
+    source: str          # the entry's source
+    noun: str            # "Trader 7"
+    file: str            # public file, under data/directory
+    private_file: str    # sealed file, in the private repository
+    stem: str            # pages: <stem>.html and <stem>/<n>.html
+    title: str           # what the list is called on its page
+    unit: str            # what a test covers, in a sentence
+
+
+HYPERLIQUID = Venue("hyperliquid", "Trader", "traders.json", "secrets.json",
+                    "traders", "The watch list", "fills")
+POLYMARKET = Venue("polymarket", "Bettor", "traders-polymarket.json",
+                   "secrets-polymarket.json", "traders-polymarket",
+                   "The watch list: Polymarket", "trades")
+HIP3 = Venue("hip3", "HIP-3 Trader", "traders-hip3.json",
+             "secrets-hip3.json", "traders-hip3",
+             "The watch list: HIP-3 markets", "fills")
+VENUES = {one.source: one for one in (HYPERLIQUID, POLYMARKET, HIP3)}
+
+
+def venue_of(source: str) -> Optional[Venue]:
+    """The watch list of a source, or None if it has none."""
+    return VENUES.get(source)
+
+
+def _path(venue: Venue) -> Path:
+    # Hyperliquid's file is `PATH`, looked up when asked, so a test can move it.
+    return PATH if venue.file == HYPERLIQUID.file else (
+        ROOT / "data" / "directory" / venue.file)
 
 #: Every key a Trader may have. Nothing else is saved.
 KEYS = frozenset({"n", "found_in", "found_at", "sealed", "since", "tests",
@@ -91,8 +126,8 @@ def empty() -> dict:
     return {"version": 1, "traders": []}
 
 
-def label(trader: Mapping) -> str:
-    return "Trader {}".format(trader["n"])
+def label(trader: Mapping, venue: Venue = HYPERLIQUID) -> str:
+    return "{} {}".format(venue.noun, trader["n"])
 
 
 def check(held: Mapping) -> None:
@@ -139,34 +174,35 @@ def private_dir(environ: Mapping) -> Optional[Path]:
     return folder if (folder / ".git").exists() else None
 
 
-def _secrets(private: Path) -> Mapping:
-    path = Path(private) / PRIVATE_FILE
+def _secrets(private: Path, venue: Venue = HYPERLIQUID) -> Mapping:
+    path = Path(private) / venue.private_file
     if not path.exists():
         return {}
     return json.loads(path.read_text(encoding="utf-8")).get("traders", {})
 
 
-def load(path: Path = None, private: Path = None) -> List[Mapping]:
+def load(path: Path = None, private: Path = None,
+         venue: Venue = HYPERLIQUID) -> List[Mapping]:
     """The list. With `private`, each Trader's sealed address and dossier are
     put back from the private folder; without it they are whatever the public
     file holds (nothing, in production)."""
-    path = PATH if path is None else Path(path)
+    path = _path(venue) if path is None else Path(path)
     if not path.exists():
         return []
     held = list(json.loads(path.read_text(encoding="utf-8")).get("traders", []))
     if private is not None:
-        secret = _secrets(private)
+        secret = _secrets(private, venue)
         for one in held:
             one.update(secret.get(str(one["n"]), {}))
     return held
 
 
 def save(traders: Iterable[Mapping], path: Path = None,
-         private: Path = None) -> None:
+         private: Path = None, venue: Venue = HYPERLIQUID) -> None:
     """Save the list. With `private`, the sealed address and dossier go to the
     private folder and the public file holds neither; the public file is
     refused if it somehow still does."""
-    path = PATH if path is None else Path(path)
+    path = _path(venue) if path is None else Path(path)
     everything = [dict(one) for one in traders]
     check({"traders": everything})
     if private is not None:
@@ -179,7 +215,7 @@ def save(traders: Iterable[Mapping], path: Path = None,
                 raise Refused("the public file would hold a secret")
         folder = Path(private)
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / PRIVATE_FILE).write_text(json.dumps(
+        (folder / venue.private_file).write_text(json.dumps(
             {"version": 1, "traders": hidden}, indent=1, sort_keys=True) + "\n",
             encoding="utf-8")
     held = {"version": 1, "traders": everything}
@@ -305,6 +341,17 @@ def judge(raw: Mapping) -> Optional[Mapping]:
 # --- joining and testing ---------------------------------------------------------
 
 
+def _hyperliquid_stretch(address: str, since: int, ends: int, how: Mapping):
+    """One stretch of a Hyperliquid wallet: (taken test or None, fills)."""
+    fills, bad_fills = fetch.fills_of(address, since, ends, **how)
+    funding, bad_funding = fetch.funding_of(address, since, ends, **how)
+    if bad_fills or bad_funding:
+        raise Trouble("the venue answered with trouble")
+    raw = {"address": address, "since": since, "until": ends,
+           "fills": from_flat(fills), "funding": funding}
+    return judge(raw), len(raw["fills"])
+
+
 def opened_ms(opened: dt.datetime) -> int:
     return fetch._ms(opened)
 
@@ -335,10 +382,20 @@ def add(traders: List[dict], found: Iterable[str], run_id: str,
     return joined
 
 
+class Trouble(Exception):
+    """The venue answered with trouble; the Trader is not tested this week."""
+
+
 def retest(traders: List[dict], key: bytes, until: dt.datetime, *,
-           out: Callable = print, **how) -> Mapping:
+           out: Callable = print, venue: Venue = HYPERLIQUID,
+           stretch: Callable = None, **how) -> Mapping:
     """Test every Trader on the data since its last taken test, up to `until`.
-    One Trader's trouble never stops another. Returns counts."""
+    One Trader's trouble never stops another. Returns counts.
+
+    `stretch(address, since_ms, until_ms)` reads and judges one stretch of
+    one venue's data: a taken test (`passed`, `trades`, `days`, `told`,
+    `fills`), None if the data is not yet enough, or raises `Trouble`. The
+    default is Hyperliquid's own, which HIP-3 shares."""
     ends = fetch._ms(until)
     counts = {"followed": len(traders), "taken": 0, "passed": 0, "waiting": 0,
               "trouble": 0}
@@ -346,24 +403,25 @@ def retest(traders: List[dict], key: bytes, until: dt.datetime, *,
         address = unseal(one["sealed"], key)
         if address is None:
             counts["trouble"] += 1
-            out("{}: the key does not open it".format(label(one)))
+            out("{}: the key does not open it".format(label(one, venue)))
             continue
         if ends <= one["since"]:
             counts["waiting"] += 1
             continue
-        fills, bad_fills = fetch.fills_of(address, one["since"], ends, **how)
-        funding, bad_funding = fetch.funding_of(address, one["since"], ends, **how)
-        if bad_fills or bad_funding:
-            counts["trouble"] += 1
-            out("{}: the venue answered with trouble; not tested".format(label(one)))
-            continue
-        raw = {"address": address, "since": one["since"], "until": ends,
-               "fills": from_flat(fills), "funding": funding}
         try:
-            got = judge(raw)
+            if stretch is not None:
+                got = stretch(address, one["since"], ends)
+                fills_count = None if got is None else got.pop("fills")
+            else:
+                got, fills_count = _hyperliquid_stretch(address, one["since"],
+                                                        ends, how)
+        except Trouble as why:
+            counts["trouble"] += 1
+            out("{}: {}; not tested".format(label(one, venue), why))
+            continue
         except Exception as broke:               # noqa: BLE001
             counts["trouble"] += 1
-            out("{}: {}".format(label(one), type(broke).__name__))
+            out("{}: {}".format(label(one, venue), type(broke).__name__))
             continue
         if got is None:
             counts["waiting"] += 1
@@ -371,7 +429,7 @@ def retest(traders: List[dict], key: bytes, until: dt.datetime, *,
         told = got.pop("told")
         got["at"] = until.date().isoformat()
         keep(one, key, tests={"at": got["at"], "from_ms": one["since"],
-                              "to_ms": ends, "fills": len(raw["fills"]),
+                              "to_ms": ends, "fills": fills_count,
                               "told": told, "passed": got["passed"]})
         one["tests"].append(got)
         one["since"] = ends

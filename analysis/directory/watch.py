@@ -51,8 +51,9 @@ def _how(one: Mapping) -> str:
     return "passed {} of {}".format(passed, taken)
 
 
-def trader_page(one: Mapping, place, points) -> str:
-    name = book.label(one)
+def trader_page(one: Mapping, place, points,
+                venue: book.Venue = book.HYPERLIQUID) -> str:
+    name = book.label(one, venue)
     rows = "".join(
         "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td>"
         "<td class=\"n\">{}</td></tr>".format(
@@ -71,7 +72,7 @@ def trader_page(one: Mapping, place, points) -> str:
                "&ndash;" if points is None else points, plan.SCORE_OUT_OF,
                "&ndash;" if place is None else "#" + str(place),
                "rank" if place is not None else "not ranked yet")
-    body = """<p><a href="{back}">&larr; The watch list</a></p>
+    body = """<p><a href="{back}">&larr; {title}</a></p>
 <h1>{name}</h1>
 <p class="note">A pseudonym. It stands for one public wallet; the wallet is not
 named here or anywhere readable.</p>
@@ -84,14 +85,15 @@ when it passed.</p>
 {table}
 <h2>What the score means</h2>
 <p>{meaning}</p>""".format(
-        back=_esc(posts.traders_url()), name=_esc(name), big=big,
+        back=_esc(posts.traders_url(venue.stem)), name=_esc(name), big=big,
         how=_esc(_how(one)[0].upper() + _how(one)[1:]),
         found=_esc(_day(one["found_at"])), table=table,
-        meaning=_esc(SCORE_MEANING))
-    return _head("{}: the watch list".format(name), body)
+        meaning=_esc(SCORE_MEANING), title=_esc(venue.title))
+    return _head("{}: {}".format(name, venue.title.lower()), body)
 
 
-def list_page(traders: Iterable[Mapping]) -> str:
+def list_page(traders: Iterable[Mapping],
+              venue: book.Venue = book.HYPERLIQUID) -> str:
     held = book.ranked(traders)
     if not held:
         body_rows = ("<p>Nobody is on the watch list yet. A record joins when it "
@@ -103,14 +105,15 @@ def list_page(traders: Iterable[Mapping]) -> str:
             "<tr><td class=\"n\">{}</td><td><a href=\"{}\">{}</a></td>"
             "<td class=\"n\">{}</td><td>{}</td><td>{}</td></tr>".format(
                 "&ndash;" if place is None else place,
-                _esc(posts.trader_url(one["n"])), _esc(book.label(one)),
+                _esc(posts.trader_url(one["n"], venue.stem)),
+                _esc(book.label(one, venue)),
                 "&ndash;" if points is None else points,
                 _esc(_how(one)), _esc(_day(one["found_at"])))
             for place, one, points in held)
         body_rows = ("<table><thead><tr><th class=\"n\">Rank</th><th>Trader</th>"
                      "<th class=\"n\">Score</th><th>Tests</th><th>Found</th>"
                      "</tr></thead><tbody>{}</tbody></table>".format(rows))
-    body = """<h1>The watch list</h1>
+    body = """<h1>{title}</h1>
 <p class="note">Records that passed the weekly inspection, followed on new
 data. Pseudonyms only: no address, no name.</p>
 <div class="box"><p><b>In one paragraph.</b> Passing once can be luck. So every
@@ -119,22 +122,35 @@ passed, and its score is how sure we can be that passing was not luck. A Trader
 that fails stays on the list, with its record. {meaning}</p></div>
 {rows}
 <p><a href="{home}">&larr; The directory</a></p>""".format(
-        meaning=_esc(SCORE_MEANING), rows=body_rows, home=_esc(posts.url()))
-    return _head("The watch list", body)
+        meaning=_esc(SCORE_MEANING), rows=body_rows, home=_esc(posts.url()),
+        title=_esc(venue.title))
+    return _head(venue.title, body)
 
 
 def write(into: Path, traders: Iterable[Mapping] = None) -> list:
-    """`traders.html` and `traders/<n>.html` for each."""
-    held = list(book.load() if traders is None else traders)
-    into = Path(into)
-    out = [into / "traders.html"]
+    """The pages of every watch list: `<stem>.html` and `<stem>/<n>.html` for
+    each Trader. Given `traders`, only Hyperliquid's list, as it always was."""
+    out = []
+    if traders is not None:
+        return _write_one(Path(into), list(traders), book.HYPERLIQUID)
+    for venue in book.VENUES.values():
+        held = book.load(venue=venue)
+        # Another venue's pages exist once somebody is on its list: a source
+        # that is still held has nobody, and so shows no page, not even an empty one.
+        if venue.source == "hyperliquid" or held:
+            out += _write_one(Path(into), held, venue)
+    return out
+
+
+def _write_one(into: Path, held: list, venue: book.Venue) -> list:
+    out = [into / "{}.html".format(venue.stem)]
     out[0].parent.mkdir(parents=True, exist_ok=True)
-    out[0].write_text(list_page(held), encoding="utf-8")
+    out[0].write_text(list_page(held, venue), encoding="utf-8")
     places = {one["n"]: (place, points) for place, one, points in book.ranked(held)}
     for one in held:
         place, points = places[one["n"]]
-        path = into / "traders" / "{}.html".format(one["n"])
+        path = into / venue.stem / "{}.html".format(one["n"])
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(trader_page(one, place, points), encoding="utf-8")
+        path.write_text(trader_page(one, place, points, venue), encoding="utf-8")
         out.append(path)
     return out

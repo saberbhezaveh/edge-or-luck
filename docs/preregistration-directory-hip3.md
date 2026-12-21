@@ -72,3 +72,10 @@ in summer). The sampling window opens when a run starts, so it now opens at
 14:00 UTC, when more of the venue's traders are awake than at midnight; the
 wallets taken can therefore differ from those a midnight run would take. Nothing
 else about the method changes.
+
+## Amendment, 21 December 2026 (a watch list for this source)
+
+This source now has its own watch list. It is written, with every rule, in
+`docs/preregistration-directory.md`, "Amendment, 21 December 2026: the watch
+list for the other two sources". The line above that says there is no watch
+list yet is superseded by it.
