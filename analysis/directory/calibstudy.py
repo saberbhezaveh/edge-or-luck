@@ -307,6 +307,12 @@ def make_chart(state: Mapping, upto: int = None, first: str = None,
     return target
 
 
+def _kept(state: Mapping):
+    """The chart of the latest week if the calibration run has drawn it."""
+    one = chart_path(facts(state, None, released())["id"])
+    return one if one.exists() else None
+
+
 def alt(f: Mapping) -> str:
     parts = []
     for h in ("1", "7"):
@@ -383,8 +389,7 @@ def page(state: Mapping, held: Mapping = None, first: str = None) -> str:
 <p>{source}</p>
 
 <h2>The answer so far</h2>
-<p><img src="../charts/{chart_id}/reliability.png" alt="{chart_alt}" width="100%"></p>
-<p>{head} The table is kept running: each Tuesday the markets that closed
+{picture}<p>{head} The table is kept running: each Tuesday the markets that closed
 since the last count are added.</p>
 {one}
 {seven}
@@ -420,7 +425,10 @@ counts exactly as kept, nothing finer:</p>
            head=esc(_head(f)), one=_table_html("1", f["tables"]["1"]),
            seven=_table_html("7", f["tables"]["7"]), repo=posts.REPO,
            plan=PLAN_DOC, record=record, said=said,
-           chart_id=esc(edition_id(f["id"])), chart_alt=esc(alt(f)))
+           picture=('<p><img src="../charts/{}/reliability.png" alt="{}" '
+                    'width="100%"></p>\n'.format(esc(edition_id(f["id"])),
+                                                esc(alt(f)))
+                    if chart_path(f["id"]).exists() else ""))
 
 
 def write(into: Path, held: Mapping = None) -> List[Path]:
@@ -431,10 +439,11 @@ def write(into: Path, held: Mapping = None) -> List[Path]:
     target = Path(into) / PAGE
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page(state, held), encoding="utf-8")
-    made = make_chart(state, None, released())
-    out = Path(into) / "charts" / made.parent.name
-    out.mkdir(parents=True, exist_ok=True)
-    (out / made.name).write_bytes(made.read_bytes())
+    made = _kept(state)           # the site build draws nothing; it only copies
+    if made is not None:
+        out = Path(into) / "charts" / made.parent.name
+        out.mkdir(parents=True, exist_ok=True)
+        (out / made.name).write_bytes(made.read_bytes())
     return [target]
 
 

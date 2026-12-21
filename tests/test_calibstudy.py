@@ -204,3 +204,17 @@ def test_the_bulk_study_shows_two_charts_and_discloses_the_variation(tmp_path):
     flat = re.sub(r"\s+", " ", (Path(__file__).resolve().parents[1]
                                 / bulkstudy.PLAN_DOC).read_text(encoding="utf-8"))
     assert "3,160, 3,125 and 3,137" in flat
+
+
+def test_the_site_build_draws_nothing_and_shows_no_picture_that_is_not_there(
+        tmp_path, monkeypatch):
+    from analysis.directory import charts, studycharts
+    monkeypatch.setattr(charts, "CHARTS", tmp_path / "none")
+
+    def no_drawing(*a, **k):
+        raise AssertionError("the site build must not draw")
+    monkeypatch.setattr(studycharts, "draw_reliability", no_drawing)
+    state = _state(1)
+    monkeypatch.setattr(calibstudy, "released",
+                        lambda *a, **k: state["weeks"][0]["id"])
+    assert "reliability.png" not in calibstudy.page(state)
