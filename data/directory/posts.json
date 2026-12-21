@@ -350,6 +350,50 @@
     "text": "Are Polymarket prices fair probabilities?\n\n4,044 markets that closed 2026-10-25 to 2026-12-20 were counted. Every market counted is a Yes/No question that resolved fully, is not one of a linked family of candidates, and traded at least $10,000. For each we read the Yes price 7 days and 1 day before it closed and asked how often Yes then happened, in ten price bins.\n\n1 day before close, 2,683 markets: Brier score 0.137; 9 of 10 price bins were consistent with their price, 1 above, 0 below.\n7 days before close, 2,604 markets: Brier score 0.161; 8 of 10 price bins were consistent with their price, 1 above, 1 below.\n\nHow to read it. A bin is called above or below its price only when the gap is larger than chance explains (a Wilson 95% range) and the bin holds at least 30 markets; otherwise it is called no difference or too few. Markets already priced below 1% or above 99% are left out, counted. This says nothing about profit: fees, spreads and the market's own movement are not in it, and nobody is named.\n\nData: Polymarket's public Gamma and Data APIs. No account, no order.\nFull Article (Method, every bin and data): https://flat-sky-673e.qebraq-general.workers.dev/studies/polymarket-calibration.html\n\nCode, and the plan written before it: https://github.com/saberbhezaveh/edge-or-luck\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117820243364960873\n\nDev.to: https://dev.to/qarbeq/polymarket-prices-vs-what-happened-brier-score-0137-at-1-day-before-close-o50\n\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n54qfnjneb2y",
     "url": "https://t.me/QARBEQ/13"
    }
+  },
+  "watch-hyperliquid-20261221T0336": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n55sucodmh27|bafyreigbrz22e2z52tmgi3qucz7e3synj2byuea2bhowxokyiqm4phdfxy",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-21T05:34:02+00:00",
+    "text": "The watch list, in short. Passing once can be luck, so every record that passes is followed in public under a pseudonym and tested again each week on new data. The score, out of 1000, is how sure we can be that passing was not luck. Followed: 1. Tests taken: 0.\n\nThe list · Method",
+    "url": "https://bsky.app/profile/qarbeq.bsky.social/post/3n55sucodmh27"
+   },
+   "devto": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "5324512",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-21T05:34:00+00:00",
+    "text": "A count says how many records passed. It cannot say whether a record that passed was lucky, because nothing was ever asked of it a second time. So every record that passes joins the watch list, a public list under pseudonyms, and is tested again every week, only on data that did not exist when it passed.\n\n## Where it stands\n\nFollowed: **1**. Tests taken: **0**. With a score: **0**. This page is updated every week with the new counts.\n\n## The score\n\nOut of 1000: 1000 times the lower end of a 95% range (Wilson) for the share of its tests that it passed. A short record cannot outrank a long one: one pass in one test is worth about 200, five in five about 570, ten in ten about 720, and any failure pulls it down. It says how sure we can be that passing was not luck. It is not a measure of profit.\n\n## What a page shows, and never shows\n\nThe pseudonym, the run it was found in, its score, and for each test the result, the number of round trips, the win rate, how the trades moved before costs, the median hold and a band for the size. Never an address, a dollar figure, the name of a market or a single trade.\n\n## How to read it\n\nThe more are followed, the likelier one passes several tests by luck alone, so a Trader that does well is what the list is supposed to contain whether or not there is skill. It is not a list of the best traders and nobody should trade on it.\n\n- The list: https://flat-sky-673e.qebraq-general.workers.dev/traders.html\n- The method, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory.md\n- The code and the data: https://github.com/saberbhezaveh/edge-or-luck\n",
+    "url": "https://dev.to/qarbeq/the-qarbeq-watch-list-how-a-record-that-passes-is-followed-hyperliquid-5go4"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "117822668104196915",
+    "linked": true,
+    "media": [
+     "117822668043536987"
+    ],
+    "posted_at": "2026-12-21T05:33:59+00:00",
+    "text": "The watch list, in short.\n\nPassing once can be luck. So every record that passes joins a public list under a pseudonym and is tested again each week, on data that did not exist when it passed. A score out of 1000 says how sure we can be that passing was not luck.\n\nFollowed so far: 1. Tests taken: 0. No address, no money figures, nothing that finds a wallet.\n\nThe list: https://flat-sky-673e.qebraq-general.workers.dev/traders.html\nMethod: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory.md\n\n#OpenData #Statistics",
+    "url": "https://mastodon.social/@qarbeq/117822668104196915"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "22",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-21T05:33:57+00:00",
+    "text": "The watch list: what it is and how to read it.\n\nA count says how many records passed. It cannot say whether a record that passed was lucky, because nothing was ever asked of it a second time. So every record that passes joins a public list under a pseudonym (Trader 1, Trader 2, ...) and is tested again every week, only on data that did not exist when it passed.\n\nThe score is out of 1000: how sure we can be that passing was not luck. A short record cannot outrank a long one: one pass in one test is worth about 200, five in five about 570, ten in ten about 720, and any failure pulls it down.\n\nFollowed so far: 1. Tests taken: 0. Each page shows what the wallet trades in bands, its win rate, how its trades moved before costs, and each week's result. It never shows an address, a dollar figure or a single trade.\n\nRead it with care: the more are followed, the likelier one passes several tests by luck alone. It is not a list of the best traders and nobody should trade on it.\n\nThe list: https://flat-sky-673e.qebraq-general.workers.dev/traders.html\nMethod, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory.md",
+    "url": "https://t.me/QARBEQ/22"
+   }
   }
  },
  "version": 1
