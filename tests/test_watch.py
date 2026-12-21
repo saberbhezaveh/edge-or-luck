@@ -829,3 +829,13 @@ def test_the_refill_workflow_adds_only_the_files_that_exist():
     # one `git add` naming a missing file adds nothing at all
     assert "|| true" not in flow
     assert 'if [ -f "$f" ]; then git add "$f"; fi' in flow
+
+
+def test_both_pages_say_what_they_never_show_and_why():
+    from analysis.directory import watch
+    one = {"n": 1, "found_at": "2026-12-21T03:36:00+00:00", "run": "r",
+           "tests": [], "found_profile": {}}
+    for page in (watch.list_page([]), watch.trader_page(one, None, None)):
+        assert "What this page does not show, and why" in page
+        assert "The wallet address" in page and "Dollar amounts" in page
+        assert "single trades" in page and "Nothing here is advice" in page

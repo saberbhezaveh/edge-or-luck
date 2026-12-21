@@ -395,3 +395,9 @@ measuring them: wrapped and sized, widest and largest first, each placed under
 the one before it, and the first layout that stays left of the plot is kept. A
 longer noun or sentence makes the text smaller; it never makes an error and
 never puts a line under the plot. Pictures already posted are left as they were.
+
+**Addendum, 21 December 2026.** The list page and every Trader page now say, in
+a section "What this page does not show, and why", what is never shown (the
+address, money amounts, exact times, market names, single trades) and the reason
+for each. It changes no number and no rule; it states the whitelist that
+`profile.check` already enforces.

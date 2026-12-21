@@ -59,6 +59,37 @@ MOVE_NOTE = (
     "page. Nothing here is advice.")
 
 
+NEVER_SHOWN = (
+    ("The wallet address",
+     "Every trade on these venues is public, so an address is enough to look "
+     "up everything a wallet has ever done, and to follow, copy or bother "
+     "whoever is behind it. The people behind these wallets did not ask to be "
+     "on a list, and we do not know who they are. The list is about whether "
+     "passing the inspection was luck, and that needs a record, not an owner."),
+    ("Dollar amounts, profit or loss in money",
+     "Exact sums are a fingerprint: matched against the public ledger they "
+     "point to one wallet. Money is also not what the score measures. A record "
+     "can pass with small sizes, and a large gain can still be luck. So the "
+     "page gives percentages of each price move, before any cost, and a band "
+     "for size."),
+    ("Exact times, market names and single trades",
+     "A single trade with its time and market is as good as an address: it can "
+     "be searched for. So the page shows only totals over each week's test, "
+     "bands for size and number of markets, and a median hold time."),
+    ("What to buy, or whom to copy",
+     "Nothing here is advice. The more records are followed, the likelier one "
+     "passes several tests by luck alone, so a high score is what the list is "
+     "expected to contain whether or not there is skill. It is not a list of "
+     "the best traders."),
+)
+
+
+def _never_shown() -> str:
+    return ("<h2>What this page does not show, and why</h2>"
+            + "".join("<p><b>{}.</b> {}</p>".format(_esc(a), _esc(b))
+                      for a, b in NEVER_SHOWN))
+
+
 def _pct(value: float) -> str:
     return "{:+.1f}%".format(value)
 
@@ -161,7 +192,8 @@ when it passed.</p>
 <h2>Tests</h2>
 {table}
 <h2>What the score means</h2>
-<p>{meaning}</p>""".format(
+<p>{meaning}</p>
+{never}""".format(never=_never_shown(),
         back=_esc(posts.traders_url(venue.stem)), name=_esc(name), big=big,
         how=_esc(_how(one)[0].upper() + _how(one)[1:]),
         found=_esc(_day(one["found_at"])), table=table,
@@ -198,7 +230,9 @@ record that passes is tested again each week, on data that did not exist when it
 passed, and its score is how sure we can be that passing was not luck. A Trader
 that fails stays on the list, with its record. {meaning}</p></div>
 {rows}
+{never}
 <p><a href="{home}">&larr; The directory</a></p>""".format(
+        never=_never_shown(),
         meaning=_esc(SCORE_MEANING), rows=body_rows, home=_esc(posts.url()),
         title=_esc(venue.title))
     return _head(venue.title, body)
