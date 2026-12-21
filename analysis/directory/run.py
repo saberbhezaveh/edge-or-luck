@@ -318,6 +318,7 @@ def main(argv=None) -> int:
                   "and nobody joins".format(source))
             continue
         lists[source] = traders.load(private=private, venue=venue)
+        traders.refill(lists[source], key, venue=venue)
         got = traders.retest(lists[source], key, opened, venue=venue,
                              stretch=_stretch(source))
         print("watch list ({}): {} followed, {} tests taken, {} passed, {} "

@@ -343,3 +343,10 @@ the page says "not recorded"; its tests from the next week on have one.
 The same caution holds as before: more Traders followed means more that pass by
 luck, so the list is never a recommendation, and a Trader that did well is what
 the list is supposed to contain whether or not there is skill.
+
+**Addendum, same day.** A Trader found before this amendment is given the
+profile of the stretch it was found in by reading the same public history again
+(the 180 days before its discovery), with the key, inside the workflow, by hand
+(`watch-refill`) or at the start of any run that follows a list. The address is
+opened only in memory and never printed. If the second reading no longer passes,
+the profile is still the profile of what was read, and the run says how many.

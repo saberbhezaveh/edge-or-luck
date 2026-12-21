@@ -783,3 +783,41 @@ def test_the_amendment_lists_what_is_shown_and_what_never_is():
     assert "Amendment, 21 December 2026: what a Trader's page shows" in flat
     assert "Never shown:" in flat and "a dollar amount" in flat
     assert "coarse aggregates only" in flat
+
+
+def test_a_trader_found_before_profiles_is_given_one_by_reading_again(monkeypatch):
+    from analysis.directory import profile
+    key = Fernet.generate_key()
+    mine = []
+    traders.add(mine, ["0x" + "a" * 40], "hyperliquid-old",
+                dt.datetime(2026, 12, 21, 3, 36, tzinfo=dt.timezone.utc), key)
+    asked = {}
+
+    def fills_of(address, since, ends, **how):
+        asked["window"] = (since, ends)
+        return [{"x": 1}], []
+
+    made = profile.of([_trade() for _ in range(55)])
+    monkeypatch.setattr(traders.fetch, "fills_of", fills_of)
+    monkeypatch.setattr(traders.fetch, "funding_of", lambda *a, **k: ([], []))
+    monkeypatch.setattr(traders.study, "one_record",
+                        lambda raw: {"verdict": "proven", "profile": made})
+    got = traders.refill(mine, key, out=lambda *a: None)
+    assert got == {"missing": 1, "filled": 1, "trouble": 0, "not_passing_now": 0}
+    assert mine[0]["found_profile"] == made
+    assert asked["window"][1] - asked["window"][0] == plan.HISTORY_DAYS * 86_400_000
+    traders.check({"traders": mine})
+    # filled once, left alone after
+    assert traders.refill(mine, key, out=lambda *a: None)["missing"] == 0
+    assert "not recorded" not in watch.trader_page(mine[0], None, None)
+    # the address is in the sealed file only
+    assert "0x" not in json.dumps({k: v for k, v in mine[0].items()
+                                   if k not in ("sealed", "dossier")})
+
+
+def test_the_refill_workflow_is_by_hand_and_says_nothing():
+    flow = (Path(__file__).resolve().parents[1] / ".github" / "workflows"
+            / "watch-refill.yml").read_text(encoding="utf-8")
+    assert "workflow_dispatch" in flow and "schedule" not in flow
+    assert "DIRECTORY_KEY" in flow and "qarbeq-private" in flow
+    assert "publish" not in flow and "post.py" not in flow

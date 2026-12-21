@@ -357,6 +357,55 @@ def _hyperliquid_stretch(address: str, since: int, ends: int, how: Mapping):
     return judge(raw), len(raw["fills"])
 
 
+def refill(traders: List[dict], key: bytes, *, venue: Venue = HYPERLIQUID,
+           out: Callable = print, **how) -> Mapping:
+    """Give a Trader found before profiles existed the profile of the stretch
+    it was found in: the same 180 days before its discovery, read again from
+    the venue's public history with the key. The address is opened only in
+    memory, as in a test, and goes nowhere. Hyperliquid's and HIP-3's wallets
+    only; a Bettor is read another way and none was found before profiles."""
+    counts = {"missing": 0, "filled": 0, "trouble": 0, "not_passing_now": 0}
+    if venue.source not in ("hyperliquid", "hip3"):
+        return counts
+    for one in traders:
+        if one.get("found_profile"):
+            continue
+        counts["missing"] += 1
+        address = unseal(one["sealed"], key)
+        if address is None:
+            counts["trouble"] += 1
+            out("{}: the key does not open it".format(label(one, venue)))
+            continue
+        ends = fetch._ms(dt.datetime.fromisoformat(one["found_at"]))
+        since = ends - plan.HISTORY_DAYS * 86_400_000
+        try:
+            fills, bad_fills = fetch.fills_of(address, since, ends, **how)
+            funding, bad_funding = fetch.funding_of(address, since, ends, **how)
+            if bad_fills or bad_funding:
+                raise Trouble("the venue answered with trouble")
+            told = study.one_record({"address": address, "since": since,
+                                     "until": ends, "fills": fills,
+                                     "funding": funding})
+        except Exception as broke:               # noqa: BLE001
+            counts["trouble"] += 1
+            out("{}: {}; not filled".format(label(one, venue),
+                                            type(broke).__name__))
+            continue
+        made = told.get("profile")
+        if not made:
+            counts["trouble"] += 1
+            out("{}: nothing to profile".format(label(one, venue)))
+            continue
+        one["found_profile"] = dict(made)
+        keep(one, key, found_profile={"read_again": True,
+                                      "verdict": told.get("verdict"),
+                                      "profile": made})
+        counts["filled"] += 1
+        if told.get("verdict") != "proven":
+            counts["not_passing_now"] += 1
+    return counts
+
+
 def opened_ms(opened: dt.datetime) -> int:
     return fetch._ms(opened)
 

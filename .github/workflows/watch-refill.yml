@@ -1,0 +1,69 @@
+# Give the Traders found before profiles existed their first profile, by hand.
+#
+# Reads each such Trader's public history again, for the stretch it was found
+# in, with the sealing key. Nothing is said anywhere. The address is opened in
+# memory only and never printed. The page changes on the next site build.
+name: watch-refill
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: directory
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: The private repository (the watch list's sealed files)
+        uses: actions/checkout@v4
+        with:
+          repository: saberbhezaveh/qarbeq-private
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: private-store
+
+      - name: Install
+        run: pip install -r requirements.txt -r requirements-dev.txt -r requirements-directory.txt
+
+      - name: Fill the profiles that are missing
+        env:
+          DIRECTORY_KEY: ${{ secrets.DIRECTORY_KEY }}
+          DIRECTORY_PRIVATE_DIR: ${{ github.workspace }}/private-store
+        run: python -m analysis.directory.watch_refill
+
+      - name: Keep the private files (in the private repository)
+        run: |
+          cd private-store
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Watch list: sealed files updated"
+            git push
+          fi
+
+      - name: Keep the public file (the site builds itself when it changes)
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/directory/traders.json data/directory/traders-polymarket.json data/directory/traders-hip3.json 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Watch list: a first profile for a Trader found before profiles"
+            git pull --rebase
+            git push
+          fi
