@@ -59,7 +59,9 @@ jobs:
         run: |
           git config user.name "Saber Badkoobeh Hezaveh"
           git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
-          git add data/directory/traders.json data/directory/traders-polymarket.json data/directory/traders-hip3.json 2>/dev/null || true
+          for f in data/directory/traders.json data/directory/traders-polymarket.json data/directory/traders-hip3.json; do
+            if [ -f "$f" ]; then git add "$f"; fi
+          done
           if git diff --cached --quiet; then
             echo "nothing new to keep"
           else

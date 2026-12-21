@@ -821,3 +821,11 @@ def test_the_refill_workflow_is_by_hand_and_says_nothing():
     assert "workflow_dispatch" in flow and "schedule" not in flow
     assert "DIRECTORY_KEY" in flow and "qarbeq-private" in flow
     assert "publish" not in flow and "post.py" not in flow
+
+
+def test_the_refill_workflow_adds_only_the_files_that_exist():
+    flow = (Path(__file__).resolve().parents[1] / ".github" / "workflows"
+            / "watch-refill.yml").read_text(encoding="utf-8")
+    # one `git add` naming a missing file adds nothing at all
+    assert "|| true" not in flow
+    assert 'if [ -f "$f" ]; then git add "$f"; fi' in flow
