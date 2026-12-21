@@ -61,6 +61,13 @@ def say(result: Mapping, *, live: bool, study=studies, environ: Mapping = None,
     if live and not up(article):
         out("the study's page is not up at {}; nothing was said".format(article))
         return [{"platform": "all", "ok": False, "detail": "page not up"}]
+    images, cover = [], ""
+    if hasattr(study, "images"):           # the charts of a study that has them
+        try:
+            images = study.images(result)
+            cover = study.cover_url() if images else ""
+        except Exception as broke:          # noqa: BLE001
+            out("no charts: {}".format(type(broke).__name__))
     results = []
     session = {}
 
@@ -71,16 +78,17 @@ def say(result: Mapping, *, live: bool, study=studies, environ: Mapping = None,
 
     jobs = {
         "telegram": (said["telegram"], posts.TELEGRAM_LIMIT, len,
-                     lambda: post.telegram(said["telegram"], [], environ, send)),
+                     lambda: post.telegram(said["telegram"], images, environ,
+                                           send)),
         "mastodon": (said["mastodon"], posts.MASTODON_LIMIT,
                      posts.mastodon_length,
-                     lambda: post.mastodon(said["mastodon"], [], environ, send,
-                                           sleep, key=run_id)),
+                     lambda: post.mastodon(said["mastodon"], images, environ,
+                                           send, sleep, key=run_id)),
         "devto": (markdown, posts.DEVTO_LIMIT, len,
-                  lambda: post.devto(title, markdown, environ, send, "")),
+                  lambda: post.devto(title, markdown, environ, send, cover)),
         "bluesky": (said["bluesky"], posts.BLUESKY_LIMIT, len,
                     lambda: publish._bluesky(bluesky_session(), said["bluesky"],
-                                             article, [], send, now)),
+                                             article, images, send, now)),
     }
     for platform in links.PLATFORMS:
         text, limit, length, go = jobs[platform]
@@ -122,7 +130,7 @@ def say(result: Mapping, *, live: bool, study=studies, environ: Mapping = None,
         links.save(held, store)
     if live and publish._settled(held, run_id, environ):
         results += publish._link({"id": run_id}, held, title, markdown, article,
-                                 "", environ, send, bluesky_session, now)
+                                 cover, environ, send, bluesky_session, now)
         links.save(held, store)
     for one in results:
         out("{:9s} {}".format(one["platform"], one["detail"]))

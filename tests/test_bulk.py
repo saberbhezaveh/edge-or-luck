@@ -394,7 +394,8 @@ def test_nothing_is_shown_until_the_owner_releases_it(tmp_path):
     (tmp_path / "released.json").write_text(
         json.dumps({"backfill": ["backfill-2026-11.json"]}))
     assert bulkstudy.load(folder=tmp_path)["source"] == "hyperliquid_bulk"
-    assert bulkstudy.load() is None          # the repository has released none
+    # the repository has released the first backfill, and only that one
+    assert bulkstudy.released() == ["backfill-2026-11.json"]
 
 
 def test_the_page_has_every_month_and_no_address():

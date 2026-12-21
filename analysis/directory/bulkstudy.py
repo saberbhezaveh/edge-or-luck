@@ -14,7 +14,8 @@ import json
 from pathlib import Path
 from typing import List, Mapping, Optional, Tuple
 
-from analysis.directory import (bulk_plan, coinflip, links, posts, render)
+from analysis.directory import (bulk_plan, charts, coinflip, links, posts, render,
+                                studycharts)
 
 ROOT = Path(__file__).resolve().parents[2]
 ID = "study-hyperliquid-bulk"
@@ -36,6 +37,16 @@ READING = {
                      "this sample cannot tell from chance",
     "too_few": None,
 }
+
+
+#: Said wherever the numbers are said: the same month, read again, gave a
+#: slightly different count of passes. It is measured, not explained.
+VARIATION = ("Reading the same month again gave pass counts that differed by "
+             "about 1% (October 2026: 3,125, 3,137 and 3,160 of about 72,000), "
+             "so every count here could move by about that much; the repeat "
+             "comparison is much larger than that.")
+
+CHARTS = ("monthly", "repeat")
 
 
 class Inconsistent(ValueError):
@@ -204,15 +215,16 @@ def telegram(f: Mapping, link: str) -> str:
         "How to read it. A pass is the most generous reading we have, not a "
         "profit: zero spread helps anyone who earns the spread, and funding "
         "is left out because this archive has none. Only wallets active in "
-        "both months are in the repeat test. Nobody is named and no wallet "
-        "is singled out; these are counts of the whole population.\n\n"
+        "both months are in the repeat test. {variation} Nobody is named and "
+        "no wallet is singled out; these are counts of the whole "
+        "population.\n\n"
         "{source}\n"
         "Full Article (Method, every month and data): {link}\n\n"
         "Code, and the plan written before it: {repo}").format(
             first=f["first"], last=f["last"], months=f["n_months"],
             n=_n(f["read"]), passed=_n(f["passed"]), share=f["share"],
             luck=luck, pairs=_pairs_sentence(f), reading=_reading_line(f),
-            source=SOURCE, link=link, repo=posts.REPO)
+            source=SOURCE, link=link, repo=posts.REPO, variation=VARIATION)
 
 
 def _table_md(f: Mapping) -> str:
@@ -259,7 +271,7 @@ def devto(f: Mapping, link: str) -> Tuple[str, str]:
         "is a firm bound. Only wallets active in both months are in the "
         "repeat test, so it says nothing about wallets that stopped. A month "
         "is a short record. And a wallet that keeps passing may do so because "
-        "of how it trades, not because it is skilled.\n\n"
+        "of how it trades, not because it is skilled. {variation}\n\n"
         "Nobody is named, no wallet is singled out, and no address is kept: "
         "these are counts of a whole population.\n\n"
         "## Check it yourself\n\n"
@@ -273,7 +285,7 @@ def devto(f: Mapping, link: str) -> Tuple[str, str]:
             best=_pct(f["best"]["share"]), worst_month=f["worst"]["label"],
             worst=_pct(f["worst"]["share"]), luck=luck, table=_table_md(f),
             pairs=_pairs_sentence(f), reading=_reading_line(f), link=link,
-            repo=posts.REPO, plan=PLAN_DOC, source=SOURCE)
+            repo=posts.REPO, plan=PLAN_DOC, source=SOURCE, variation=VARIATION)
     return title, body
 
 
@@ -315,6 +327,7 @@ def page(result: Mapping, held: Mapping = None) -> str:
 <p>{source}</p>
 
 <h2>The answer</h2>
+{pictures}
 <p>From {first} to {last}, {n} wallet-months were read from start to finish and
 <b>{passed} ({share})</b> passed the inspection at zero spread. The same wallet
 can appear in several months, so these are wallet-months, not different
@@ -348,6 +361,7 @@ inspection is kind to.</li>
 <li>Anything about wallets that stopped trading between two months, or that
 made fewer than 50 trades in one of them.</li>
 <li>Anything about one wallet. None is named, ranked or kept.</li>
+<li>Exact counts. {variation}</li>
 </ul>
 
 <h2>Check it yourself</h2>
@@ -361,7 +375,60 @@ result exactly as kept, counts and nothing finer:</p>
            passed=_n(f["passed"]), share=f["share"],
            luck=luck, pairs=esc(_pairs_sentence(f)),
            reading=esc(_reading_line(f)), rows=rows, repo=posts.REPO,
-           plan=PLAN_DOC, record=record, said=said)
+           plan=PLAN_DOC, record=record, said=said, variation=esc(VARIATION),
+           pictures=_pictures(f))
+
+
+def chart_folder(base: Path = None) -> Path:
+    return (charts.CHARTS if base is None else Path(base)) / ID
+
+
+def make_charts(result: Mapping, base: Path = None, force: bool = False):
+    """Draw the study's charts if they are not there yet; never redraw."""
+    f = facts(result)
+    folder = chart_folder(base)
+    made = {name: folder / (name + ".png") for name in CHARTS}
+    if force or not made["monthly"].exists():
+        studycharts.draw_monthly(f["rows"], made["monthly"], read=f["read"],
+                                 passed=f["passed"])
+    if force or not made["repeat"].exists():
+        studycharts.draw_repeat(result["pooled"], made["repeat"],
+                                first=f["first"], last=f["last"])
+    for one in made.values():
+        charts.check_image(one)
+    return made
+
+
+def alt(name: str, f: Mapping, result: Mapping) -> str:
+    if name == "monthly":
+        return ("Bar chart: share of Hyperliquid wallet-months that passed the "
+                "luck check, {} to {}: {}.".format(
+                    f["first"], f["last"], "; ".join(
+                        "{} {}".format(r["label"], _pct(r["share"]))
+                        for r in f["rows"])))
+    p = f["pooled"]
+    return ("Bar chart: of wallets read in two months in a row, {} of those "
+            "that passed the first month passed again, against {} of those "
+            "that did not.".format(p.get("a", "?"), p.get("b", "?")))
+
+
+def images(result: Mapping, base: Path = None) -> List[Tuple[str, bytes, str]]:
+    f = facts(result)
+    made = make_charts(result, base)
+    return [(name, made[name].read_bytes(), alt(name, f, result))
+            for name in CHARTS]
+
+
+def cover_url() -> str:
+    return "{}data/directory/charts/{}/monthly.png".format(posts.RAW, ID)
+
+
+def _pictures(f: Mapping) -> str:
+    result = load()
+    esc = html.escape
+    return "".join('<p><img src="../charts/{}/{}.png" alt="{}" width="100%">'
+                   '</p>'.format(ID, name, esc(alt(name, f, result)))
+                   for name in CHARTS)
 
 
 def write(into: Path, held: Mapping = None) -> List[Path]:
@@ -372,4 +439,9 @@ def write(into: Path, held: Mapping = None) -> List[Path]:
     target = Path(into) / PAGE
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page(result, held), encoding="utf-8")
+    made = make_charts(result)
+    out = Path(into) / "charts" / ID
+    out.mkdir(parents=True, exist_ok=True)
+    for one in made.values():
+        (out / one.name).write_bytes(one.read_bytes())
     return [target]

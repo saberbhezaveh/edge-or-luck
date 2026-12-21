@@ -58,6 +58,20 @@ jobs:
             git push
           fi
 
+      - name: Draw the chart of each counted week, and keep it
+        run: |
+          python -m analysis.directory.calibstudy
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/directory/charts
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Calibration: the chart of a week"
+            git pull --rebase
+            git push
+          fi
+
       - name: Build the site, with the page
         if: ${{ vars.DEPLOY_SITE == 'true' }}
         run: python web/build.py

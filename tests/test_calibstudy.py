@@ -116,3 +116,91 @@ def test_the_document_says_what_is_said_and_when():
     assert "released.json" in flat
     assert "every Tuesday" in flat and "status `published`" in flat
     assert "Fourth amendment" in flat
+
+
+def test_the_chart_is_a_png_of_the_standard_size_and_is_not_redrawn(tmp_path):
+    from analysis.directory import charts
+    state = _state(1)
+    first = state["weeks"][0]["id"]
+    one = calibstudy.make_chart(state, 0, first, tmp_path)
+    charts.check_image(one)
+    stamp = one.stat().st_mtime_ns
+    assert calibstudy.make_chart(state, 0, first, tmp_path) == one
+    assert one.stat().st_mtime_ns == stamp            # never redrawn
+    assert one.parent.name.startswith("study-polymarket-calibration-")
+
+
+def test_an_edition_hands_its_chart_to_the_posts(tmp_path, monkeypatch):
+    from analysis.directory import charts
+    monkeypatch.setattr(charts, "CHARTS", tmp_path)
+    state = _state(1)
+    ed = calibstudy.Edition(state, 0, state["weeks"][0]["id"])
+    [(name, data, alt)] = ed.images()
+    assert name == "reliability" and data.startswith(b"\x89PNG")
+    assert "Two charts" in alt and "1 day before close" in alt
+    assert ed.cover_url().endswith("/{}/reliability.png".format(ed.ID))
+
+
+def test_a_study_with_charts_sends_them_to_every_platform(monkeypatch):
+    from analysis.directory import post, publish
+    seen = {}
+
+    class Study:
+        ID = "study-x"
+        MARKER = "Polymarket"
+
+        def texts(self, result):
+            return {"telegram": "Polymarket t", "mastodon": "Polymarket m",
+                    "bluesky": "Polymarket b", "devto": ("Polymarket", "Polymarket body")}
+
+        def article_url(self):
+            return "https://x.example/a.html"
+
+        def images(self, result):
+            return [("c", b"\x89PNG", "alt")]
+
+        def cover_url(self):
+            return "https://x.example/c.png"
+
+    monkeypatch.setattr(post, "telegram", lambda t, im, *a, **k: seen.update(
+        telegram=im) or {"ok": True, "id": "1", "detail": "ok"})
+    monkeypatch.setattr(post, "mastodon", lambda t, im, *a, **k: seen.update(
+        mastodon=im) or {"ok": True, "id": "2", "detail": "ok"})
+    monkeypatch.setattr(post, "devto", lambda t, b, e, s, cover: seen.update(
+        cover=cover) or {"ok": True, "id": "3", "detail": "ok"})
+    monkeypatch.setattr(publish, "_bluesky", lambda s, t, a, im, *r: seen.update(
+        bluesky=im) or {"ok": True, "id": "4", "detail": "ok"})
+    monkeypatch.setattr(publish, "_settled", lambda *a: False)
+    monkeypatch.setattr(post, "bluesky_session", lambda *a, **k: {})
+    import tempfile, pathlib
+    store = pathlib.Path(tempfile.mkdtemp()) / "posts.json"
+    publish_study.say({}, live=True, study=Study(), environ={},
+                      store=store, out=lambda *a: None,
+                      up=lambda url: True)
+    assert seen["telegram"] and seen["mastodon"] and seen["bluesky"]
+    assert seen["cover"] == "https://x.example/c.png"
+
+
+def test_the_documents_say_the_charts_and_the_disclosure():
+    flat = re.sub(r"\s+", " ", DOC)
+    assert "Fifth amendment" in flat and "studycharts.py" in flat
+
+
+def test_the_bulk_study_shows_two_charts_and_discloses_the_variation(tmp_path):
+    import json as _json
+    from analysis.directory import bulkstudy, charts
+    path = Path(__file__).resolve().parents[1] / "data" / "directory" / "bulk" \
+        / "backfill-2026-11.json"
+    if not path.exists():
+        pytest.skip("the first backfill is not in this checkout")
+    result = _json.loads(path.read_text(encoding="utf-8"))
+    made = bulkstudy.make_charts(result, tmp_path)
+    for one in made.values():
+        charts.check_image(one)
+    said = bulkstudy.texts(result)
+    assert bulkstudy.VARIATION in said["telegram"]
+    assert bulkstudy.VARIATION in said["devto"][1]
+    assert bulkstudy.VARIATION in bulkstudy.page(result)
+    flat = re.sub(r"\s+", " ", (Path(__file__).resolve().parents[1]
+                                / bulkstudy.PLAN_DOC).read_text(encoding="utf-8"))
+    assert "3,160, 3,125 and 3,137" in flat

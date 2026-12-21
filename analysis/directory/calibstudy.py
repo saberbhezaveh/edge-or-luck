@@ -18,7 +18,8 @@ import json
 from pathlib import Path
 from typing import List, Mapping, Optional, Tuple
 
-from analysis.directory import calib, calib_plan as P, entries, links, posts, render
+from analysis.directory import (calib, calib_plan as P, charts, entries, links,
+                                posts, render, studycharts)
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = "studies/polymarket-calibration.html"
@@ -269,12 +270,54 @@ class Edition:
     def article_url(self) -> str:
         return article_url()
 
+    def make_charts(self, base: Path = None, force: bool = False) -> Path:
+        return make_chart(self.state, self.upto, self.first, base, force)
+
+    def images(self, result: Mapping = None, base: Path = None):
+        f = facts(self.state, self.upto, self.first)
+        target = self.make_charts(base)
+        return [("reliability", target.read_bytes(), alt(f))]
+
+    def cover_url(self) -> str:
+        return "{}data/directory/charts/{}/reliability.png".format(
+            posts.RAW, self.ID)
+
     def texts(self, result: Mapping = None) -> Mapping:
         f = facts(self.state, self.upto, self.first)
         link = article_url()
         return {"bluesky": bluesky(f), "mastodon": mastodon(f, link),
                 "telegram": telegram(f, link), "devto": devto(f, link),
                 "facts": f}
+
+
+def chart_path(week_id: str, base: Path = None) -> Path:
+    return ((charts.CHARTS if base is None else Path(base))
+            / edition_id(week_id) / "reliability.png")
+
+
+def make_chart(state: Mapping, upto: int = None, first: str = None,
+               base: Path = None, force: bool = False) -> Path:
+    """The running chart as of one week: drawn if missing, never redrawn."""
+    f = facts(state, upto, first)
+    target = chart_path(f["id"], base)
+    if force or not target.exists():
+        studycharts.draw_reliability(f["tables"], target, first=f["from"],
+                                     last=f["to"], markets=f["counted"])
+    charts.check_image(target)
+    return target
+
+
+def alt(f: Mapping) -> str:
+    parts = []
+    for h in ("1", "7"):
+        t, k = f["tables"][h], f["kinds"][h]
+        parts.append("{} day{} before close: {} markets, {} of 10 price bins "
+                     "consistent with their price, {} above, {} below".format(
+                         h, "" if h == "1" else "s", _n(t["markets"]),
+                         k["no_difference"], k["above"], k["below"]))
+    return ("Two charts of the average price in each of ten price bins "
+            "against how often Yes happened, for Polymarket markets that "
+            "closed {} to {}. {}.".format(f["from"], f["to"], "; ".join(parts)))
 
 
 def editions(state: Mapping, first: str = None) -> List[Edition]:
@@ -340,6 +383,7 @@ def page(state: Mapping, held: Mapping = None, first: str = None) -> str:
 <p>{source}</p>
 
 <h2>The answer so far</h2>
+<p><img src="../charts/{chart_id}/reliability.png" alt="{chart_alt}" width="100%"></p>
 <p>{head} The table is kept running: each Tuesday the markets that closed
 since the last count are added.</p>
 {one}
@@ -375,7 +419,8 @@ counts exactly as kept, nothing finer:</p>
 """.format(title=esc(TITLE), style=render.STYLE, source=esc(SOURCE),
            head=esc(_head(f)), one=_table_html("1", f["tables"]["1"]),
            seven=_table_html("7", f["tables"]["7"]), repo=posts.REPO,
-           plan=PLAN_DOC, record=record, said=said)
+           plan=PLAN_DOC, record=record, said=said,
+           chart_id=esc(edition_id(f["id"])), chart_alt=esc(alt(f)))
 
 
 def write(into: Path, held: Mapping = None) -> List[Path]:
@@ -386,4 +431,26 @@ def write(into: Path, held: Mapping = None) -> List[Path]:
     target = Path(into) / PAGE
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page(state, held), encoding="utf-8")
+    made = make_chart(state, None, released())
+    out = Path(into) / "charts" / made.parent.name
+    out.mkdir(parents=True, exist_ok=True)
+    (out / made.name).write_bytes(made.read_bytes())
     return [target]
+
+
+def main(argv=None) -> int:
+    """Draw the chart of every counted week that lacks one."""
+    state = load()
+    if state is None:
+        print("no week has been released; no chart drawn")
+        return 0
+    for edition in editions(state):
+        existed = chart_path(shown(state, edition.first)[edition.upto]["id"]
+                             ).exists()
+        edition.make_charts()
+        print("{}: {}".format(edition.ID, "kept" if existed else "drawn"))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

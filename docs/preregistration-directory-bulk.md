@@ -256,3 +256,24 @@ What changes is only how the work is divided:
 
 Nothing about what is counted changes.
 
+
+## Amendment, 21 December 2026 (the first backfill, before it was shown)
+
+The backfill finished (15 runs of two months, every month from August 2025 to
+November 2026, the source check agreeing 20 of 20). Before showing it, the same
+months were compared across the runs that read them. October 2026 was read three
+times (once by a monthly run on 19 December, once by one on 20 December, once
+inside the backfill) and the number of wallet-months that passed was 3,160,
+3,125 and 3,137 of about 72,000; the number of wallets and of wallet-months
+read was identical every time. The difference is about 1% and the cause is not
+established: the most likely one is that fills with the same millisecond are
+read in no fixed order, which a trade-pairing step can be sensitive to. It is
+**not** corrected here, and nothing about what is counted changes. It is
+**disclosed wherever the numbers are shown**: a count of passes can move by
+about 1% from one reading to another, and the comparison of passers with the
+rest (about 12% against about 3%) is much larger than that.
+
+The owner released the first edition on 21 December 2026 by committing
+`data/directory/bulk/released.json`. Every edition from now on is shown with
+two charts (the share that passed by month, and the repeat comparison with its
+95% range) drawn from the counts by `analysis/directory/studycharts.py`.

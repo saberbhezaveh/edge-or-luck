@@ -156,3 +156,12 @@ status `published` (at least 30 markets at the 1-day horizon) is said; a week
 with fewer is not said and its counts stay in the running table. Posts are
 dry-run unless the repository variable `DIRECTORY_POST` is `live`, as for every
 other post, and no market, wallet or person is named anywhere.
+
+## Fifth amendment, 21 December 2026 (before the second edition)
+
+Every edition said from now on carries one chart, drawn from the counts by
+`analysis/directory/studycharts.py`: the average price of each of the ten bins
+against how often Yes happened, at 1 day and at 7 days, with the 95% range, the
+diagonal where the price is right, and a ring on a bin the rule above calls
+above or below. The first edition, already said as text, is not redrawn or
+re-posted. Nothing about what is counted or how a bin is called changes.
