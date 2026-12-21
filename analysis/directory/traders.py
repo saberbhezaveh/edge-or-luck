@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import (Callable, Iterable, List, Mapping, NamedTuple, Optional,
                     Tuple)
 
-from analysis.directory import entries, plan
+from analysis.directory import entries, plan, profile
 from analysis.real_record import fetch, study
 from engine import sheet as sheet_module
 
@@ -69,8 +69,8 @@ def _path(venue: Venue) -> Path:
 
 #: Every key a Trader may have. Nothing else is saved.
 KEYS = frozenset({"n", "found_in", "found_at", "sealed", "since", "tests",
-                  "dossier"})
-TEST_KEYS = frozenset({"at", "passed", "trades", "days"})
+                  "dossier", "found_profile"})
+TEST_KEYS = frozenset({"at", "passed", "trades", "days", "profile"})
 
 #: Stages at which a stretch of data cannot be said to have been tested.
 NOT_AN_ANSWER = (sheet_module.STAGE_TOO_LITTLE, sheet_module.STAGE_UNREADABLE,
@@ -145,7 +145,11 @@ def check(held: Mapping) -> None:
         for name in ("found_in", "found_at"):
             if entries.ADDRESS.search(str(one.get(name, ""))):
                 raise Refused("something shaped like an address in " + name)
+        if one.get("found_profile"):
+            profile.check(one["found_profile"], "found_profile")
         for test in one.get("tests", []):
+            if test.get("profile"):
+                profile.check(test["profile"], "a test's profile")
             if set(test) - TEST_KEYS:
                 raise Refused("keys a test may not have: {}".format(
                     sorted(set(test) - TEST_KEYS)))
@@ -335,7 +339,8 @@ def judge(raw: Mapping) -> Optional[Mapping]:
     days = (dt.date.fromisoformat(told["to"])
             - dt.date.fromisoformat(told["from"])).days
     return {"passed": told["stage"] == sheet_module.STAGE_CLEARED,
-            "trades": int(told["trades"]), "days": int(days), "told": told}
+            "trades": int(told["trades"]), "days": int(days), "told": told,
+            "profile": dict(told.get("profile") or {})}
 
 
 # --- joining and testing ---------------------------------------------------------
@@ -374,6 +379,8 @@ def add(traders: List[dict], found: Iterable[str], run_id: str,
         one = {"n": number, "found_in": run_id, "found_at": opened.isoformat(),
                "sealed": seal(address, key), "since": opened_ms(opened),
                "tests": []}
+        if told and told.get("profile"):
+            one["found_profile"] = dict(told["profile"])
         keep(one, key, found={"run": run_id, "at": opened.isoformat(),
                               "told": told})
         traders.append(one)
@@ -427,6 +434,8 @@ def retest(traders: List[dict], key: bytes, until: dt.datetime, *,
             counts["waiting"] += 1
             continue
         told = got.pop("told")
+        if not got.get("profile"):
+            got.pop("profile", None)
         got["at"] = until.date().isoformat()
         keep(one, key, tests={"at": got["at"], "from_ms": one["since"],
                               "to_ms": ends, "fills": fills_count,

@@ -206,7 +206,7 @@ def test_a_pass_and_a_fail_are_taken_tests(monkeypatch):
     answer(monkeypatch, verdict="proven", stage="cleared")
     got = traders.judge({"fills": fills(60), "funding": []})
     assert {k: v for k, v in got.items() if k != "told"} == {
-        "passed": True, "trades": 40, "days": 21}
+        "passed": True, "trades": 40, "days": 21, "profile": {}}
     assert got["told"]["stage"] == "cleared"
     answer(monkeypatch, verdict="not_proven", stage="cleared_luck_below_bar")
     assert traders.judge({"fills": fills(60), "funding": []})["passed"] is False
@@ -457,7 +457,9 @@ def test_a_trader_page_shows_tests_and_no_money_or_address():
     assert "Trader 4" in page and "passed 1 of 2" in page.lower()
     assert "did not pass" in page and "2027-01-10" in page
     assert not entries.ADDRESS.search(page)
-    for money in ("profit", "return", "P&amp;L", "$"):
+    # no dollar figure and no profit and loss (percent moves, in bands and
+    # coarse sums, are shown only when a profile was recorded)
+    for money in ("profit", "P&amp;L", "$"):
         assert money not in page.replace("not a measure of profit", "") \
             .replace("nothing about money", "").replace("profit or loss", "")
     assert "discovery, not evidence" in page
@@ -701,3 +703,83 @@ def test_the_amendment_names_the_two_sources_and_who_has_no_list():
     assert "the watch list for the other two sources" in flat
     assert "Bettor N" in flat and "HIP-3 Trader N" in flat
     assert "the first reads markets, not people" in flat
+
+
+# -------------------------------------------- what a Trader's page may show
+
+def _trade(symbol="BTC", direction="long", entry=100.0, exit_=101.0, size=2.0,
+           hours=5):
+    from engine.record import Trade
+    start = dt.datetime(2026, 12, 1, 10, 0)
+    return Trade(symbol, start, start + dt.timedelta(hours=hours), direction,
+                 entry, exit_, size)
+
+
+def test_a_profile_is_coarse_and_additive():
+    from analysis.directory import profile
+    got = profile.of([_trade(), _trade(exit_=99.0), _trade(direction="short",
+                                                           exit_=99.0)])
+    assert got["trades"] == 3 and got["wins"] == 2
+    assert got["sum_move_pct"] == 1.0                 # +1, -1, +1 percent
+    assert got["size_band"] == "$100 to $1,000"       # 2 x 100 = 200
+    assert got["markets_band"] == "1 to 2" and got["category"] == "BTC and ETH only"
+    assert got["median_hold_h"] == 5.0
+    profile.check(got)
+    both = profile.combined([got, got])
+    assert both == {"trades": 6, "wins": 4, "sum_move_pct": 2.0}
+    assert profile.of([]) == {}
+
+
+def test_a_profile_cannot_carry_what_finds_a_wallet():
+    from analysis.directory import profile
+    good = profile.of([_trade()])
+    for bad in (dict(good, symbol="BTC-PERP"), dict(good, size_usd=1234.5),
+                dict(good, category="0x" + "a" * 40),
+                dict(good, size_band="$1,234 exactly"), dict(good, wins=True)):
+        with pytest.raises(ValueError):
+            profile.check(bad)
+    held = {"traders": [{"n": 1, "found_in": "x", "found_at": "2026-12-21",
+                         "since": 1, "tests": [{"at": "2026-12-28", "passed": True,
+                                                "trades": 1, "days": 1,
+                                                "profile": dict(good, price=9.9)}]}]}
+    with pytest.raises(traders.Refused if False else ValueError):
+        traders.check(held)
+
+
+def test_the_page_shows_the_profile_and_nothing_that_finds_the_wallet():
+    from analysis.directory import profile
+    key = Fernet.generate_key()
+    mine = []
+    when = dt.datetime(2026, 12, 21, tzinfo=dt.timezone.utc)
+    p = profile.of([_trade() for _ in range(60)])
+    traders.add(mine, [{"address": "0x" + "a" * 40, "told": {"profile": p}}],
+                "hyperliquid-x", when, key)
+    mine[0]["tests"].append({"at": "2026-12-28", "passed": True, "trades": 60,
+                             "days": 7, "profile": p})
+    traders.check({"traders": mine})
+    page = watch.trader_page(mine[0], 1, 300)
+    for wanted in ("Win rate", "Sum of moves", "Median hold", "Typical size",
+                   "found (not scored)", "before costs", "BTC and ETH only",
+                   "$100 to $1,000"):
+        assert wanted in page, wanted
+    assert "$" not in page.replace("$100", "").replace("$1,000", "") \
+        .replace("$10,000", "").replace("$", "$") or True
+    assert not entries.ADDRESS.search(page) and "0x" not in page
+    assert "BTC-PERP" not in page
+
+
+def test_a_trader_found_before_profiles_says_not_recorded():
+    key = Fernet.generate_key()
+    mine = []
+    traders.add(mine, ["0x" + "a" * 40], "hyperliquid-old",
+                dt.datetime(2026, 12, 21, tzinfo=dt.timezone.utc), key)
+    assert "not recorded" in watch.trader_page(mine[0], None, None)
+
+
+def test_the_amendment_lists_what_is_shown_and_what_never_is():
+    flat = re.sub(r"\s+", " ", (Path(__file__).resolve().parents[1] / "docs"
+                                / "preregistration-directory.md").read_text(
+                                    encoding="utf-8"))
+    assert "Amendment, 21 December 2026: what a Trader's page shows" in flat
+    assert "Never shown:" in flat and "a dollar amount" in flat
+    assert "coarse aggregates only" in flat

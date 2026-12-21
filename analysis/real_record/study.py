@@ -80,6 +80,8 @@ def one_record(raw) -> dict:
         told["from"] = str(min(t.entry_at for t in record.trades).date())
         told["to"] = str(max(t.exit_at for t in record.trades).date())
         told["symbols"] = len({t.symbol for t in record.trades})
+        from analysis.directory import profile
+        told["profile"] = profile.of(record.trades)
 
         # Through the seam, not through `inspect` directly, so that the
         # session-boundary clause (`p7b`) runs on these records the way it

@@ -9,7 +9,7 @@ import html
 from pathlib import Path
 from typing import Iterable, Mapping
 
-from analysis.directory import plan, posts, render, traders as book
+from analysis.directory import plan, posts, profile, render, traders as book
 
 
 def _esc(text) -> str:
@@ -51,22 +51,99 @@ def _how(one: Mapping) -> str:
     return "passed {} of {}".format(passed, taken)
 
 
+MOVE_NOTE = (
+    "Percentages are of the price move of each round trip, in the direction "
+    "the wallet traded, before any cost: the kindest reading, not an account's "
+    "return, and not a dollar figure. Sizes and market counts are bands, and "
+    "a hold time is a median, so that no single trade can be read from this "
+    "page. Nothing here is advice.")
+
+
+def _pct(value: float) -> str:
+    return "{:+.1f}%".format(value)
+
+
+def _profile_cells(p: Mapping) -> str:
+    if not p:
+        return "<td colspan=\"5\" class=\"note\">not recorded</td>"
+    return ("<td class=\"n\">{}</td><td class=\"n\">{:.0f}%</td>"
+            "<td class=\"n\">{}</td><td class=\"n\">{}</td><td>{}</td>").format(
+                p["trades"], 100.0 * p["wins"] / p["trades"],
+                _pct(p["sum_move_pct"]), _esc(profile.hold_words(p["median_hold_h"])),
+                _esc(p["size_band"]))
+
+
+def _curve(points: list) -> str:
+    """The running sum of the trades' % moves at the end of each test: a small
+    inline picture, no script, no dates beyond the tests' own."""
+    if len(points) < 2:
+        return ""
+    width, height, pad = 520, 140, 14
+    low, high = min(0.0, min(points)), max(0.0, max(points))
+    span = (high - low) or 1.0
+    step = (width - 2 * pad) / (len(points) - 1)
+    xy = [(pad + i * step, pad + (high - v) / span * (height - 2 * pad))
+          for i, v in enumerate(points)]
+    zero = pad + (high - 0.0) / span * (height - 2 * pad)
+    line = " ".join("{:.1f},{:.1f}".format(x, y) for x, y in xy)
+    return ('<svg viewBox="0 0 {w} {h}" role="img" aria-label="Running sum of '
+            'the trades\' percentage moves at the end of each test" '
+            'style="max-width:100%;height:auto">'
+            '<line x1="{p}" x2="{r}" y1="{z:.1f}" y2="{z:.1f}" stroke="#bbb" '
+            'stroke-dasharray="4 3"/>'
+            '<polyline points="{line}" fill="none" stroke="#237ae0" '
+            'stroke-width="2.5"/></svg>').format(
+                w=width, h=height, p=pad, r=width - pad, z=zero, line=line)
+
+
+def _about(taken: list, found: Mapping) -> str:
+    """The lines that say what this Trader trades, from its latest test."""
+    latest = next((t["profile"] for t in reversed(taken)
+                   if t.get("profile")), found or {})
+    if not latest:
+        return ""
+    return ("<p>What it trades: <b>{cat}</b>. Typical size of a trade: "
+            "<b>{size}</b>. Different markets in its latest stretch: "
+            "<b>{mk}</b>.</p>").format(cat=_esc(latest["category"]),
+                                       size=_esc(latest["size_band"]),
+                                       mk=_esc(latest["markets_band"]))
+
+
 def trader_page(one: Mapping, place, points,
                 venue: book.Venue = book.HYPERLIQUID) -> str:
     name = book.label(one, venue)
-    rows = "".join(
-        "<tr><td>{}</td><td>{}</td><td class=\"n\">{}</td>"
-        "<td class=\"n\">{}</td></tr>".format(
-            _esc(_day(test["at"])), "passed" if test["passed"] else "did not pass",
-            test["trades"], test["days"])
-        for test in one["tests"])
-    table = ("<table><thead><tr><th>Test ended (UTC)</th><th>Result</th>"
-             "<th class=\"n\">Round trips</th><th class=\"n\">Days covered</th>"
-             "</tr></thead><tbody>{}</tbody></table>".format(rows)
-             if rows else
-             "<p>No test has been taken yet. A test is taken once there is "
-             "enough new data for the inspection to give an answer; until "
-             "then nothing counts for or against this Trader.</p>")
+    found = one.get("found_profile") or {}
+    taken = one["tests"]
+    head = ("<thead><tr><th>Stretch ended (UTC)</th><th>Result</th>"
+            "<th class=\"n\">Round trips</th><th class=\"n\">Win rate</th>"
+            "<th class=\"n\">Sum of moves</th><th class=\"n\">Median hold</th>"
+            "<th>Typical size</th></tr></thead>")
+    rows = ("<tr><td>{}</td><td>found (not scored)</td>{}</tr>".format(
+        _esc(_day(one["found_at"])), _profile_cells(found))
+        + "".join(
+            "<tr><td>{}</td><td>{}</td>{}</tr>".format(
+                _esc(_day(test["at"])),
+                "passed" if test["passed"] else "did not pass",
+                _profile_cells(test.get("profile") or {}))
+            for test in taken))
+    table = "<table>{}<tbody>{}</tbody></table>".format(head, rows)
+    if not taken:
+        table += ("<p>No test has been taken yet. A test is taken once there "
+                  "is enough new data for the inspection to give an answer; "
+                  "until then nothing counts for or against this Trader.</p>")
+    running, curve_points = 0.0, []
+    for test in taken:
+        running += (test.get("profile") or {}).get("sum_move_pct", 0.0)
+        curve_points.append(round(running, 1))
+    total = profile.combined(
+        [t.get("profile") for t in taken])
+    totals = ("<p>Over its taken tests: <b>{}</b> round trips, <b>{:.0f}%</b> "
+              "of them wins, the moves adding up to <b>{}</b> (before costs)."
+              "</p>".format(total["trades"],
+                            100.0 * total["wins"] / total["trades"],
+                            _pct(total["sum_move_pct"]))) if total else ""
+    table = _about(taken, found) + totals + _curve(curve_points) + table + (
+        '<p class="note">{}</p>'.format(_esc(MOVE_NOTE)))
     big = ('<div class="big"><div><b>{}</b>score out of {}</div>'
            '<div><b>{}</b>{}</div></div>').format(
                "&ndash;" if points is None else points, plan.SCORE_OUT_OF,

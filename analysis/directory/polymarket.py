@@ -215,6 +215,8 @@ def judge(fills: Sequence, names: Mapping = None) -> dict:
         told["broke"].append("{}: {}".format(type(broke).__name__, broke))
         return told
     told["trades"] = len(record.trades)
+    from analysis.directory import profile
+    told["profile"] = profile.of(record.trades, prediction=True)
     told["from"] = str(min(t.entry_at for t in record.trades).date())
     told["to"] = str(max(t.exit_at for t in record.trades).date())
     told["left_open_share"] = round(
@@ -287,5 +289,6 @@ def stretch(get: Get) -> Callable:
                 - dt.date.fromisoformat(told["from"])).days
         return {"passed": told["verdict"] == "proven",
                 "trades": int(told["trades"]), "days": int(days),
-                "told": told, "fills": len(trades)}
+                "told": told, "fills": len(trades),
+                "profile": dict(told.get("profile") or {})}
     return read

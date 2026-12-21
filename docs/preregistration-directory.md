@@ -302,3 +302,44 @@ keeps no address by design.
 passing for reasons that are not skill (a wallet that buys near-certain
 outcomes passes often): the list is never a recommendation, and the
 benchmark's chance ceiling for Polymarket stays next to it wherever it is shown.
+
+## Amendment, 21 December 2026: what a Trader's page shows
+
+*Written before any test that uses it. It changes what is shown, never what is
+tested, scored or kept private.*
+
+The owner asked that a Trader's page say how the wallet trades, short of the
+address. The risk is real and is why the rule below exists: a page that said
+the size, the market, the exact time and the profit of each trade would be a
+pattern anyone could search for in the venue's public data, and the wallet
+would be found; the page would then publish the address by another route. So a
+page shows **coarse aggregates only**:
+
+* For the stretch the Trader was found in (marked *found, not scored*) and for
+  each taken test: the number of round trips, the **win rate** (the share whose
+  price moved the way the wallet traded), the **sum of the trades' percentage
+  moves** and the **median hold time**, and a **band** for the typical size of a
+  trade (under $100, $100 to $1,000, $1,000 to $10,000, $10,000 to $100,000,
+  over $100,000).
+* Over the taken tests together: the round trips, the share of wins and the sum
+  of the moves, and a small running curve of that sum at the end of each test.
+* Said once, from the latest stretch: what it trades (BTC and ETH only, mostly
+  BTC and ETH, mostly other coins, builder-deployed markets, prediction markets
+  or mixed), and a **band** for how many different markets (1 to 2, 3 to 10, 11
+  to 30, more than 30).
+* Every percentage is of the price move of a round trip in the direction traded,
+  **before any cost**, the kindest reading: it is not an account's return, no
+  dollar figure is shown, and it is not advice. The page says so.
+
+**Never shown:** an address; a dollar amount; the size or time of one trade; the
+name of a market or an outcome; a list of trades; the venue's own identifiers.
+A profile with any other key, or a value that is not a number or one of the
+fixed phrases above, is refused (`analysis/directory/profile.py`,
+`traders.check`), as an address is.
+
+A Trader found before this amendment has no profile for its first stretch and
+the page says "not recorded"; its tests from the next week on have one.
+
+The same caution holds as before: more Traders followed means more that pass by
+luck, so the list is never a recommendation, and a Trader that did well is what
+the list is supposed to contain whether or not there is skill.
