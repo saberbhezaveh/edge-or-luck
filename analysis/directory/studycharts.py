@@ -176,15 +176,13 @@ def draw_watch_explainer(target: Path, *, noun: str, followed: int, tests: int,
         "one passes several tests by luck alone. Not advice.")
     steps = ["1  A record passes the weekly inspection",
              "2  It joins the list under a pseudonym ({} N)".format(noun),
-             "3  Every week it is tested again, on data that did\n"
-             "    not exist when it passed",
-             "4  Its score says how sure we can be that\n"
-             "    passing was not luck"]
+             "3  Every week it is tested again, on data that did "
+             "not exist when it passed",
+             "4  Its score says how sure we can be that "
+             "passing was not luck"]
     left = figure.add_axes([0.04, 0.25, 0.46, 0.50])
     left.axis("off")
-    for place, line in enumerate(steps):
-        left.text(0, 0.92 - place * 0.27, line, size=19, color=INK, va="top",
-                  weight="bold" if place in (1, 3) else "normal")
+    texts = []
     axes = figure.add_axes([0.60, 0.30, 0.33, 0.42], facecolor=SURFACE)
     xs = list(range(1, 13))
     ys = [out_of * book.wilson_low(k, k) for k in xs]
@@ -203,8 +201,52 @@ def draw_watch_explainer(target: Path, *, noun: str, followed: int, tests: int,
     for tick in axes.get_xticklabels() + axes.get_yticklabels():
         tick.set_size(15)
         tick.set_color(SOFT)
+    _fit_steps(figure, left, axes, steps, texts)
     C._save(figure, target)
     return target
+
+
+def _fit_steps(figure, left, plot, steps, texts, bold=(1, 3)) -> None:
+    """Lay the steps out so that they fit, whatever their length.
+
+    The steps are wrapped and sized, widest and largest first, and each is
+    placed under the one before it from its measured height. The first layout
+    that stays in the left column, clear of the plot, is kept. The sizes go
+    down in steps, so there is always one small enough: a long noun, or a
+    longer sentence tomorrow, makes the picture smaller, never an error and
+    never a line under the plot."""
+    import textwrap
+    figure.canvas.draw()
+    draw = figure.canvas.get_renderer()
+    room = left.get_window_extent(draw)
+    stop = plot.get_tightbbox(draw).x0 - 12
+    sizes = [19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4]
+    for size in sizes:
+        for width in (52, 48, 44, 40, 36, 32, 28, 24, 20, 16):
+            for old in texts:
+                old.remove()
+            del texts[:]
+            for place, line in enumerate(steps):
+                texts.append(left.text(
+                    0, 1, "\n".join(textwrap.wrap(
+                        line, width, subsequent_indent="    ")),
+                    size=size, color=INK, va="top",
+                    weight="bold" if place in bold else "normal"))
+            figure.canvas.draw()
+            heights = [t.get_window_extent(draw).height for t in texts]
+            gap = size * 100 / 72 * 0.9
+            if sum(heights) + gap * (len(texts) - 1) > room.height:
+                continue
+            top = room.y1
+            for text, height in zip(texts, heights):
+                y = (top - room.y0) / room.height
+                text.set_position((0, y))
+                top -= height + gap
+            figure.canvas.draw()
+            if all(t.get_window_extent(draw).x1 <= stop for t in texts):
+                return
+    # unreachable for any text of a sane length (the last layout is 4 pt);
+    # whatever is left is kept as drawn, never raised
 
 
 def draw_watch_ranking(target: Path, *, scores: Sequence[Mapping],

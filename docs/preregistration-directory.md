@@ -388,3 +388,10 @@ list. Runs opened before 22 December 2026 are left as they were.
 the Hyperliquid run of 21 December 2026 (the one that gave the list its first
 Trader), not 23 December; runs before that are left as they were. That one is
 said by hand, once, by the workflow `post-watch`.
+
+**Addendum, 21 December 2026.** In the picture of the watch list's own post, one
+line of the steps ran under the plot. From now on the steps are laid out by
+measuring them: wrapped and sized, widest and largest first, each placed under
+the one before it, and the first layout that stays left of the plot is kept. A
+longer noun or sentence makes the text smaller; it never makes an error and
+never puts a line under the plot. Pictures already posted are left as they were.

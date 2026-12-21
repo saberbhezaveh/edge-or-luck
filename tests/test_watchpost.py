@@ -186,3 +186,37 @@ def test_a_hand_run_workflow_exists_and_is_only_by_hand():
     assert "publish_watch" in flow and "git pull --rebase" in flow
     steps = flow.split("steps:")[1]
     assert steps.index("analysis.directory.watchpost") < steps.index("publish_watch")
+
+
+def test_the_explainer_always_fits_whatever_the_noun(tmp_path):
+    from analysis.directory import studycharts
+    # a very long noun makes the picture smaller, never an error
+    for noun in ("Trader", "HIP-3 Trader", "Bettor", "Extraordinarily Long "
+                 "Pseudonym Noun That Nobody Would Choose " * 3):
+        out = studycharts.draw_watch_explainer(
+            tmp_path / (str(len(noun)) + ".png"), noun=noun, followed=1,
+            tests=0, scored=0, venue="Hyperliquid")
+        assert out.exists()
+
+
+def test_the_fitted_steps_stay_left_of_the_plot_and_apart():
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from analysis.directory import studycharts
+    for noun in ("Trader", "HIP-3 Trader", "Pseudonym " * 12):
+        figure = plt.figure(figsize=(12, 6.75), dpi=100)
+        left = figure.add_axes([0.04, 0.25, 0.46, 0.50])
+        left.axis("off")
+        plot = figure.add_axes([0.60, 0.30, 0.33, 0.42])
+        texts = []
+        studycharts._fit_steps(
+            figure, left, plot,
+            ["1  one", "2  two ({} N)".format(noun),
+             "3  Every week it is tested again, on data that did not exist "
+             "when it passed", "4  Its score says how sure we can be"], texts)
+        draw = figure.canvas.get_renderer()
+        boxes = [t.get_window_extent(draw) for t in texts]
+        assert all(b.x1 <= plot.get_tightbbox(draw).x0 for b in boxes)
+        assert all(a.y0 >= b.y1 for a, b in zip(boxes, boxes[1:]))
+        plt.close(figure)
