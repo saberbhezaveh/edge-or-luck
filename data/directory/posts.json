@@ -219,6 +219,51 @@
     "url": "https://t.me/QARBEQ/5"
    }
   },
+  "study-hyperliquid-bulk": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n55kh7uahk2a|bafyreid4gtktpkbzixe5uepxf56l2iyzkcvv2sy53ilropiih5akmjfstm",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-21T03:03:33+00:00",
+    "text": "Every Hyperliquid wallet with 50+ trades a month, August 2025 to November 2026, through the same luck check: 3.7% passed. Pass one month, pass the next: 12.4% vs 3.5% for the rest.\n\nData: Hyperliquid via Hydromancer, no funding.\n\nFull article · Code",
+    "url": "https://bsky.app/profile/qarbeq.bsky.social/post/3n55kh7uahk2a"
+   },
+   "devto": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "5323507",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-21T03:03:31+00:00",
+    "text": "The weekly directory looks at 25 wallets at a time. This looks at all of them: every wallet that made at least 50 perpetual trades in a calendar month on Hyperliquid, from August 2025 to November 2026.\n\n## What we did\n\nEach wallet-month goes through the same inspection as the weekly directory, at zero spread and with one version tried, the most generous reading there is. Wallets with fewer than 50 trades in the month are not records and wallets with more than 100,000 are set aside for size, never for result. The plan was written before any of it was run.\n\n## How many pass\n\n943,741 wallet-months were read from start to finish and 35,146 (3.7%) passed. The same wallet can appear in several months, so this is a count of wallet-months, not of different wallets. The month with the highest share was December 2025 (5.1%); the lowest was August 2026 (2.7%).\n\nFor comparison, in our simulated test, records made by pure chance passed 0.7% to 5.6% of the time. That is a reference for what luck alone does; these wallets are a different population.\n\n| Month | Wallets that traded | Read | Passed | Share |\n|---|---|---|---|---|\n| August 2025 | 141,764 | 53,440 | 2,200 | 4.1% |\n| September 2025 | 159,288 | 59,496 | 2,006 | 3.4% |\n| October 2025 | 192,185 | 66,460 | 2,280 | 3.4% |\n| November 2025 | 165,638 | 58,991 | 2,039 | 3.5% |\n| December 2025 | 126,621 | 44,386 | 2,262 | 5.1% |\n| January 2026 | 145,268 | 44,927 | 1,488 | 3.3% |\n| February 2026 | 143,589 | 48,093 | 2,161 | 4.5% |\n| March 2026 | 146,978 | 49,005 | 2,121 | 4.3% |\n| April 2026 | 134,010 | 49,299 | 1,905 | 3.9% |\n| May 2026 | 154,447 | 54,018 | 1,858 | 3.4% |\n| June 2026 | 184,583 | 65,725 | 2,631 | 4.0% |\n| July 2026 | 180,511 | 62,383 | 2,305 | 3.7% |\n| August 2026 | 220,607 | 69,558 | 1,851 | 2.7% |\n| September 2026 | 240,087 | 74,407 | 2,953 | 4.0% |\n| October 2026 | 244,313 | 72,370 | 3,137 | 4.3% |\n| November 2026 | 267,364 | 71,183 | 1,949 | 2.7% |\n\n## Does passing repeat?\n\nOf the 12,319 wallets that passed one month and were read the next, 1,531 (12.4%) passed again. Of the 228,228 that did not pass, 7,889 (3.5%) did. Wallets that passed one month passed again more often than the rest. This uses only pairs of months that do not overlap, so no wallet-month is counted twice.\n\n## How to read it\n\nA pass is an upper bound, not a profit. Zero spread favours anyone who earns the spread, such as market makers, and funding is left out because this archive holds fills, not funding, so neither count is a firm bound. Only wallets active in both months are in the repeat test, so it says nothing about wallets that stopped. A month is a short record. And a wallet that keeps passing may do so because of how it trades, not because it is skilled. Reading the same month again gave pass counts that differed by about 1% (October 2026: 3,125, 3,137 and 3,160 of about 72,000), so every count here could move by about that much; the repeat comparison is much larger than that.\n\nNobody is named, no wallet is singled out, and no address is kept: these are counts of a whole population.\n\n## Check it yourself\n\n- The article, with the method and every number: https://flat-sky-673e.qebraq-general.workers.dev/studies/hyperliquid-all.html\n- The plan, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory-bulk.md\n- The code and the counts: https://github.com/saberbhezaveh/edge-or-luck\n\nData: Hyperliquid's public fills, through the Hydromancer Reservoir archive (CC BY 4.0). No funding payments.\n\n\n---\n\nAlso: Telegram: https://t.me/QARBEQ/16\nMastodon: https://mastodon.social/@qarbeq/117822076409030801\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n55kh7uahk2a",
+    "url": "https://dev.to/qarbeq/every-hyperliquid-wallet-month-by-month-37-passed-a-luck-check-4ej"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "117822076409030801",
+    "linked": true,
+    "media": [
+     "117822076152438205",
+     "117822076332883219"
+    ],
+    "posted_at": "2026-12-21T03:03:31+00:00",
+    "text": "Every Hyperliquid wallet with 50+ trades in a month, August 2025 to November 2026: 943,741 wallet-months through the same luck check, 3.7% passed.\n\nPassed one month, passed the next: 12.4% vs 3.5% for the rest.\n\nData: Hyperliquid via Hydromancer (CC BY 4.0), no funding.\n\nFull article: https://flat-sky-673e.qebraq-general.workers.dev/studies/hyperliquid-all.html\nCode: https://github.com/saberbhezaveh/edge-or-luck\n\n#OpenData #Statistics\n\nAlso: Telegram: https://t.me/QARBEQ/16\nDev.to: https://dev.to/qarbeq/every-hyperliquid-wallet-month-by-month-37-passed-a-luck-check-4ej\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n55kh7uahk2a",
+    "url": "https://mastodon.social/@qarbeq/117822076409030801"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "16",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-21T03:03:25+00:00",
+    "text": "Every wallet on Hyperliquid, month by month.\n\nFrom August 2025 to November 2026 (16 months) we put every wallet that made at least 50 perpetual trades in a month through the same inspection as the weekly directory: one wallet-month at a time, at zero spread and without funding. 943,741 wallet-months were read from start to finish. 35,146 (3.7%) passed. For comparison, records made by pure chance passed 0.7% to 5.6% of the time in our simulated test; that is a reference, not a test of these wallets.\n\nDoes passing repeat? Of the 12,319 wallets that passed one month and were read the next, 1,531 (12.4%) passed again. Of the 228,228 that did not pass, 7,889 (3.5%) did. Wallets that passed one month passed again more often than the rest.\n\nHow to read it. A pass is the most generous reading we have, not a profit: zero spread helps anyone who earns the spread, and funding is left out because this archive has none. Only wallets active in both months are in the repeat test. Reading the same month again gave pass counts that differed by about 1% (October 2026: 3,125, 3,137 and 3,160 of about 72,000), so every count here could move by about that much; the repeat comparison is much larger than that. Nobody is named and no wallet is singled out; these are counts of the whole population.\n\nData: Hyperliquid's public fills, through the Hydromancer Reservoir archive (CC BY 4.0). No funding payments.\nFull Article (Method, every month and data): https://flat-sky-673e.qebraq-general.workers.dev/studies/hyperliquid-all.html\n\nCode, and the plan written before it: https://github.com/saberbhezaveh/edge-or-luck\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117822076409030801\n\nDev.to: https://dev.to/qarbeq/every-hyperliquid-wallet-month-by-month-37-passed-a-luck-check-4ej\n\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n55kh7uahk2a",
+    "url": "https://t.me/QARBEQ/16"
+   }
+  },
   "study-polymarket-calibration-20261220T1815": {
    "bluesky": {
     "attempts": 0,
