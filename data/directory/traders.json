@@ -3,6 +3,16 @@
   {
    "found_at": "2026-12-21T03:36:31+00:00",
    "found_in": "hyperliquid-20261221T0336",
+   "found_profile": {
+    "category": "mixed",
+    "markets_band": "3 to 10",
+    "median_hold_h": 0.3,
+    "median_move_pct": -0.03,
+    "size_band": "$100 to $1,000",
+    "sum_move_pct": 315.5,
+    "trades": 3767,
+    "wins": 1583
+   },
    "n": 1,
    "since": 1797824191000,
    "tests": []
