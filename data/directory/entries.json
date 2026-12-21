@@ -237,6 +237,38 @@
     "not_proven": 24
    },
    "window_minutes": 10
+  },
+  {
+   "coin": "BTC",
+   "dropped_thin": 1,
+   "fills_total": 309592,
+   "history_days": 180,
+   "id": "hyperliquid-20261221T0336",
+   "opened_at": "2026-12-21T03:36:31+00:00",
+   "read_end_to_end": 24,
+   "said": [
+    "20 of 25 records came back with a note from the venue (status 429: 20, stopped early: 2)"
+   ],
+   "source": "hyperliquid",
+   "span_days_median": 7,
+   "spread": 0.0,
+   "stages": {
+    "cleared": 1,
+    "cleared_luck_below_bar": 17,
+    "too_little_data": 6
+   },
+   "status": "published",
+   "taken": 25,
+   "trades_median": 11236,
+   "trades_total": 270556,
+   "usable": 24,
+   "variants": 1,
+   "verdicts": {
+    "not_proven": 23,
+    "proven": 1
+   },
+   "watch_joined": 1,
+   "window_minutes": 10
   }
  ],
  "version": 1
