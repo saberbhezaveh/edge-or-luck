@@ -2,8 +2,10 @@
 # `docs/preregistration-directory-bulk.md`: a backfill by hand once, then monthly
 # on the first Saturday at 14:00 UTC.
 #
-# This workflow RECORDS counts and says nothing: it posts nowhere. Every number
-# is a count; no address is saved, printed or kept past the end of a job.
+# This workflow RECORDS counts. After a MONTHLY run it also draws the charts, puts
+# the site up and says the month on the four platforms (the job `say`; a dry run
+# unless the repository variable DIRECTORY_POST is `live`). A backfill says nothing.
+# Every number is a count; no address is saved, printed or kept past the end of a job.
 #
 # The archive is requester-pays: the read-only AWS keys in the repository secrets
 # pay for the transfer. A run refuses to start if the columns it would read
@@ -148,3 +150,81 @@ jobs:
             git pull --rebase
             git push
           fi
+
+  say:
+    needs: [plan, record]
+    if: ${{ needs.plan.outputs.go == 'true' && (inputs.mode || 'monthly') == 'monthly' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DIRECTORY_POST: ${{ vars.DIRECTORY_POST }}
+      DIRECTORY_URL: ${{ vars.DIRECTORY_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: pip install -r requirements.txt -r requirements-dev.txt -r requirements-directory.txt -r requirements-bulk.txt
+
+      - name: Draw the charts of the month, and keep them
+        run: |
+          python -m analysis.directory.bulkstudy
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/directory/charts
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Directory, whole Hyperliquid: the charts of a month"
+            git pull --rebase
+            git push
+          fi
+
+      - name: Build the site, with the page
+        if: ${{ vars.DEPLOY_SITE == 'true' }}
+        run: python web/build.py
+
+      - name: Put the site up
+        if: ${{ vars.DEPLOY_SITE == 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --assets=./web/dist --name flat-sky-673e --compatibility-date=2026-12-01
+
+      - name: Say the month, and link the posts (a dry run unless DIRECTORY_POST is live)
+        env:
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          MASTODON_INSTANCE: ${{ secrets.MASTODON_INSTANCE }}
+          MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
+          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m analysis.directory.publish_study hyperliquid-bulk
+
+      - name: Keep where it was said
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/directory/posts.json
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Directory, whole Hyperliquid: where a month was said"
+            git pull --rebase
+            git push
+          fi
+
+      - name: Build the site again, so the page lists the posts
+        if: ${{ vars.DEPLOY_SITE == 'true' }}
+        run: python web/build.py
+
+      - name: Put the site up again
+        if: ${{ vars.DEPLOY_SITE == 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --assets=./web/dist --name flat-sky-673e --compatibility-date=2026-12-01

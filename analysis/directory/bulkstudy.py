@@ -165,8 +165,38 @@ def _reading_line(f: Mapping) -> str:
     return "Wallets that passed one month {}.".format(what)
 
 
-def bluesky(f: Mapping) -> str:
+def new_month(f: Mapping) -> Mapping:
+    """What one more month added, from the running result (its last two rows)."""
+    last, before = f["rows"][-1], f["rows"][-2] if len(f["rows"]) > 1 else None
+    return {"label": last["label"], "read": last["read"], "passed": last["passed"],
+            "share": _pct(last["share"]),
+            "before": None if before is None else before["label"],
+            "before_share": None if before is None else _pct(before["share"])}
+
+
+def _lead(new: Mapping) -> str:
+    """One sentence on the month that was added."""
+    line = "{}: {} wallet-months were read and {} ({}) passed".format(
+        new["label"], _n(new["read"]), _n(new["passed"]), new["share"])
+    if new["before"]:
+        line += "; {}, read again: {}".format(new["before"], new["before_share"])
+    return line + "."
+
+
+def bluesky(f: Mapping, new: Mapping = None) -> str:
     p = f["pooled"]
+    if new is not None:
+        tail = ("Pass one month, pass the next: {a} vs {b} for the rest.".format(
+            a=p["a"], b=p["b"]) if p["reading"] != "too_few" else
+            "Too few passers to say if it repeats.")
+        return ("Hyperliquid, one more month: {label} added. {share} of its "
+                "wallet-months passed the luck check. All {n} months, {first} "
+                "to {last}: {total} passed. {tail}\n\n"
+                "Data: Hyperliquid via Hydromancer, no funding.\n\n"
+                "Full article · Code").format(
+                    label=new["label"], share=new["share"], n=f["n_months"],
+                    first=f["first"], last=f["last"], total=f["share"],
+                    tail=tail)
     if p["reading"] == "too_few":
         tail = "Too few passers to say if it repeats."
     else:
@@ -179,7 +209,18 @@ def bluesky(f: Mapping) -> str:
                 first=f["first"], last=f["last"], share=f["share"], tail=tail)
 
 
-def mastodon(f: Mapping, link: str) -> str:
+def mastodon(f: Mapping, link: str, new: Mapping = None) -> str:
+    if new is not None:
+        return ("Hyperliquid, one more month. {lead}\n\n"
+                "All {n} months, {first} to {last}: {total} passed. "
+                "{pairs}\n\n"
+                "Data: Hyperliquid via Hydromancer (CC BY 4.0), no funding.\n\n"
+                "Full article: {link}\nCode: {repo}\n\n"
+                "#OpenData #Statistics").format(
+                    lead=_lead(new), n=f["n_months"],
+                    first=f["first"], last=f["last"], total=f["share"],
+                    pairs=_short_pairs(f), link=link,
+                    repo=posts.REPO)
     return ("Every Hyperliquid wallet with 50+ trades in a month, {first} to "
             "{last}: {n} wallet-months through the same luck check, "
             "{share} passed.\n\n{pairs}\n\n"
@@ -198,14 +239,17 @@ def _short_pairs(f: Mapping) -> str:
         a=p["a"], b=p["b"])
 
 
-def telegram(f: Mapping, link: str) -> str:
+def telegram(f: Mapping, link: str, new: Mapping = None) -> str:
     p = f["pooled"]
+    head = ("Every wallet on Hyperliquid, month by month." if new is None else
+            "Every wallet on Hyperliquid, one more month: {}.\n\n{}".format(
+                new["label"], _lead(new)))
     luck = ("" if f["luck"] is None else
             " For comparison, records made by pure chance passed {} of the "
             "time in our simulated test; that is a reference, not a test of "
             "these wallets.".format(f["luck"]))
     return (
-        "Every wallet on Hyperliquid, month by month.\n\n"
+        "{head}\n\n"
         "From {first} to {last} ({months} months) we put every wallet that "
         "made at least 50 perpetual trades in a month through the same "
         "inspection as the weekly directory: one wallet-month at a time, at "
@@ -224,7 +268,8 @@ def telegram(f: Mapping, link: str) -> str:
             first=f["first"], last=f["last"], months=f["n_months"],
             n=_n(f["read"]), passed=_n(f["passed"]), share=f["share"],
             luck=luck, pairs=_pairs_sentence(f), reading=_reading_line(f),
-            source=SOURCE, link=link, repo=posts.REPO, variation=VARIATION)
+            source=SOURCE, link=link, repo=posts.REPO, variation=VARIATION,
+            head=head)
 
 
 def _table_md(f: Mapping) -> str:
@@ -233,15 +278,20 @@ def _table_md(f: Mapping) -> str:
         _pct(r["share"])) for r in f["rows"])
 
 
-def devto(f: Mapping, link: str) -> Tuple[str, str]:
+def devto(f: Mapping, link: str, new: Mapping = None) -> Tuple[str, str]:
     title = ("Every Hyperliquid wallet, month by month: {share} passed a luck "
              "check").format(share=f["share"])
+    if new is not None:
+        title = ("Every Hyperliquid wallet, through {last}: {share} passed a "
+                 "luck check").format(last=f["last"], share=f["share"])
+    intro = ("" if new is None else
+             "**One more month: {}** {}\n\n".format(new["label"], _lead(new)))
     luck = ("" if f["luck"] is None else
             "\n\nFor comparison, in our simulated test, records made by pure "
             "chance passed {} of the time. That is a reference for what luck "
             "alone does; these wallets are a different population.".format(
                 f["luck"]))
-    body = (
+    body = intro + (
         "The weekly directory looks at 25 wallets at a time. This looks at "
         "all of them: every wallet that made at least 50 perpetual trades in "
         "a calendar month on Hyperliquid, from {first} to {last}.\n\n"
@@ -289,12 +339,87 @@ def devto(f: Mapping, link: str) -> Tuple[str, str]:
     return title, body
 
 
-def texts(result: Mapping) -> Mapping:
+def texts(result: Mapping, new: bool = False) -> Mapping:
     f = facts(result)
     link = article_url()
-    return {"bluesky": bluesky(f), "mastodon": mastodon(f, link),
-            "telegram": telegram(f, link), "devto": devto(f, link),
+    n = new_month(f) if new else None
+    return {"bluesky": bluesky(f, n), "mastodon": mastodon(f, link, n),
+            "telegram": telegram(f, link, n), "devto": devto(f, link, n),
             "facts": f}
+
+
+def monthly_files(folder: Path = None) -> List[str]:
+    """The monthly counts kept after the first backfill, oldest first. A month
+    is shown only once the first backfill has been released by the owner."""
+    folder = Path(folder) if folder else ROOT / FOLDER
+    first = load(folder=folder)
+    if first is None:
+        return []
+    after = first["months"][-1]["month"]
+    out = []
+    for path in sorted(folder.glob("monthly-*.json")):
+        body = json.loads(path.read_text(encoding="utf-8"))
+        if body["months"][-1]["month"] > after:
+            out.append(path.name)
+    return out
+
+
+def merged(names: List[str], folder: Path = None) -> Mapping:
+    """The backfill and the monthly counts as one running result. A month read
+    twice keeps its later reading; the source check is the latest one."""
+    from analysis.directory import bulk
+    folder = Path(folder) if folder else ROOT / FOLDER
+    parts = [load(folder=folder)] + [
+        json.loads((folder / n).read_text(encoding="utf-8")) for n in names]
+    return bulk.assemble(parts, parts[-1].get("source_check"))
+
+
+class Edition:
+    """One month's words, in the shape `publish_study` says."""
+
+    MARKER = MARKER
+
+    def __init__(self, result: Mapping):
+        self.result = result
+        self.last = result["months"][-1]["month"]
+        self.ID = "{}-{}".format(ID, self.last)
+
+    def article_url(self) -> str:
+        return article_url()
+
+    def texts(self, result: Mapping = None) -> Mapping:
+        return texts(self.result, new=True)
+
+    def make_charts(self, base: Path = None, force: bool = False):
+        return make_charts(self.result, base, force, self.ID)
+
+    def images(self, result: Mapping = None, base: Path = None):
+        return images(self.result, base, self.ID)
+
+    def cover_url(self) -> str:
+        return "{}data/directory/charts/{}/monthly.png".format(posts.RAW, self.ID)
+
+
+def editions(folder: Path = None) -> List[Edition]:
+    """The months to say after the first edition, oldest first: each is the
+    running result through that month. A month whose last month could not be
+    counted (the archive missed it) is not said."""
+    names = monthly_files(folder)
+    out = []
+    for i in range(len(names)):
+        result = merged(names[:i + 1], folder)
+        if result["months"][-1]["status"] == "counted":
+            out.append(Edition(result))
+    return out
+
+
+def latest(folder: Path = None) -> Optional[Mapping]:
+    """What the page shows: the running result through the newest month."""
+    first = load(folder=folder)
+    if first is None:
+        return None
+    found = editions(folder)
+    return found[-1].result if found else first
 
 
 def page(result: Mapping, held: Mapping = None) -> str:
@@ -302,11 +427,17 @@ def page(result: Mapping, held: Mapping = None) -> str:
     esc = html.escape
     said = ""
     if held:
-        urls = links.urls(held, ID)
-        if urls:
-            said = ("<h2>Where it was said</h2><ul>{}</ul>".format("".join(
-                '<li><a href="{}">{}</a></li>'.format(esc(u), esc(n.title()))
-                for n, u in urls.items())))
+        groups = [("First edition", ID)] + [
+            (_month(e.last), e.ID) for e in editions()]
+        parts = []
+        for label, one in groups:
+            urls = links.urls(held, one)
+            if urls:
+                parts.append("<li>{}<ul>{}</ul></li>".format(esc(label), "".join(
+                    '<li><a href="{}">{}</a></li>'.format(esc(u), esc(n.title()))
+                    for n, u in urls.items())))
+        if parts:
+            said = "<h2>Where it was said</h2><ul>{}</ul>".format("".join(parts))
     rows = "".join(
         "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>"
         .format(esc(r["label"]), _n(r["seen"]), _n(r["read"]), _n(r["passed"]),
@@ -376,17 +507,18 @@ result exactly as kept, counts and nothing finer:</p>
            luck=luck, pairs=esc(_pairs_sentence(f)),
            reading=esc(_reading_line(f)), rows=rows, repo=posts.REPO,
            plan=PLAN_DOC, record=record, said=said, variation=esc(VARIATION),
-           pictures=_pictures(f))
+           pictures=_pictures(f, result))
 
 
-def chart_folder(base: Path = None) -> Path:
-    return (charts.CHARTS if base is None else Path(base)) / ID
+def chart_folder(base: Path = None, name: str = ID) -> Path:
+    return (charts.CHARTS if base is None else Path(base)) / name
 
 
-def make_charts(result: Mapping, base: Path = None, force: bool = False):
+def make_charts(result: Mapping, base: Path = None, force: bool = False,
+                name: str = ID):
     """Draw the study's charts if they are not there yet; never redraw."""
     f = facts(result)
-    folder = chart_folder(base)
+    folder = chart_folder(base, name)
     made = {name: folder / (name + ".png") for name in CHARTS}
     if force or not made["monthly"].exists():
         studycharts.draw_monthly(f["rows"], made["monthly"], read=f["read"],
@@ -412,9 +544,10 @@ def alt(name: str, f: Mapping, result: Mapping) -> str:
             "that did not.".format(p.get("a", "?"), p.get("b", "?")))
 
 
-def images(result: Mapping, base: Path = None) -> List[Tuple[str, bytes, str]]:
+def images(result: Mapping, base: Path = None,
+           name: str = ID) -> List[Tuple[str, bytes, str]]:
     f = facts(result)
-    made = make_charts(result, base)
+    made = make_charts(result, base, name=name)
     return [(name, made[name].read_bytes(), alt(name, f, result))
             for name in CHARTS]
 
@@ -423,25 +556,49 @@ def cover_url() -> str:
     return "{}data/directory/charts/{}/monthly.png".format(posts.RAW, ID)
 
 
-def _pictures(f: Mapping) -> str:
-    result = load()
+def _pictures(f: Mapping, result: Mapping = None, name: str = None) -> str:
+    result = latest() if result is None else result
     esc = html.escape
+    name = name or "{}-{}".format(ID, result["months"][-1]["month"])
+    if not (chart_folder(name=name) / "monthly.png").exists():
+        name = ID                     # the first edition's charts
     return "".join('<p><img src="../charts/{}/{}.png" alt="{}" width="100%">'
-                   '</p>'.format(ID, name, esc(alt(name, f, result)))
-                   for name in CHARTS)
+                   '</p>'.format(name, one, esc(alt(one, f, result)))
+                   for one in CHARTS if (chart_folder(name=name)
+                                         / (one + ".png")).exists())
 
 
 def write(into: Path, held: Mapping = None) -> List[Path]:
-    result = load()
+    result = latest()
     if result is None:
         return []
     held = links.load() if held is None else held
     target = Path(into) / PAGE
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page(result, held), encoding="utf-8")
-    made = make_charts(result)
-    out = Path(into) / "charts" / ID
-    out.mkdir(parents=True, exist_ok=True)
-    for one in made.values():
-        (out / one.name).write_bytes(one.read_bytes())
+    # the site build draws nothing (it has no matplotlib); it copies the charts
+    # that the run kept in the repository
+    for folder in sorted(charts.CHARTS.glob(ID + "*")):
+        out = Path(into) / "charts" / folder.name
+        out.mkdir(parents=True, exist_ok=True)
+        for one in folder.glob("*.png"):
+            (out / one.name).write_bytes(one.read_bytes())
     return [target]
+
+
+def main(argv=None) -> int:
+    """Draw the charts of the first edition and of every month after it."""
+    first = load()
+    if first is None:
+        print("the first backfill has not been released; no chart drawn")
+        return 0
+    make_charts(first)
+    for edition in editions():
+        existed = (chart_folder(name=edition.ID) / "monthly.png").exists()
+        edition.make_charts()
+        print("{}: {}".format(edition.ID, "kept" if existed else "drawn"))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -141,7 +141,7 @@ def _study_cards() -> str:
             "{} pretend traders. Pure luck passed {}; a real {}-point edge "
             "passed {}.".format(f["total"], f["kinds"]["fair"]["share"],
                                 f["edge"], f["kinds"]["skilled"]["share"])))
-    big = bulkstudy.load()
+    big = bulkstudy.latest()
     if big is not None:
         f = bulkstudy.facts(big)
         cards.append((

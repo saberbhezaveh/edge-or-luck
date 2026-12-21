@@ -319,8 +319,14 @@ def test_the_workflow_agrees_with_the_document():
     assert 'cron: "0 14 * * 6"' in flow            # Saturdays at 14:00 UTC
     assert "-gt 7" in flow                         # ... the first one only
     assert "AWS_SECRET_ACCESS_KEY" in flow
-    assert "post" not in re.sub(r"[^a-z]+", " ", flow.split("jobs:")[1]
-                                ).split()           # records, says nothing
+    counting = flow.split("jobs:")[1].split("\n  say:")[0]
+    assert "post" not in re.sub(r"[^a-z]+", " ", counting).split()
+    # only the last job, after the counts are kept, says anything, and only
+    # after a monthly run; it pulls before every push
+    said = flow.split("\n  say:")[1]
+    assert "publish_study hyperliquid-bulk" in said
+    assert "(inputs.mode || 'monthly') == 'monthly'" in said
+    assert said.count("git push") == said.count("git pull --rebase") == 2
 
 
 # ----------------------------------------------------- the words and the page
@@ -412,3 +418,83 @@ def test_the_study_is_wired_to_the_posting_command_and_the_workflow():
     flow = (Path(__file__).resolve().parents[1] / ".github" / "workflows"
             / "post-study.yml").read_text(encoding="utf-8")
     assert "hyperliquid-bulk" in flow
+
+
+def _with_a_month(tmp_path):
+    """The sample's folder plus one monthly file (invented counts; only the
+    shape and the wording are tested)."""
+    import copy
+    src = Path(__file__).resolve().parents[1] / "data" / "directory" / "bulk"
+    base = _sample()
+    (tmp_path / "backfill-2026-11.json").write_text(json.dumps(base))
+    (tmp_path / "released.json").write_text(
+        json.dumps({"backfill": ["backfill-2026-11.json"]}))
+    month = copy.deepcopy(base["months"][-2:])
+    month[0]["month"], month[1]["month"] = (
+        base["months"][-1]["month"],
+        "{}-{:02d}".format(int(base["months"][-1]["month"][:4]) + 1, 1)
+        if base["months"][-1]["month"].endswith("12") else
+        "{}-{:02d}".format(base["months"][-1]["month"][:4],
+                           int(base["months"][-1]["month"][5:]) + 1))
+    step = copy.deepcopy(base["pairs"][-1])
+    step["first"], step["second"] = month[0]["month"], month[1]["month"]
+    (tmp_path / "monthly-next.json").write_text(json.dumps({
+        "source": base["source"], "credit": base["credit"], "months": month,
+        "pairs": [step], "pooled": {}, "spread": base["spread"],
+        "variants": base["variants"], "source_check": base["source_check"]}))
+    return tmp_path, month[1]["month"]
+
+
+def test_a_monthly_file_after_the_first_backfill_becomes_an_edition(tmp_path):
+    from analysis.directory import bulkstudy, posts
+    folder, last = _with_a_month(tmp_path)
+    assert bulkstudy.monthly_files(folder) == ["monthly-next.json"]
+    [edition] = bulkstudy.editions(folder)
+    assert edition.ID == "study-hyperliquid-bulk-" + last
+    said = edition.texts()
+    assert "one more month" in said["bluesky"].lower()
+    for name, limit, length in (
+            ("bluesky", posts.BLUESKY_LIMIT, len),
+            ("mastodon", posts.MASTODON_LIMIT, posts.mastodon_length),
+            ("telegram", posts.TELEGRAM_LIMIT, len)):
+        assert length(said[name]) <= limit, name
+        assert "Hydromancer" in said[name] or name == "bluesky"
+    assert bulkstudy.VARIATION in said["telegram"]
+    assert said["devto"][0] != bulkstudy.texts(bulkstudy.load(folder=folder))[
+        "devto"][0]
+    # the running result has one more month than the first edition
+    assert (len(edition.result["months"])
+            == len(bulkstudy.load(folder=folder)["months"]) + 1)
+    assert bulkstudy.latest(folder) is edition.result or \
+        bulkstudy.latest(folder) == edition.result
+
+
+def test_nothing_after_the_backfill_is_said_before_it_is_released(tmp_path):
+    from analysis.directory import bulkstudy
+    folder, _ = _with_a_month(tmp_path)
+    (folder / "released.json").unlink()
+    assert bulkstudy.monthly_files(folder) == []
+    assert bulkstudy.editions(folder) == []
+
+
+def test_a_month_already_in_the_backfill_is_not_an_edition(tmp_path):
+    from analysis.directory import bulkstudy
+    folder, _ = _with_a_month(tmp_path)
+    old = json.loads((folder / "monthly-next.json").read_text())
+    old["months"][-1]["month"] = _sample()["months"][-1]["month"]
+    (folder / "monthly-next.json").write_text(json.dumps(old))
+    assert bulkstudy.monthly_files(folder) == []
+
+
+def test_an_edition_draws_its_own_charts(tmp_path):
+    from analysis.directory import bulkstudy, charts
+    (tmp_path / "data").mkdir()
+    folder, last = _with_a_month(tmp_path / "data")
+    [edition] = bulkstudy.editions(folder)
+    made = edition.make_charts(tmp_path / "charts")
+    for one in made.values():
+        charts.check_image(one)
+        assert one.parent.name == edition.ID
+    [(name, data, alt)] = edition.images(base=tmp_path / "charts")[:1]
+    assert data.startswith(b"\x89PNG") and alt
+    assert edition.cover_url().endswith(edition.ID + "/monthly.png")

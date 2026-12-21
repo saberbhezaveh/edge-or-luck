@@ -277,3 +277,22 @@ The owner released the first edition on 21 December 2026 by committing
 `data/directory/bulk/released.json`. Every edition from now on is shown with
 two charts (the share that passed by month, and the repeat comparison with its
 95% range) drawn from the counts by `analysis/directory/studycharts.py`.
+
+## Amendment, 21 December 2026 (the monthly edition)
+
+Each monthly run (the first Saturday, 14:00 UTC) now also says its month, with
+nothing for the owner to do, on the four platforms and on the study page. What
+is said is a fixed template filled with counts, as for the first edition:
+
+- The edition is the **running result** through the newest month: the first
+  backfill and every monthly file after it, put together by the same rule as the
+  backfill (a month read twice keeps its later reading; the repeat test uses
+  pairs of months that do not overlap; the source check must agree).
+- It names the month that was added, its share that passed, and the share of the
+  month before as read again; then the running total and the repeat comparison.
+  The sentence about the 1% run-to-run variation is in every edition.
+- It carries the same two charts, drawn from the counts.
+- A month is said only if the monthly file's last month is after the backfill's
+  and was counted. Nothing changes in what is counted or how a pass is decided.
+- A backfill run says nothing. A dry run is what happens unless the repository
+  variable `DIRECTORY_POST` is `live`.

@@ -157,6 +157,9 @@ def main(argv=None) -> int:
         print("the study has not been run")
         return 1
     say(result, live=post.is_live(), study=study)
+    if study is bulkstudy:                  # then one edition per month since
+        for edition in study.editions():
+            say(edition.result, live=post.is_live(), study=edition)
     return 0
 
 
