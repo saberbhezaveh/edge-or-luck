@@ -77,12 +77,14 @@ def test_the_picture_is_the_explainer_until_three_have_a_score(tmp_path):
 
 
 def test_only_published_runs_of_a_source_with_a_list_from_the_first_day_say_it():
-    runs = [_entry(day="2026-12-21"),                                  # before
+    runs = [_entry(day="2026-12-20"),                                  # before
             _entry(day="2026-12-23"),                                  # due
             dict(_entry("polymarket"), status=entries.HELD),           # held
             {k: v for k, v in _entry("hip3").items() if k != "watch_joined"},
             _entry("calibration", joined=0)]                           # no list
     assert [e["id"] for e in watchpost.due(runs)] == [runs[1]["id"]]
+    # the run that gave the list its first Trader is the first that says it
+    assert watchpost.due([_entry(day="2026-12-21")])
 
 
 def test_it_goes_under_the_runs_own_post_in_the_same_thread(tmp_path):
@@ -175,3 +177,12 @@ def test_the_amendment_says_where_and_how_often_and_what_never():
         encoding="utf-8"))
     assert "the watch list's own post" in flat
     assert "edited in place" in flat and "never names a Trader" in flat
+
+
+def test_a_hand_run_workflow_exists_and_is_only_by_hand():
+    flow = (ROOT / ".github" / "workflows" / "post-watch.yml").read_text(
+        encoding="utf-8")
+    assert "workflow_dispatch" in flow and "schedule" not in flow
+    assert "publish_watch" in flow and "git pull --rebase" in flow
+    steps = flow.split("steps:")[1]
+    assert steps.index("analysis.directory.watchpost") < steps.index("publish_watch")

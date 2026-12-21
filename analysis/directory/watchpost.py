@@ -22,7 +22,7 @@ from analysis.directory import charts, entries, links, posts, studycharts
 from analysis.directory import traders as book
 
 #: Runs opened on or after this day say it. Earlier posts are left as they were.
-FIRST_DAY = "2026-12-22"
+FIRST_DAY = "2026-12-21"
 MARKER = "watch list"
 RANKING_FROM = 3                     # Traders with a score before the ranking
 PRE_DOC = "docs/preregistration-directory.md"

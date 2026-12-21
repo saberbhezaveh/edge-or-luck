@@ -383,3 +383,8 @@ list. Runs opened before 22 December 2026 are left as they were.
   never twice. A dry run unless `DIRECTORY_POST` is `live`.
 * **The words** are a fixed template filled with counts. Nothing writes text at
   run time.
+
+**Addendum, same day, at the owner's request.** The first run that says it is
+the Hyperliquid run of 21 December 2026 (the one that gave the list its first
+Trader), not 23 December; runs before that are left as they were. That one is
+said by hand, once, by the workflow `post-watch`.

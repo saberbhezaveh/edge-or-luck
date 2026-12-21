@@ -1,0 +1,72 @@
+# Say the watch list's own post for the runs that have not said it, by hand.
+#
+# The same step the weekly workflows run after a run's post (`publish_watch`):
+# it replies under the run's post, never says a run's post twice, and does
+# nothing for a run whose own post is not said. A dry run unless
+# DIRECTORY_POST is `live`.
+name: post-watch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: directory
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DIRECTORY_POST: ${{ vars.DIRECTORY_POST }}
+      DIRECTORY_URL: ${{ vars.DIRECTORY_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: pip install -r requirements.txt -r requirements-dev.txt -r requirements-directory.txt
+
+      - name: Draw the picture, and keep it (the Dev.to cover is read from the repository)
+        run: |
+          python -m analysis.directory.watchpost
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/directory/charts
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Watch list: the picture of a run"
+            git pull --rebase
+            git push
+          fi
+
+      - name: Say it, under the run's post (a dry run unless DIRECTORY_POST is live)
+        env:
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          MASTODON_INSTANCE: ${{ secrets.MASTODON_INSTANCE }}
+          MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
+          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m analysis.directory.publish_watch
+
+      - name: Keep where it was said
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/directory/posts.json
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Watch list: where its post was said"
+            git pull --rebase
+            git push
+          fi
