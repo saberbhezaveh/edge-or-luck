@@ -1,5 +1,5 @@
 {
- "window_end": "2026-12-20T18:15:52+00:00",
+ "window_end": "2026-12-22T20:17:44+00:00",
  "weeks": [
   {
    "id": "calibration-20261220T1815",
@@ -133,6 +133,142 @@
      "decided": 1102,
      "counted": 2683,
      "brier_sum": 368.4725579999994
+    }
+   },
+   "status": "published"
+  },
+  {
+   "id": "calibration-20261222T2017",
+   "source": "polymarket_calibration",
+   "opened_at": "2026-12-22T20:17:44+00:00",
+   "window_from": "2026-12-20T18:15:52+00:00",
+   "window_to": "2026-12-22T20:17:44+00:00",
+   "listed": 2632,
+   "rejected": {
+    "not_resolved": 2493,
+    "not_yes_no": 23,
+    "not_decisive": 0,
+    "negrisk": 57
+   },
+   "counted": 59,
+   "horizons": {
+    "7": {
+     "bins": [
+      {
+       "n": 7,
+       "price_sum": 0.26,
+       "yes": 1
+      },
+      {
+       "n": 4,
+       "price_sum": 0.649,
+       "yes": 1
+      },
+      {
+       "n": 1,
+       "price_sum": 0.21,
+       "yes": 1
+      },
+      {
+       "n": 5,
+       "price_sum": 1.8600000000000003,
+       "yes": 4
+      },
+      {
+       "n": 4,
+       "price_sum": 1.675,
+       "yes": 2
+      },
+      {
+       "n": 5,
+       "price_sum": 2.785,
+       "yes": 5
+      },
+      {
+       "n": 3,
+       "price_sum": 1.8845,
+       "yes": 2
+      },
+      {
+       "n": 4,
+       "price_sum": 2.9949999999999997,
+       "yes": 2
+      },
+      {
+       "n": 6,
+       "price_sum": 5.076999999999999,
+       "yes": 4
+      },
+      {
+       "n": 4,
+       "price_sum": 3.791,
+       "yes": 4
+      }
+     ],
+     "no_price": 12,
+     "stale": 2,
+     "decided": 2,
+     "counted": 43,
+     "brier_sum": 9.450102749999997
+    },
+    "1": {
+     "bins": [
+      {
+       "n": 3,
+       "price_sum": 0.0825,
+       "yes": 0
+      },
+      {
+       "n": 6,
+       "price_sum": 0.8664999999999999,
+       "yes": 2
+      },
+      {
+       "n": 2,
+       "price_sum": 0.47550000000000003,
+       "yes": 0
+      },
+      {
+       "n": 1,
+       "price_sum": 0.34,
+       "yes": 1
+      },
+      {
+       "n": 2,
+       "price_sum": 0.855,
+       "yes": 1
+      },
+      {
+       "n": 5,
+       "price_sum": 2.7685,
+       "yes": 4
+      },
+      {
+       "n": 5,
+       "price_sum": 3.127,
+       "yes": 5
+      },
+      {
+       "n": 1,
+       "price_sum": 0.745,
+       "yes": 1
+      },
+      {
+       "n": 4,
+       "price_sum": 3.4450000000000003,
+       "yes": 4
+      },
+      {
+       "n": 6,
+       "price_sum": 5.691000000000001,
+       "yes": 6
+      }
+     ],
+     "no_price": 0,
+     "stale": 3,
+     "decided": 21,
+     "counted": 35,
+     "brier_sum": 4.609301500000001
     }
    },
    "status": "published"
