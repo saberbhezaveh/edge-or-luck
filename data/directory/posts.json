@@ -180,6 +180,51 @@
     "url": "https://t.me/QARBEQ/8"
    }
   },
+  "polymarket-20261223T1947": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5ef6rm77x2r|bafyreieuz7xeanfbdu7gzdcfrbbuznx7iyw5mfi22pos5muv2ox7zpsuea",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-23T20:17:59+00:00",
+    "text": "We put 11 public prediction-market trading records through the same inspection.\n\n2 passed; 9 did not. Where they stopped: 7 beat luck but failed elsewhere, 1 with too little data.\n\nData: Polymarket's public API. A pass only means \"not ruled out\". Nobody is named.\n\nFull article · Code",
+    "url": "https://bsky.app/profile/qarbeq.bsky.social/post/3n5ef6rm77x2r"
+   },
+   "devto": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "5352016",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-23T20:17:57+00:00",
+    "text": "We put 11 public prediction-market trading records through the same inspection. 2 passed; 9 did not.\n\n![Horizontal bar chart. 9 of 11 public records did not pass; 2 did. Where 11 public records stopped in the inspection, Too little data: 1; Below the luck floor: 0; Cleared luck, fell short elsewhere: 7; A line could not be read: 0; Passed everything: 2; Another stage: 1. Assumptions: zero spread, one version tried; the count of records that passed is an upper bound. Nobody is named.](https://raw.githubusercontent.com/saberbhezaveh/edge-or-luck/main/data/directory/charts/polymarket-20261223T1947/stages.png)\n\n## Where the data comes from\n\nPolymarket's public API (data-api.polymarket.com): the venue's own trade feed, and for each wallet it showed, that wallet's own public trades and activity, plus how each market resolved. No account, key or purchase is involved, and no address, name or profile is kept.\n\n## What we did\n\nA ten-minute window of the public trade feed on Polymarket gave us 25 distinct wallets, in order of appearance. No leaderboard. For each we fetched 83 days of trades and activity, all public. 0 had fewer than 50 trades and 14 had too many to read in one run; both are about size and never about profit. That left 11, and 11 of them were read end to end. Each went through the same ten-line inspection a submitted record gets, with the venue's trading fee taken as zero.\n\n## What came out\n\n| Where a record stopped | Records |\n|---|---|\n| Too little data | 1 |\n| Below the luck floor | 0 |\n| Cleared luck, fell short elsewhere | 7 |\n| A line could not be read | 0 |\n| Passed everything | 2 |\n| Another stage | 1 |\n\n7 beat luck but fell short on costs or another check, 1 had too little data to tell anything.\n\nTogether the 11 records read hold 379,962 fills, which make 269,460 completed round trips. The middle record has 3,586 round trips over 78 days.\n\nSince this venue's first run: 29 records inspected in 2 samples, 4 passed. We keep no addresses, so a wallet seen in two samples is counted twice.\n\nNobody joined the watch list from this run. The list, with every score: https://flat-sky-673e.qebraq-general.workers.dev/traders-polymarket.html\n\n![Share of records that passed, run by run.](https://raw.githubusercontent.com/saberbhezaveh/edge-or-luck/main/data/directory/charts/polymarket-20261223T1947/trend.png)\n\n## How to read it\n\nThe trading fee is taken as zero and one version of the idea is assumed, the kindest possible pricing: a record that fails anyway fails even then, but one that clears has not been shown to clear at the fee it really paid.\n\n## What this does not say\n\nNo address or name is attached to any individual record, and none is kept: the feed's display names, pictures and biographies are discarded the moment they arrive. Nobody is followed from one week to the next.\n\n## Check it yourself\n\n- The article, with every number and chart: https://flat-sky-673e.qebraq-general.workers.dev/posts/polymarket-20261223T1947.html\n- The plan, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory-polymarket.md\n- The code and the data: https://github.com/saberbhezaveh/edge-or-luck\n\n\n---\n\nAlso: Telegram: https://t.me/QARBEQ/27\nMastodon: https://mastodon.social/@qarbeq/117837468582750712\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n5ef6rm77x2r",
+    "url": "https://dev.to/qarbeq/9-of-11-public-records-did-not-pass-2-did-23-december-2026-2noo"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "no room for the other links",
+    "id": "117837468582750712",
+    "linked": true,
+    "media": [
+     "117837468438282056",
+     "117837468514979658"
+    ],
+    "posted_at": "2026-12-23T20:17:56+00:00",
+    "text": "We put 11 public prediction-market trading records through the same inspection.\n\n2 passed; 9 did not. Stopped: 7 beat luck but failed elsewhere, 1 with too little data.\n\nData: Polymarket's public API.\nA pass only means \"not ruled out\" (zero costs, one idea). One 10-min sample. Nobody is named.\n\nFull article: https://flat-sky-673e.qebraq-general.workers.dev/posts/polymarket-20261223T1947.html\nCode: https://github.com/saberbhezaveh/edge-or-luck\n\n#Statistics #PredictionMarkets #OpenData",
+    "url": "https://mastodon.social/@qarbeq/117837468582750712"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "27",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-23T20:17:53+00:00",
+    "text": "We put 11 public prediction-market trading records through the same inspection.\n\n2 passed; 9 did not.\n\nWhere the 11 stopped:\n- Too little data to tell anything: 1\n- No better than luck: 0\n- Beat luck, fell short elsewhere: 7\n- Could not be fully measured: 0\n- Passed everything: 2\n\nWhere the data comes from: Polymarket (data-api.polymarket.com). We took the first 25 wallets seen on the public trade feed in a ten-minute window and read 83 days of their public trades and activity, back to no earlier than 1 October 2026. Wallets with more than 100,000 trades in that span, usually bots and market makers, are set aside for size, never for results; this run set aside 14. No address is kept.\n\nTogether the 11 records read hold 379,962 fills, which make 269,460 completed round trips. The middle record has 3,586 round trips over 78 days.\n\nSince this venue's first run: 29 records inspected in 2 samples, 4 passed. We keep no addresses, so a wallet seen in two samples is counted twice.\n\nNobody joined the watch list from this run. The list, with every score: https://flat-sky-673e.qebraq-general.workers.dev/traders-polymarket.html\n\nHow to read it. We gave every record the kindest case -- zero trading costs, and only one idea tried -- so the number that passed is an upper bound, never proof of skill. This is 11 records from one ten-minute window on one exchange, so it says nothing about anyone else. Nobody is named.\n\nFull Article (Method, charts and data): https://flat-sky-673e.qebraq-general.workers.dev/posts/polymarket-20261223T1947.html\n\nCode, and the plan written before it: https://github.com/saberbhezaveh/edge-or-luck\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117837468582750712\n\nDev.to: https://dev.to/qarbeq/9-of-11-public-records-did-not-pass-2-did-23-december-2026-2noo\n\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n5ef6rm77x2r",
+    "url": "https://t.me/QARBEQ/27"
+   }
+  },
   "study-coin-flip": {
    "bluesky": {
     "attempts": 0,
@@ -437,6 +482,50 @@
     "posted_at": "2026-12-21T05:33:57+00:00",
     "text": "The watch list: what it is and how to read it.\n\nA count says how many records passed. It cannot say whether a record that passed was lucky, because nothing was ever asked of it a second time. So every record that passes joins a public list under a pseudonym (Trader 1, Trader 2, ...) and is tested again every week, only on data that did not exist when it passed.\n\nThe score is out of 1000: how sure we can be that passing was not luck. A short record cannot outrank a long one: one pass in one test is worth about 200, five in five about 570, ten in ten about 720, and any failure pulls it down.\n\nFollowed so far: 1. Tests taken: 0. Each page shows what the wallet trades in bands, its win rate, how its trades moved before costs, and each week's result. It never shows an address, a dollar figure or a single trade.\n\nRead it with care: the more are followed, the likelier one passes several tests by luck alone. It is not a list of the best traders and nobody should trade on it.\n\nThe list: https://flat-sky-673e.qebraq-general.workers.dev/traders.html\nMethod, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory.md",
     "url": "https://t.me/QARBEQ/22"
+   }
+  },
+  "watch-polymarket-20261223T1947": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5ef6z67fb2v|bafyreieaw2w7p77ceson3q44iusy4zcozwhy7wiigbwqctezdppcr6pjva",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-23T20:18:07+00:00",
+    "text": "The watch list, in short. Passing once can be luck, so every record that passes is followed in public under a pseudonym and tested again each week on new data. The score, out of 1000, is how sure we can be that passing was not luck. Followed: 2. Tests taken: 0.\n\nThe list · Method",
+    "url": "https://bsky.app/profile/qarbeq.bsky.social/post/3n5ef6z67fb2v"
+   },
+   "devto": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "5352017",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-23T20:18:05+00:00",
+    "text": "A count says how many records passed. It cannot say whether a record that passed was lucky, because nothing was ever asked of it a second time. So every record that passes joins the watch list, a public list under pseudonyms, and is tested again every week, only on data that did not exist when it passed.\n\n## Where it stands\n\nFollowed: **2**. Tests taken: **0**. With a score: **0**. This page is updated every week with the new counts.\n\n## The score\n\nOut of 1000: 1000 times the lower end of a 95% range (Wilson) for the share of its tests that it passed. A short record cannot outrank a long one: one pass in one test is worth about 200, five in five about 570, ten in ten about 720, and any failure pulls it down. It says how sure we can be that passing was not luck. It is not a measure of profit.\n\n## What a page shows, and never shows\n\nThe pseudonym, the run it was found in, its score, and for each test the result, the number of round trips, the win rate, how the trades moved before costs, the median hold and a band for the size. Never an address, a dollar figure, the name of a market or a single trade.\n\n## How to read it\n\nThe more are followed, the likelier one passes several tests by luck alone, so a Trader that does well is what the list is supposed to contain whether or not there is skill. It is not a list of the best traders and nobody should trade on it.\n\n- The list: https://flat-sky-673e.qebraq-general.workers.dev/traders-polymarket.html\n- The method, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory.md\n- The code and the data: https://github.com/saberbhezaveh/edge-or-luck\n",
+    "url": "https://dev.to/qarbeq/the-qarbeq-watch-list-how-a-record-that-passes-is-followed-polymarket-37om"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "117837469128214300",
+    "linked": true,
+    "media": [
+     "117837468969319798"
+    ],
+    "posted_at": "2026-12-23T20:18:05+00:00",
+    "text": "The watch list, in short.\n\nPassing once can be luck. So every record that passes joins a public list under a pseudonym and is tested again each week, on data that did not exist when it passed. A score out of 1000 says how sure we can be that passing was not luck.\n\nFollowed so far: 2. Tests taken: 0. No address, no money figures, nothing that finds a wallet.\n\nThe list: https://flat-sky-673e.qebraq-general.workers.dev/traders-polymarket.html\nMethod: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory.md\n\n#OpenData #Statistics",
+    "url": "https://mastodon.social/@qarbeq/117837469128214300"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "29",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-23T20:18:01+00:00",
+    "text": "The watch list: what it is and how to read it.\n\nA count says how many records passed. It cannot say whether a record that passed was lucky, because nothing was ever asked of it a second time. So every record that passes joins a public list under a pseudonym (Bettor 1, Bettor 2, ...) and is tested again every week, only on data that did not exist when it passed.\n\nThe score is out of 1000: how sure we can be that passing was not luck. A short record cannot outrank a long one: one pass in one test is worth about 200, five in five about 570, ten in ten about 720, and any failure pulls it down.\n\nFollowed so far: 2. Tests taken: 0. Each page shows what the wallet trades in bands, its win rate, how its trades moved before costs, and each week's result. It never shows an address, a dollar figure or a single trade.\n\nRead it with care: the more are followed, the likelier one passes several tests by luck alone. It is not a list of the best traders and nobody should trade on it.\n\nThe list: https://flat-sky-673e.qebraq-general.workers.dev/traders-polymarket.html\nMethod, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory.md",
+    "url": "https://t.me/QARBEQ/29"
    }
   }
  },
