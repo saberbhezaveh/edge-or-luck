@@ -1,0 +1,39 @@
+{
+ "traders": [
+  {
+   "found_at": "2026-12-23T19:47:35+00:00",
+   "found_in": "polymarket-20261223T1947",
+   "found_profile": {
+    "category": "prediction markets",
+    "markets_band": "more than 30",
+    "median_hold_h": 20.8,
+    "median_move_pct": 8.68,
+    "size_band": "under $100",
+    "sum_move_pct": 89119.4,
+    "trades": 3586,
+    "wins": 1861
+   },
+   "n": 1,
+   "since": 1798055255000,
+   "tests": []
+  },
+  {
+   "found_at": "2026-12-23T19:47:35+00:00",
+   "found_in": "polymarket-20261223T1947",
+   "found_profile": {
+    "category": "prediction markets",
+    "markets_band": "more than 30",
+    "median_hold_h": 0.1,
+    "median_move_pct": -6.67,
+    "size_band": "under $100",
+    "sum_move_pct": 220215.0,
+    "trades": 87050,
+    "wins": 42372
+   },
+   "n": 2,
+   "since": 1798055255000,
+   "tests": []
+  }
+ ],
+ "version": 1
+}
