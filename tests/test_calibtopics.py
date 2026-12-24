@@ -133,10 +133,23 @@ def test_a_bin_is_called_only_with_a_hundred_markets():
     assert T.reading(0, 0.0, 0)["reading"] == "empty"
 
 
-def test_the_workflow_is_by_hand_and_keeps_counts_only():
+def test_the_workflow_counts_a_later_edition_by_itself_and_keeps_counts_only():
     flow = (ROOT / ".github" / "workflows" / "calibration-topics.yml").read_text(
         encoding="utf-8")
-    assert "workflow_dispatch" in flow and "schedule" not in flow
+    assert "workflow_dispatch" in flow and "schedule" in flow
+    assert "calibtopics_run --auto" in flow
     assert "test_calibtopics" in flow
     assert "git add data/directory/calibration/topics.json" in flow
     assert "publish" not in flow.lower().replace("publishes", "")
+
+
+def test_a_later_edition_is_due_ninety_days_after_the_last_ended():
+    import datetime as dt
+    from analysis.directory import calibtopics_run as R
+    last = [{"window_to": "2026-12-20T18:15:52+00:00"}]
+    at = lambda *d: dt.datetime(*d, tzinfo=dt.timezone.utc)
+    assert R.AFTER_DAYS == 90
+    assert not R.due([], at(2030, 1, 1))              # the first is by hand
+    assert not R.due(last, at(2027, 3, 19))
+    assert R.due(last, at(2027, 3, 20, 18, 15, 52))
+    assert R.due(last, at(2027, 4, 2))

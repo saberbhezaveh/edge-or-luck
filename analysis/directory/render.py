@@ -418,8 +418,10 @@ def write(into: Path, runs: Iterable[Mapping] = None, held: Mapping = None,
     studies.write(into, held)
     bulkstudy.write(into, held)
     calibstudy.write(into, held)
-    series.write(into, held)
-    seriestopics.write(into, held)
+    for k in range(series.rounds()):            # one page per round of a series
+        with series.R.use(k):
+            series.write(into, held)
+            seriestopics.write(into, held)
     watch.write(into, traders)
     home.write(into, runs)
     return target

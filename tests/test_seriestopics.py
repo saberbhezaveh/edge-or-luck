@@ -104,9 +104,13 @@ def test_the_page_names_no_market_and_says_what_it_does_not_say(monkeypatch):
 
 
 class _Mod:
-    def __init__(self, slug, ready, days=(0, 3, 7, 10)):
+    def __init__(self, slug, ready, days=(0, 3, 7, 10), rounds=1):
         self.SLUG, self.DAYS, self.LATE_DAYS = slug, days, 3
         self._ready = ready
+        self._rounds = rounds
+
+    def rounds(self):
+        return self._rounds
 
     def posts_of(self):
         ready = self._ready
@@ -148,3 +152,53 @@ def test_the_workflow_runs_the_queue_and_tests_both_series():
         encoding="utf-8")
     assert "analysis.directory.seriesqueue" in flow
     assert "tests/test_seriestopics.py" in flow
+
+
+def test_when_all_series_are_over_the_queue_starts_again_on_the_next_edition():
+    a, b = _Mod("a", True, rounds=2), _Mod("b", True, rounds=2)
+    state = Q.next_state(dt.date(2027, 1, 4), {}, [a, b])
+    assert state["a"]["start"] == "2027-01-04"
+    state = Q.next_state(dt.date(2027, 1, 18), state, [a, b])
+    assert state["b"]["start"] == "2027-01-18"
+    # round 2 is next, after b is over, with its own key
+    state = Q.next_state(dt.date(2027, 2, 1), state, [a, b])
+    assert state["a-r2"]["start"] == "2027-02-01"
+    state = Q.next_state(dt.date(2027, 2, 15), state, [a, b])
+    assert state["b-r2"]["start"] == "2027-02-15"
+    # nothing after the last edition: it waits, and starts nothing
+    assert Q.next_state(dt.date(2027, 6, 1), state, [a, b]) == state
+
+
+def test_a_round_without_its_edition_waits_and_never_repeats_an_old_one():
+    a = _Mod("a", True, rounds=1)
+    state = Q.next_state(dt.date(2027, 1, 4), {}, [a])
+    assert Q.next_state(dt.date(2027, 9, 6), state, [a]) == state
+
+
+def test_a_second_round_has_its_own_names_page_and_data(monkeypatch):
+    first, second = _entry(), _entry()
+    second["window_from"], second["window_to"] = (
+        "2026-12-20T18:15:52+00:00", "2027-03-20T18:15:52+00:00")
+    monkeypatch.setattr(T, "load", lambda *a, **k: {"editions": [first, second]})
+    assert S.rounds() == 2 and K.rounds() == 2
+    ids = {}
+    for k in (0, 1):
+        with S.R.use(k):
+            assert S.edition()["window_to"][:10] == (
+                "2026-12-20" if k == 0 else "2027-03-20")
+            ids[k] = ([p.ID for p in S.posts_of()]
+                      + [p.ID for p in K.posts_of()])
+            ids[k, "url"] = (S.article_url(), K.article_url())
+    assert not set(ids[0]) & set(ids[1])
+    assert ids[0][0] == "series-nineties-1-question-high"
+    assert ids[1][0] == "series-nineties-r2-1-question-high"
+    assert ids[1][4] == "series-knew-r2-1-question-day"
+    assert ids[0, "url"][0].endswith("series/nineties.html")
+    assert ids[1, "url"][0].endswith("series/nineties-r2.html")
+    assert ids[1, "url"][1].endswith("how-much-the-prices-knew-r2.html")
+    assert S.R.index() == 0                       # the context is left behind
+
+
+def test_the_document_says_how_the_series_go_on_for_good():
+    d = _flat(DOC)
+    assert "Rounds" in d and "r2" in d and "90 days" in d

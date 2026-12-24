@@ -17,7 +17,7 @@ from typing import List, Mapping, Optional
 
 from analysis.directory import (calibtopics as T, calibtopics_plan as TP, charts,
                                 links, posts, render, series_plan as P,
-                                studycharts)
+                                seriesround as R, studycharts)
 from analysis.directory.null import wilson
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -92,9 +92,20 @@ def entry_bin(entry: Mapping, group: str, bin_no: int) -> Mapping:
 
 
 def edition(state: Mapping = None) -> Optional[Mapping]:
+    """The edition of the round in use (the first unless `seriesround.use`)."""
     state = T.load() if state is None else state
     held = state.get("editions") or []
-    return held[-1] if held else None
+    return held[R.index()] if len(held) > R.index() else None
+
+
+def rounds(state: Mapping = None) -> int:
+    """How many rounds there are to run: one for each edition counted."""
+    state = T.load() if state is None else state
+    return len(state.get("editions") or [])
+
+
+def post_id(number: int, kind: str) -> str:
+    return "series-{}{}-{}-{}".format(P.SLUG, R.tag(), number + 1, kind)
 
 
 # --------------------------------------------------------------------- text
@@ -117,7 +128,7 @@ def _scope(f: Mapping) -> str:
 
 
 def article_url() -> str:
-    return "{}/{}".format(posts.site(), P.PAGE)
+    return "{}/{}".format(posts.site(), R.page_name(P.PAGE))
 
 
 def bluesky(kind: str, f: Mapping) -> str:
@@ -283,7 +294,8 @@ class Post:
 
     def __init__(self, number: int, f: Mapping):
         self.number, self.kind, self.f = number, P.KINDS[number], f
-        self.ID = "series-{}-{}-{}".format(P.SLUG, number + 1, self.kind)
+        self.ID = post_id(number, self.kind)
+        self._url = article_url()
         question = self.kind.startswith("question")
         self.POLL = P.POLL if question else ()
         self.POLL_HOURS = P.POLL_HOURS
@@ -296,7 +308,7 @@ class Post:
         return bool(self.f[self.end()]["ready"])
 
     def article_url(self) -> str:
-        return article_url()
+        return self._url
 
     def make_charts(self, base: Path = None, force: bool = False) -> Path:
         target = chart_path(self.ID, base)
@@ -323,7 +335,7 @@ class Post:
                     pct(p["expected"]), _by_topic(self.kind, self.f))
 
     def texts(self, result=None) -> Mapping:
-        link = article_url()
+        link = self._url
         title, body = (devto(self.kind, self.f, link)
                        if self.kind.startswith("answer") else ("", ""))
         return {"bluesky": bluesky(self.kind, self.f),
@@ -426,7 +438,7 @@ def page(held: Mapping = None) -> Optional[str]:
     said = ""
     items = []
     for number, kind in enumerate(P.KINDS):
-        pid = "series-{}-{}-{}".format(P.SLUG, number + 1, kind)
+        pid = post_id(number, kind)
         urls = links.urls(held or {}, pid)
         if urls:
             items.append("<li>{}: {}</li>".format(
@@ -484,7 +496,7 @@ def write(into: Path, held: Mapping = None) -> List[Path]:
     text = page(links.load() if held is None else held)
     if text is None:
         return []
-    target = Path(into) / P.PAGE
+    target = Path(into) / R.page_name(P.PAGE)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
     out = [target]

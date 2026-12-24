@@ -150,3 +150,12 @@ second edition, after three months, starts where the first ended.
 **What is kept.** Bin counts per group and per horizon, the number of markets
 listed, counted and unlabelled, and the window. No market, event or tag
 identifier, no question text.
+
+## Amendment 1: the later editions count themselves
+
+**24 December 2026, before the second edition exists.** The second edition, and
+each one after it, is counted by the workflow without anybody starting it, on the
+2nd of a month, once 90 days have passed since the last edition ended; it starts
+where the last ended and runs to the moment it is counted. Nothing in the groups,
+the rules or the report changes. The series (`docs/preregistration-series.md`,
+"Rounds") say each edition in turn.

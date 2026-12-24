@@ -1,10 +1,14 @@
 # Calibration by topic: the counts of an edition, by the venue's topic words of
 # each market's event. Written in `docs/preregistration-calibration-topics.md`.
-# By hand only. It RECORDS counts (no market, event or tag identifier) and posts
-# nothing: an edition is said by a separate step, once the owner has seen it.
+# It RECORDS counts (no market, event or tag identifier) and posts nothing: the
+# series (`series.yml`) say an edition. The first edition was counted by hand; a
+# later one is counted by itself, on the 2nd of each month, once 90 days have
+# passed since the last one ended (`--auto`; otherwise it does nothing).
 name: calibration-topics
 
 on:
+  schedule:
+    - cron: "17 5 2 * *"
   workflow_dispatch:
 
 permissions:
@@ -32,7 +36,7 @@ jobs:
         run: python -m pytest -q tests/test_calibtopics.py
 
       - name: Count the edition (counts only)
-        run: python -m analysis.directory.calibtopics_run
+        run: python -m analysis.directory.calibtopics_run --auto
 
       - name: Keep the counts
         run: |

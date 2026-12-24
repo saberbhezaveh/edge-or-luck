@@ -91,8 +91,16 @@ def _scope(f: Mapping) -> str:
     return "{} to {}".format(f["from"], f["to"])
 
 
+def post_id(number: int, kind: str) -> str:
+    return "series-{}{}-{}-{}".format(SLUG, base.R.tag(), number + 1, kind)
+
+
+def rounds(state: Mapping = None) -> int:
+    return base.rounds(state)
+
+
 def article_url() -> str:
-    return "{}/{}".format(posts.site(), PAGE)
+    return "{}/{}".format(posts.site(), base.R.page_name(PAGE))
 
 
 EXPLAIN = ("A price that always said 50% knew nothing: 0%. A perfect price "
@@ -258,7 +266,8 @@ class Post:
 
     def __init__(self, number: int, f: Mapping):
         self.number, self.kind, self.f = number, KINDS[number], f
-        self.ID = "series-{}-{}-{}".format(SLUG, number + 1, self.kind)
+        self.ID = post_id(number, self.kind)
+        self._url = article_url()
         question = self.kind.startswith("question")
         self.POLL = ((POLL_DAY if self.kind.endswith("day") else POLL_WEEK)
                      if question else ())
@@ -273,7 +282,7 @@ class Post:
         return True
 
     def article_url(self) -> str:
-        return article_url()
+        return self._url
 
     def make_charts(self, base_dir: Path = None, force: bool = False) -> Path:
         target = chart_path(self.ID, base_dir)
@@ -297,7 +306,7 @@ class Post:
             _by_topic(self.f, self.kind.endswith("week")))
 
     def texts(self, result=None) -> Mapping:
-        link = article_url()
+        link = self._url
         title, body = (devto(self.kind, self.f, link)
                        if self.kind.startswith("answer") else ("", ""))
         return {"bluesky": bluesky(self.kind, self.f),
@@ -336,8 +345,7 @@ def page(held: Mapping = None) -> Optional[str]:
         for r in f["rows"])
     items = []
     for number, kind in enumerate(KINDS):
-        urls = links.urls(held or {}, "series-{}-{}-{}".format(
-            SLUG, number + 1, kind))
+        urls = links.urls(held or {}, post_id(number, kind))
         if urls:
             items.append("<li>{}: {}</li>".format(
                 esc(kind.replace("-", " ")),
@@ -396,7 +404,7 @@ def write(into: Path, held: Mapping = None) -> List[Path]:
     text = page(links.load() if held is None else held)
     if text is None:
         return []
-    target = Path(into) / PAGE
+    target = Path(into) / base.R.page_name(PAGE)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
     for p_ in posts_of():

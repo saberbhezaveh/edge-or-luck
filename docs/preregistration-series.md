@@ -158,3 +158,21 @@ is given, because per-market scores are not kept; a row shows its *n*.
 The conditions, the platforms, the days, the grace and the rules for sensitive
 topics are those of the first series. It is held if the pooled row has fewer than
 100 markets.
+
+## Rounds: the series go on for good
+
+**Written before the second edition of the counts exists.** 24 December 2026.
+
+When every series in the queue has run, the queue starts again from the top with
+the **next edition** of the counts by topic: a *round*. The first round reads the
+first edition (25 October to 20 December 2026), the second the three months that
+follow it, and so on. A later edition is counted by itself, on the 2nd of a month,
+once **90 days** have passed since the last one ended; until then nothing starts,
+and nothing already said is said again. Everything a round makes carries its
+number in its names (`series-nineties-r2-...`, a page `...-r2.html`), so an
+earlier round is never overwritten.
+
+Nothing else changes: the questions, the choices, the thresholds, the groups, the
+words for sensitive topics and the rule that a post the plan cannot say is held are
+those written above, and they apply to every round without being read again. A
+round whose pooled row has fewer than 100 markets is held, like any other.
