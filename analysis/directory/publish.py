@@ -148,11 +148,11 @@ def publish(entry: Mapping, runs: Sequence[Mapping], *, live: bool,
 
 def _bluesky(session: Mapping, text: str, article: str,
              images: Sequence[post.Image], send: post.Send,
-             now: Callable) -> Mapping:
+             now: Callable, more: Sequence = ()) -> Mapping:
     if "result" in session:
         return session["result"]
     return post.bluesky(session, text, [(voices.BLUESKY_LABEL, article),
-                         (voices.BLUESKY_CODE, posts.REPO)],
+                         (voices.BLUESKY_CODE, posts.REPO)] + list(more),
                         images, None, send, now)
 
 

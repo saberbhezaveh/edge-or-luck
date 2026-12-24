@@ -47,6 +47,48 @@ def sane(text: str, limit: int, length: Callable = len,
     return wrong
 
 
+def earlier_urls(study, held: Mapping, platform: str) -> list:
+    """(label, address) of the earlier parts of the same series, as said on this
+    platform. A part that was not said there (or not yet) is left out."""
+    out = []
+    for label, run_id in getattr(study, "EARLIER", ()):
+        url = links.record(held, run_id, platform).get("url")
+        if url:
+            out.append((label, url))
+    return out
+
+
+def with_earlier(study, held: Mapping, said: Mapping) -> tuple:
+    """The texts with the earlier parts of the series named, only where they
+    fit: a text never grows past its platform's limit, and a post is never held
+    back for want of room. Returns (texts, markdown, bluesky links)."""
+    said = dict(said)
+    title, markdown = said["devto"]
+    mine = earlier_urls(study, held, "telegram")
+    if mine:
+        said["telegram"] += "\n\nEarlier in this series:\n" + "\n".join(
+            "{}: {}".format(a, b) for a, b in mine)
+    mine = earlier_urls(study, held, "mastodon")
+    if mine:
+        new = said["mastodon"] + "\n\nEarlier in this series:\n" + "\n".join(
+            "{}: {}".format(a, b) for a, b in mine)
+        if posts.mastodon_length(new) <= posts.MASTODON_LIMIT:
+            said["mastodon"] = new
+    mine = earlier_urls(study, held, "devto")
+    if mine and markdown:
+        markdown += "\n\n---\n\nEarlier in this series: " + " · ".join(
+            "[{}]({})".format(a, b) for a, b in mine)
+    extra = earlier_urls(study, held, "bluesky")
+    if extra:
+        new = said["bluesky"] + "\n\n" + " · ".join(a for a, _ in extra)
+        if len(new) <= posts.BLUESKY_LIMIT:
+            said["bluesky"] = new
+        else:
+            extra = []
+    said["devto"] = (title, markdown)
+    return said, markdown, extra
+
+
 def say(result: Mapping, *, live: bool, study=studies, environ: Mapping = None,
         send: post.Send = post._send, out: Callable = print,
         store: Path = None, sleep: Callable = time.sleep,
@@ -56,7 +98,8 @@ def say(result: Mapping, *, live: bool, study=studies, environ: Mapping = None,
     run_id = study.ID
     held = links.load(store)
     said = study.texts(result)
-    title, markdown = said["devto"]
+    title = said["devto"][0]
+    said, markdown, blue_links = with_earlier(study, held, said)
     article = study.article_url()
     if live and not up(article):
         out("the study's page is not up at {}; nothing was said".format(article))
@@ -94,7 +137,8 @@ def say(result: Mapping, *, live: bool, study=studies, environ: Mapping = None,
                   lambda: post.devto(title, markdown, environ, send, cover)),
         "bluesky": (said["bluesky"], posts.BLUESKY_LIMIT, len,
                     lambda: publish._bluesky(bluesky_session(), said["bluesky"],
-                                             article, images, send, now)),
+                                             article, images, send, now,
+                                             blue_links)),
     }
     for platform in links.PLATFORMS:
         if platform in skip:

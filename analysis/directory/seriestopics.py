@@ -268,6 +268,8 @@ class Post:
         self.number, self.kind, self.f = number, KINDS[number], f
         self.ID = post_id(number, self.kind)
         self._url = article_url()
+        self.EARLIER = [("Part {}".format(i + 1), post_id(i, KINDS[i]))
+                        for i in range(number)]
         question = self.kind.startswith("question")
         self.POLL = ((POLL_DAY if self.kind.endswith("day") else POLL_WEEK)
                      if question else ())

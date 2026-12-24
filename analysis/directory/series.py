@@ -296,6 +296,8 @@ class Post:
         self.number, self.kind, self.f = number, P.KINDS[number], f
         self.ID = post_id(number, self.kind)
         self._url = article_url()
+        self.EARLIER = [("Part {}".format(i + 1), post_id(i, P.KINDS[i]))
+                        for i in range(number)]
         question = self.kind.startswith("question")
         self.POLL = P.POLL if question else ()
         self.POLL_HOURS = P.POLL_HOURS

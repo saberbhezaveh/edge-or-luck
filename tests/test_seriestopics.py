@@ -202,3 +202,52 @@ def test_a_second_round_has_its_own_names_page_and_data(monkeypatch):
 def test_the_document_says_how_the_series_go_on_for_good():
     d = _flat(DOC)
     assert "Rounds" in d and "r2" in d and "90 days" in d
+
+
+def test_a_part_names_the_earlier_parts_on_each_platform(tmp_path):
+    from analysis.directory import links as L, publish_study
+    f = K.facts(_entry())
+    third = K.Post(2, f)
+    assert [a for a, _ in third.EARLIER] == ["Part 1", "Part 2"]
+    held = {"runs": {}}
+    for label, rid in third.EARLIER:
+        for platform in L.PLATFORMS:
+            L.put(held, rid, platform, {
+                "id": "x", "url": "https://example.org/{}/{}".format(
+                    platform, rid), "attempts": 0})
+    said, markdown, blue = publish_study.with_earlier(
+        third, held, third.texts())
+    assert "Earlier in this series" in said["telegram"]
+    assert "https://example.org/telegram/series-knew-1-question-day" \
+        in said["telegram"]
+    assert "Earlier in this series" in said["mastodon"]
+    assert said["bluesky"].endswith("Part 1 · Part 2")
+    assert [a for a, _ in blue] == ["Part 1", "Part 2"]
+    assert len(said["bluesky"]) <= 300
+
+
+def test_the_first_part_names_nothing_and_a_missing_part_is_left_out():
+    from analysis.directory import publish_study
+    f = K.facts(_entry())
+    first = K.Post(0, f)
+    assert first.EARLIER == []
+    said, md, blue = publish_study.with_earlier(first, {"runs": {}},
+                                                first.texts())
+    assert said["telegram"] == first.texts()["telegram"] and blue == []
+    fourth = K.Post(3, f)
+    said, md, blue = publish_study.with_earlier(fourth, {"runs": {}},
+                                                fourth.texts())
+    assert said["bluesky"] == fourth.texts()["bluesky"] and blue == []
+
+
+def test_a_long_text_never_grows_past_its_limit_for_the_earlier_parts():
+    from analysis.directory import links as L, posts, publish_study
+    f = K.facts(_entry())
+    p = K.Post(3, f)
+    held = {"runs": {}}
+    for _, rid in p.EARLIER:
+        L.put(held, rid, "bluesky", {"id": "x", "attempts": 0,
+                                     "url": "https://bsky.app/profile/a/post/b"})
+    long_ = dict(p.texts(), bluesky="x" * 290)
+    said, md, blue = publish_study.with_earlier(p, held, long_)
+    assert said["bluesky"] == "x" * 290 and blue == []
