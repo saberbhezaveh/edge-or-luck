@@ -206,7 +206,8 @@ def _mastodon(environ: Mapping) -> Optional[Tuple[str, str]]:
 
 def mastodon(text: str, images: Sequence[Image], environ: Mapping,
              send: Send = _send, sleep: Callable = time.sleep,
-             key: str = "", reply_to: str = "") -> Mapping:
+             key: str = "", reply_to: str = "",
+             poll: Sequence[str] = (), poll_hours: int = 72) -> Mapping:
     held = _mastodon(environ)
     if not held:
         return _skipped("mastodon")
@@ -241,6 +242,9 @@ def mastodon(text: str, images: Sequence[Image], environ: Mapping,
         payload["in_reply_to_id"] = str(reply_to)
     if media:
         payload["media_ids"] = media
+    elif poll:          # a status cannot carry a poll and pictures together
+        payload["poll"] = {"options": list(poll), "multiple": False,
+                           "expires_in": poll_hours * 3600}
     status, answer = send(instance + "/api/v1/statuses", _json(payload),
                           headers, "POST")
     out = _result("mastodon", status, answer)
@@ -281,7 +285,8 @@ def _telegram(environ: Mapping) -> Optional[Tuple[str, str]]:
 
 
 def telegram(text: str, images: Sequence[Image], environ: Mapping,
-             send: Send = _send, reply_to: str = "") -> Mapping:
+             send: Send = _send, reply_to: str = "",
+             poll: Sequence[str] = ()) -> Mapping:
     """The charts first, as one album, then the text. The text's message is
     the one that is kept, linked and edited."""
     held = _telegram(environ)
@@ -331,6 +336,8 @@ def telegram(text: str, images: Sequence[Image], environ: Mapping,
         # Only a public channel, named with @, has an address a reader can use.
         out["url"] = ("https://t.me/{}/{}".format(chat[1:], number)
                       if chat.startswith("@") else None)
+        if poll:
+            telegram_poll("Your guess?", poll, environ, send, reply_to=out["id"])
     return out
 
 
@@ -386,3 +393,23 @@ def devto_edit(identifier: str, title: str, markdown: str, environ: Mapping,
                           _json(_article(title, markdown, cover)),
                           dict(_DEVTO_HEADERS, **{"api-key": key}), "PUT")
     return _result("devto", status, answer)
+
+
+# --- Polls -------------------------------------------------------------------
+
+
+def telegram_poll(question: str, options: Sequence[str], environ: Mapping,
+                  send: Send = _send, reply_to: str = "") -> Mapping:
+    """A poll under a message. Best effort: a post is not undone by its poll."""
+    held = _telegram(environ)
+    if not held:
+        return _skipped("telegram")
+    token, chat = held
+    body = {"chat_id": chat, "question": question[:300],
+            "options": [o[:100] for o in options], "is_anonymous": True}
+    if reply_to:
+        body["reply_to_message_id"] = int(reply_to)
+    status, answer = send(TELEGRAM.format(token=token, method="sendPoll"),
+                          _json(body), {"Content-Type": "application/json"},
+                          "POST")
+    return _result("telegram", status, answer)

@@ -76,14 +76,20 @@ def say(result: Mapping, *, live: bool, study=studies, environ: Mapping = None,
             session.update(post.bluesky_session(environ, send))
         return session
 
+    poll = tuple(getattr(study, "POLL", ()))
+    skip = tuple(getattr(study, "SKIP", ()))
     jobs = {
         "telegram": (said["telegram"], posts.TELEGRAM_LIMIT, len,
                      lambda: post.telegram(said["telegram"], images, environ,
-                                           send)),
+                                           send, poll=poll)),
+        # Mastodon cannot carry a poll with pictures: a post with a poll
+        # goes there without its picture (the poll is the post).
         "mastodon": (said["mastodon"], posts.MASTODON_LIMIT,
                      posts.mastodon_length,
-                     lambda: post.mastodon(said["mastodon"], images, environ,
-                                           send, sleep, key=run_id)),
+                     lambda: post.mastodon(
+                         said["mastodon"], [] if poll else images, environ,
+                         send, sleep, key=run_id, poll=poll,
+                         poll_hours=getattr(study, "POLL_HOURS", 72))),
         "devto": (markdown, posts.DEVTO_LIMIT, len,
                   lambda: post.devto(title, markdown, environ, send, cover)),
         "bluesky": (said["bluesky"], posts.BLUESKY_LIMIT, len,
@@ -91,6 +97,8 @@ def say(result: Mapping, *, live: bool, study=studies, environ: Mapping = None,
                                              article, images, send, now)),
     }
     for platform in links.PLATFORMS:
+        if platform in skip:
+            continue
         text, limit, length, go = jobs[platform]
         have = links.record(held, run_id, platform)
         if have.get("id"):
@@ -128,7 +136,7 @@ def say(result: Mapping, *, live: bool, study=studies, environ: Mapping = None,
                 "attempts": have.get("attempts", 0) + 1,
                 "detail": got["detail"], "linked": False})
         links.save(held, store)
-    if live and publish._settled(held, run_id, environ):
+    if live and not skip and publish._settled(held, run_id, environ):
         results += publish._link({"id": run_id}, held, title, markdown, article,
                                  cover, environ, send, bluesky_session, now)
         links.save(held, store)

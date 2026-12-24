@@ -282,3 +282,68 @@ def draw_watch_ranking(target: Path, *, scores: Sequence[Mapping],
     axes.spines["left"].set_color(RULE)
     C._save(figure, target)
     return target
+
+
+def draw_series_question(target: Path, *, headline: str, lines: Sequence[str],
+                         options: Sequence[str], source: str) -> Path:
+    """A question card for a series post: the question, the choices, nothing
+    of the answer. Every line is wrapped and sized by measuring, so it fits."""
+    import textwrap
+    plt = C._plt()
+    figure = C._frame(plt, "Guess first", "Answer on Thursday", source,
+                      "Counts of markets, never people. Not advice.")
+    box = figure.add_axes([0.04, 0.20, 0.92, 0.58])
+    box.axis("off")
+    figure.canvas.draw()
+    draw = figure.canvas.get_renderer()
+    room = box.get_window_extent(draw)
+    body = list(textwrap.wrap(headline, 52)) + [""] + [
+        w for line in lines for w in textwrap.wrap(line, 70)] + [""] + [
+        "   " + o for o in options]
+    text = None
+    for size in range(30, 7, -1):
+        if text is not None:
+            text.remove()
+        text = box.text(0, 1, "\n".join(body), size=size, color=INK, va="top",
+                        linespacing=1.35)
+        figure.canvas.draw()
+        got = text.get_window_extent(draw)
+        if got.height <= room.height and got.width <= room.width:
+            break
+    C._save(figure, target)
+    return target
+
+
+def draw_series_rates(target: Path, *, title: str, subtitle: str,
+                      rows: Sequence[Mapping], rate_name: str, foot1: str,
+                      foot2: str) -> Path:
+    """One rate per topic with its 95% range, and the rate the prices implied
+    as a tick. `rows`: group, n, rate, low, high, expected (all as fractions),
+    pooled row first. Axes start at zero."""
+    plt = C._plt()
+    figure = C._frame(plt, title, subtitle,
+                      "Dot: what happened. Bar: 95% range. Tick: what the "
+                      "prices implied.", foot1 + " " + foot2)
+    axes = figure.add_axes([0.30, 0.28, 0.62, 0.49], facecolor=SURFACE)
+    top = max([r["high"] for r in rows] + [r["expected"] for r in rows])
+    ceiling = max(0.02, min(1.0, top * 1.25))
+    ys = list(range(len(rows)))[::-1]
+    for y, r in zip(ys, rows):
+        axes.plot([100 * r["low"], 100 * r["high"]], [y, y], color=BLUE,
+                  lw=3, solid_capstyle="round")
+        axes.plot([100 * r["rate"]], [y], "o", color=BLUE, ms=11)
+        axes.plot([100 * r["expected"]], [y], "|", color=INK, ms=26, mew=3)
+    axes.set_yticks(ys)
+    axes.set_yticklabels(["{}  (n={:,})".format(r["group"], r["n"])
+                          for r in rows], size=15, color=INK)
+    axes.set_xlim(0, 100 * ceiling)
+    axes.set_ylim(-0.6, len(rows) - 0.4)
+    axes.set_xlabel(rate_name, size=15, color=SOFT)
+    _bare(axes)
+    for tick in axes.get_xticklabels():
+        tick.set_size(15)
+        tick.set_color(SOFT)
+    axes.xaxis.set_major_formatter(
+        plt.FuncFormatter(lambda v, _: "{:g}%".format(v)))
+    C._save(figure, target)
+    return target

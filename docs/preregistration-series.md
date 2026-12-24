@@ -1,0 +1,114 @@
+# Pre-registration: the mini-series "At the two ends of the scale"
+
+**Written before the counts it uses were read.** Task `ser1`. 24 December 2026.
+
+This is the first of a kind of post: a question, then its answer, from a study
+that is already pre-registered, told in a few short posts instead of one long
+one. It adds no analysis the topic study did not already fix; it reads two bins
+of the same table.
+
+## Who decides, and what that means
+
+The owner has decided, on 24 December 2026, that **nobody is asked before a
+post of a series goes out**. So the conditions that a person would have checked
+are written here and enforced by the code: every word is a fixed template filled
+with counts (nothing is written by a model when a post goes out); the rules of
+neutrality are those of `docs/preregistration-calibration-topics.md`; and a post
+that cannot be said as this document says is **held**, meaning not posted, and
+the run says why. Holding costs nothing and needs nobody.
+
+## The series, fixed now
+
+The data are the counts of `docs/preregistration-calibration-topics.md`: the
+Polymarket markets the weekly calibration counts, in the window of its first
+edition, given to the topic groups of its Amendment 1, at the **one-day**
+horizon.
+
+1. **Question, Monday.** *"When a Polymarket market was at least 90% sure a day
+   before it closed, how often did it still get it wrong?"* A poll with the
+   choices **Under 2%, 2% to 5%, 5% to 10%, Over 10%**, open 72 hours. The
+   choices are the same for both questions and were fixed before any result.
+2. **Answer, Thursday.** Of the markets priced **90% or more** (the top bin,
+   [0.9, 1]) a day before they closed: how many resolved the other way, as a
+   share and as "1 in N", beside what the prices implied (one minus their
+   average price), with the Wilson 95% range, pooled and for each topic.
+3. **Question, the next Monday.** *"When a Polymarket market gave something 10%
+   or less a day before it closed, how often did it happen anyway?"* The same
+   poll.
+4. **Answer, the next Thursday.** Of the markets priced **under 10%** (the
+   bottom bin, [0, 0.1)): how many resolved Yes, as a share and as "1 in N",
+   beside the average price, with the Wilson 95% range, pooled and per topic.
+
+A post is called **more often than the prices said** only if the whole 95%
+range is above what the prices implied, **less often** only if it is wholly
+below, and **about as often as the prices said** otherwise. No other judgement
+is made, about the pooled result or about any topic.
+
+## The conditions, enforced by the code
+
+* A topic is shown at an end only with at least **100** markets in that bin.
+  The pooled row (all topics) is shown whenever it has at least 100; if it does
+  not, that end is not said and its posts are held. (Amendment 1 changed the
+  rule that at least **3** topics must qualify.)
+* The topics add up to the total, or nothing is said.
+* No post goes out without its picture.
+* Every text says where the data come from ("Polymarket"), carries no address
+  and fits the platform's limit.
+* An answer goes out on its day, or up to **3** days later; a question on its
+  day, or on any day before its answer; never after. A late answer is
+  standalone: it repeats its question.
+* Platforms: Telegram (a picture, then a poll under it), Mastodon (the poll
+  alone, because a post cannot carry both), Bluesky (a picture and an
+  invitation to reply with a guess), Dev.to (the answers only, as an article).
+* What has been said is never said twice.
+
+## The rules for sensitive topics
+
+Those of the topic study apply unchanged: groups, never subjects; no market is
+shown or quoted; the politics group is reported in the same words as every other
+group; no claim about who is right; no endorsement, advice or forecast; small
+groups are not reported. The series says "the venue's own labels" in each post.
+
+## When it starts
+
+The series starts on the first Monday on which the counts by topic exist and the
+conditions above hold for at least one end. The date is recorded once and never
+moves.
+
+## What is published whichever way it goes
+
+If a topic stands out at an end, that is said in the words above, with the range
+and the number of markets, and with a line in the page that topics are compared
+several at a time so one standing out can be luck. If none does, the answer says
+what the pooled rate was and that the prices were about right. A dull answer is
+published.
+
+## What this does not say
+
+That a price is wrong, that a gap could have been traded (fees, spreads and the
+market's own movement are not in it), or anything about a person, a party or an
+outlet. Not advice.
+
+## Amendment 1, 24 December 2026: the number of topics required
+
+**What was seen, and when.** The counts by topic finished on 24 December 2026.
+Before the first post, the counts of the top and bottom bins were read once to
+check that the series could run, and **their outcomes were visible at that
+moment**: this is declared here because it is the reason the rule below was
+changed after the counts existed. At the one-day horizon the top bin holds 349
+markets, of which only one topic (crypto) reaches 100, and the bottom bin holds
+824, of which two topics (crypto, politics and elections) do. Under the rule
+written above, that no topic count reached three, both ends would have been
+held.
+
+**The change.** At least three topics are no longer required: the pooled row
+stands alone when it has 100 markets, and each topic that has 100 in that bin is
+shown beside it. The change is the same whatever the outcomes were: it does not
+mention a direction, a topic or a result, and the rule that a topic needs 100
+markets to be shown is unchanged. A post says "Topics with fewer than 100
+markets here are not shown", and the page says that some topics are missing from
+each table.
+
+**What did not change.** The question, the two ends, the wording of every verdict
+(`more often`, `less often`, `about as often`), the poll choices, the rules for
+sensitive topics, and the rule that a dull answer is published.
