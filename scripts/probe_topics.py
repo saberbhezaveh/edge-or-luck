@@ -60,6 +60,32 @@ def summarize(markets: Iterable[Mapping]) -> dict:
             "labels": count.most_common(60)}
 
 
+def event_labels(event: Mapping) -> set:
+    """The venue's tag words on an event (a market belongs to an event)."""
+    found = set()
+    for tag in event.get("tags") or []:
+        word = tag.get("label") if isinstance(tag, Mapping) else None
+        if isinstance(word, str) and word.strip():
+            found.add(word.strip().lower())
+    return found
+
+
+def summarize_events(events: Iterable[Mapping]) -> dict:
+    events = list(events)
+    count = collections.Counter()
+    tagged = with_markets = 0
+    keys = collections.Counter()
+    for e in events:
+        keys.update(e.keys())
+        got = event_labels(e)
+        count.update(got)
+        tagged += bool(got)
+        with_markets += bool(e.get("markets"))
+    return {"events": len(events), "with_tags": tagged,
+            "with_markets_inside": with_markets,
+            "keys": sorted(keys), "labels": count.most_common(60)}
+
+
 def main() -> int:
     from analysis.pbc import fetch
     rows = []
@@ -72,7 +98,23 @@ def main() -> int:
         rows += got
     out = summarize(rows)
     print(json.dumps({k: v for k, v in out.items() if k != "labels"}))
+    print("market keys:", ", ".join(sorted(set().union(*[set(m) for m in rows]))
+                                    if rows else []))
     for word, n in out["labels"]:
+        print("{:5d}  {}".format(n, word))
+    events = []
+    for offset in range(0, 600, 100):
+        got = fetch.get(GAMMA + "/events", {
+            "closed": "true", "order": "id", "ascending": "false",
+            "limit": 100, "offset": offset}, tries=3)
+        if not isinstance(got, list) or not got:
+            break
+        events += got
+    seen = summarize_events(events)
+    print("EVENTS", json.dumps({k: v for k, v in seen.items()
+                                if k not in ("labels", "keys")}))
+    print("event keys:", ", ".join(seen["keys"]))
+    for word, n in seen["labels"]:
         print("{:5d}  {}".format(n, word))
     return 0
 

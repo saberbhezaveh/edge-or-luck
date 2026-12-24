@@ -44,3 +44,14 @@ def test_the_script_can_import_the_repository_when_run_by_path(tmp_path):
     out = subprocess.run([sys.executable, "-c", code], cwd=str(tmp_path),
                          capture_output=True, text=True, timeout=60)
     assert "IMPORT_OK" in out.stdout, out.stderr[-400:]
+
+
+def test_events_are_summarised_by_their_tag_labels_only():
+    out = probe.summarize_events([
+        {"title": "never printed", "tags": [{"label": "Politics"}],
+         "markets": [{"id": "1"}]},
+        {"tags": [], "markets": []}])
+    assert out["events"] == 2 and out["with_tags"] == 1
+    assert out["with_markets_inside"] == 1
+    assert dict(out["labels"]) == {"politics": 1}
+    assert "never printed" not in str(out)
