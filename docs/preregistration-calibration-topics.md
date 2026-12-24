@@ -103,3 +103,50 @@ result.
 It does not say that any price is wrong, that any market can be beaten, that
 any group is easy or hard to predict, or anything about a person, a party or an
 outlet. Calibrated or not, a price is not a recommendation.
+
+## Amendment 1, 24 December 2026: the groups, fixed from the probe's counts
+
+**What was looked at.** The probe (`scripts/probe_topics.py`) printed topic words
+and counts only. It found that a market carries no topic word itself; its event
+does (every one of 600 recent events had tags). Of 546 markets the weekly
+calibration would count, drawn from eight days spread over eighty, every one
+had an event with tags, and the words were led by crypto (245), sports (142),
+politics and elections (99 and under 50 for each election word), geopolitics
+and world (27 each), finance (16), technology (22), culture (24). Many words
+are about format, not subject ("recurring", "daily", "5m", "hide from new",
+"hit price"); those are not topics and are ignored. No outcome was compared
+with any price by topic.
+
+**How a market is read.** A market's topic words are those of the event it
+belongs to (its first event), taken from the venue's `tags` and lower-cased.
+
+**The groups.** A market is given to the **first** group, in the order below,
+that has at least one of its words among that group's words. Every market is
+counted once.
+
+1. **Crypto**: `crypto`, `crypto prices`.
+2. **Sports**: `sports`, `games`.
+3. **Politics and elections**: `politics`, `elections`, `global elections`,
+   `us election`, `midterms`.
+4. **World affairs**: `geopolitics`, `world`, `middle east`, `military actions`.
+5. **Finance**: `finance`, `stocks`, `equities`.
+6. **Technology**: `tech`, `ai`, `big tech`, `ai releases`.
+7. **Culture**: `culture`, `gaming`.
+8. **Other topics**: a market with words, none of them above.
+9. **Unlabelled**: a market whose event has no word, or none could be read.
+   Counted and reported as a number only, never as a group.
+
+The order puts the groups that the venue splits most finely first, and it was
+fixed from the counts above, not from any outcome. A group of fewer than **100**
+counted markets at the one-day horizon is folded into "Other topics" when
+reported (rule 5).
+
+**The window.** The first edition reads exactly the window of the weekly
+calibration's first edition, from 25 October 2026 18:15:52 UTC to 20 December
+2026 18:15:52 UTC, so that the groups can be added up and compared with that
+table (4,044 markets counted). Any difference is stated, not smoothed. The
+second edition, after three months, starts where the first ended.
+
+**What is kept.** Bin counts per group and per horizon, the number of markets
+listed, counted and unlabelled, and the window. No market, event or tag
+identifier, no question text.
