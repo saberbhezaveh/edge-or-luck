@@ -1,0 +1,23 @@
+# Which topic labels do closed Polymarket markets carry? Prints labels and counts
+# only (never a question or an id); stores nothing. Run by hand, read the log.
+name: probe-topics
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Count the topic labels
+        run: python scripts/probe_topics.py

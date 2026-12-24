@@ -165,3 +165,7 @@ against how often Yes happened, at 1 day and at 7 days, with the 95% range, the
 diagonal where the price is right, and a ring on a bin the rule above calls
 above or below. The first edition, already said as text, is not redrawn or
 re-posted. Nothing about what is counted or how a bin is called changes.
+
+**Note, 24 December 2026.** A study cutting the same markets by the venue's topic
+words is pre-registered in `docs/preregistration-calibration-topics.md`. It
+changes nothing here.
