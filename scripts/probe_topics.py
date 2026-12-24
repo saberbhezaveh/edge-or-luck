@@ -16,7 +16,12 @@ actually labels, before any outcome is compared with any price
 import collections
 import json
 import sys
+from pathlib import Path
 from typing import Iterable, Mapping
+
+# Run as `python scripts/probe_topics.py`, the folder on the path is `scripts`,
+# not the repository: add the repository so that `analysis` can be imported.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 GAMMA = "https://gamma-api.polymarket.com"
 

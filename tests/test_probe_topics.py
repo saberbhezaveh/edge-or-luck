@@ -33,3 +33,14 @@ def test_the_workflow_is_by_hand_and_stores_nothing():
         encoding="utf-8")
     assert "workflow_dispatch" in flow and "schedule" not in flow
     assert "contents: read" in flow and "git push" not in flow
+
+
+def test_the_script_can_import_the_repository_when_run_by_path(tmp_path):
+    import subprocess, sys
+    code = ("import runpy,sys;sys.argv=['x'];"
+            "m=runpy.run_path(r'%s',run_name='probe');"
+            "import analysis.pbc.fetch;print('IMPORT_OK')"
+            % (ROOT / "scripts" / "probe_topics.py"))
+    out = subprocess.run([sys.executable, "-c", code], cwd=str(tmp_path),
+                         capture_output=True, text=True, timeout=60)
+    assert "IMPORT_OK" in out.stdout, out.stderr[-400:]
