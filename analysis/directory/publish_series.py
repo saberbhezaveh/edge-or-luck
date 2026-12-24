@@ -12,12 +12,12 @@ said as the plan says is held and not posted.
 import datetime as dt
 import sys
 
-from analysis.directory import post, publish_study, series
+from analysis.directory import post, publish_study, seriesqueue
 
 
 def main(argv=None) -> int:
     today = dt.datetime.now(dt.timezone.utc).date()
-    found = series.due(today)
+    found = seriesqueue.due(today)
     if not found:
         print("no post of the series is due today")
         return 0

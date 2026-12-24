@@ -112,3 +112,49 @@ each table.
 **What did not change.** The question, the two ends, the wording of every verdict
 (`more often`, `less often`, `about as often`), the poll choices, the rules for
 sensitive topics, and the rule that a dull answer is published.
+
+## The queue: one series after another, for good
+
+The owner wants the series to continue without end, one starting when the
+previous is over. So they are kept in a queue (`analysis/directory/seriesqueue.py`),
+in this order, and **the next starts on the first Monday after the previous one's
+last day and its days of grace**. A series whose posts the plan cannot say yet
+(its counts are not there) does not hold up those after it. The first series
+above is first; the one below is second.
+
+More series are added to the end of the queue as they are pre-registered and
+built, each with its own section in this document, written before its data are
+read. When the queue is empty the Monday and Thursday slots are empty; nothing
+is made up to fill them.
+
+## Series 2: "How much did the prices know?"
+
+**Written before the Brier scores of the topic study were read.** 24 December
+2026. The data are the counts of `docs/preregistration-calibration-topics.md`,
+nothing else.
+
+**The measure, fixed now.** *How much the prices knew* is 1 minus the Brier score
+over 0.25, in percent: **0%** is a price that always said 50%, **100%** a perfect
+price. It is a description with its number of markets. It is **not a ranking and
+not a verdict**: topics differ in difficulty and in the mix of markets (many
+crypto markets are short-term and near 50%), every post says so, and the rows
+are always in the fixed order of the topic plan, never sorted by value. No range
+is given, because per-market scores are not kept; a row shows its *n*.
+
+1. **Question, Monday.** *"How much did Polymarket's prices know a day before
+   markets closed, over all topics?"* Poll: **Under 25%, 25% to 50%, 50% to 75%,
+   Over 75%**, open 72 hours.
+2. **Answer, Thursday.** The pooled value, and each topic with at least **100**
+   markets at the one-day horizon, in the fixed order, as a chart of bars.
+3. **Question, the next Monday.** *"Did Polymarket's prices know more a day
+   before markets closed than a week before?"* Poll: **A lot more, A little more,
+   About the same, Less**.
+4. **Answer, the next Thursday.** The pooled value a week before and a day
+   before, and the same for each topic with at least 100 markets at both
+   horizons, as a chart of paired dots. The words for the pooled change, in
+   points: **A lot more** is 10 points or more, **A little more** is 2 to under
+   10, **About the same** is within 2 points either way, **Less** is under -2.
+
+The conditions, the platforms, the days, the grace and the rules for sensitive
+topics are those of the first series. It is held if the pooled row has fewer than
+100 markets.

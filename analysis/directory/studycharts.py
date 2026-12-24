@@ -347,3 +347,50 @@ def draw_series_rates(target: Path, *, title: str, subtitle: str,
         plt.FuncFormatter(lambda v, _: "{:g}%".format(v)))
     C._save(figure, target)
     return target
+
+
+def draw_series_skill(target: Path, *, title: str, subtitle: str,
+                      rows: Sequence[Mapping], with_week: bool, foot1: str,
+                      foot2: str) -> Path:
+    """How much the prices knew, from 0% (always saying 50%) to 100% (perfect),
+    one row per topic in the fixed order of the plan, never sorted by value.
+    `rows`: group, n, day (the one-day value), week (the seven-day value or
+    None). Axes start at zero or lower if a value is below it."""
+    plt = C._plt()
+    key = ("Filled dot: a day before closing. Hollow dot: a week before. "
+           "0% is always saying 50%; 100% is perfect." if with_week else
+           "Bar: a day before closing. 0% is always saying 50%; 100% is "
+           "perfect.")
+    figure = C._frame(plt, title, subtitle, key, foot1 + " " + foot2)
+    axes = figure.add_axes([0.30, 0.25, 0.62, 0.52], facecolor=SURFACE)
+    ys = list(range(len(rows)))[::-1]
+    values = [100 * r["day"] for r in rows] + [
+        100 * r["week"] for r in rows if r.get("week") is not None]
+    low = min(0.0, min(values) * 1.15)
+    high = max(100.0 * 0.001, max(values) * 1.15)
+    for y, r in zip(ys, rows):
+        if with_week and r.get("week") is not None:
+            axes.plot([100 * r["week"], 100 * r["day"]], [y, y], color=RULE,
+                      lw=3, zorder=1)
+            axes.plot([100 * r["week"]], [y], "o", mfc=SURFACE, mec=BLUE,
+                      mew=3, ms=12, zorder=2)
+        if with_week:
+            axes.plot([100 * r["day"]], [y], "o", color=BLUE, ms=12, zorder=3)
+        else:
+            axes.barh(y, 100 * r["day"], height=0.5, color=BLUE, zorder=1,
+                      alpha=0.85)
+    axes.set_yticks(ys)
+    axes.set_yticklabels(["{}  (n={:,})".format(r["group"], r["n"])
+                          for r in rows], size=15, color=INK)
+    axes.set_xlim(low, high)
+    axes.set_ylim(-0.6, len(rows) - 0.4)
+    axes.axvline(0, color=RULE, lw=2)
+    axes.set_xlabel("How much the prices knew", size=15, color=SOFT)
+    _bare(axes)
+    for tick in axes.get_xticklabels():
+        tick.set_size(15)
+        tick.set_color(SOFT)
+    axes.xaxis.set_major_formatter(
+        plt.FuncFormatter(lambda v, _: "{:g}%".format(v)))
+    C._save(figure, target)
+    return target

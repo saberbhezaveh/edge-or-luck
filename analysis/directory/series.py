@@ -30,6 +30,9 @@ SOURCE = ("Data: Polymarket's public markets, {from_} to {to}. No account, no "
 
 HIGH, LOW = "high", "low"
 
+#: What the queue (`seriesqueue`) needs of every series.
+SLUG, DAYS, LATE_DAYS = P.SLUG, P.DAYS, P.LATE_DAYS
+
 
 class Held(ValueError):
     """The post cannot be said as the plan says; nothing is posted for it."""
@@ -353,14 +356,15 @@ def save_state(state: Mapping, path: Path = None) -> None:
     path.write_text(json.dumps(state, indent=1, sort_keys=True), encoding="utf-8")
 
 
-def start(today: dt.date, state: Mapping, ready: bool) -> Mapping:
-    """Record the Monday the series starts: today if it is a Monday, else the
+def start(today: dt.date, state: Mapping, ready: bool,
+          slug: str = P.SLUG) -> Mapping:
+    """Record the Monday a series starts: today if it is a Monday, else the
     next one. Once recorded it never moves."""
-    if state.get(P.SLUG, {}).get("start") or not ready:
+    if state.get(slug, {}).get("start") or not ready:
         return state
     ahead = (7 - today.weekday()) % 7
-    return dict(state, **{P.SLUG: {"start": (today + dt.timedelta(days=ahead)
-                                             ).isoformat()}})
+    return dict(state, **{slug: {"start": (today + dt.timedelta(days=ahead)
+                                           ).isoformat()}})
 
 
 def due(today: dt.date, state: Mapping = None,
@@ -494,10 +498,12 @@ def write(into: Path, held: Mapping = None) -> List[Path]:
 
 
 def main(argv=None) -> int:
-    """Draw the charts of the posts the plan can say, and record the start."""
+    """Draw the charts of the posts the plan can say. The start is recorded by
+    the queue (`seriesqueue`), which decides which series is next."""
     everything = posts_of()
     if not everything:
-        print("the counts by topic are not there yet; nothing drawn")
+        print("{}: the counts by topic are not there yet; nothing drawn".format(
+            P.SLUG))
         return 0
     for p_ in everything:
         if p_.ready():
@@ -505,13 +511,7 @@ def main(argv=None) -> int:
             p_.make_charts()
             print("{}: {}".format(p_.ID, "kept" if existed else "drawn"))
         else:
-            print("{}: held (too few topics with enough markets)".format(p_.ID))
-    state = load_state()
-    new = start(dt.datetime.now(dt.timezone.utc).date(), state,
-                any(p_.ready() for p_ in everything))
-    if new != state:
-        save_state(new)
-        print("the series starts on {}".format(new[P.SLUG]["start"]))
+            print("{}: held (too few markets at that end)".format(p_.ID))
     return 0
 
 
