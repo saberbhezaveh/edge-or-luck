@@ -86,6 +86,37 @@ def summarize_events(events: Iterable[Mapping]) -> dict:
             "keys": sorted(keys), "labels": count.most_common(60)}
 
 
+def by_label(markets: Iterable[Mapping], read_event, max_events: int = 400) -> dict:
+    """For the markets the weekly calibration would count, how many carry each
+    topic word of their event. `read_event(id)` returns the event. Words and
+    counts only: nothing of a market or an event is returned."""
+    from analysis.directory import calib
+    held = collections.OrderedDict()
+    for m in markets:
+        if calib.classify(m):
+            continue
+        ids = [e.get("id") for e in (m.get("events") or [])
+               if isinstance(e, Mapping) and e.get("id") is not None]
+        held[m.get("id")] = ids[0] if ids else None
+    memo, count = {}, collections.Counter()
+    untagged = no_event = not_read = 0
+    for market_id, event_id in held.items():
+        if event_id is None:
+            no_event += 1
+            continue
+        if event_id not in memo:
+            if len(memo) >= max_events:
+                not_read += 1
+                continue
+            memo[event_id] = event_labels(read_event(event_id) or {})
+        if not memo[event_id]:
+            untagged += 1
+        count.update(memo[event_id])
+    return {"counted_markets": len(held), "events_read": len(memo),
+            "without_event": no_event, "not_read": not_read, "event_without_tags": untagged,
+            "labels": count.most_common(80)}
+
+
 def main() -> int:
     from analysis.pbc import fetch
     rows = []
@@ -114,6 +145,23 @@ def main() -> int:
     print("EVENTS", json.dumps({k: v for k, v in seen.items()
                                 if k not in ("labels", "keys")}))
     print("event keys:", ", ".join(seen["keys"]))
+    for word, n in seen["labels"]:
+        print("{:5d}  {}".format(n, word))
+    print("--- the markets the weekly calibration counts, by topic word ---")
+    import datetime as dt
+    from analysis.directory import calib
+    now = dt.datetime.now(dt.timezone.utc)
+    sample = []
+    for back in (80, 70, 60, 50, 40, 30, 20, 10):
+        start = (now - dt.timedelta(days=back)).replace(
+            hour=0, minute=0, second=0, microsecond=0)
+        sample += calib._read_span(
+            lambda url, params: fetch.get(url, params, tries=3), start,
+            start + dt.timedelta(days=1), __import__("time").sleep,
+            lambda line: None)
+    seen = by_label(sample, lambda i: fetch.get(
+        "{}/events/{}".format(GAMMA, i), {}, tries=3))
+    print(json.dumps({k: v for k, v in seen.items() if k != "labels"}))
     for word, n in seen["labels"]:
         print("{:5d}  {}".format(n, word))
     return 0

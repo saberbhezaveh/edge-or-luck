@@ -55,3 +55,18 @@ def test_events_are_summarised_by_their_tag_labels_only():
     assert out["with_markets_inside"] == 1
     assert dict(out["labels"]) == {"politics": 1}
     assert "never printed" not in str(out)
+
+
+def test_counted_markets_are_tallied_by_event_topic_words_only():
+    good = {"id": "1", "umaResolutionStatus": "resolved",
+            "outcomes": '["Yes","No"]', "outcomePrices": '["1","0"]',
+            "events": [{"id": 7}], "question": "never printed"}
+    other = dict(good, id="2")
+    skipped = dict(good, id="3", negRisk=True)
+    out = probe.by_label(
+        [good, other, skipped, dict(good, id="4", events=[])],
+        lambda i: {"title": "never", "tags": [{"label": "Politics"}]})
+    assert out["counted_markets"] == 3 and out["without_event"] == 1
+    assert out["events_read"] == 1
+    assert dict(out["labels"]) == {"politics": 2}
+    assert "never" not in str(out)
