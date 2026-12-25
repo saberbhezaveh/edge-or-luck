@@ -45,6 +45,51 @@
     "url": "https://t.me/QARBEQ/11"
    }
   },
+  "hip3-20261225T1935": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5jfhnett72g|bafyreibmazb4vbq6vjwnykcn724juxfybiupqqwqxzcxqoivsbjf4bjvdy",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-25T20:06:15+00:00",
+    "text": "24 public trading records in Hyperliquid's builder-deployed markets, one inspection, no names.\n\nZero passed. Where they stopped: 13 with too little data, 11 beat luck but failed elsewhere.\n\nData: Hyperliquid's public API. A pass only means \"not ruled out\". Nobody is named.\n\nFull article · Code",
+    "url": "https://bsky.app/profile/qarbeq.bsky.social/post/3n5jfhnett72g"
+   },
+   "devto": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "5371126",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-25T20:06:12+00:00",
+    "text": "24 public trading records in Hyperliquid's builder-deployed markets, one inspection, no names. Zero passed.\n\n![Horizontal bar chart. None of 24 public records passed the inspection. Where 24 public records stopped in the inspection, Too little data: 13; Below the luck floor: 0; Cleared luck, fell short elsewhere: 11; A line could not be read: 0; Passed everything: 0. Assumptions: zero spread, one version tried; the count of records that passed is an upper bound. Nobody is named.](https://raw.githubusercontent.com/saberbhezaveh/edge-or-luck/main/data/directory/charts/hip3-20261225T1935/stages.png)\n\n## Where the data comes from\n\nHyperliquid's public API (api.hyperliquid.xyz): the live trade stream of the five busiest builder-deployed markets (xyz:XYZ100, xyz:ANT, xyz:SP500, xyz:NVDA, xyz:GOOGL), and for each wallet it showed, that wallet's own public fills and funding payments. No account, key or purchase is involved, and no address is kept.\n\n## What we did\n\nA ten-minute window of the public trade stream of the five busiest builder-deployed markets on Hyperliquid (xyz:XYZ100, xyz:ANT, xyz:SP500, xyz:NVDA, xyz:GOOGL) gave us 25 distinct addresses, in order of appearance. No leaderboard. For each we fetched 180 days of fills and funding payments, both public. 1 had fewer than 50 fills and were set aside, which is about size and never about profit. That left 24, and 24 of them were read end to end. Each went through the same ten-line inspection a submitted record gets.\n\n## What came out\n\n| Where a record stopped | Records |\n|---|---|\n| Too little data | 13 |\n| Below the luck floor | 0 |\n| Cleared luck, fell short elsewhere | 11 |\n| A line could not be read | 0 |\n| Passed everything | 0 |\n\n13 had too little data to tell anything, 11 beat luck but fell short on costs or another check.\n\nTogether the 24 records read hold 297,478 fills, which make 256,191 completed round trips. The middle record has 10,320 round trips over 15 days.\n\nSince this venue's first run: 48 records inspected in 2 samples, 0 passed. We keep no addresses, so a wallet seen in two samples is counted twice.\n\nNobody joined the watch list from this run. The list, with every score: https://flat-sky-673e.qebraq-general.workers.dev/traders-hip3.html\n\n![Share of records that passed, run by run.](https://raw.githubusercontent.com/saberbhezaveh/edge-or-luck/main/data/directory/charts/hip3-20261225T1935/trend.png)\n\n## How to read it\n\nThe spread is taken as zero and one version of the idea is assumed, the kindest possible pricing: a record that fails anyway fails even then, but one that clears has not been shown to clear at the spread it really paid.\n\n## What this does not say\n\nNo address or name is attached to any individual record, and no address is ever readable. A record that passes may be given a pseudonym and a score, and nothing finer than that.\n\n## Check it yourself\n\n- The article, with every number and chart: https://flat-sky-673e.qebraq-general.workers.dev/posts/hip3-20261225T1935.html\n- The plan, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory-hip3.md\n- The code and the data: https://github.com/saberbhezaveh/edge-or-luck\n\n\n---\n\nAlso: Telegram: https://t.me/QARBEQ/32\nMastodon: https://mastodon.social/@qarbeq/117848746973280626\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n5jfhnett72g",
+    "url": "https://dev.to/qarbeq/none-of-24-public-records-passed-the-inspection-25-december-2026-777"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "no room for the other links",
+    "id": "117848746973280626",
+    "linked": true,
+    "media": [
+     "117848746726196451",
+     "117848746897839417"
+    ],
+    "posted_at": "2026-12-25T20:06:11+00:00",
+    "text": "24 public trading records in Hyperliquid's builder-deployed markets, one inspection, no names.\n\nZero passed. Stopped: 13 with too little data, 11 beat luck but failed elsewhere.\n\nData: Hyperliquid's public API.\nA pass only means \"not ruled out\" (zero costs, one idea). One 10-min sample. Nobody is named.\n\nFull article: https://flat-sky-673e.qebraq-general.workers.dev/posts/hip3-20261225T1935.html\nCode: https://github.com/saberbhezaveh/edge-or-luck\n\n#Statistics #Stocks #OpenData",
+    "url": "https://mastodon.social/@qarbeq/117848746973280626"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "32",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-25T20:06:06+00:00",
+    "text": "24 public trading records in Hyperliquid's builder-deployed markets, one inspection, no names.\n\nZero passed.\n\nWhere the 24 stopped:\n- Too little data to tell anything: 13\n- No better than luck: 0\n- Beat luck, fell short elsewhere: 11\n- Could not be fully measured: 0\n- Passed everything: 0\n\nWhere the data comes from: Hyperliquid (api.hyperliquid.xyz). We took the first 25 wallets seen trading in the five busiest builder-deployed markets in a ten-minute window and read 180 days of their public trades and funding payments. No address is kept.\n\nTogether the 24 records read hold 297,478 fills, which make 256,191 completed round trips. The middle record has 10,320 round trips over 15 days.\n\nSince this venue's first run: 48 records inspected in 2 samples, 0 passed. We keep no addresses, so a wallet seen in two samples is counted twice.\n\nNobody joined the watch list from this run. The list, with every score: https://flat-sky-673e.qebraq-general.workers.dev/traders-hip3.html\n\nHow to read it. We gave every record the kindest case -- zero trading costs, and only one idea tried -- so the number that passed is an upper bound, never proof of skill. This is 24 records from one ten-minute window on one exchange, so it says nothing about anyone else. Nobody is named.\n\nFull Article (Method, charts and data): https://flat-sky-673e.qebraq-general.workers.dev/posts/hip3-20261225T1935.html\n\nCode, and the plan written before it: https://github.com/saberbhezaveh/edge-or-luck\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117848746973280626\n\nDev.to: https://dev.to/qarbeq/none-of-24-public-records-passed-the-inspection-25-december-2026-777\n\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n5jfhnett72g",
+    "url": "https://t.me/QARBEQ/32"
+   }
+  },
   "hyperliquid-20261216T0242": {
    "bluesky": {
     "attempts": 0,
@@ -438,6 +483,50 @@
     "posted_at": "2026-12-22T20:27:16+00:00",
     "text": "Are Polymarket prices fair probabilities?\n\n59 more markets this week, 4,103 in all since 2026-10-25. Every market counted is a Yes/No question that resolved fully, is not one of a linked family of candidates, and traded at least $10,000. For each we read the Yes price 7 days and 1 day before it closed and asked how often Yes then happened, in ten price bins.\n\n1 day before close, 2,718 markets: Brier score 0.137; 7 of 10 price bins were consistent with their price, 3 above, 0 below.\n7 days before close, 2,647 markets: Brier score 0.162; 8 of 10 price bins were consistent with their price, 1 above, 1 below.\n\nHow to read it. A bin is called above or below its price only when the gap is larger than chance explains (a Wilson 95% range) and the bin holds at least 30 markets; otherwise it is called no difference or too few. Markets already priced below 1% or above 99% are left out, counted. This says nothing about profit: fees, spreads and the market's own movement are not in it, and nobody is named.\n\nData: Polymarket's public Gamma and Data APIs. No account, no order.\nFull Article (Method, every bin and data): https://flat-sky-673e.qebraq-general.workers.dev/studies/polymarket-calibration.html\n\nCode, and the plan written before it: https://github.com/saberbhezaveh/edge-or-luck\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117831843044224295\n\nDev.to: https://dev.to/qarbeq/polymarket-prices-vs-what-happened-brier-score-0137-at-1-day-before-close-3o4e\n\nBluesky: https://bsky.app/profile/qarbeq.bsky.social/post/3n5bvaktwj22f",
     "url": "https://t.me/QARBEQ/24"
+   }
+  },
+  "watch-hip3-20261225T1935": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5jfhxeaqo2h|bafyreige4ddd2woggm5u6p6fafhrkivyo6bzze5u4n6rxwxsa3nwipshfy",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-25T20:06:26+00:00",
+    "text": "The watch list, in short. Passing once can be luck, so every record that passes is followed in public under a pseudonym and tested again each week on new data. The score, out of 1000, is how sure we can be that passing was not luck. Followed: 0. Tests taken: 0.\n\nThe list · Method",
+    "url": "https://bsky.app/profile/qarbeq.bsky.social/post/3n5jfhxeaqo2h"
+   },
+   "devto": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "5371127",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-25T20:06:24+00:00",
+    "text": "A count says how many records passed. It cannot say whether a record that passed was lucky, because nothing was ever asked of it a second time. So every record that passes joins the watch list, a public list under pseudonyms, and is tested again every week, only on data that did not exist when it passed.\n\n## Where it stands\n\nFollowed: **0**. Tests taken: **0**. With a score: **0**. This page is updated every week with the new counts.\n\n## The score\n\nOut of 1000: 1000 times the lower end of a 95% range (Wilson) for the share of its tests that it passed. A short record cannot outrank a long one: one pass in one test is worth about 200, five in five about 570, ten in ten about 720, and any failure pulls it down. It says how sure we can be that passing was not luck. It is not a measure of profit.\n\n## What a page shows, and never shows\n\nThe pseudonym, the run it was found in, its score, and for each test the result, the number of round trips, the win rate, how the trades moved before costs, the median hold and a band for the size. Never an address, a dollar figure, the name of a market or a single trade.\n\n## How to read it\n\nThe more are followed, the likelier one passes several tests by luck alone, so a Trader that does well is what the list is supposed to contain whether or not there is skill. It is not a list of the best traders and nobody should trade on it.\n\n- The list: https://flat-sky-673e.qebraq-general.workers.dev/traders-hip3.html\n- The method, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory.md\n- The code and the data: https://github.com/saberbhezaveh/edge-or-luck\n",
+    "url": "https://dev.to/qarbeq/the-qarbeq-watch-list-how-a-record-that-passes-is-followed-hip-3-markets-175c"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "117848747766142132",
+    "linked": true,
+    "media": [
+     "117848747669352985"
+    ],
+    "posted_at": "2026-12-25T20:06:23+00:00",
+    "text": "The watch list, in short.\n\nPassing once can be luck. So every record that passes joins a public list under a pseudonym and is tested again each week, on data that did not exist when it passed. A score out of 1000 says how sure we can be that passing was not luck.\n\nFollowed so far: 0. Tests taken: 0. No address, no money figures, nothing that finds a wallet.\n\nThe list: https://flat-sky-673e.qebraq-general.workers.dev/traders-hip3.html\nMethod: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory.md\n\n#OpenData #Statistics",
+    "url": "https://mastodon.social/@qarbeq/117848747766142132"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "34",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-25T20:06:21+00:00",
+    "text": "The watch list: what it is and how to read it.\n\nA count says how many records passed. It cannot say whether a record that passed was lucky, because nothing was ever asked of it a second time. So every record that passes joins a public list under a pseudonym (HIP-3 Trader 1, HIP-3 Trader 2, ...) and is tested again every week, only on data that did not exist when it passed.\n\nThe score is out of 1000: how sure we can be that passing was not luck. A short record cannot outrank a long one: one pass in one test is worth about 200, five in five about 570, ten in ten about 720, and any failure pulls it down.\n\nFollowed so far: 0. Tests taken: 0. Each page shows what the wallet trades in bands, its win rate, how its trades moved before costs, and each week's result. It never shows an address, a dollar figure or a single trade.\n\nRead it with care: the more are followed, the likelier one passes several tests by luck alone. It is not a list of the best traders and nobody should trade on it.\n\nThe list: https://flat-sky-673e.qebraq-general.workers.dev/traders-hip3.html\nMethod, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory.md",
+    "url": "https://t.me/QARBEQ/34"
    }
   },
   "watch-hyperliquid-20261221T0336": {
