@@ -839,3 +839,14 @@ def test_both_pages_say_what_they_never_show_and_why():
         assert "What this page does not show, and why" in page
         assert "The wallet address" in page and "Dollar amounts" in page
         assert "single trades" in page and "Nothing here is advice" in page
+
+
+def test_a_venue_whose_run_was_said_has_its_list_page_even_when_nobody_joined(
+        tmp_path):
+    runs = [{"id": "hip3-20261225T1935", "source": "hip3"}]
+    names = {p.relative_to(tmp_path).as_posix()
+             for p in watch.write(tmp_path, None, runs)}
+    assert "traders-hip3.html" in names
+    assert "traders-polymarket.html" not in names       # no run said, no page
+    text = (tmp_path / "traders-hip3.html").read_text()
+    assert "Nobody is on the watch list yet" in text

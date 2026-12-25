@@ -422,6 +422,6 @@ def write(into: Path, runs: Iterable[Mapping] = None, held: Mapping = None,
         with series.R.use(k):
             series.write(into, held)
             seriestopics.write(into, held)
-    watch.write(into, traders)
+    watch.write(into, traders, runs)
     home.write(into, runs)
     return target

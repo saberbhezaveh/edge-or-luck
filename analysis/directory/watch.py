@@ -238,17 +238,20 @@ that fails stays on the list, with its record. {meaning}</p></div>
     return _head(venue.title, body)
 
 
-def write(into: Path, traders: Iterable[Mapping] = None) -> list:
+def write(into: Path, traders: Iterable[Mapping] = None,
+          runs: Iterable[Mapping] = None) -> list:
     """The pages of every watch list: `<stem>.html` and `<stem>/<n>.html` for
     each Trader. Given `traders`, only Hyperliquid's list, as it always was."""
     out = []
     if traders is not None:
         return _write_one(Path(into), list(traders), book.HYPERLIQUID)
+    said = {one.get("source") for one in (runs or [])}
     for venue in book.VENUES.values():
         held = book.load(venue=venue)
-        # Another venue's pages exist once somebody is on its list: a source
-        # that is still held has nobody, and so shows no page, not even an empty one.
-        if venue.source == "hyperliquid" or held:
+        # Another venue's pages exist once somebody is on its list, or once a
+        # run of that venue has been said (its post links to the list, empty or
+        # not). A source that is still held, with no run, shows no page.
+        if venue.source == "hyperliquid" or held or venue.source in said:
             out += _write_one(Path(into), held, venue)
     return out
 
