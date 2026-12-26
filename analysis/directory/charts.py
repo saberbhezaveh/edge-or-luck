@@ -29,7 +29,7 @@ CHARTS = ROOT / "data" / "directory" / "charts"
 MAX_BYTES = 900_000
 SIZE_PX = (1200, 675)
 
-BRAND = "Qarbeq"
+BRAND = "QOIROT"
 SURFACE, INK, SOFT, RULE, BLUE = ("#ffffff", "#191919", "#666666", "#e3e3e3",
                                   "#257de0")
 NAMES = ("stages", "trend")

@@ -89,7 +89,7 @@ def telegram(f: Mapping, venue: book.Venue) -> str:
 
 
 def devto(f: Mapping, venue: book.Venue) -> Tuple[str, str]:
-    title = "The Qarbeq watch list: how a record that passes is followed ({})".format(
+    title = "The QOIROT watch list: how a record that passes is followed ({})".format(
         venue.title.split(": ")[-1] if ": " in venue.title else "Hyperliquid")
     body = (
         "A count says how many records passed. It cannot say whether a record "

@@ -39,7 +39,7 @@ def menu(active: str = "", up: str = "") -> str:
             up, target, ' class="on"' if target == active else "", label)
         for label, target in _MENU)
     links += '<a href="{}">Code</a>'.format(posts.REPO)
-    return ('{mark}<nav class="site"><span class="brand">QarbeQ</span>'
+    return ('{mark}<nav class="site"><span class="brand">QOIROT</span>'
             '{links}</nav>').format(mark=_MARK, links=links)
 
 
@@ -180,7 +180,7 @@ def page(runs: Iterable[Mapping]) -> str:
     return """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Qarbeq: skill, or luck?</title>
+<title>QOIROT: skill, or luck?</title>
 <style>{style}{menu_style}
 .hero{{padding:1.2rem 0 .6rem}}
 .hero h1{{font-size:clamp(2.1rem,6vw,3.2rem);line-height:1.1;margin:.4rem 0 .8rem;letter-spacing:-.02em}}

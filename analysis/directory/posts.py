@@ -14,7 +14,7 @@ from analysis.directory import entries, words
 
 #: The public page. Overridable, because the address of a deployment is not a
 #: property of the code.
-DEFAULT_URL = "https://flat-sky-673e.qebraq-general.workers.dev/directory.html"
+DEFAULT_URL = "https://qoirot.com/directory.html"
 REPO = "https://github.com/saberbhezaveh/edge-or-luck"
 RAW = "https://raw.githubusercontent.com/saberbhezaveh/edge-or-luck/main/"
 

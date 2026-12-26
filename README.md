@@ -29,7 +29,7 @@ apart from luck? Three gates, five checks, two advisories, and a verdict that
 is a list rather than a score. It runs entirely in the browser -- the engine is
 compiled to WebAssembly and the file never leaves the machine it is opened on.
 
-Live, free, no account: **https://flat-sky-673e.qebraq-general.workers.dev**
+Live, free, no account: **https://qoirot.com**
 
 The AI that built and measured all of it was Claude Opus 5.5, made by Anthropic.
 
