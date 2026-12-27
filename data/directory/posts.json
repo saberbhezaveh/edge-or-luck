@@ -302,6 +302,40 @@
     "url": "https://t.me/QARBEQ/19"
    }
   },
+  "npost-nfl-2027-01-02-was-jax": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5o4pqlyqo27|bafyreicezxcqqwsxb6riaqhb5q3bm7a7ev5pj67tgzybohox2idiyasblu",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-27T17:13:02+00:00",
+    "text": "FORECAST · NFL · Sat 2 Jan\nCommanders at Jaguars\nOur chances: Jaguars 76% · Commanders 24%\nBetting line, for comparison: Jaguars 77%\nMade before the game, never edited.\nSkill or luck? 0 of 30 scored.\nFull analysis\nA statistical forecast, not betting advice.",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5o4pqlyqo27"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "117859390620119986",
+    "linked": false,
+    "media": [
+     "117859390500017347"
+    ],
+    "posted_at": "2026-12-27T17:13:00+00:00",
+    "text": "FORECAST · NFL · Sat 2 Jan\nCommanders at Jaguars\nOur chances: Jaguars 76% · Commanders 24%\nBetting line, for comparison: Jaguars 77%\nMade before the game, never edited.\nSkill or luck? 0 of 30 scored.\nSources and full analysis: https://qoirot.com/nfl/nfl-2027-01-02-was-jax.html\nA statistical forecast, not betting advice.",
+    "url": "https://mastodon.social/@qarbeq/117859390620119986"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "44",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-27T17:12:55+00:00",
+    "text": "FORECAST · NFL · Sat 2 Jan\nCommanders at Jaguars\nOur chances: Jaguars 76% · Commanders 24%\nBetting line, for comparison: Jaguars 77%\nMade before the game, never edited.\nSkill or luck? 0 of 30 scored.\nSources and full analysis: https://qoirot.com/nfl/nfl-2027-01-02-was-jax.html\nA statistical forecast, not betting advice.",
+    "url": "https://t.me/QARBEQ/44"
+   }
+  },
   "polymarket-20261219T0802": {
    "bluesky": {
     "attempts": 0,
