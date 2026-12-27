@@ -84,4 +84,27 @@ too few and they overfit.
 
 ## Amendments
 
-(none)
+### Amendment 1 (2026-12-27): all seven fields
+
+Owner decision: all fields are in scope. Order of building: football and
+other sports (volume), US elections, official economic events, science and
+social counts, culture, then conflict.
+
+1. European football. 2. US elections and votes. 3. Other sports (NBA, NFL,
+tennis). 4. Official economic events only (rate decisions, published
+statistics against a fixed threshold; no security or crypto prices).
+5. Science and social counts (earthquakes, weather, own counts). 6. Culture
+(awards, contests). 7. Conflict.
+
+Conflict rules (stricter):
+- Only yes/no events with an official, public resolution, for example a
+  ceasefire in force by a date, a formal agreement signed by a date.
+- Never casualties, never tactics, positions or troop movements, never
+  anything that could help one side.
+- Neutral wording, no adjectives, no side taken; sources listed per event.
+- If an event cannot be resolved from an official public source, it is not
+  forecast.
+- Each conflict forecast links the same disclaimer as all others.
+
+The owner knows this field carries more risk than the others and has
+decided to include it. The author is not a lawyer.
