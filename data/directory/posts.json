@@ -3,22 +3,27 @@
   "announce-qoirot": {
    "bluesky": {
     "attempts": 1,
-    "detail": "status 401 login refused",
-    "linked": false
+    "detail": "posted and linked",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5mesncpof2c|bafyreiaqqykuobm2iikee75nfykakl2vi42x634air4wxqxwtmxat4c7ki",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-27T00:32:30+00:00",
+    "text": "QARBEQ is now QOIROT. Same work, new name: weekly inspections of public records, no names, no advice. Old links keep working.\n\nFull article · Code",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5mesncpof2c"
    },
    "devto": {
     "attempts": 0,
-    "detail": "posted",
+    "detail": "posted and linked",
     "id": "5380525",
-    "linked": false,
+    "linked": true,
     "media": [],
     "posted_at": "2026-12-27T00:23:34+00:00",
-    "text": "QARBEQ is now QOIROT.\n\nSame work, new name: weekly inspections of public records, and the questions they raise. Counts only: no names, no addresses, no advice.\n\nOld links keep working.\n\n- The site: https://qoirot.com/\n- The code: https://github.com/saberbhezaveh/edge-or-luck\n",
+    "text": "QARBEQ is now QOIROT.\n\nSame work, new name: weekly inspections of public records, and the questions they raise. Counts only: no names, no addresses, no advice.\n\nOld links keep working.\n\n- The site: https://qoirot.com/\n- The code: https://github.com/saberbhezaveh/edge-or-luck\n\n\n---\n\nAlso: Telegram: https://t.me/QARBEQ/38\nMastodon: https://mastodon.social/@qarbeq/117855421325188029\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n5mesncpof2c",
     "url": "https://dev.to/qoirot/qarbeq-is-now-qoirot-19jp"
    },
    "mastodon": {
-    "attempts": 0,
-    "detail": "posted",
+    "attempts": 1,
+    "detail": "status 404 {\"error\":\"Record not found\"}",
     "id": "117855421325188029",
     "linked": false,
     "media": [
@@ -29,8 +34,8 @@
     "url": "https://mastodon.social/@qarbeq/117855421325188029"
    },
    "telegram": {
-    "attempts": 0,
-    "detail": "posted",
+    "attempts": 1,
+    "detail": "status 400 {\"ok\":false,\"error_code\":400,\"description\":\"Bad Request: MESSAGE_ID_INVALID\"}",
     "id": "38",
     "linked": false,
     "media": [],
