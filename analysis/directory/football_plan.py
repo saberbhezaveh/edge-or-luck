@@ -1,0 +1,30 @@
+"""The plan of the football forecasts, as constants.
+
+`docs/preregistration-football.md` is the document; this is the half of it a
+program has to agree with, and `tests/test_football.py` reads both.
+"""
+
+DOC = "docs/preregistration-football.md"
+STORE = "data/football/results.json"
+RAW = "https://raw.githubusercontent.com/openfootball/football.json/master/{season}/{league}.json"
+
+LEAGUES = ("en.1", "de.1", "es.1", "it.1", "fr.1")
+FIRST_SEASON = 2014          # the season 2014-15
+
+M = 1.35                     # goals per side, the prior of attack and defence
+HOME_DEFAULT, AWAY_DEFAULT = 1.5, 1.2
+FEWEST_LEAGUE_MATCHES = 50   # before that, the defaults above
+FEWEST_TEAM_MATCHES = 5      # a match is scored only if both teams have this many
+MAX_GOALS = 10
+
+HALF_LIVES = (180, 365, 730)  # days
+KS = (3, 6, 12)
+
+BURN_IN = ("2014-15", "2015-16")
+TRAIN = ("2016-17", "2017-18", "2018-19", "2019-20", "2020-21", "2021-22")
+TEST = ("2022-23", "2023-24", "2024-25", "2025-26")
+
+BOOTSTRAP = 2000
+SEED = 20261227
+FEWEST_LIVE = 30             # live matches before a verdict
+MIN_HOURS_AHEAD = 24

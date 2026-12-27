@@ -1,0 +1,99 @@
+"""The football plan: the document, the constants and the model agree."""
+import json
+import re
+from pathlib import Path
+
+from analysis.directory import football as F
+from analysis.directory import football_plan as P
+
+DOC = re.sub(r"\s+", " ", Path(P.DOC).read_text())
+
+
+def test_doc_lists_the_leagues_and_seasons():
+    for lg in P.LEAGUES:
+        assert f"`{lg}`" in DOC
+    for part in (P.BURN_IN, P.TRAIN, P.TEST):
+        assert f"{part[0]} to {part[-1]}" in DOC
+    assert F.season_name(P.FIRST_SEASON) == "2014-15" and "2014-15" in DOC
+
+
+def test_doc_agrees_with_the_constants():
+    assert f"`M = {P.M}`" in DOC
+    assert f"seed {P.SEED}" in DOC
+    assert f"{P.BOOTSTRAP} resamples" in DOC
+    assert "{" + ", ".join(str(x) for x in P.HALF_LIVES) + "}" in DOC
+    assert "{" + ", ".join(str(x) for x in P.KS) + "}" in DOC
+    assert f"at least {P.FEWEST_LIVE} scored live" in DOC
+    assert f"at least {P.FEWEST_TEAM_MATCHES} earlier matches" in DOC
+    assert f"{P.FEWEST_LEAGUE_MATCHES} earlier matches" in DOC
+    assert f"{P.HOME_DEFAULT} and {P.AWAY_DEFAULT}" in DOC
+    assert f"{P.MIN_HOURS_AHEAD} hours" in DOC
+
+
+def test_the_splits_do_not_overlap_and_run_in_time():
+    parts = [P.BURN_IN, P.TRAIN, P.TEST]
+    flat = [s for p in parts for s in p]
+    assert len(flat) == len(set(flat))
+    assert flat == sorted(flat)
+
+
+def test_probabilities_add_to_one_and_are_fair_for_equal_goals():
+    h, d, a = F.result_probs(1.4, 1.4)
+    assert abs(h + d + a - 1) < 1e-12
+    assert abs(h - a) < 1e-12
+    h2, _, a2 = F.result_probs(2.0, 0.8)
+    assert h2 > a2
+
+
+def _rows():
+    rows = []
+    teams = ["A", "B", "C", "D"]
+    day = 0
+    for rnd in range(30):
+        for i, h in enumerate(teams):
+            a = teams[(i + 1 + rnd) % 4]
+            if a == h:
+                continue
+            day += 1
+            rows.append({"date": f"2020-{1 + day // 28:02d}-{1 + day % 28:02d}", "home": h,
+                         "away": a, "ft": [(i + rnd) % 3, rnd % 2], "season": "2019-20", "league": "x"})
+    return rows
+
+
+def test_a_forecast_does_not_use_the_future():
+    rows = _rows()
+    base = {(r["date"], r["home"], r["away"]): p for r, p in F.walk(rows, 365, 3) if p}
+    changed = [dict(r) for r in rows]
+    for r in changed[-10:]:
+        r["ft"] = [9, 0]
+    new = {(r["date"], r["home"], r["away"]): p for r, p in F.walk(changed, 365, 3) if p}
+    early = [k for k in base if k[0] < changed[-10]["date"]]
+    assert early
+    for k in early:
+        assert base[k] == new[k]
+
+
+def test_the_same_day_does_not_leak():
+    rows = _rows()
+    day = rows[-1]["date"]
+    same = [r for r in rows if r["date"] == day]
+    other = [dict(r) for r in rows]
+    for r in other:
+        if r["date"] == day:
+            r["ft"] = [8, 8]
+    a = {(r["date"], r["home"]): p for r, p in F.walk(rows, 365, 3) if r["date"] == day}
+    b = {(r["date"], r["home"]): p for r, p in F.walk(other, 365, 3) if r["date"] == day}
+    assert same and a == b
+
+
+def test_scoring_helpers():
+    assert F.outcome([2, 1]) == 0 and F.outcome([1, 1]) == 1 and F.outcome([0, 3]) == 2
+    assert abs(F.brier((1, 0, 0), 0)) < 1e-12
+    assert abs(F.brier((1 / 3,) * 3, 1) - 2 / 3) < 1e-12
+
+
+def test_the_stored_backtest_followed_the_gate():
+    res = json.loads(Path("data/football/backtest.json").read_text())
+    assert res["passes"] == (res["ci"][1] < 0)
+    assert tuple(res["best"]) in {(h, k) for h in P.HALF_LIVES for k in P.KS}
+    assert res["n_test"] > 1000
