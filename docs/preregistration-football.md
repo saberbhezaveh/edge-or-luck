@@ -177,3 +177,29 @@ never played (for example the 2019-20 season that was cut short). The rule now
 looks at the current season only (July to June). A never-played match of an
 old season is not overdue.
 
+### Amendment 7 (2026-12-27): the posts
+
+Approved by the owner on 2026-12-27; the words are fixed in `football_post.py`
+and a test compares them.
+
+- Telegram, Mastodon and Bluesky: at most one football post a day (UTC).
+  Dev.to gets none of its own (a weekly summary is a separate job).
+- The kind alternates with the last football post said: a forecast one day, a
+  result the next. A kind with nothing to say yields to the other kind; a day
+  with nothing says nothing.
+- A forecast post is for the forecast with the highest chance for its favourite
+  (ties by id) among those not yet said, for a match 1 to 6 days ahead.
+- A result post is for the oldest said forecast whose match has been scored and
+  whose result has not been said.
+- Words (forecast): "FORECAST \u00b7 league \u00b7 day", "A vs B", "Our chances:
+  A p% \u00b7 draw p% \u00b7 B p%", "Made before the match, never edited.",
+  "Skill or luck? n of 30 scored.", the link, "A statistical forecast, not
+  betting advice." Words (result): "RESULT \u00b7 league", "A h-a B", "We said:
+  X p%. It happened." or "... It did not happen: it ended a home win / a draw / an
+  away win.", "Score for this match: s (lower is better)", "Skill or luck? n of 30
+  scored.", the link. On Bluesky the link is the word "Full analysis" or
+  "Details"; if a forecast does not fit 300 characters, the line "Made before
+  the match, never edited." is dropped first.
+- Pictures: the gold forecast chart, and the navy result picture, both with the
+  QOIROT mark.
+

@@ -3,7 +3,9 @@
 # in memory only), scores the forecasts whose match was played, makes forecasts for
 # matches two to eight days ahead that have none, draws their charts, keeps ONLY our
 # own forecasts and charts, and puts the site up with a page for each.
-# THIS WORKFLOW POSTS NOTHING. A forecast, once kept, is never changed.
+# A forecast, once kept, is never changed. After the pages are up it says ONE post a
+# day (a forecast one day, a result the next; fixed words, approved 2026-12-27),
+# only if the repository variable DIRECTORY_POST is `live`.
 #
 # Commits made with GITHUB_TOKEN do not start `site`, so this workflow builds and
 # puts the site up itself.
@@ -36,7 +38,7 @@ jobs:
         run: pip install -r requirements.txt -r requirements-dev.txt -r requirements-directory.txt
 
       - name: The plan and the code still agree
-        run: python -m pytest -q tests/test_football.py tests/test_football_live.py tests/test_football_current.py
+        run: python -m pytest -q tests/test_football.py tests/test_football_live.py tests/test_football_current.py tests/test_football_post.py
 
       - name: Score, forecast, draw
         env:
@@ -66,3 +68,28 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy --assets=./web/dist --name flat-sky-673e --compatibility-date=2026-12-01
+
+      - name: Say the day's football post (a dry run unless DIRECTORY_POST is live)
+        env:
+          DIRECTORY_POST: ${{ vars.DIRECTORY_POST }}
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          MASTODON_INSTANCE: ${{ secrets.MASTODON_INSTANCE }}
+          MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
+          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m analysis.directory.football_post
+
+      - name: Keep where it was said
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/directory/posts.json
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Football: where a post was said"
+            git pull --rebase
+            git push
+          fi

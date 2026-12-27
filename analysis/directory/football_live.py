@@ -243,6 +243,65 @@ def draw(f: Mapping, target: Path, scored: int = 0) -> Path:
     return target
 
 
+def result_path(f: Mapping, base: Path = None) -> Path:
+    from . import charts
+    return (base or charts.CHARTS) / (f["id"] + "-result") / "chart.png"
+
+
+def _favourite(f: Mapping) -> int:
+    return max(range(3), key=lambda i: f["probs"][i])
+
+
+def draw_result(f: Mapping, target: Path, scored: int = 0) -> Path:
+    """The picture of a result: what we said, what happened. Drawn once, kept."""
+    from matplotlib.patches import FancyBboxPatch
+    from . import charts
+    plt = charts._plt()
+    r = f["result"]
+    home, away = _short(f["home"]), _short(f["away"])
+    happened = F.OUTCOMES.index(r["outcome"])
+    fav = _favourite(f)
+    fig = charts._frame(
+        plt, "{} {}-{} {}".format(home, r["ft"][0], r["ft"][1], away),
+        "Full time \u00b7 {}".format(LEAGUE_NAMES[f["league"]]),
+        "Forecast made {}, before the match, and never edited. Score: Brier, lower is better.".format(
+            f["made_at"][:10]),
+        "Sources: openfootball (public domain), Football-Data.org. A statistical forecast, not betting advice.")
+    fig.patches.append(FancyBboxPatch((0.755, 0.905), 0.205, 0.07,
+                                      boxstyle="round,pad=0,rounding_size=0.012",
+                                      transform=fig.transFigure, facecolor=NAVY, edgecolor="none"))
+    fig.text(0.8575, 0.94, "RESULT", size=21, weight="bold", color="#ffffff", ha="center", va="center")
+    fig.text(0.96, 0.862, "Skill or luck?  {} of {} scored".format(scored, P.FEWEST_LIVE),
+             size=14.5, color=charts.SOFT, ha="right", va="center")
+    ax = fig.add_axes([0.07, 0.2, 0.46, 0.55], facecolor=charts.SURFACE)
+    labels = ["{} win".format(home), "Draw", "{} win".format(away)]
+    colours = [GOLD if i == happened else "#e6dcc3" for i in range(3)]
+    ax.bar(range(3), f["probs"], 0.6, color=colours)
+    for i, p in enumerate(f["probs"]):
+        ax.text(i, p + 0.012, "{:.0f}%".format(100 * p), ha="center", size=15, color=charts.INK,
+                weight="bold" if i == happened else "normal")
+    ax.text(happened, f["probs"][happened] / 2, "HAPPENED", ha="center", va="center", size=13,
+            weight="bold", color="#ffffff", rotation=90)
+    ax.set_xticks(range(3))
+    ax.set_xticklabels(labels, size=12)
+    ax.set_ylim(0, max(f["probs"]) + 0.08)
+    ax.set_yticks([])
+    for sp in ("top", "right", "left"):
+        ax.spines[sp].set_visible(False)
+    said = ["{} win".format(home), "draw", "{} win".format(away)][fav]
+    fig.text(0.60, 0.62, "We said: {} {:.0f}%".format(said, 100 * f["probs"][fav]), size=23,
+             weight="bold", color=charts.INK, va="center")
+    fig.text(0.60, 0.53, "It happened." if fav == happened else "It did not happen.", size=21,
+             color=NAVY if fav == happened else charts.SOFT, va="center")
+    fig.text(0.60, 0.40, "Score for this match: {:.2f}".format(r["brier"]), size=19,
+             color=charts.INK, va="center")
+    fig.text(0.60, 0.34, "(lower is better; one third each: {:.2f})".format(r["brier_third"]),
+             size=14.5, color=charts.SOFT, va="center")
+    charts._save(fig, target)
+    charts.check_image(target)
+    return target
+
+
 # ------------------------------------------------------------------------ pages
 
 def _pct(p: float) -> str:
@@ -438,6 +497,9 @@ def main(argv=None) -> int:
     for f in kept:
         if not chart_path(f).exists():
             draw(f, chart_path(f), scoreboard(kept)["scored"])   # drawn once, kept
+    for f in kept:
+        if f["result"] and not result_path(f).exists():
+            draw_result(f, result_path(f), scoreboard(kept)["scored"])
     save(kept)
     print("scored {}, new forecasts {}, in all {}".format(scored, len(new), len(kept)))
     return 0
