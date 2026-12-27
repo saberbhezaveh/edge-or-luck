@@ -513,6 +513,40 @@
     "url": "https://t.me/QARBEQ/12"
    }
   },
+  "study-econ-direction": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5ogmhav4c2f|bafyreibsdpz7zgrlekgjkhbkvblsihadk5f5roeoaojxmdncpdqctkm4gm",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-27T20:10:09+00:00",
+    "text": "STUDY · Can a simple model forecast the direction of US inflation and unemployment?\n117 months, 2016-2025, plan written first. Prices: model 0.582 vs 0.620 for plain frequencies, within luck. Unemployment: 0.699 vs 0.647, worse. So neither is forecast live.\nFull analysis",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5ogmhav4c2f"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "117860087015477370",
+    "linked": false,
+    "media": [
+     "117860086827229426"
+    ],
+    "posted_at": "2026-12-27T20:10:07+00:00",
+    "text": "STUDY · Can a simple model forecast the direction of US inflation and unemployment?\n117 months, 2016-2025, plan written first. Prices: model 0.582 vs 0.620 for plain frequencies, within luck. Unemployment: 0.699 vs 0.647, worse. So neither is forecast live.\nFull analysis: https://qoirot.com/studies/econ-direction.html",
+    "url": "https://mastodon.social/@qarbeq/117860087015477370"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "53",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-27T20:10:02+00:00",
+    "text": "STUDY · Can a simple model forecast the direction of US inflation and unemployment?\n\nMethod. For 117 months (2016-2025) we asked, before each month's figure came out: will the monthly change of US consumer prices, and the unemployment rate, be lower than, the same as, or higher than the month before? The model used only the last 6 to 24 months of the figure itself (setting chosen on 2006-2015, then frozen) and gave three probabilities. Score: Brier (0.667 is always one third; lower is better). Data: U.S. Bureau of Labor Statistics. The plan and the pass rule were written before the run.\n\nResult. Consumer prices: model 0.582, plain past frequencies 0.620, one third each 0.667. The gap to the frequencies (-0.038) is smaller than its 95% range (-0.110 to +0.038): not distinguishable from luck. Unemployment: model 0.699, frequencies 0.647, so worse (gap +0.052, range +0.015 to +0.091). The most likely outcome happened in 55% of price months and 31% of unemployment months.\nBy our rule, neither is forecast live.\n\nHow to read it. Past figures are as revised today, not as first published. 2020 is in. Analysts' forecasts are not open data, so nothing here says how they do. This is about one simple model, not about whether anyone can forecast these figures. Not advice.\n\nFull analysis and data: https://qoirot.com/studies/econ-direction.html\nPlan written before any result: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-econ.md",
+    "url": "https://t.me/QARBEQ/53"
+   }
+  },
   "study-form4": {
    "bluesky": {
     "attempts": 0,
