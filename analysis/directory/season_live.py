@@ -18,7 +18,7 @@ from . import season_plan as P
 
 PAGE_DIR = "season"
 INDEX = "seasons.html"
-QUESTION_WORDS = {"first": "finish first (win the league)", "top4": "finish in the top four",
+QUESTION_WORDS = {"first": "finish first", "top4": "finish in the top four",
                   "bottom3": "finish in the bottom three places"}
 LEAGUES = tuple(FL.LEAGUE_NAMES)
 
@@ -226,4 +226,90 @@ def run(data: Mapping, today: date) -> tuple:
     scored = score(data, kept)
     new = forecast(data, kept, today)
     save(kept + new)
+    draw_missing(kept + new)
     return scored, len(new), len(kept) + len(new)
+
+
+# ----------------------------------------------------------------------- charts
+
+def chart_path(f: Mapping, base: Path = None) -> Path:
+    from . import charts
+    return (base or charts.CHARTS) / f["id"] / "chart.png"
+
+
+def result_path(f: Mapping, base: Path = None) -> Path:
+    from . import charts
+    return (base or charts.CHARTS) / (f["id"] + "-result") / "chart.png"
+
+
+def _shown(f: Mapping, happened: Mapping = None, n: int = 8) -> list:
+    best = sorted(f["teams"], key=lambda x: (-f["probs"][x], x))
+    keep = [x for x in best if happened and happened.get(x)]
+    for x in best:
+        if len(keep) >= max(n, len(keep)):
+            break
+        if x not in keep:
+            keep.append(x)
+    return sorted(keep, key=lambda x: (-f["probs"][x], x))
+
+
+def _draw(f: Mapping, target: Path, resolved: int, pill: str, colour: str, sub: str) -> Path:
+    from matplotlib.patches import FancyBboxPatch
+    from . import charts
+    plt = charts._plt()
+    res = f["result"]
+    happened = res["outcome"] if res else None
+    fig = charts._frame(
+        plt, "{} {}".format(FL.LEAGUE_NAMES[f["league"]], f["season"]),
+        sub, "Model: Poisson goals, {:,} simulated seasons. Baseline: equal teams, table as it stands.".format(
+            f["params"]["simulations"]),
+        "Sources: openfootball (public domain), Football-Data.org. A statistical forecast, not betting advice.")
+    fig.patches.append(FancyBboxPatch((0.70, 0.905), 0.26, 0.07, boxstyle="round,pad=0,rounding_size=0.012",
+                                      transform=fig.transFigure, facecolor=colour, edgecolor="none"))
+    fig.text(0.83, 0.94, pill, size=19, weight="bold", color="#ffffff", ha="center", va="center")
+    fig.text(0.96, 0.862, "Skill or luck?  {} of {} resolved".format(resolved, P.FEWEST_RESOLVED),
+             size=14.5, color=charts.SOFT, ha="right", va="center")
+    teams = _shown(f, happened)
+    ax = fig.add_axes([0.25, 0.17, 0.68, 0.65], facecolor=charts.SURFACE)
+    ys = list(range(len(teams)))[::-1]
+    for y, x in zip(ys, teams):
+        p, b = f["probs"][x], f["baseline_b"][x]
+        mark = FL.GOLD if not happened else (FL.NAVY if happened[x] else "#e6dcc3")
+        ax.barh(y + 0.17, p, 0.32, color=mark)
+        ax.barh(y - 0.17, b, 0.32, color="#b8bec7")
+        ax.text(p + 0.008, y + 0.17, _pct(p) + ("  HAPPENED" if happened and happened[x] else ""),
+                va="center", size=12.5, color=charts.INK)
+    ax.set_yticks(ys)
+    ax.set_yticklabels([FL._short(x) for x in teams], size=12.5)
+    ax.set_xlim(0, 1.12)
+    ax.set_xticks([])
+    for sp in ("top", "right", "bottom"):
+        ax.spines[sp].set_visible(False)
+    ax.barh([], [], color=FL.GOLD, label="QOIROT")
+    ax.legend(handles=[plt.Rectangle((0, 0), 1, 1, color=FL.GOLD), plt.Rectangle((0, 0), 1, 1, color="#b8bec7")],
+              labels=["QOIROT", "Baseline"], frameon=False, fontsize=11, loc="lower right")
+    charts._save(fig, target)
+    charts.check_image(target)
+    return target
+
+
+def draw(f: Mapping, target: Path, resolved: int = 0) -> Path:
+    return _draw(f, target, resolved, "SEASON FORECAST", FL.GOLD,
+                 "Which team will {}? Made {}.".format(QUESTION_WORDS[f["question"]], f["date"]))
+
+
+def draw_result(f: Mapping, target: Path, resolved: int = 0) -> Path:
+    return _draw(f, target, resolved, "SEASON RESULT", FL.NAVY,
+                 "Which team will {}? Forecast made {}.".format(QUESTION_WORDS[f["question"]], f["date"]))
+
+
+def draw_missing(kept: list) -> int:
+    n, board = 0, scoreboard(kept)
+    for f in kept:
+        if not chart_path(f).exists():
+            draw(f, chart_path(f), board["resolved"])
+            n += 1
+        if f["result"] and not result_path(f).exists():
+            draw_result(f, result_path(f), board["resolved"])
+            n += 1
+    return n

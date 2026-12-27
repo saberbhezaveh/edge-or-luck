@@ -38,7 +38,7 @@ jobs:
         run: pip install -r requirements.txt -r requirements-dev.txt -r requirements-directory.txt
 
       - name: The plan and the code still agree
-        run: python -m pytest -q tests/test_football.py tests/test_football_live.py tests/test_football_current.py tests/test_football_post.py tests/test_season.py tests/test_season_live.py
+        run: python -m pytest -q tests/test_football.py tests/test_football_live.py tests/test_football_current.py tests/test_football_post.py tests/test_season.py tests/test_season_live.py tests/test_season_post.py tests/test_football_weekly.py
 
       - name: Score, forecast, draw
         env:
@@ -80,6 +80,23 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python -m analysis.directory.football_post
+
+      - name: Say the Saturday season post, and any season result (a dry run unless DIRECTORY_POST is live)
+        env:
+          DIRECTORY_POST: ${{ vars.DIRECTORY_POST }}
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          MASTODON_INSTANCE: ${{ secrets.MASTODON_INSTANCE }}
+          MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m analysis.directory.season_post
+
+      - name: Say the Monday article on Dev.to (a dry run unless DIRECTORY_POST is live)
+        env:
+          DIRECTORY_POST: ${{ vars.DIRECTORY_POST }}
+          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
+        run: python -m analysis.directory.football_weekly
 
       - name: Keep where it was said
         run: |

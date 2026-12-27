@@ -588,6 +588,9 @@ def main(argv=None) -> int:
     print("scored {}, new forecasts {}, in all {}".format(scored, len(new), len(kept)))
     from . import season_live
     print("season forecasts: scored {}, new {}, in all {}".format(*season_live.run(data, today)))
+    from . import football_weekly
+    if football_weekly.prepare(kept, today):
+        print("the week's picture is drawn")
     return 0
 
 
