@@ -97,3 +97,36 @@ def test_the_stored_backtest_followed_the_gate():
     assert res["passes"] == (res["ci"][1] < 0)
     assert tuple(res["best"]) in {(h, k) for h in P.HALF_LIVES for k in P.KS}
     assert res["n_test"] > 1000
+
+
+def _club_rows(*pairs):
+    return {"x": [{"date": "2020-01-01", "home": h, "away": a, "ft": [1, 0], "season": se,
+                   "league": "x"} for h, a, se in pairs]}
+
+
+def test_names_that_differ_only_by_tags_are_one_club():
+    data = _club_rows(("Atalanta", "Roma", "2019-20"), ("Atalanta BC", "Roma", "2020-21"))
+    rows = F.canonical(data)["x"]
+    assert {r["home"] for r in rows} == {"Atalanta BC"}
+    assert F.club_key("Manchester United FC") == F.club_key("Manchester United")
+    assert F.club_key("Bayer 04 Leverkusen") == F.club_key("Bayer Leverkusen")
+
+
+def test_two_names_in_one_season_are_never_merged():
+    data = _club_rows(("Parma FC", "Roma", "2020-21"), ("Parma Calcio 1913", "Inter", "2020-21"))
+    rows = F.canonical(data)["x"]
+    assert {r["home"] for r in rows} == {"Parma FC", "Parma Calcio 1913"}
+
+
+def test_the_stored_data_has_no_split_clubs_left():
+    data = F.load()
+    for lg, rows in data.items():
+        seasons = {}
+        for r in rows:
+            for t in (r["home"], r["away"]):
+                seasons.setdefault(t, set()).add(r["season"])
+        keys = {}
+        for t in seasons:
+            keys.setdefault(F.club_key(t), []).append(t)
+        for k, names in keys.items():
+            assert len(names) == 1, (lg, names)

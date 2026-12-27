@@ -40,6 +40,49 @@ def fetch(league: str, season: str) -> list[dict]:
     return out
 
 
+_STOP = frozenset("""fc afc bc calcio cf sc ac as ss us ssc sv fsv tsg vfl vfb sk rc rcd ud cd ca osc
+og ogc sco ec de 1. 04 05 96 98 09 1899 1900 1901 1904 1907 1909 1912 1913 1919 1920 1846 1848
+1860""".split())
+
+
+def club_key(name: str) -> str:
+    """A club's name without the legal tags and numbers that change between seasons."""
+    import re
+    import unicodedata
+    t = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    return " ".join(x for x in re.split(r"[^a-z0-9.]+", t) if x and x not in _STOP)
+
+
+def canonical(data: dict) -> dict:
+    """One name per club in each league: the name used in its latest season.
+
+    Names that differ only by tags (`Atalanta` / `Atalanta BC`) are one club. Two
+    names that appear in the same season are never merged. Pure and deterministic:
+    the same data always gives the same names."""
+    out = {}
+    for lg, rows in data.items():
+        seasons: dict = {}
+        for r in rows:
+            for t in (r["home"], r["away"]):
+                seasons.setdefault(t, set()).add(r["season"])
+        groups: dict = {}
+        for t in seasons:
+            groups.setdefault(club_key(t), []).append(t)
+        rename = {}
+        for names in groups.values():
+            if len(names) < 2:
+                continue
+            seen = [s for t in names for s in seasons[t]]
+            if len(seen) != len(set(seen)):
+                continue                    # two names in one season: not the same club
+            newest = max(names, key=lambda t: max(seasons[t]))
+            for t in names:
+                rename[t] = newest
+        out[lg] = [dict(r, home=rename.get(r["home"], r["home"]),
+                        away=rename.get(r["away"], r["away"])) for r in rows]
+    return out
+
+
 def refresh(path: str = P.STORE, today: date | None = None) -> dict:
     today = today or date.today()
     data = {}
@@ -53,11 +96,11 @@ def refresh(path: str = P.STORE, today: date | None = None) -> dict:
         data[lg] = rows
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(json.dumps(data, separators=(",", ":"), sort_keys=True))
-    return data
+    return canonical(data)
 
 
 def load(path: str = P.STORE) -> dict:
-    return json.loads(Path(path).read_text())
+    return canonical(json.loads(Path(path).read_text()))
 
 
 def _days(a: str, b: str) -> int:

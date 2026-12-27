@@ -70,4 +70,37 @@ If not, nothing is published and the result is written in the repository.
 
 ## Amendments
 
-(none)
+### Amendment 1 (2026-12-27): how "at least 24 hours ahead" is applied
+
+Kick-off times in the data have no time zone, so a forecast is made only for a
+match whose **date** is at least two days after the day the forecast is made,
+and at most eight days after it. A match whose teams have fewer than five
+earlier matches in the data gets no forecast. Every forecast has its own page
+(`docs/preregistration-forecasts.md`, Amendment 2) and the pages say the model
+is not compared with betting odds. No post goes out about football until the
+owner has seen the exact post texts.
+
+### Amendment 2 (2026-12-27): one name per club (found after the first backtest)
+
+After the first backtest was read, a data fault was found: the source writes
+some clubs under different names in different seasons (`Atalanta` until
+2019-20, `Atalanta BC` from 2020-21; `Manchester United` and `Manchester
+United FC`, and so on in 29 clubs), so their history was cut in two. The rule
+now is fixed and mechanical: names that differ only by legal tags and
+numbers (`club_key` in the code) are one club, named as in the latest season,
+unless two of the names appear in the same season. The model, grid, split,
+scores and gate are unchanged. The backtest was run again, and both runs are
+kept here so the change cannot be hidden:
+
+| | first run (names split) | second run (one name per club) |
+|---|---|---|
+| chosen half-life, K | 365, 3 | 365, 3 |
+| matches scored in test | 5,235 | 5,250 |
+| mean Brier, model | 0.5873 | 0.5882 |
+| mean Brier, past frequencies | 0.6488 | 0.6491 |
+| gap to past frequencies, 95% range | -0.0687 to -0.0543 | -0.0687 to -0.0537 |
+| gate | passed | passed |
+
+The fix did not make the score better, and it is not claimed to; it makes the
+history correct. The second run is the one used.
+
