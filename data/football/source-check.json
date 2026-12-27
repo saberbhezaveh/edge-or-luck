@@ -1,0 +1,55 @@
+{
+ "checked": "2026-12-27",
+ "credit": "Football data provided by the Football-Data.org API.",
+ "leagues": {
+  "de.1": {
+   "finished": 126,
+   "last_finished": "2026-12-20",
+   "live": true,
+   "matches": 306,
+   "stale": true,
+   "unmatched_clubs": [
+    "SV 07 Elversberg"
+   ]
+  },
+  "en.1": {
+   "finished": 167,
+   "last_finished": "2026-12-26",
+   "live": true,
+   "matches": 380,
+   "stale": true,
+   "unmatched_clubs": [
+    "Coventry City FC"
+   ]
+  },
+  "es.1": {
+   "finished": 172,
+   "last_finished": "2026-12-21",
+   "live": true,
+   "matches": 380,
+   "stale": true,
+   "unmatched_clubs": [
+    "Real Racing Club de Santander"
+   ]
+  },
+  "fr.1": {
+   "finished": 126,
+   "last_finished": "2026-12-13",
+   "live": true,
+   "matches": 306,
+   "stale": true,
+   "unmatched_clubs": [
+    "ES Troyes AC",
+    "Le Mans FC"
+   ]
+  },
+  "it.1": {
+   "finished": 160,
+   "last_finished": "2026-12-20",
+   "live": true,
+   "matches": 380,
+   "stale": true,
+   "unmatched_clubs": []
+  }
+ }
+}
