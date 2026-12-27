@@ -586,6 +586,8 @@ def main(argv=None) -> int:
             draw_result(f, result_path(f), scoreboard(kept)["scored"])
     save(kept)
     print("scored {}, new forecasts {}, in all {}".format(scored, len(new), len(kept)))
+    from . import season_live
+    print("season forecasts: scored {}, new {}, in all {}".format(*season_live.run(data, today)))
     return 0
 
 

@@ -18,7 +18,7 @@ FIELDS = (
     ("Football, European leagues", "Match forecasts before kick-off, scored when the match is played.",
      "open", FL.INDEX),
     ("Football, season forecasts", "Who finishes first, in the top four, in the bottom three.",
-     "planned", None),
+     "open", "seasons.html"),
     ("US elections and votes", "Named public elections and votes, from polls and past errors.",
      "planned", None),
     ("Other sports", "NBA, NFL, tennis.", "planned", None),
@@ -36,7 +36,9 @@ def page(kept: list) -> str:
     e = html.escape
     rows = []
     for name, what, status, link in FIELDS:
-        if status == "open" and link:
+        if status == "open" and link == "seasons.html":
+            state = '<a href="seasons.html">Open</a><br><span class="note">One a week, on Saturdays.</span>'
+        elif status == "open" and link:
             leagues = " · ".join('<a href="{}">{}</a>'.format(FL.league_file(lg), e(n))
                                  for lg, n in FL.LEAGUE_NAMES.items())
             state = '<a href="{}">Open</a><br><span class="note">{}</span>'.format(link, leagues)

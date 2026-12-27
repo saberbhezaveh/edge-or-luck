@@ -138,6 +138,7 @@ def test_the_daily_run_end_to_end(tmp_path, monkeypatch):
     monkeypatch.setattr(C, "merged", lambda d, t: (d, {}))
     monkeypatch.setattr(L, "STORE", str(tmp_path / "forecasts.json"))
     monkeypatch.setattr(L, "STAMP", str(tmp_path / "version.txt"))
+    monkeypatch.setattr("analysis.directory.season_plan.STORE", str(tmp_path / "season.json"))
     monkeypatch.setattr(charts, "CHARTS", tmp_path / "charts")
     assert L.main() == 0
     kept = L.load()
