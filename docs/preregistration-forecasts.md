@@ -139,3 +139,18 @@ Limits: a source's own data is shown only as far as its terms allow (the
 number we used and a link, not a copy of its tables). The page never holds
 the owner's personal details. Social posts link to this page.
 
+### Amendment 3 (2026-12-27): first source checks
+
+- **openfootball (football.json and country repos):** dedicated to the public
+  domain (CC0). Approved for European football results and fixtures. It can
+  lag by weeks in the current season; the page says so when it does.
+- **football-data.co.uk:** its page limits use to private individuals, bars
+  commercial use and use by bots, scrapers or AI. **Not used.**
+- **ClubElo:** its page could not be read (robots.txt unreachable). **Not
+  used.** Our own Elo is computed from openfootball results instead.
+- **Kalshi:** using its API means accepting a Developer Agreement, and its
+  data terms ban bots on kalshi.com. The agreement was not read in full and
+  may require an account. **Not used** until read; Polymarket remains the
+  market source.
+- The other sources in the table are still unread and still not used.
+
