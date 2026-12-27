@@ -10,7 +10,7 @@ import html
 from pathlib import Path
 from typing import Iterable, List, Mapping
 
-from analysis.directory import (bulkstudy, calibstudy, coinflip, entries, posts, render,
+from analysis.directory import (bulkstudy, calibstudy, coinflip, entries, logo, posts, render,
                                 studies, words)
 
 PLATFORMS = (
@@ -39,8 +39,8 @@ def menu(active: str = "", up: str = "") -> str:
             up, target, ' class="on"' if target == active else "", label)
         for label, target in _MENU)
     links += '<a href="{}">Code</a>'.format(posts.REPO)
-    return ('{mark}<nav class="site"><span class="brand">QOIROT</span>'
-            '{links}</nav>').format(mark=_MARK, links=links)
+    return ('{mark}<nav class="site"><span class="brand" role="img" aria-label="QOIROT">{logo}</span>'
+            '{links}</nav>').format(mark=_MARK, links=links, logo=logo.SVG)
 
 
 MENU_STYLE = """
@@ -50,7 +50,8 @@ font:600 .95rem system-ui,-apple-system,sans-serif}
 nav.site a{color:#1b1f24;text-decoration:none}
 nav.site a:hover,nav.site a.on{color:#1a4f8b}
 nav.site a.on{border-bottom:2px solid #1a4f8b}
-nav.site .brand{font-size:1.15rem;margin-right:.6rem;letter-spacing:.02em;color:#1b1f24;cursor:default}
+nav.site .brand{margin-right:.8rem;line-height:0;cursor:default}
+nav.site .brand svg{height:1.9rem;width:auto;display:block}
 """.strip()
 
 

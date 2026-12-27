@@ -215,7 +215,7 @@ def test_menu_is_added_once_and_only_to_pages_without_one(tmp_path):
 
 def test_the_name_in_the_menu_is_not_a_link_and_home_is():
     line = home.menu("index.html")
-    assert '<span class="brand">QOIROT</span>' in line
+    assert '<span class="brand" role="img" aria-label="QOIROT"><svg' in line
     assert 'class="brand" href' not in line
     assert '<a href="index.html" class="on">Home</a>' in line
 
