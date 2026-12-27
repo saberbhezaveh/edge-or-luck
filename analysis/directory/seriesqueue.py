@@ -14,7 +14,7 @@ here asks anybody: every condition is in each series' plan.
 import datetime as dt
 from typing import Iterator, List, Mapping, Tuple
 
-from analysis.directory import series, seriesround as R
+from analysis.directory import charts, links, series, seriesround as R
 
 #: A guard only: no round beyond this is ever looked for.
 MOST_ROUNDS = 400
@@ -89,8 +89,37 @@ def due(today: dt.date, state: Mapping = None, mods: List = None) -> list:
     return out
 
 
+def refresh_charts(held: Mapping = None, mods: List = None) -> List[str]:
+    """The pictures carry the name of the brand (`charts.BRAND`). When the name
+    has changed since they were drawn, the pictures of posts that have not been
+    said yet are drawn again (a picture already posted stays as it was). A stamp
+    in the charts folder remembers which name the pictures carry."""
+    mods = modules() if mods is None else mods
+    stamp = charts.CHARTS / "brand.txt"
+    if stamp.exists() and stamp.read_text(encoding="utf-8").strip() == charts.BRAND:
+        return []
+    held = links.load() if held is None else held
+    gone = []
+    for k, mod, _ in runs(mods):
+        if not hasattr(mod, "chart_path"):
+            continue
+        with R.use(k):
+            for post_ in mod.posts_of():
+                said = any(links.record(held, post_.ID, platform).get("id")
+                           for platform in links.PLATFORMS)
+                target = mod.chart_path(post_.ID)
+                if not said and target.exists():
+                    target.unlink()
+                    gone.append(post_.ID)
+    stamp.parent.mkdir(parents=True, exist_ok=True)
+    stamp.write_text(charts.BRAND + "\n", encoding="utf-8")
+    return gone
+
+
 def main(argv=None) -> int:
     mods = modules()
+    for one in refresh_charts(mods=mods):
+        print("{}: drawn again, with the new name".format(one))
     for k, mod, _ in runs(mods):
         with R.use(k):
             mod.main()

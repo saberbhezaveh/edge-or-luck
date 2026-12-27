@@ -251,3 +251,23 @@ def test_a_long_text_never_grows_past_its_limit_for_the_earlier_parts():
     long_ = dict(p.texts(), bluesky="x" * 290)
     said, md, blue = publish_study.with_earlier(p, held, long_)
     assert said["bluesky"] == "x" * 290 and blue == []
+
+
+def test_a_changed_brand_redraws_the_pictures_not_yet_said(tmp_path, monkeypatch):
+    from analysis.directory import charts as C, links as L
+    monkeypatch.setattr(C, "CHARTS", tmp_path)
+    monkeypatch.setattr(T, "load", lambda *a, **k: {"editions": [_entry()]})
+    ids = [p.ID for p in S.posts_of()] + [p.ID for p in K.posts_of()]
+    for one in ids:
+        (tmp_path / one).mkdir()
+        (tmp_path / one / "chart.png").write_bytes(b"old")
+    held = {"runs": {}}
+    L.put(held, ids[1], "telegram", {"id": "7", "attempts": 0,
+                                     "url": "https://t.me/x/7"})
+    gone = Q.refresh_charts(held)
+    assert ids[1] not in gone and (tmp_path / ids[1] / "chart.png").exists()
+    assert set(gone) == set(ids) - {ids[1]}
+    assert not any((tmp_path / one / "chart.png").exists()
+                   for one in gone)
+    assert (tmp_path / "brand.txt").read_text().strip() == C.BRAND == "QOIROT"
+    assert Q.refresh_charts(held) == []                 # once, not every week
