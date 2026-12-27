@@ -121,3 +121,31 @@ def test_no_forecast_from_a_stale_league():
     data["en.1"].append({"date": "2026-09-20", "home": "Alpha FC", "away": "Beta FC",
                          "league": "en.1", "season": "2026-27", "ft": None})
     assert L.forecast(data, [], TODAY, NOW) == []
+
+
+def test_the_daily_run_end_to_end(tmp_path, monkeypatch):
+    from analysis.directory import charts
+    from analysis.directory import football_current as C
+
+    class Day(date):
+        @classmethod
+        def today(cls):
+            return TODAY
+
+    data = _data()
+    monkeypatch.setattr(L, "date", Day)
+    monkeypatch.setattr(L.F, "refresh", lambda today=None: data)
+    monkeypatch.setattr(C, "merged", lambda d, t: (d, {}))
+    monkeypatch.setattr(L, "STORE", str(tmp_path / "forecasts.json"))
+    monkeypatch.setattr(charts, "CHARTS", tmp_path / "charts")
+    assert L.main() == 0
+    kept = L.load()
+    assert len(kept) == 2
+    assert all(L.chart_path(f).exists() for f in kept)
+    first = json.loads(json.dumps(kept))
+    assert L.main() == 0                    # a second run changes nothing already kept
+    assert L.load() == first
+    out = tmp_path / "site"
+    out.mkdir()
+    written = L.write(out)
+    assert (out / L.INDEX) in written and len(written) == 3
