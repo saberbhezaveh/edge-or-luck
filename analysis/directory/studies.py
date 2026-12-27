@@ -279,9 +279,9 @@ nothing finer.</p>
 
 def write(into: Path, held: Mapping = None) -> List[Path]:
     """`studies/form4.html`, if the study has been run."""
-    from analysis.directory import coinflip
+    from analysis.directory import coinflip, pollstudy
     held = links.load() if held is None else held
-    done = coinflip.write(into, held)
+    done = coinflip.write(into, held) + pollstudy.write(into, held)
     result = load()
     if result is None:
         return done

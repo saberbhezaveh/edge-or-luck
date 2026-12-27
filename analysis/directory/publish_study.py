@@ -16,12 +16,12 @@ from pathlib import Path
 from typing import Callable, List, Mapping
 
 from analysis.directory import (bulkstudy, calibstudy, coinflip, entries, links, post,
-                                posts, publish, studies, voices)
+                                pollstudy, posts, publish, studies, voices)
 
 #: The studies that can be said, by the name the workflow gives.
 STUDIES = {"form4": studies, "coin-flip": coinflip,
            "hyperliquid-bulk": bulkstudy,
-           "polymarket-calibration": calibstudy}
+           "polymarket-calibration": calibstudy, "polls-miss": pollstudy}
 
 
 def page_is_up(address: str, opener: Callable = urllib.request.urlopen) -> bool:
