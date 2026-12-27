@@ -173,6 +173,30 @@ def scoreboard(kept: list) -> dict:
 
 # ----------------------------------------------------------------------- charts
 
+CHART_VERSION = "2"          # bump to redraw the pictures of posts not yet said
+STAMP = "data/football/chart-version.txt"
+
+
+def _wrap(label: str, width: int = 15) -> str:
+    import textwrap
+    return "\n".join(textwrap.wrap(label, width)) or label
+
+
+def _fit_title(fig, max_px: int = 820, start: int = 29, least: int = 17) -> None:
+    """The title must not run under the pill at the top right: it shrinks, and as
+    a last resort is cut with an ellipsis."""
+    title = fig.texts[0]
+    renderer = fig.canvas.get_renderer()
+    size = start
+    while size > least and title.get_window_extent(renderer).width > max_px:
+        size -= 1
+        title.set_fontsize(size)
+    text = title.get_text()
+    while len(text) > 8 and title.get_window_extent(renderer).width > max_px:
+        text = text[:-2].rstrip() + "\u2026" if not text.endswith("\u2026") else text[:-2].rstrip() + "\u2026"
+        title.set_text(text)
+
+
 GOLD = "#B08D3C"
 NAVY = "#0B2545"
 
@@ -201,6 +225,7 @@ def draw(f: Mapping, target: Path, scored: int = 0) -> Path:
         "Model: goals-based (Poisson), only past results. Baselines: one third each; past frequencies.",
         "Sources: openfootball (public domain), Football-Data.org. A statistical forecast, not betting advice.")
     from matplotlib.patches import FancyBboxPatch
+    _fit_title(fig)
     fig.patches.append(FancyBboxPatch((0.745, 0.905), 0.215, 0.07, boxstyle="round,pad=0,rounding_size=0.012",
                                       transform=fig.transFigure, facecolor=GOLD, edgecolor="none"))
     fig.text(0.8525, 0.94, "FORECAST", size=21, weight="bold", color="#ffffff", ha="center", va="center")
@@ -218,7 +243,7 @@ def draw(f: Mapping, target: Path, scored: int = 0) -> Path:
         ax.text(x - 0.27, p + 0.012, "{:.0f}%".format(100 * p), ha="center", size=14,
                 color=charts.INK)
     ax.set_xticks(list(xs))
-    ax.set_xticklabels(labels, size=14)
+    ax.set_xticklabels([_wrap(x) for x in labels], size=14 if max(map(len, labels)) < 14 else 12)
     ax.set_ylim(0, max(f["probs"] + b) + 0.06)
     ax.set_yticks([])
     for s in ("top", "right", "left"):
@@ -267,13 +292,14 @@ def draw_result(f: Mapping, target: Path, scored: int = 0) -> Path:
         "Forecast made {}, before the match, and never edited. Score: Brier, lower is better.".format(
             f["made_at"][:10]),
         "Sources: openfootball (public domain), Football-Data.org. A statistical forecast, not betting advice.")
+    _fit_title(fig)
     fig.patches.append(FancyBboxPatch((0.755, 0.905), 0.205, 0.07,
                                       boxstyle="round,pad=0,rounding_size=0.012",
                                       transform=fig.transFigure, facecolor=NAVY, edgecolor="none"))
     fig.text(0.8575, 0.94, "RESULT", size=21, weight="bold", color="#ffffff", ha="center", va="center")
     fig.text(0.96, 0.862, "Skill or luck?  {} of {} scored".format(scored, P.FEWEST_LIVE),
              size=14.5, color=charts.SOFT, ha="right", va="center")
-    ax = fig.add_axes([0.07, 0.2, 0.46, 0.55], facecolor=charts.SURFACE)
+    ax = fig.add_axes([0.07, 0.28, 0.46, 0.47], facecolor=charts.SURFACE)
     labels = ["{} win".format(home), "Draw", "{} win".format(away)]
     colours = [GOLD if i == happened else "#e6dcc3" for i in range(3)]
     ax.bar(range(3), f["probs"], 0.6, color=colours)
@@ -283,14 +309,20 @@ def draw_result(f: Mapping, target: Path, scored: int = 0) -> Path:
     ax.text(happened, f["probs"][happened] / 2, "HAPPENED", ha="center", va="center", size=13,
             weight="bold", color="#ffffff", rotation=90)
     ax.set_xticks(range(3))
-    ax.set_xticklabels(labels, size=12)
+    ax.set_xticklabels([_wrap(x, 18) for x in labels], size=12)
     ax.set_ylim(0, max(f["probs"]) + 0.08)
     ax.set_yticks([])
     for sp in ("top", "right", "left"):
         ax.spines[sp].set_visible(False)
     said = ["{} win".format(home), "draw", "{} win".format(away)][fav]
-    fig.text(0.60, 0.62, "We said: {} {:.0f}%".format(said, 100 * f["probs"][fav]), size=23,
-             weight="bold", color=charts.INK, va="center")
+    fig.text(0.60, 0.665, "We said:", size=23, weight="bold", color=charts.INK, va="center")
+    line = fig.text(0.60, 0.605, "{} {:.0f}%".format(said, 100 * f["probs"][fav]), size=23,
+                    weight="bold", color=charts.INK, va="center")
+    renderer = fig.canvas.get_renderer()
+    size = 23
+    while size > 13 and line.get_window_extent(renderer).width > 460:
+        size -= 1
+        line.set_fontsize(size)
     fig.text(0.60, 0.53, "It happened." if fav == happened else "It did not happen.", size=21,
              color=NAVY if fav == happened else charts.SOFT, va="center")
     fig.text(0.60, 0.40, "Score for this match: {:.2f}".format(r["brier"]), size=19,
@@ -481,8 +513,36 @@ def write(into, held=None) -> list:
     return out
 
 
+def _posted(held: Mapping, f: Mapping) -> bool:
+    runs = held.get("runs") or {}
+    return any(rec.get("id") for pid in ("fpost-" + f["id"], "fresult-" + f["id"])
+               for rec in (runs.get(pid) or {}).values())
+
+
+def refresh_charts(kept: list, held: Mapping, stamp: str = None, version: str = None) -> int:
+    """When the way the pictures are drawn changes (CHART_VERSION), delete the pictures
+    of forecasts whose posts were not said yet, so they are drawn again. A picture
+    that went out with a post is never redrawn."""
+    stamp, version = stamp or STAMP, version or CHART_VERSION
+    path = Path(stamp)
+    if path.exists() and path.read_text().strip() == version:
+        return 0
+    n = 0
+    for f in kept:
+        if _posted(held, f):
+            continue
+        for made in (chart_path(f), result_path(f)):
+            if made.exists():
+                made.unlink()
+                n += 1
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(version + "\n")
+    return n
+
+
 def main(argv=None) -> int:
     from . import football_current as C
+    from . import links
     today = date.today()
     data = F.refresh(today=today)
     data, _ = C.merged(data, today)       # the current season, fresh, in memory only
@@ -494,6 +554,9 @@ def main(argv=None) -> int:
             print("{}: the source has no scores for matches before {}; no forecast".format(
                 lg, (today - timedelta(days=P.STALE_AFTER_DAYS)).isoformat()))
     kept += new
+    redrawn = refresh_charts(kept, links.load())
+    if redrawn:
+        print("{} pictures of posts not yet said are drawn again".format(redrawn))
     for f in kept:
         if not chart_path(f).exists():
             draw(f, chart_path(f), scoreboard(kept)["scored"])   # drawn once, kept

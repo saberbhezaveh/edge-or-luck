@@ -75,14 +75,18 @@ def _said_line(f: Mapping) -> str:
 F_OUT = ("home", "draw", "away")
 
 
-def result_text(f: Mapping, scored: int, where: str, bluesky: bool = False) -> str:
+def result_text(f: Mapping, scored: int, where: str, bluesky: bool = False,
+                earlier: str = "") -> str:
+    """`earlier` is the address of the forecast post on this platform, if it has one."""
     r = f["result"]
     lines = ["RESULT \u00b7 {}".format(LEAGUES[f["league"]]),
              "{} {}-{} {}".format(_short(f["home"]), r["ft"][0], r["ft"][1], _short(f["away"])),
              _said_line(f),
              "Score for this match: {:.2f} (lower is better)".format(r["brier"]),
-             "Skill or luck? {} of {} scored.".format(scored, P.FEWEST_LIVE),
-             "Details" if bluesky else "Details: {}".format(where)]
+             "Skill or luck? {} of {} scored.".format(scored, P.FEWEST_LIVE)]
+    if earlier:
+        lines.append("Forecast post" if bluesky else "Forecast post: {}".format(earlier))
+    lines.append("Details" if bluesky else "Details: {}".format(where))
     return "\n".join(lines)
 
 
@@ -92,12 +96,16 @@ class Post:
     SKIP = ("devto",)
     NO_LINKS = True
 
-    def __init__(self, kind: str, f: Mapping, scored: int):
+    def __init__(self, kind: str, f: Mapping, scored: int, earlier: Mapping = None):
+        """`earlier`: platform -> address of the forecast post (for a result post)."""
         self.kind, self.f, self.scored = kind, f, scored
+        self.earlier = dict(earlier or {}) if kind == "result" else {}
         self.ID = PREFIX[kind] + f["id"]
         self.MARKER = "FORECAST" if kind == "forecast" else "RESULT"
-        self.BLUESKY_LINKS = ((("Full analysis" if kind == "forecast" else "Details"),
-                               page_url(f)),)
+        links_ = [(("Full analysis" if kind == "forecast" else "Details"), page_url(f))]
+        if self.earlier.get("bluesky"):
+            links_.append(("Forecast post", self.earlier["bluesky"]))
+        self.BLUESKY_LINKS = tuple(links_)
 
     def article_url(self) -> str:
         return page_url(self.f)
@@ -120,12 +128,16 @@ class Post:
         return [(self.ID, path.read_bytes(), alt)]
 
     def texts(self, result=None) -> Mapping:
-        make = forecast_text if self.kind == "forecast" else result_text
         where = page_url(self.f)
-        return {"telegram": make(self.f, self.scored, where),
-                "mastodon": make(self.f, self.scored, where),
-                "bluesky": make(self.f, self.scored, where, bluesky=True),
-                "devto": (self.ID, make(self.f, self.scored, where))}
+        if self.kind == "forecast":
+            def make(blue=False, plat=""):
+                return forecast_text(self.f, self.scored, where, bluesky=blue)
+        else:
+            def make(blue=False, plat=""):
+                return result_text(self.f, self.scored, where, bluesky=blue,
+                                   earlier=self.earlier.get(plat, ""))
+        return {"telegram": make(plat="telegram"), "mastodon": make(plat="mastodon"),
+                "bluesky": make(True, "bluesky"), "devto": (self.ID, make())}
 
 
 def _said(held: Mapping, pid: str) -> bool:
@@ -165,8 +177,15 @@ def pick(kept: list, held: Mapping, today: dt.date):
     pool = {"forecast": forecasts, "result": results}
     for kind in (want, "forecast" if want == "result" else "result"):
         if pool[kind]:
-            return Post(kind, pool[kind][0], n)
+            f = pool[kind][0]
+            return Post(kind, f, n, _forecast_posts(held, f) if kind == "result" else None)
     return None
+
+
+def _forecast_posts(held: Mapping, f: Mapping) -> dict:
+    """Where the forecast of this match was said, platform by platform."""
+    said = (held.get("runs") or {}).get(PREFIX["forecast"] + f["id"]) or {}
+    return {p: rec["url"] for p, rec in said.items() if rec.get("id") and rec.get("url")}
 
 
 def main(argv=None) -> int:

@@ -137,6 +137,7 @@ def test_the_daily_run_end_to_end(tmp_path, monkeypatch):
     monkeypatch.setattr(L.F, "refresh", lambda today=None: data)
     monkeypatch.setattr(C, "merged", lambda d, t: (d, {}))
     monkeypatch.setattr(L, "STORE", str(tmp_path / "forecasts.json"))
+    monkeypatch.setattr(L, "STAMP", str(tmp_path / "version.txt"))
     monkeypatch.setattr(charts, "CHARTS", tmp_path / "charts")
     assert L.main() == 0
     kept = L.load()
@@ -149,3 +150,30 @@ def test_the_daily_run_end_to_end(tmp_path, monkeypatch):
     out.mkdir()
     written = L.write(out)
     assert (out / L.INDEX) in written and len(written) == 3
+
+
+def test_pictures_not_yet_said_are_redrawn_when_the_way_of_drawing_changes(tmp_path, monkeypatch):
+    from analysis.directory import charts, links
+    monkeypatch.setattr(charts, "CHARTS", tmp_path / "charts")
+    stamp = tmp_path / "version.txt"
+    a, b = L.forecast(_data(), [], TODAY, NOW)
+    for f in (a, b):
+        L.draw(f, L.chart_path(f))
+    held = links.empty()
+    links.put(held, "fpost-" + a["id"], "telegram", {"id": "1", "url": "https://t.me/x/1", "media": [],
+              "text": "x", "posted_at": "2026-12-26T14:00:00+00:00", "attempts": 0,
+              "linked": False, "detail": "posted"})
+    assert L.refresh_charts([a, b], held, str(stamp), "1") == 1      # b only: a went out with a post
+    assert L.chart_path(a).exists() and not L.chart_path(b).exists()
+    assert L.refresh_charts([a, b], held, str(stamp), "1") == 0      # same version: nothing
+    assert L.refresh_charts([a, b], held, str(stamp), "2") == 0      # a is kept for good
+
+
+def test_a_long_name_does_not_run_under_the_pill(tmp_path):
+    from analysis.directory import charts
+    f = L.forecast(_data(), [], TODAY, NOW)[0]
+    f.update(home="Rayo Vallecano de Madrid", away="Club Atletico de Madrid de Futbol")
+    plt = charts._plt()
+    fig = charts._frame(plt, "{} vs {}".format(f["home"], f["away"]), "s", "a", "b")
+    L._fit_title(fig)
+    assert fig.texts[0].get_window_extent(fig.canvas.get_renderer()).width <= 830

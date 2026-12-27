@@ -49,7 +49,7 @@ jobs:
         run: |
           git config user.name "Saber Badkoobeh Hezaveh"
           git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
-          git add data/football/forecasts.json data/directory/charts
+          git add data/football/forecasts.json data/football/chart-version.txt data/directory/charts
           if git diff --cached --quiet; then
             echo "nothing new to keep"
           else

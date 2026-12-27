@@ -138,3 +138,36 @@ def test_a_dry_run_says_what_it_would_say_and_posts_nothing(tmp_path):
                             environ={}, out=seen.append)
     assert [r["detail"] for r in out if r["platform"] != "devto"] == ["dry run"] * 3
     assert any("FORECAST" in line for line in seen)
+
+
+def test_a_result_post_links_to_its_forecast_post_on_each_platform():
+    f = _f(0, "Fulham FC", "Arsenal FC", [0.17, 0.23, 0.60], result=_res())
+    where = FP.page_url(f)
+    tg = FP.result_text(f, 4, where, earlier="https://t.me/QARBEQ/55")
+    assert "Forecast post: https://t.me/QARBEQ/55\nDetails: " + where in tg
+    bs = FP.result_text(f, 4, where, bluesky=True, earlier="https://bsky.app/x")
+    assert bs.endswith("Skill or luck? 4 of 30 scored.\nForecast post\nDetails")
+    one = FP.Post("result", f, 4, {"telegram": "https://t.me/QARBEQ/55",
+                                   "bluesky": "https://bsky.app/profile/q/post/1"})
+    assert ("Forecast post", "https://bsky.app/profile/q/post/1") in one.BLUESKY_LINKS
+    assert "Forecast post: https://t.me/QARBEQ/55" in one.texts()["telegram"]
+    assert "Forecast post" not in one.texts()["mastodon"]       # none there: nothing invented
+    assert len(one.texts()["bluesky"]) <= posts.BLUESKY_LIMIT
+
+
+def test_pick_gives_the_result_post_the_addresses_of_the_forecast_post(monkeypatch):
+    monkeypatch.setattr(L, "result_path", lambda f, base=None: Path(__file__))
+    a = _f(0, "A FC", "B FC", [0.3, 0.3, 0.4], days=2, result=_res())
+    held = links.empty()
+    links.put(held, "fpost-" + a["id"], "telegram", {"id": "7", "url": "https://t.me/QARBEQ/7",
+              "media": [], "text": "x", "posted_at": "2026-12-26T14:00:00+00:00", "attempts": 0,
+              "linked": False, "detail": "posted"})
+    one = FP.pick([a], held, TODAY)
+    assert one.kind == "result" and one.earlier == {"telegram": "https://t.me/QARBEQ/7"}
+
+
+def test_the_longest_result_post_with_its_link_still_fits_bluesky():
+    f = _f(0, "Wolverhampton Wanderers FC", "Brighton & Hove Albion FC", [0.17, 0.23, 0.60],
+           result=_res("draw", (10, 10)))
+    text = FP.result_text(f, 30, FP.page_url(f), bluesky=True, earlier="https://bsky.app/x")
+    assert len(text) <= posts.BLUESKY_LIMIT

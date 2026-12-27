@@ -203,3 +203,16 @@ and a test compares them.
 - Pictures: the gold forecast chart, and the navy result picture, both with the
   QOIROT mark.
 
+### Amendment 8 (2026-12-27): picture fix and the link from a result to its forecast
+
+- The first real forecast pictures showed a long club name running under the
+  FORECAST label. The title now shrinks to fit (and is cut with an ellipsis as
+  a last resort), and long labels are wrapped. Pictures of posts not yet said
+  are drawn again once (`CHART_VERSION`); a picture that went out with a post
+  is never redrawn. Forecast data is untouched.
+- Owner's request: each result post carries a link to the forecast post of the
+  same match on the same platform. Telegram and Mastodon: a line "Forecast
+  post: <address>" before the "Details" line; Bluesky: the words "Forecast
+  post" as a link. If the forecast was not said on a platform, the line is
+  left out; nothing is invented.
+
