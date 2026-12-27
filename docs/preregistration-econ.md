@@ -95,4 +95,38 @@ unemployment the change in the rate), at the time of a forecast:
 
 ## Amendments
 
-(none)
+### Amendment 1 (2026-12-27, before the backtest was run): details the plan left open
+
+- "Standard deviation" is the sample standard deviation (divisor n - 1) of the
+  last `W` errors of the rule, each error computed from the data known before
+  that month. A forecast needs at least 3 such errors; earlier months are not
+  forecast.
+- A month with no figure in the source (the source was seen to lack one month,
+  October 2025, a month BLS did not publish) makes no monthly change for that month
+  nor for the next CPI month; those changes are skipped, not filled. Pairs of
+  months that cannot be formed are not scored.
+- The unemployment change is the difference of the two published rates,
+  rounded to 0.1.
+
+### Amendment 2 (2026-12-27): the backtest, run once, and it did not pass
+
+Run once, with the plan as written (and Amendment 1). Training months 2006 to 2015,
+test months 2016 to 2025, 117 and 117 forecast months for each series.
+
+- **CPI.** Chosen setting: window 24, weight on the latest value 0.25. Mean
+  three-outcome Brier score on the test months: model 0.5817, B (training
+  frequencies) 0.6196, one third each 0.6667. The gap to B is -0.0380, 95% interval -0.1096
+  to 0.0381: it crosses zero, so **it did not pass**. The most likely outcome
+  happened 55% of the time.
+- **Unemployment.** Chosen setting: window 6, weight 0.25. Model 0.6992, B 0.6471,
+  one third each 0.6667. The gap to B is +0.0521, 95% interval 0.0153 to 0.0914: the model
+  was **worse than B**, and **did not pass**. The most likely outcome happened 31%
+  of the time.
+
+By the rule written in advance, **neither series is forecast live.** Nothing was
+changed after seeing the result: no other window, weight or split was tried. The
+honest reading is that a simple statistical rule on the last months of the figure
+does not tell, better than the plain long-run frequencies, whether the next monthly
+CPI change or unemployment change will be lower, the same or higher. Any new model
+would be a new pre-registration with a new backtest, and the test months used here
+would then no longer be untouched.
