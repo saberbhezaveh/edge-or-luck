@@ -44,6 +44,50 @@
     "url": "https://t.me/QARBEQ/38"
    }
   },
+  "announce-qoirot-2": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5mgjayqoa2a|bafyreicdrff7nkfee5llgigwr2ubkoprj3xsc4nytuf3tr6kuww2rmh7tm",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-27T01:03:02+00:00",
+    "text": "QARBEQ is now QOIROT.\nhttps://qoirot.com",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5mgjayqoa2a"
+   },
+   "devto": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "5380695",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-27T01:03:00+00:00",
+    "text": "QARBEQ is now QOIROT.\n\nhttps://qoirot.com",
+    "url": "https://dev.to/qoirot/qarbeq-is-now-qoirot-4j10"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "117855576409775393",
+    "linked": false,
+    "media": [
+     "117855576264554854"
+    ],
+    "posted_at": "2026-12-27T01:03:00+00:00",
+    "text": "QARBEQ is now QOIROT.\nhttps://qoirot.com",
+    "url": "https://mastodon.social/@qarbeq/117855576409775393"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "40",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-27T01:02:57+00:00",
+    "text": "QARBEQ is now QOIROT.\nhttps://qoirot.com",
+    "url": "https://t.me/QARBEQ/40"
+   }
+  },
   "hip3-20261219T0829": {
    "bluesky": {
     "attempts": 0,
