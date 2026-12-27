@@ -6,8 +6,8 @@ Run by hand by the workflow `announce`. The words are fixed here; what has been
 said is never said twice (`posts.json`), and nothing goes out unless
 `DIRECTORY_POST` is `live`. It says a new name and an address, nothing else.
 """
+import datetime as dt
 import sys
-from pathlib import Path
 from typing import Mapping
 
 from analysis.directory import charts, post, posts, publish_study, voices
@@ -24,11 +24,20 @@ BODY = ("QARBEQ is now QOIROT.\n\nSame work, new name: weekly inspections of "
         "no addresses, no advice.\n\nOld links keep working.")
 
 
+TEST_TITLE = "Test post, please ignore"
+TEST_BODY = ("This is a test post. Please ignore it.\n\nQOIROT: weekly "
+             "inspections of public records, counts only.")
+
+
 class Announcement:
-    ID = ID
     MARKER = MARKER
     POLL = ()
     SKIP = ()
+
+    def __init__(self, test: bool = False, now: dt.datetime = None):
+        self.test = test
+        stamp = (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y%m%dT%H%M")
+        self.ID = "announce-test-" + stamp if test else ID
 
     def article_url(self) -> str:
         return SITE
@@ -40,6 +49,16 @@ class Announcement:
         return [("announce", PICTURE.read_bytes(), ALT)]
 
     def texts(self, result=None) -> Mapping:
+        if self.test:
+            return {
+                "bluesky": "{}\n\n{} \u00b7 {}".format(
+                    "Test post, please ignore. QOIROT: weekly inspections of "
+                    "public records.", voices.BLUESKY_LABEL, voices.BLUESKY_CODE),
+                "mastodon": "{}\n\n{}".format(TEST_BODY, SITE),
+                "telegram": "{}\n\n{}".format(TEST_BODY, SITE),
+                "devto": (TEST_TITLE, "{}\n\n- The site: {}\n".format(
+                    TEST_BODY, SITE)),
+            }
         short = ("QARBEQ is now QOIROT. Same work, new name: weekly inspections "
                  "of public records, no names, no advice. Old links keep "
                  "working.\n\n{} \u00b7 {}").format(voices.BLUESKY_LABEL,
@@ -54,7 +73,9 @@ class Announcement:
 
 
 def main(argv=None) -> int:
-    publish_study.say(None, live=post.is_live(), study=Announcement())
+    argv = sys.argv[1:] if argv is None else list(argv)
+    publish_study.say(None, live=post.is_live(),
+                      study=Announcement(test="--test" in argv))
     return 0
 
 

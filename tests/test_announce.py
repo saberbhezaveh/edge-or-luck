@@ -48,3 +48,22 @@ def test_a_dry_run_says_all_four_and_sends_nothing(tmp_path):
     for platform in ("telegram", "mastodon", "devto", "bluesky"):
         assert platform in text
     assert not sent
+
+
+def test_a_test_post_has_its_own_name_each_time_and_says_it_is_a_test():
+    import datetime as dt
+    a = A.Announcement(test=True, now=dt.datetime(2026, 12, 27, 3, 5,
+                                                  tzinfo=dt.timezone.utc))
+    b = A.Announcement(test=True, now=dt.datetime(2026, 12, 27, 3, 6,
+                                                  tzinfo=dt.timezone.utc))
+    assert a.ID == "announce-test-20261227T0305" and a.ID != b.ID
+    assert A.Announcement().ID == "announce-qoirot"
+    said = a.texts()
+    for platform in ("telegram", "mastodon", "bluesky"):
+        text = said[platform]
+        assert "test" in text.lower() and "ignore" in text.lower()
+        assert not publish_study.sane(text, 300, len, A.MARKER)
+    assert "Test post" in said["devto"][0]
+    flow = (ROOT / ".github" / "workflows" / "announce.yml").read_text(
+        encoding="utf-8")
+    assert "inputs.test" in flow and "--test" in flow

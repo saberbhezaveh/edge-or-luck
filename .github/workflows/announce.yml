@@ -5,6 +5,11 @@ name: announce
 
 on:
   workflow_dispatch:
+    inputs:
+      test:
+        description: "Say a test post (\"Test post, please ignore\") instead of the announcement"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -41,7 +46,7 @@ jobs:
           DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python -m analysis.directory.announce
+        run: python -m analysis.directory.announce ${{ inputs.test && '--test' || '' }}
 
       - name: Keep where it was said
         run: |
