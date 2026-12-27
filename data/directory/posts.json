@@ -555,6 +555,50 @@
     "url": "https://t.me/QARBEQ/16"
    }
   },
+  "study-polls-miss": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5o4qf4fcr2v|bafyreieevcgbomnibomi6xlxuz7obox5c5bc7gsh6bgcu4r4jyctzrlssa",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-27T17:13:23+00:00",
+    "text": "STUDY · How far did the final polls miss?\n869 US two-party races, 2000-2022: the poll average missed by 5 to 6 points, and the direction changed by year (Democrat vs polls: 2012 +3.0, 2016 -5.2, 2020 -5.5).\nLeads of 5+ points: 19 of 556 called wrong. Leads of 3 or less: 85 of 217.\nFull analysis",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5o4qf4fcr2v"
+   },
+   "devto": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "5386610",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-27T17:13:21+00:00",
+    "text": "For 869 two-party races (President, Senate, Governor, House) with at least 3 polls, how far did the average of the polls two to six weeks before the election miss the result?\n\n## What we did\n\nFor each race we took the polls from 14 to 44 days before the election, counted newer ones more (half-life 10 days), and averaged the margin (Democrat minus Republican). We compared it with the actual margin. The plan was written before the first number was computed. Data: FiveThirtyEight's open polls archive (CC BY 4.0).\n\n## The typical miss, by race\n\n| Race | Races | Typical miss (points) |\n|---|---|---|\n| Pres-G | 210 | 5.3 |\n| Sen-G | 240 | 5.7 |\n| Gov-G | 210 | 5.9 |\n| House-G | 209 | 6.3 |\n\nThe typical miss is the root mean square of (actual margin minus poll average).\n\n## The direction of the miss, by year\n\nA positive number means the Democrat did better than the polls said; a negative number, worse. Only even years are shown; special elections in other years are in the totals but have too few races to show one by one.\n\n| Election year | Races | Actual minus poll average (Democrat's margin, points) |\n|---|---|---|\n| 2000 | 51 | +2.1 |\n| 2002 | 47 | -2.7 |\n| 2004 | 65 | -1.9 |\n| 2006 | 75 | +1.0 |\n| 2008 | 84 | +0.1 |\n| 2010 | 107 | -0.9 |\n| 2012 | 83 | +3.0 |\n| 2014 | 74 | -3.3 |\n| 2016 | 78 | -5.2 |\n| 2018 | 62 | +0.3 |\n| 2020 | 71 | -5.5 |\n| 2022 | 43 | -0.9 |\n\n## How a lead held up\n\nThe typical miss was 5.3 points for President, 5.7 for Senate, 5.9 for Governor, 6.3 for House. The direction was not constant: against the polls, the Democrat did 3.0 points better in 2012, 3.3 points worse in 2014, 5.2 points worse in 2016, about equal in 2018, 5.5 points worse in 2020.\nA lead of 5 points or more was called wrong in 19 of 556 races (3%); a lead of 3 points or less in 85 of 217 (39%).\n\n## How to read it\n\nThis is the miss of an average of polls two to six weeks out, not of any one pollster, and it says nothing about how future polls will miss. Primaries, multi-candidate and non-partisan races, and races with fewer than 3 polls are left out. No candidate is named.\n\n## Check it yourself\n\n- The article, with every number: https://qoirot.com/studies/polls-miss.html\n- Plan written before any result: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-polls.md\n- Code: https://github.com/saberbhezaveh/edge-or-luck\n\n\n---\n\nAlso: Telegram: https://t.me/QARBEQ/46\nMastodon: https://mastodon.social/@qarbeq/117859391963362973\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n5o4qf4fcr2v",
+    "url": "https://dev.to/qoirot/how-far-did-the-final-polls-miss-869-us-races-2000-2022-dim"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "117859391963362973",
+    "linked": true,
+    "media": [
+     "117859391862965393"
+    ],
+    "posted_at": "2026-12-27T17:13:21+00:00",
+    "text": "STUDY · How far did the final polls miss?\n869 US two-party races, 2000-2022: the poll average missed by 5 to 6 points, and the direction changed by year (Democrat vs polls: 2012 +3.0, 2016 -5.2, 2020 -5.5).\nLeads of 5+ points: 19 of 556 called wrong. Leads of 3 or less: 85 of 217.\nPlan written first.\nFull analysis: https://qoirot.com/studies/polls-miss.html\n\nAlso: Telegram: https://t.me/QARBEQ/46\nDev.to: https://dev.to/qoirot/how-far-did-the-final-polls-miss-869-us-races-2000-2022-dim\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n5o4qf4fcr2v",
+    "url": "https://mastodon.social/@qarbeq/117859391963362973"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "46",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-27T17:13:18+00:00",
+    "text": "STUDY · How far did the final polls miss? US races, 2000-2022\n\nMethod. For 869 two-party races (President, Senate, Governor, House) with at least 3 polls, we took the polls from 14 to 44 days before the election, counted newer ones more (half-life 10 days), and compared the average margin (Democrat minus Republican) with the actual result. Data: FiveThirtyEight's open polls archive (CC BY 4.0).\n\nResult. The typical miss was 5.3 points for President, 5.7 for Senate, 5.9 for Governor, 6.3 for House. The direction was not constant: against the polls, the Democrat did 3.0 points better in 2012, 3.3 points worse in 2014, 5.2 points worse in 2016, about equal in 2018, 5.5 points worse in 2020.\nA lead of 5 points or more was called wrong in 19 of 556 races (3%); a lead of 3 points or less in 85 of 217 (39%).\n\nHow to read it. This is the miss of an average of polls two to six weeks out, not of any one pollster, and it says nothing about how future polls will miss. Primaries, multi-candidate and non-partisan races, and races with fewer than 3 polls are left out. No candidate is named.\n\nFull analysis and data: https://qoirot.com/studies/polls-miss.html\nPlan written before any result: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-polls.md\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117859391963362973\n\nDev.to: https://dev.to/qoirot/how-far-did-the-final-polls-miss-869-us-races-2000-2022-dim\n\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n5o4qf4fcr2v",
+    "url": "https://t.me/QARBEQ/46"
+   }
+  },
   "study-polymarket-calibration-20261220T1815": {
    "bluesky": {
     "attempts": 0,
