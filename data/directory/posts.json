@@ -302,6 +302,51 @@
     "url": "https://t.me/QARBEQ/19"
    }
   },
+  "hyperliquid-20261227T1846": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5odqtlsct2j|bafyreiby4wjm3cphtrmax6yugrnh2xojei3tnmak6ylhosfwybcw3tjura",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-27T19:18:55+00:00",
+    "text": "23 public crypto trading records, one inspection, no names.\n\n22 did not pass. 1 did. Where they stopped: 11 beat luck but failed elsewhere, 9 with too little data.\n\nData: Hyperliquid's public API. A pass only means \"not ruled out\". Nobody is named.\n\nFull article · Code",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5odqtlsct2j"
+   },
+   "devto": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "5387282",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-27T19:18:52+00:00",
+    "text": "23 public crypto trading records, one inspection, no names. 22 did not pass. 1 did.\n\n![Horizontal bar chart. 22 of 23 public records did not pass; 1 did. Where 23 public records stopped in the inspection, Too little data: 9; Below the luck floor: 0; Cleared luck, fell short elsewhere: 11; A line could not be read: 2; Passed everything: 1. Assumptions: zero spread, one version tried; the count of records that passed is an upper bound. Nobody is named.](https://raw.githubusercontent.com/saberbhezaveh/edge-or-luck/main/data/directory/charts/hyperliquid-20261227T1846/stages.png)\n\n## Where the data comes from\n\nHyperliquid's public API (api.hyperliquid.xyz): the live stream of BTC trades, and for each wallet it showed, that wallet's own public fills and funding payments. No account, key or purchase is involved, and no address is kept.\n\n## What we did\n\nA ten-minute window of the public BTC trades stream on Hyperliquid gave us 25 distinct addresses, in order of appearance. No leaderboard. For each we fetched 180 days of fills and funding payments, both public. 2 had fewer than 50 fills and were set aside, which is about size and never about profit. That left 23, and 23 of them were read end to end. Each went through the same ten-line inspection a submitted record gets.\n\n## What came out\n\n| Where a record stopped | Records |\n|---|---|\n| Too little data | 9 |\n| Below the luck floor | 0 |\n| Cleared luck, fell short elsewhere | 11 |\n| A line could not be read | 2 |\n| Passed everything | 1 |\n\n11 beat luck but fell short on costs or another check, 9 had too little data to tell anything, 2 could not be fully measured.\n\nTogether the 23 records read hold 274,228 fills, which make 240,697 completed round trips. The middle record has 10,689 round trips over 7 days.\n\nSince the first look in Oct 2026: 95 records inspected in 4 samples, 3 passed. We keep no addresses, so a wallet seen in two samples is counted twice.\n\n1 of the records that passed is now on the watch list, as Trader 2. A record that passes is tested again every week on data that did not exist when it passed, and scored out of 1000 for how sure we can be that passing was not luck. Pseudonyms only: no address is shown. The list: https://qoirot.com/traders.html\n\n![Share of records that passed, run by run.](https://raw.githubusercontent.com/saberbhezaveh/edge-or-luck/main/data/directory/charts/hyperliquid-20261227T1846/trend.png)\n\n## How to read it\n\nThe spread is taken as zero and one version of the idea is assumed, the kindest possible pricing: a record that fails anyway fails even then, but one that clears has not been shown to clear at the spread it really paid.\n\n## What this does not say\n\nNo address or name is attached to any individual record, and no address is ever readable. A record that passes may be given a pseudonym and a score, and nothing finer than that.\n\n## Check it yourself\n\n- The article, with every number and chart: https://qoirot.com/posts/hyperliquid-20261227T1846.html\n- The plan, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory.md\n- The code and the data: https://github.com/saberbhezaveh/edge-or-luck\n\n\n---\n\nAlso: Telegram: https://t.me/QARBEQ/49\nMastodon: https://mastodon.social/@qarbeq/117859885440411694\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n5odqtlsct2j",
+    "url": "https://dev.to/qoirot/22-of-23-public-records-did-not-pass-1-did-27-december-2026-m6j"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "117859885440411694",
+    "linked": true,
+    "media": [
+     "117859885096018055",
+     "117859885256091348"
+    ],
+    "posted_at": "2026-12-27T19:18:52+00:00",
+    "text": "23 public crypto trading records, one inspection, no names.\n\n22 did not pass. 1 did. Stopped: 11 beat luck but failed elsewhere, 9 with too little data.\n\nData: Hyperliquid's public API.\nA pass only means \"not ruled out\" (zero costs, one idea). One 10-min sample. Nobody is named.\n\nFull article: https://qoirot.com/posts/hyperliquid-20261227T1846.html\nCode: https://github.com/saberbhezaveh/edge-or-luck\n\n#Statistics #Crypto #OpenData\n\nAlso: Telegram: https://t.me/QARBEQ/49\nDev.to: https://dev.to/qoirot/22-of-23-public-records-did-not-pass-1-did-27-december-2026-m6j\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n5odqtlsct2j",
+    "url": "https://mastodon.social/@qarbeq/117859885440411694"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "49",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-27T19:18:43+00:00",
+    "text": "23 public crypto trading records, one inspection, no names.\n\n22 did not pass. 1 did.\n\nWhere the 23 stopped:\n- Too little data to tell anything: 9\n- No better than luck: 0\n- Beat luck, fell short elsewhere: 11\n- Could not be fully measured: 2\n- Passed everything: 1\n\nWhere the data comes from: Hyperliquid (api.hyperliquid.xyz). We took the first 25 wallets seen trading BTC in a ten-minute window and read 180 days of their public trades and funding payments. No address is kept.\n\nTogether the 23 records read hold 274,228 fills, which make 240,697 completed round trips. The middle record has 10,689 round trips over 7 days.\n\nSince the first look in Oct 2026: 95 records inspected in 4 samples, 3 passed. We keep no addresses, so a wallet seen in two samples is counted twice.\n\n1 of the records that passed is now on the watch list, as Trader 2. A record that passes is tested again every week on data that did not exist when it passed, and scored out of 1000 for how sure we can be that passing was not luck. Pseudonyms only: no address is shown. The list: https://qoirot.com/traders.html\n\nHow to read it. We gave every record the kindest case -- zero trading costs, and only one idea tried -- so the number that passed is an upper bound, never proof of skill. This is 23 records from one ten-minute window on one exchange, so it says nothing about anyone else. Nobody is named.\n\nFull Article (Method, charts and data): https://qoirot.com/posts/hyperliquid-20261227T1846.html\n\nCode, and the plan written before it: https://github.com/saberbhezaveh/edge-or-luck\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117859885440411694\n\nDev.to: https://dev.to/qoirot/22-of-23-public-records-did-not-pass-1-did-27-december-2026-m6j\n\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n5odqtlsct2j",
+    "url": "https://t.me/QARBEQ/49"
+   }
+  },
   "npost-nfl-2027-01-02-was-jax": {
    "bluesky": {
     "attempts": 0,
@@ -771,6 +816,50 @@
     "posted_at": "2026-12-21T05:33:57+00:00",
     "text": "The watch list: what it is and how to read it.\n\nA count says how many records passed. It cannot say whether a record that passed was lucky, because nothing was ever asked of it a second time. So every record that passes joins a public list under a pseudonym (Trader 1, Trader 2, ...) and is tested again every week, only on data that did not exist when it passed.\n\nThe score is out of 1000: how sure we can be that passing was not luck. A short record cannot outrank a long one: one pass in one test is worth about 200, five in five about 570, ten in ten about 720, and any failure pulls it down.\n\nFollowed so far: 1. Tests taken: 0. Each page shows what the wallet trades in bands, its win rate, how its trades moved before costs, and each week's result. It never shows an address, a dollar figure or a single trade.\n\nRead it with care: the more are followed, the likelier one passes several tests by luck alone. It is not a list of the best traders and nobody should trade on it.\n\nThe list: https://flat-sky-673e.qebraq-general.workers.dev/traders.html\nMethod, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory.md",
     "url": "https://t.me/QARBEQ/22"
+   }
+  },
+  "watch-hyperliquid-20261227T1846": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5odr4mbqz2y|bafyreiaqgppjomdiqgyp6ecwiryuaky6nx5vn6762gxxnvzg4upxc4tkwm",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-27T19:19:04+00:00",
+    "text": "The watch list, in short. Passing once can be luck, so every record that passes is followed in public under a pseudonym and tested again each week on new data. The score, out of 1000, is how sure we can be that passing was not luck. Followed: 2. Tests taken: 1.\n\nThe list · Method",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5odr4mbqz2y"
+   },
+   "devto": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "5324512",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-27T19:19:02+00:00",
+    "text": "A count says how many records passed. It cannot say whether a record that passed was lucky, because nothing was ever asked of it a second time. So every record that passes joins the watch list, a public list under pseudonyms, and is tested again every week, only on data that did not exist when it passed.\n\n## Where it stands\n\nFollowed: **2**. Tests taken: **1**. With a score: **1**. This page is updated every week with the new counts.\n\n## The score\n\nOut of 1000: 1000 times the lower end of a 95% range (Wilson) for the share of its tests that it passed. A short record cannot outrank a long one: one pass in one test is worth about 200, five in five about 570, ten in ten about 720, and any failure pulls it down. It says how sure we can be that passing was not luck. It is not a measure of profit.\n\n## What a page shows, and never shows\n\nThe pseudonym, the run it was found in, its score, and for each test the result, the number of round trips, the win rate, how the trades moved before costs, the median hold and a band for the size. Never an address, a dollar figure, the name of a market or a single trade.\n\n## How to read it\n\nThe more are followed, the likelier one passes several tests by luck alone, so a Trader that does well is what the list is supposed to contain whether or not there is skill. It is not a list of the best traders and nobody should trade on it.\n\n- The list: https://qoirot.com/traders.html\n- The method, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory.md\n- The code and the data: https://github.com/saberbhezaveh/edge-or-luck\n",
+    "url": "https://dev.to/qarbeq/the-qarbeq-watch-list-how-a-record-that-passes-is-followed-hyperliquid-5go4"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "117859886182678534",
+    "linked": true,
+    "media": [
+     "117859886103328942"
+    ],
+    "posted_at": "2026-12-27T19:19:02+00:00",
+    "text": "The watch list, in short.\n\nPassing once can be luck. So every record that passes joins a public list under a pseudonym and is tested again each week, on data that did not exist when it passed. A score out of 1000 says how sure we can be that passing was not luck.\n\nFollowed so far: 2. Tests taken: 1. No address, no money figures, nothing that finds a wallet.\n\nThe list: https://qoirot.com/traders.html\nMethod: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory.md\n\n#OpenData #Statistics",
+    "url": "https://mastodon.social/@qarbeq/117859886182678534"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "51",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-27T19:18:59+00:00",
+    "text": "The watch list: what it is and how to read it.\n\nA count says how many records passed. It cannot say whether a record that passed was lucky, because nothing was ever asked of it a second time. So every record that passes joins a public list under a pseudonym (Trader 1, Trader 2, ...) and is tested again every week, only on data that did not exist when it passed.\n\nThe score is out of 1000: how sure we can be that passing was not luck. A short record cannot outrank a long one: one pass in one test is worth about 200, five in five about 570, ten in ten about 720, and any failure pulls it down.\n\nFollowed so far: 2. Tests taken: 1. Each page shows what the wallet trades in bands, its win rate, how its trades moved before costs, and each week's result. It never shows an address, a dollar figure or a single trade.\n\nRead it with care: the more are followed, the likelier one passes several tests by luck alone. It is not a list of the best traders and nobody should trade on it.\n\nThe list: https://qoirot.com/traders.html\nMethod, written before the code: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-directory.md",
+    "url": "https://t.me/QARBEQ/51"
    }
   },
   "watch-polymarket-20261223T1947": {
