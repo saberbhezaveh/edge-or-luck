@@ -7,10 +7,8 @@
    "last_finished": "2026-12-20",
    "live": true,
    "matches": 306,
-   "overdue_by_status": {
-    "none": 12
-   },
-   "stale": true,
+   "overdue_by_status": {},
+   "stale": false,
    "unmatched_clubs": [
     "SV 07 Elversberg"
    ]
@@ -20,10 +18,8 @@
    "last_finished": "2026-12-26",
    "live": true,
    "matches": 380,
-   "overdue_by_status": {
-    "none": 27
-   },
-   "stale": true,
+   "overdue_by_status": {},
+   "stale": false,
    "unmatched_clubs": [
     "Coventry City FC"
    ]
@@ -33,10 +29,8 @@
    "last_finished": "2026-12-21",
    "live": true,
    "matches": 380,
-   "overdue_by_status": {
-    "none": 15
-   },
-   "stale": true,
+   "overdue_by_status": {},
+   "stale": false,
    "unmatched_clubs": [
     "Real Racing Club de Santander"
    ]
@@ -46,10 +40,8 @@
    "last_finished": "2026-12-13",
    "live": true,
    "matches": 306,
-   "overdue_by_status": {
-    "none": 125
-   },
-   "stale": true,
+   "overdue_by_status": {},
+   "stale": false,
    "unmatched_clubs": [
     "ES Troyes AC",
     "Le Mans FC"
@@ -60,10 +52,8 @@
    "last_finished": "2026-12-20",
    "live": true,
    "matches": 380,
-   "overdue_by_status": {
-    "none": 46
-   },
-   "stale": true,
+   "overdue_by_status": {},
+   "stale": false,
    "unmatched_clubs": []
   }
  }
