@@ -1,0 +1,44 @@
+# Football: read the current season from football-data.org once and write COUNTS
+# only (no match rows) to `data/football/source-check.json`, to see that the
+# source answers, is current, and that its club names match our history.
+# Needs the secret FOOTBALL_DATA_TOKEN. Posts nothing.
+name: football-check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: football-check
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Check the source
+        env:
+          FOOTBALL_DATA_TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
+        run: python -m analysis.directory.football_current
+
+      - name: Keep the counts
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/football/source-check.json
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Football: source check (counts only)"
+            git pull --rebase
+            git push
+          fi

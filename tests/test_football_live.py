@@ -91,13 +91,18 @@ def test_the_page_has_what_the_plan_promises():
     for must in ("Where the numbers come from", "openfootball", "never edited",
                  "Past frequencies", "One third each", "Why this model may be used",
                  "do not claim to beat the market", "not betting advice",
-                 "Too early to say", "pre-registration"):
+                 "Too early to say", "pre-registration", P.LIVE_CREDIT):
         assert must in text, must
     assert "Source and analysis, in short" in text.split("Where the numbers come from")[0]
     assert "After the match" not in text
     f["result"] = {"ft": [1, 1], "outcome": "draw", "brier": 0.5, "brier_third": 0.67,
                    "brier_base_b": 0.65}
     assert "After the match" in L.page(f, L.scoreboard([f]))
+
+
+def test_the_index_carries_the_credit():
+    f = L.forecast(_data(), [], TODAY, NOW)[0]
+    assert P.LIVE_CREDIT in L.index_page([f])
 
 
 def test_no_empty_page_before_any_forecast(tmp_path, monkeypatch):

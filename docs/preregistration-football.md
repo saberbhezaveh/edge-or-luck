@@ -138,3 +138,25 @@ third run, with complete data, is the one used. All three are kept:
 
 The model, grid, split, scores and gate were never changed between runs.
 
+### Amendment 4 (2026-12-27): the source for the current season
+
+Because openfootball stopped updating (Amendment 3), the current season is
+read from **Football-Data.org** (free plan, one key kept as the secret
+`FOOTBALL_DATA_TOKEN`; the key is never in the repository and never seen by
+the author). Rules:
+
+- openfootball stays the source of finished seasons (public domain). The
+  current season's rows come from Football-Data.org, in memory at each run.
+  Their match rows are **not written to the repository**; only our own
+  forecasts and their scores are, and counts in `source-check.json`.
+- Every page carries: "Football data provided by the Football-Data.org API."
+  (their stated condition).
+- Club names are matched to the history by the same tag-stripping rule; a name
+  that matches nothing is reported, its matches get no forecast, nothing is
+  guessed.
+- The stale rule (Amendment 3) still applies to the merged data.
+- Their terms (read 2026-12-27, version dated 2018) bar showing their data
+  after the account is closed. We do not plan to close it; if we ever do, the
+  current-season results are removed from pages. The author is not a lawyer.
+- The model, grid, split and gate are unchanged.
+

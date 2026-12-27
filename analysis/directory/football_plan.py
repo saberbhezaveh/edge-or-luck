@@ -31,3 +31,15 @@ MIN_HOURS_AHEAD = 24
 
 #: A league is forecast only if no match older than this many days is still without a score.
 STALE_AFTER_DAYS = 3
+
+# The current season comes from football-data.org (free plan), read with a token
+# kept as a GitHub secret. Its rows are used in memory and never written to the
+# repository; only our own forecasts and their scores are.
+LIVE_API = "https://api.football-data.org/v4/competitions/{code}/matches?season={year}"
+LIVE_CODES = {"en.1": "PL", "de.1": "BL1", "es.1": "PD", "it.1": "SA", "fr.1": "FL1"}
+LIVE_TOKEN_ENV = "FOOTBALL_DATA_TOKEN"
+LIVE_CREDIT = "Football data provided by the Football-Data.org API."
+SOURCE_CHECK = "data/football/source-check.json"
+#: API club name -> the name used in our history, for the few clubs whose names
+#: differ by more than legal tags. Filled only after a source check shows them.
+ALIASES = {}

@@ -199,7 +199,7 @@ def draw(f: Mapping, target: Path, scored: int = 0) -> Path:
         plt, "{} vs {}".format(f["home"].replace(" FC", ""), f["away"].replace(" FC", "")),
         "Our forecast, made {}, before the match".format(f["made_at"][:10]),
         "Model: goals-based (Poisson), only past results. Baselines: one third each; past frequencies.",
-        "Source: openfootball (public domain). A statistical forecast, not betting advice.")
+        "Sources: openfootball (public domain), Football-Data.org. A statistical forecast, not betting advice.")
     from matplotlib.patches import FancyBboxPatch
     fig.patches.append(FancyBboxPatch((0.745, 0.905), 0.215, 0.07, boxstyle="round,pad=0,rounding_size=0.012",
                                       transform=fig.transFigure, facecolor=GOLD, edgecolor="none"))
@@ -320,7 +320,7 @@ def page(f: Mapping, board: Mapping) -> str:
 <div class="bar"><i style="width:{fill}%"></i></div>
 <small>{scored} of {fewest} scored matches needed before we say anything about skill. <a href="../{index}">The scoreboard</a>.</small></div>
 <div class="short"><b>Source and analysis, in short</b>
-<ul><li><b>Source:</b> <a href="{source}">openfootball</a> past results (public domain). Nothing else: no odds, no news, no line-ups.</li>
+<ul><li><b>Source:</b> <a href="{source}">openfootball</a> past results (public domain) and this season's results from <a href="https://www.football-data.org">Football-Data.org</a>. Nothing else: no odds, no news, no line-ups.</li>
 <li><b>Data used:</b> {nh} earlier matches of {home}, {na} of {away}, and the league's averages.</li>
 <li><b>Analysis:</b> attack and defence of each team, recent matches counted more, gives expected goals ({home} {xh:.2f}, {away} {xa:.2f}); goals as Poisson counts give the three chances.</li>
 <li><b>Checked on:</b> {ntest:,} past matches before use. Details below.</li></ul></div>
@@ -329,7 +329,7 @@ def page(f: Mapping, board: Mapping) -> str:
 <table><thead><tr><th>Result</th><th class="n">QOIROT</th><th class="n">Past frequencies</th><th class="n">One third each</th></tr></thead><tbody>{tbl}</tbody></table>
 <h2>Where the numbers come from</h2>
 <ol>
-<li><b>Source:</b> past results from <a href="{source}">openfootball</a> (public domain), read before this forecast. Nothing else: no odds, no news, no line-ups, no injuries.</li>
+<li><b>Source:</b> past results from <a href="{source}">openfootball</a> (public domain) and this season's results from <a href="https://www.football-data.org">Football-Data.org</a>, read before this forecast. Nothing else: no odds, no news, no line-ups, no injuries.</li>
 <li><b>History:</b> {home} has {nh} earlier matches in the data, {away} has {na}. Their last five:
 <ul><li>{home}<ul>{l5h}</ul></li><li>{away}<ul>{l5a}</ul></li></ul></li>
 <li><b>League averages</b> from all earlier matches: {mh:.2f} goals per match for the home side, {ma:.2f} for the away side.</li>
@@ -346,8 +346,9 @@ def page(f: Mapping, board: Mapping) -> str:
 <li>That this is a bet to place. A statistical forecast, not betting advice, not a tip.</li>
 </ul>
 {result}
+<p class="note">{credit}</p>
 </body></html>
-""".format(home=e(home), away=e(away), index=INDEX, league=e(LEAGUE_NAMES[f["league"]]),
+""".format(credit=P.LIVE_CREDIT, home=e(home), away=e(away), index=INDEX, league=e(LEAGUE_NAMES[f["league"]]),
            day=e(f["date"]), made=e(f["made_at"].replace("T", " ").replace("Z", "")),
            style=render.STYLE, extra=EXTRA, cards=cards, fill=fill, scored=board["scored"],
            fewest=P.FEWEST_LIVE, id=e(f["id"]), tbl=tbl, verdict=e(verdict),
@@ -391,11 +392,12 @@ def index_page(kept: list) -> str:
 <h2>Every forecast</h2>
 <table><thead><tr><th>Date</th><th>Match</th><th>League</th><th class="n">Home / draw / away</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table>
 <p>Method and the plan written before any result: <a href="{repo}/blob/main/{doc}">pre-registration</a>. A statistical forecast, not betting advice.</p>
+<p class="note">{credit}</p>
 </body></html>
 """.format(style=render.STYLE, made=board["made"], scored=board["scored"],
            verdict=e("Too early to say." if board["verdict"] == "too early"
                      else board["verdict"].capitalize() + "."),
-           line=e(line), fewest=P.FEWEST_LIVE, rows=rows, repo=REPO, doc=P.DOC)
+           line=e(line), fewest=P.FEWEST_LIVE, rows=rows, repo=REPO, doc=P.DOC, credit=P.LIVE_CREDIT)
 
 
 def write(into, held=None) -> list:
@@ -421,8 +423,10 @@ def write(into, held=None) -> list:
 
 
 def main(argv=None) -> int:
+    from . import football_current as C
     today = date.today()
     data = F.refresh(today=today)
+    data, _ = C.merged(data, today)       # the current season, fresh, in memory only
     kept = load()
     scored = score(data, kept)
     new = forecast(data, kept, today)

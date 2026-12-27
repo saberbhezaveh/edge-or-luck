@@ -154,3 +154,9 @@ the owner's personal details. Social posts link to this page.
   market source.
 - The other sources in the table are still unread and still not used.
 
+### Amendment 4 (2026-12-27): Football-Data.org
+
+Used for the current season of the five football leagues only, under
+`docs/preregistration-football.md` Amendment 4. Free plan, attribution on
+every page, key held as a GitHub secret.
+
