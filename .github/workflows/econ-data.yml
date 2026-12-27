@@ -1,0 +1,49 @@
+# Fetch the BLS series (CPI and the unemployment rate) from the public API and keep
+# the compact copy in `data/econ/bls.json`. BLS data are in the public domain.
+# Manual. Uses 3 of the API's 25 daily requests for the whole history, 1 for a refresh.
+# Written in `docs/preregistration-econ.md`.
+name: econ-data
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "history (all years) or recent (this year and last)"
+        type: choice
+        options: [history, recent]
+        default: history
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Fetch
+        run: |
+          if [ "${{ inputs.mode }}" = "recent" ]; then
+            python -m analysis.directory.econ_data --recent
+          else
+            python -m analysis.directory.econ_data
+          fi
+
+      - name: Keep the copy
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/econ/bls.json
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Economic data: BLS series"
+            git pull --rebase
+            git push
+          fi
