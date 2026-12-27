@@ -108,3 +108,34 @@ Conflict rules (stricter):
 
 The owner knows this field carries more risk than the others and has
 decided to include it. The author is not a lawyer.
+
+### Amendment 2 (2026-12-27): every forecast has its own full page
+
+Owner decision: each forecast becomes one page on the site, with the whole
+analysis open. The page is written by code from a fixed template (no free
+text), so it is the same for every event. It contains, in this order:
+
+1. The question, the resolution rule and the resolution date, fixed before
+   the event; time of publication.
+2. Our probability, and beside it the two baselines (always 50%, market
+   price at the time).
+3. Every source used: name, link, date and time it was read, the number it
+   gave, and its licence or terms line. A source that was tried and not used
+   is listed with the reason.
+4. Each analysis step with its input and output numbers: poll correction
+   (lean removed per pollster), error distribution and number of simulation
+   draws, rating and goals model, stacking weights, calibration.
+5. A chart for each of: where our number comes from, where it differs from
+   the market, the simulation spread. All carry the QOIROT mark.
+6. What the model cannot know (stated per field).
+7. The backtest that allowed publication (events, Brier score, against the
+   market).
+8. After the event: the result, our score, and the running scoreboard. The
+   page above that line is never edited.
+9. The standard disclaimer: a statistical forecast, not advice, not support
+   for anyone.
+
+Limits: a source's own data is shown only as far as its terms allow (the
+number we used and a link, not a copy of its tables). The page never holds
+the owner's personal details. Social posts link to this page.
+
