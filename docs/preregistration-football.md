@@ -160,3 +160,12 @@ the author). Rules:
   current-season results are removed from pages. The author is not a lawyer.
 - The model, grid, split and gate are unchanged.
 
+### Amendment 5 (2026-12-27): called-off matches are not "stale"
+
+The first source check (all five leagues "stale" although the newest results
+were 1 to 14 days old) showed the rule of Amendment 3 also counted matches
+that were called off or moved. A match whose status is POSTPONED, CANCELLED or
+SUSPENDED is not overdue. Any other past match without a score still is. The
+check now reports how many overdue matches there are by status (counts only),
+so the reason for a "stale" league can be read.
+

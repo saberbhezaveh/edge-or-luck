@@ -43,3 +43,7 @@ SOURCE_CHECK = "data/football/source-check.json"
 #: API club name -> the name used in our history, for the few clubs whose names
 #: differ by more than legal tags. Filled only after a source check shows them.
 ALIASES = {}
+
+#: A match with one of these statuses is known not to have been played on its
+#: date; it does not make a league "stale". Anything else without a score does.
+EXCUSED_STATUSES = ("POSTPONED", "CANCELLED", "SUSPENDED")

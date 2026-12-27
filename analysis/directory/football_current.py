@@ -42,7 +42,7 @@ def rows_from(raw: dict, league: str, year: int) -> list[dict]:
             if isinstance(full.get("home"), int) and isinstance(full.get("away"), int):
                 ft = [full["home"], full["away"]]
         out.append({"date": m["utcDate"][:10], "home": m["homeTeam"]["name"],
-                    "away": m["awayTeam"]["name"], "ft": ft,
+                    "away": m["awayTeam"]["name"], "ft": ft, "status": m["status"],
                     "season": F.season_name(year), "league": league})
     return out
 
@@ -88,9 +88,13 @@ def merged(data: dict, today: date, fetcher=fetch, token: str = None) -> tuple[d
         live, unmatched = rename(live, rows, season)
         out[lg] = [r for r in rows if r["season"] != season] + live
         played = [r["date"] for r in live if r["ft"] is not None]
+        late = {}
+        for r in F.overdue(out[lg], today):
+            late[r.get("status", "none")] = late.get(r.get("status", "none"), 0) + 1
         report[lg] = {"live": True, "matches": len(live), "finished": len(played),
                       "last_finished": max(played) if played else None,
-                      "stale": F.stale(out[lg], today), "unmatched_clubs": unmatched}
+                      "stale": F.stale(out[lg], today), "overdue_by_status": late,
+                      "unmatched_clubs": unmatched}
     return out, report
 
 

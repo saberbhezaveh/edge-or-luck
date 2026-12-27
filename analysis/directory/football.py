@@ -111,8 +111,15 @@ def load(path: str = P.STORE) -> dict:
 def stale(rows: list, today: date) -> bool:
     """True if the data is missing results: some match dated more than
     STALE_AFTER_DAYS ago still has no score. A break in the calendar is not stale."""
+    return bool(overdue(rows, today))
+
+
+def overdue(rows: list, today: date) -> list:
+    """Matches dated more than STALE_AFTER_DAYS ago, with no score, whose status
+    does not say they were called off."""
     limit = (today - timedelta(days=P.STALE_AFTER_DAYS)).isoformat()
-    return any(r["ft"] is None and r["date"] < limit for r in rows)
+    return [r for r in rows if r["ft"] is None and r["date"] < limit
+            and r.get("status") not in P.EXCUSED_STATUSES]
 
 
 def _days(a: str, b: str) -> int:

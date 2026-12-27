@@ -59,7 +59,8 @@ def test_merge_replaces_only_the_current_season_and_reports():
     assert sum(1 for r in out["it.1"] if r["season"] == "2025-26") == 2
     assert rep["it.1"]["live"] and rep["it.1"]["finished"] == 1
     assert rep["it.1"]["unmatched_clubs"] == ["Brand New Club"]
-    assert rep["it.1"]["stale"] is True         # the postponed match is dated 6 days ago, no score
+    assert rep["it.1"]["stale"] is False        # the postponed match is called off, not overdue
+    assert rep["it.1"]["overdue_by_status"] == {}
 
 
 def test_without_a_token_nothing_is_live():
@@ -70,3 +71,11 @@ def test_without_a_token_nothing_is_live():
 def test_the_plan_names_the_credit_and_the_five_codes():
     assert set(P.LIVE_CODES) == set(P.LEAGUES)
     assert P.LIVE_CREDIT.startswith("Football data provided by")
+
+
+def test_an_overdue_match_that_is_not_called_off_makes_the_league_stale():
+    reply = _reply()
+    reply["matches"][2]["status"] = "TIMED"          # dated in the past, still "to be played"
+    out, rep = C.merged({"it.1": _history()}, TODAY,
+                        fetcher=lambda lg, y, t: C.rows_from(reply, lg, y), token="t")
+    assert rep["it.1"]["stale"] is True and rep["it.1"]["overdue_by_status"] == {"TIMED": 1}
