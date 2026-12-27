@@ -6,27 +6,30 @@ from analysis.directory import announce as A, entries, posts, publish_study
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_every_text_fits_its_platform_and_says_the_name_and_the_address():
+def test_the_words_are_two_lines_and_nothing_else():
     said = A.Announcement().texts()
-    limits = {"telegram": (posts.TELEGRAM_LIMIT, len),
-              "mastodon": (posts.MASTODON_LIMIT, posts.mastodon_length),
-              "bluesky": (posts.BLUESKY_LIMIT, len)}
-    for platform, (limit, length) in limits.items():
-        text = said[platform]
-        assert length(text) <= limit and "QOIROT" in text and "QARBEQ" in text
-        assert not publish_study.sane(text, limit, length, A.MARKER)
-    assert "https://qoirot.com/" in said["telegram"] + said["mastodon"]
-    title, body = said["devto"]
-    assert "QOIROT" in title and "https://qoirot.com/" in body
+    for platform in ("telegram", "mastodon", "bluesky"):
+        assert said[platform] == "QARBEQ is now QOIROT.\nhttps://qoirot.com"
+    assert said["devto"] == ("QARBEQ is now QOIROT",
+                             "QARBEQ is now QOIROT.\n\nhttps://qoirot.com")
     assert A.Announcement().article_url() == "https://qoirot.com/"
 
 
-def test_it_says_nothing_but_the_name_and_the_site():
-    for text in list(A.Announcement().texts().values())[:3]:
-        low = text.lower()
-        assert not entries.ADDRESS.search(text)
-        for word in ("visa", "student", "houston", "profit", "buy", "sell"):
-            assert word not in low
+def test_every_text_fits_and_names_the_new_name():
+    said = A.Announcement().texts()
+    for platform, limit, length in (
+            ("telegram", posts.TELEGRAM_LIMIT, len),
+            ("mastodon", posts.MASTODON_LIMIT, posts.mastodon_length),
+            ("bluesky", posts.BLUESKY_LIMIT, len)):
+        assert not publish_study.sane(said[platform], limit, length, A.MARKER)
+        assert not entries.ADDRESS.search(said[platform])
+
+
+def test_it_adds_no_second_post_and_nothing_to_the_posts():
+    one = A.Announcement()
+    assert one.NO_LINKS is True and one.SKIP == () and one.POLL == ()
+    assert one.ID == "announce-qoirot-2"          # the first one stays as it was
+    assert one.BLUESKY_LINKS == (("https://qoirot.com", "https://qoirot.com/"),)
 
 
 def test_the_picture_is_there_and_the_workflow_is_by_hand():
@@ -38,7 +41,7 @@ def test_the_picture_is_there_and_the_workflow_is_by_hand():
     assert "DIRECTORY_POST" in flow and "tests/test_announce.py" in flow
 
 
-def test_a_dry_run_says_all_four_and_sends_nothing(tmp_path):
+def test_a_dry_run_says_all_four_and_sends_nothing_and_adds_no_links(tmp_path):
     lines, sent = [], []
     publish_study.say(None, live=False, study=A.Announcement(),
                       store=tmp_path / "posts.json", out=lines.append,
@@ -50,20 +53,14 @@ def test_a_dry_run_says_all_four_and_sends_nothing(tmp_path):
     assert not sent
 
 
-def test_a_test_post_has_its_own_name_each_time_and_says_it_is_a_test():
-    import datetime as dt
-    a = A.Announcement(test=True, now=dt.datetime(2026, 12, 27, 3, 5,
-                                                  tzinfo=dt.timezone.utc))
-    b = A.Announcement(test=True, now=dt.datetime(2026, 12, 27, 3, 6,
-                                                  tzinfo=dt.timezone.utc))
-    assert a.ID == "announce-test-20261227T0305" and a.ID != b.ID
-    assert A.Announcement().ID == "announce-qoirot"
-    said = a.texts()
-    for platform in ("telegram", "mastodon", "bluesky"):
-        text = said[platform]
-        assert "test" in text.lower() and "ignore" in text.lower()
-        assert not publish_study.sane(text, 300, len, A.MARKER)
-    assert "Test post" in said["devto"][0]
-    flow = (ROOT / ".github" / "workflows" / "announce.yml").read_text(
-        encoding="utf-8")
-    assert "inputs.test" in flow and "--test" in flow
+def test_a_live_run_without_credentials_sends_nothing(tmp_path):
+    seen = []
+
+    def send(url, data=None, headers=None, method="GET", *a, **k):
+        seen.append(url)
+        return 200, "{}"
+    environ = {}
+    publish_study.say(None, live=True, study=A.Announcement(), environ=environ,
+                      store=tmp_path / "posts.json", out=lambda *a: None,
+                      send=send, up=lambda url: True)
+    assert seen == []        # no credentials: nothing is sent, nothing extra

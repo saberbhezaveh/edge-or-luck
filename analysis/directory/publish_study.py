@@ -100,6 +100,7 @@ def say(result: Mapping, *, live: bool, study=studies, environ: Mapping = None,
     said = study.texts(result)
     title = said["devto"][0]
     said, markdown, blue_links = with_earlier(study, held, said)
+    blue_links = list(blue_links) + list(getattr(study, "BLUESKY_LINKS", ()))
     article = study.article_url()
     if live and not up(article):
         out("the study's page is not up at {}; nothing was said".format(article))
@@ -180,7 +181,8 @@ def say(result: Mapping, *, live: bool, study=studies, environ: Mapping = None,
                 "attempts": have.get("attempts", 0) + 1,
                 "detail": got["detail"], "linked": False})
         links.save(held, store)
-    if live and not skip and publish._settled(held, run_id, environ):
+    if (live and not skip and not getattr(study, "NO_LINKS", False)
+            and publish._settled(held, run_id, environ)):
         results += publish._link({"id": run_id}, held, title, markdown, article,
                                  cover, environ, send, bluesky_session, now)
         links.save(held, store)

@@ -2,42 +2,32 @@
 
     python -m analysis.directory.announce
 
-Run by hand by the workflow `announce`. The words are fixed here; what has been
-said is never said twice (`posts.json`), and nothing goes out unless
-`DIRECTORY_POST` is `live`. It says a new name and an address, nothing else.
+Run by hand by the workflow `announce`. The words are fixed here: two lines, the
+new name and the address. What has been said is never said twice (`posts.json`),
+no second post and nothing added to the posts, and nothing goes out unless
+`DIRECTORY_POST` is `live`.
 """
-import datetime as dt
 import sys
 from typing import Mapping
 
-from analysis.directory import charts, post, posts, publish_study, voices
+from analysis.directory import charts, post, posts, publish_study
 
-ID = "announce-qoirot"
-MARKER = "public records"
+ID = "announce-qoirot-2"
+MARKER = "QOIROT"
 SITE = "https://qoirot.com/"
+LINE = "QARBEQ is now QOIROT.\nhttps://qoirot.com"
 TITLE = "QARBEQ is now QOIROT"
 ALT = "The QOIROT logo: the name in dark blue, with a thin gold curve under the Q."
 PICTURE = charts.CHARTS / "announce-qoirot" / "chart.png"
 
-BODY = ("QARBEQ is now QOIROT.\n\nSame work, new name: weekly inspections of "
-        "public records, and the questions they raise. Counts only: no names, "
-        "no addresses, no advice.\n\nOld links keep working.")
-
-
-TEST_TITLE = "Test post, please ignore"
-TEST_BODY = ("This is a test post. Please ignore it.\n\nQOIROT: weekly "
-             "inspections of public records, counts only.")
-
 
 class Announcement:
+    ID = ID
     MARKER = MARKER
     POLL = ()
     SKIP = ()
-
-    def __init__(self, test: bool = False, now: dt.datetime = None):
-        self.test = test
-        stamp = (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y%m%dT%H%M")
-        self.ID = "announce-test-" + stamp if test else ID
+    NO_LINKS = True            # no second post, nothing added to the posts
+    BLUESKY_LINKS = (("https://qoirot.com", SITE),)
 
     def article_url(self) -> str:
         return SITE
@@ -49,33 +39,12 @@ class Announcement:
         return [("announce", PICTURE.read_bytes(), ALT)]
 
     def texts(self, result=None) -> Mapping:
-        if self.test:
-            return {
-                "bluesky": "{}\n\n{} \u00b7 {}".format(
-                    "Test post, please ignore. QOIROT: weekly inspections of "
-                    "public records.", voices.BLUESKY_LABEL, voices.BLUESKY_CODE),
-                "mastodon": "{}\n\n{}".format(TEST_BODY, SITE),
-                "telegram": "{}\n\n{}".format(TEST_BODY, SITE),
-                "devto": (TEST_TITLE, "{}\n\n- The site: {}\n".format(
-                    TEST_BODY, SITE)),
-            }
-        short = ("QARBEQ is now QOIROT. Same work, new name: weekly inspections "
-                 "of public records, no names, no advice. Old links keep "
-                 "working.\n\n{} \u00b7 {}").format(voices.BLUESKY_LABEL,
-                                                    voices.BLUESKY_CODE)
-        return {
-            "bluesky": short,
-            "mastodon": "{}\n\n{}\n\n#OpenData".format(BODY, SITE),
-            "telegram": "{}\n\n{}".format(BODY, SITE),
-            "devto": (TITLE, "{}\n\n- The site: {}\n- The code: {}\n".format(
-                BODY, SITE, posts.REPO)),
-        }
+        return {"bluesky": LINE, "mastodon": LINE, "telegram": LINE,
+                "devto": (TITLE, LINE.replace("\n", "\n\n"))}
 
 
 def main(argv=None) -> int:
-    argv = sys.argv[1:] if argv is None else list(argv)
-    publish_study.say(None, live=post.is_live(),
-                      study=Announcement(test="--test" in argv))
+    publish_study.say(None, live=post.is_live(), study=Announcement())
     return 0
 
 
