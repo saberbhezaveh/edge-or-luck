@@ -1,0 +1,64 @@
+"""The Forecasts page: every field we forecast, what is open and what is not yet.
+
+Only the fields in `docs/preregistration-forecasts.md`. A field that is not built
+says so; nothing is shown as live that is not.
+"""
+from __future__ import annotations
+
+import html
+from pathlib import Path
+
+from . import football_live as FL
+
+HUB = "forecasts.html"
+REPO = "https://github.com/saberbhezaveh/edge-or-luck"
+
+#: (name, what it is, status, link or None). Status "open" or "planned".
+FIELDS = (
+    ("Football, European leagues", "Match forecasts before kick-off, scored when the match is played.",
+     "open", FL.INDEX),
+    ("Football, season forecasts", "Who finishes first, in the top four, in the bottom three.",
+     "planned", None),
+    ("US elections and votes", "Named public elections and votes, from polls and past errors.",
+     "planned", None),
+    ("Other sports", "NBA, NFL, tennis.", "planned", None),
+    ("Official economic events", "Rate decisions and official statistics. Never security or crypto prices.",
+     "planned", None),
+    ("Science and society", "Official counts and measurements.", "planned", None),
+    ("Culture", "Award shows and contests.", "planned", None),
+    ("Conflict", "Only yes/no events with an official public resolution, in neutral words.",
+     "planned", None),
+)
+
+
+def page(kept: list) -> str:
+    from . import render
+    e = html.escape
+    rows = []
+    for name, what, status, link in FIELDS:
+        if status == "open" and link:
+            leagues = " · ".join('<a href="{}">{}</a>'.format(FL.league_file(lg), e(n))
+                                 for lg, n in FL.LEAGUE_NAMES.items())
+            state = '<a href="{}">Open</a><br><span class="note">{}</span>'.format(link, leagues)
+        else:
+            state = "Not started"
+        rows.append("<tr><td><strong>{}</strong><br><span class=\"note\">{}</span></td>"
+                    "<td>{}</td></tr>".format(e(name), e(what), state))
+    return """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forecasts: skill or luck?</title>
+<style>{style}</style></head><body>
+<h1>Forecasts: skill or luck?</h1>
+<p>We forecast before the event, keep every forecast as it was, and score it afterwards, against simple baselines. {n} football forecasts have been made so far.</p>
+<table><thead><tr><th>Field</th><th>State</th></tr></thead><tbody>{rows}</tbody></table>
+<p>The rules, written before any result: <a href="{repo}/blob/main/docs/preregistration-forecasts.md">pre-registration</a>. Statistical forecasts, not advice.</p>
+</body></html>
+""".format(style=render.STYLE, rows="".join(rows), n=len(kept), repo=REPO)
+
+
+def write(into, held=None) -> list:
+    into = Path(into)
+    path = into / HUB
+    path.write_text(page(FL.load()), encoding="utf-8")
+    return [path]

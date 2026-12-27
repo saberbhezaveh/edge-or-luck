@@ -149,7 +149,7 @@ def test_the_daily_run_end_to_end(tmp_path, monkeypatch):
     out = tmp_path / "site"
     out.mkdir()
     written = L.write(out)
-    assert (out / L.INDEX) in written and len(written) == 3
+    assert (out / L.INDEX) in written and len(written) == 3 + len(L.LEAGUE_NAMES)
 
 
 def test_pictures_not_yet_said_are_redrawn_when_the_way_of_drawing_changes(tmp_path, monkeypatch):

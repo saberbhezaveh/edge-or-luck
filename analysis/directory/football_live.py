@@ -452,10 +452,26 @@ def page(f: Mapping, board: Mapping) -> str:
            bt=cfg["brier_third"], result=result)
 
 
-def index_page(kept: list) -> str:
+def league_file(league: str) -> str:
+    return "football-{}.html".format(league.replace(".", ""))
+
+
+def league_links(active: str = None) -> str:
+    """One link per league, and one for all of them."""
+    e = html.escape
+    items = [("All leagues", INDEX, active is None)] + [
+        (name, league_file(lg), lg == active) for lg, name in LEAGUE_NAMES.items()]
+    return "<p>{}</p>".format(" · ".join(
+        "<strong>{}</strong>".format(e(n)) if on else "<a href=\"{}\">{}</a>".format(f, e(n))
+        for n, f, on in items))
+
+
+def index_page(kept: list, league: str = None) -> str:
     from . import render
     e = html.escape
     board = scoreboard(kept)
+    shown = [f for f in kept if league in (None, f["league"])]
+    name = LEAGUE_NAMES[league] if league else "European leagues"
     rows = "".join(
         "<tr><td>{}</td><td><a href=\"{}/{}.html\">{} vs {}</a></td><td>{}</td>"
         "<td class=\"n\">{} / {} / {}</td><td>{}</td></tr>".format(
@@ -463,7 +479,7 @@ def index_page(kept: list) -> str:
             e(LEAGUE_NAMES[f["league"]]), _pct(f["probs"][0]), _pct(f["probs"][1]),
             _pct(f["probs"][2]),
             e("{}-{}".format(*f["result"]["ft"])) if f["result"] else "")
-        for f in sorted(kept, key=lambda f: (f["date"], f["id"]), reverse=True))
+        for f in sorted(shown, key=lambda f: (f["date"], f["id"]), reverse=True))
     if board["scored"]:
         line = ("Mean Brier score so far (lower is better): QOIROT {:.3f}, past frequencies {:.3f}, "
                 "one third each {:.3f}.".format(board["brier"], board["brier_base_b"],
@@ -473,19 +489,21 @@ def index_page(kept: list) -> str:
     return """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Football forecasts: skill or luck?</title>
+<title>Football forecasts, {name}: skill or luck?</title>
 <style>{style}</style></head><body>
-<p class="note"><a href="directory.html">The directory</a></p>
-<h1>Football forecasts: skill or luck?</h1>
+<p class="note"><a href="forecasts.html">All forecasts</a></p>
+<h1>Football forecasts, {name}: skill or luck?</h1>
+{leagues}
 <p>We forecast European league matches before they are played and keep every forecast as it was. The question is the one we ask of everybody else: is this skill, or luck?</p>
 <h2>Scoreboard</h2>
-<p>{made} forecasts made, {scored} scored. {verdict} {line} A verdict needs at least {fewest} scored matches.</p>
-<h2>Every forecast</h2>
+<p>All leagues together: {made} forecasts made, {scored} scored. {verdict} {line} A verdict needs at least {fewest} scored matches.</p>
+<h2>Every forecast, {name}</h2>
 <table><thead><tr><th>Date</th><th>Match</th><th>League</th><th class="n">Home / draw / away</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table>
 <p>Method and the plan written before any result: <a href="{repo}/blob/main/{doc}">pre-registration</a>. A statistical forecast, not betting advice.</p>
 <p class="note">{credit}</p>
 </body></html>
-""".format(style=render.STYLE, made=board["made"], scored=board["scored"],
+""".format(style=render.STYLE, made=board["made"], scored=board["scored"], name=e(name),
+           leagues=league_links(league),
            verdict=e("Too early to say." if board["verdict"] == "too early"
                      else board["verdict"].capitalize() + "."),
            line=e(line), fewest=P.FEWEST_LIVE, rows=rows, repo=REPO, doc=P.DOC, credit=P.LIVE_CREDIT)
@@ -500,6 +518,9 @@ def write(into, held=None) -> list:
     out = []
     (into / INDEX).write_text(index_page(kept), encoding="utf-8")
     out.append(into / INDEX)
+    for lg in LEAGUE_NAMES:
+        (into / league_file(lg)).write_text(index_page(kept, lg), encoding="utf-8")
+        out.append(into / league_file(lg))
     (into / PAGE_DIR).mkdir(parents=True, exist_ok=True)
     for f in kept:
         t = into / PAGE_DIR / "{}.html".format(f["id"])

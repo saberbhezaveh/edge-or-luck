@@ -25,7 +25,8 @@ _OWN = ("index.html", "articles.html")
 _MARK = "<!-- site-menu -->"
 
 _MENU = (("Home", "index.html"), ("Inspect a record", "inspect.html"),
-         ("Directory", "directory.html"), ("Articles", "articles.html"))
+         ("Directory", "directory.html"), ("Forecasts", "forecasts.html"),
+         ("Articles", "articles.html"))
 
 
 def _esc(text) -> str:
@@ -78,6 +79,8 @@ def add_menu(into: Path) -> List[Path]:
 def active_for(rel: str) -> str:
     if rel in ("inspect.html", "door-one.html"):
         return "inspect.html"
+    if rel == "forecasts.html" or rel.startswith("football"):
+        return "forecasts.html"
     if rel == "directory.html" or rel.startswith(("traders", "posts/")):
         return "directory.html"
     return ""
