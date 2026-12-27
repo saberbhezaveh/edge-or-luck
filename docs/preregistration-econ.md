@@ -130,3 +130,10 @@ does not tell, better than the plain long-run frequencies, whether the next mont
 CPI change or unemployment change will be lower, the same or higher. Any new model
 would be a new pre-registration with a new backtest, and the test months used here
 would then no longer be untouched.
+
+### Amendment 3 (2026-12-27): a one-off study of the result
+
+The backtest result of Amendment 2 is told once, as a study, on the site and on the four
+platforms (`analysis/directory/econstudy.py`, `post-study` option `econ-direction`). The
+words are fixed, the numbers are read from `data/econ/backtest.json`, and nothing is
+recomputed or re-run. It changes no rule above and starts no forecast.
