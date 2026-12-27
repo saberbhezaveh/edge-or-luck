@@ -265,6 +265,8 @@ letter-spacing:.12em;padding:.28rem .7rem;border-radius:.3rem}
 .bar{height:.55rem;background:#e8e2d2;border-radius:.3rem;margin:.5rem 0;overflow:hidden}
 .bar i{display:block;height:100%;background:#B08D3C}
 .meter small{color:#555}
+.short{border:1px solid #e3e3e3;border-radius:.4rem;padding:.6rem 1rem;margin:1rem 0;background:#fff}
+.short ul{margin:.3rem 0 0;padding-left:1.2rem}
 """
 
 
@@ -315,6 +317,11 @@ def page(f: Mapping, board: Mapping) -> str:
 <div class="meter"><b>Skill or luck?</b> {verdict}
 <div class="bar"><i style="width:{fill}%"></i></div>
 <small>{scored} of {fewest} scored matches needed before we say anything about skill. <a href="../{index}">The scoreboard</a>.</small></div>
+<div class="short"><b>Source and analysis, in short</b>
+<ul><li><b>Source:</b> <a href="{source}">openfootball</a> past results (public domain). Nothing else: no odds, no news, no line-ups.</li>
+<li><b>Data used:</b> {nh} earlier matches of {home}, {na} of {away}, and the league's averages.</li>
+<li><b>Analysis:</b> attack and defence of each team, recent matches counted more, gives expected goals ({home} {xh:.2f}, {away} {xa:.2f}); goals as Poisson counts give the three chances.</li>
+<li><b>Checked on:</b> {ntest:,} past matches before use. Details below.</li></ul></div>
 <p><img src="../charts/{id}/chart.png" alt="Our probabilities for {home} vs {away}" width="100%"></p>
 <h2>The forecast</h2>
 <table><thead><tr><th>Result</th><th class="n">QOIROT</th><th class="n">Past frequencies</th><th class="n">One third each</th></tr></thead><tbody>{tbl}</tbody></table>

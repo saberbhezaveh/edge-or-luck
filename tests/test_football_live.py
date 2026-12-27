@@ -93,6 +93,7 @@ def test_the_page_has_what_the_plan_promises():
                  "do not claim to beat the market", "not betting advice",
                  "Too early to say", "pre-registration"):
         assert must in text, must
+    assert "Source and analysis, in short" in text.split("Where the numbers come from")[0]
     assert "After the match" not in text
     f["result"] = {"ft": [1, 1], "outcome": "draw", "brier": 0.5, "brier_third": 0.67,
                    "brier_base_b": 0.65}
