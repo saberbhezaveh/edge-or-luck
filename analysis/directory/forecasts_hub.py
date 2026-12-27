@@ -56,11 +56,11 @@ def page(kept: list) -> str:
 <title>Forecasts: skill or luck?</title>
 <style>{style}</style></head><body>
 <h1>Forecasts: skill or luck?</h1>
-<p>We forecast before the event, keep every forecast as it was, and score it afterwards, against simple baselines. {n} football forecasts have been made so far.</p>
+<p>We forecast before the event, keep every forecast as it was, and score it afterwards, against simple baselines.</p>
 <table><thead><tr><th>Field</th><th>State</th></tr></thead><tbody>{rows}</tbody></table>
 <p>The rules, written before any result: <a href="{repo}/blob/main/docs/preregistration-forecasts.md">pre-registration</a>. Statistical forecasts, not advice.</p>
 </body></html>
-""".format(style=render.STYLE, rows="".join(rows), n=len(kept), repo=REPO)
+""".format(style=render.STYLE, rows="".join(rows), repo=REPO)
 
 
 def write(into, held=None) -> list:

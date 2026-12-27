@@ -18,3 +18,11 @@ def test_league_page_lists_only_its_league():
                        "probs": [.5, .3, .2], "result": None}
     text = FL.index_page([f("en.1", "AAA"), f("de.1", "BBB")], "en.1")
     assert "AAA" in text and "BBB" not in text and "English Premier League" in text
+
+
+def test_hub_has_no_count_and_an_empty_league_says_why():
+    assert "have been made so far" not in H.page([{"x": 1}])
+    f = {"league": "en.1", "date": "2027-01-02", "id": "AAA", "home": "AAA", "away": "Z",
+         "probs": [.5, .3, .2], "result": None}
+    text = FL.index_page([f], "de.1")
+    assert "No forecast for this league yet" in text and "winter break" in text and "<table>" not in text

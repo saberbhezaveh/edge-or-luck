@@ -498,11 +498,15 @@ def index_page(kept: list, league: str = None) -> str:
 <h2>Scoreboard</h2>
 <p>All leagues together: {made} forecasts made, {scored} scored. {verdict} {line} A verdict needs at least {fewest} scored matches.</p>
 <h2>Every forecast, {name}</h2>
-<table><thead><tr><th>Date</th><th>Match</th><th>League</th><th class="n">Home / draw / away</th><th>Result</th></tr></thead><tbody>{rows}</tbody></table>
+{table}
 <p>Method and the plan written before any result: <a href="{repo}/blob/main/{doc}">pre-registration</a>. A statistical forecast, not betting advice.</p>
 <p class="note">{credit}</p>
 </body></html>
 """.format(style=render.STYLE, made=board["made"], scored=board["scored"], name=e(name),
+           table=("<table><thead><tr><th>Date</th><th>Match</th><th>League</th><th class=\"n\">Home / draw / away</th>"
+                  "<th>Result</th></tr></thead><tbody>" + rows + "</tbody></table>") if shown else
+           "<p>No forecast for this league yet. We forecast a match two to eight days before it is played, "
+           "and none is in that window now (for example in a winter break). Forecasts appear here as soon as there is one.</p>",
            leagues=league_links(league),
            verdict=e("Too early to say." if board["verdict"] == "too early"
                      else board["verdict"].capitalize() + "."),
