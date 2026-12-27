@@ -79,7 +79,7 @@ def add_menu(into: Path) -> List[Path]:
 def active_for(rel: str) -> str:
     if rel in ("inspect.html", "door-one.html"):
         return "inspect.html"
-    if rel == "forecasts.html" or rel.startswith("football"):
+    if rel == "forecasts.html" or rel.startswith(("football", "nfl", "season")):
         return "forecasts.html"
     if rel == "directory.html" or rel.startswith(("traders", "posts/")):
         return "directory.html"

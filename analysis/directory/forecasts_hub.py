@@ -21,7 +21,9 @@ FIELDS = (
      "open", "seasons.html"),
     ("US elections and votes", "Named public elections and votes, from polls and past errors.",
      "planned", None),
-    ("Other sports", "NBA, NFL, tennis.", "planned", None),
+    ("NFL", "Game forecasts before kick-off, scored against simple baselines and the betting line.",
+     "open", "nfl.html"),
+    ("Other sports", "NBA, tennis.", "planned", None),
     ("Official economic events", "Rate decisions and official statistics. Never security or crypto prices.",
      "planned", None),
     ("Science and society", "Official counts and measurements.", "planned", None),
@@ -38,6 +40,8 @@ def page(kept: list) -> str:
     for name, what, status, link in FIELDS:
         if status == "open" and link == "seasons.html":
             state = '<a href="seasons.html">Open</a><br><span class="note">One a week, on Saturdays.</span>'
+        elif status == "open" and link == "nfl.html":
+            state = '<a href="nfl.html">Open</a>'
         elif status == "open" and link:
             leagues = " · ".join('<a href="{}">{}</a>'.format(FL.league_file(lg), e(n))
                                  for lg, n in FL.LEAGUE_NAMES.items())

@@ -8,7 +8,7 @@ def test_menu_has_forecasts_and_hub_links_every_league(tmp_path):
     text = H.page([])
     for lg in FL.LEAGUE_NAMES:
         assert FL.league_file(lg) in text
-    assert text.count("Not started") == len(H.FIELDS) - 2
+    assert text.count("Not started") == len(H.FIELDS) - 3
     (tmp_path / "x").mkdir()
     assert H.write(tmp_path)[0].exists()
 
