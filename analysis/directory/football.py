@@ -118,8 +118,9 @@ def overdue(rows: list, today: date) -> list:
     """Matches dated more than STALE_AFTER_DAYS ago, with no score, whose status
     does not say they were called off."""
     limit = (today - timedelta(days=P.STALE_AFTER_DAYS)).isoformat()
-    return [r for r in rows if r["ft"] is None and r["date"] < limit
-            and r.get("status") not in P.EXCUSED_STATUSES]
+    current = season_name(today.year if today.month >= 7 else today.year - 1)
+    return [r for r in rows if r["season"] == current and r["ft"] is None
+            and r["date"] < limit and r.get("status") not in P.EXCUSED_STATUSES]
 
 
 def _days(a: str, b: str) -> int:

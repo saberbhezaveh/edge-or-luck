@@ -169,3 +169,11 @@ SUSPENDED is not overdue. Any other past match without a score still is. The
 check now reports how many overdue matches there are by status (counts only),
 so the reason for a "stale" league can be read.
 
+### Amendment 6 (2026-12-27): only the current season can be stale
+
+The second source check still showed every league stale, with overdue matches
+that had no status at all: they were matches of finished seasons that were
+never played (for example the 2019-20 season that was cut short). The rule now
+looks at the current season only (July to June). A never-played match of an
+old season is not overdue.
+

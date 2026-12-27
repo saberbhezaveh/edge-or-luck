@@ -134,9 +134,9 @@ def test_the_stored_data_has_no_split_clubs_left():
 
 def test_stale_means_a_missing_score_not_a_break():
     from datetime import date
-    old = {"date": "2026-09-20", "home": "A", "away": "B", "ft": None}
-    new = {"date": "2026-12-30", "home": "A", "away": "B", "ft": None}
-    played = {"date": "2026-09-20", "home": "A", "away": "B", "ft": [1, 0]}
+    old = {"date": "2026-09-20", "home": "A", "away": "B", "ft": None, "season": "2026-27"}
+    new = {"date": "2026-12-30", "home": "A", "away": "B", "ft": None, "season": "2026-27"}
+    played = {"date": "2026-09-20", "home": "A", "away": "B", "ft": [1, 0], "season": "2026-27"}
     today = date(2026, 12, 27)
     assert F.stale([old], today)
     assert not F.stale([new], today) and not F.stale([played, new], today)
@@ -144,3 +144,9 @@ def test_stale_means_a_missing_score_not_a_break():
 
 def test_the_plan_names_the_stale_rule():
     assert f"more than {P.STALE_AFTER_DAYS} days ago" in DOC
+
+
+def test_a_match_of_an_old_season_that_was_never_played_is_not_stale():
+    from datetime import date
+    never = {"date": "2020-04-10", "home": "A", "away": "B", "ft": None, "season": "2019-20"}
+    assert not F.stale([never], date(2026, 12, 27))
