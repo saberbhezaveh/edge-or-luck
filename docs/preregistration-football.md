@@ -104,3 +104,37 @@ kept here so the change cannot be hidden:
 The fix did not make the score better, and it is not claimed to; it makes the
 history correct. The second run is the one used.
 
+### Amendment 3 (2026-12-27): the source can go stale; no forecast from old data
+
+Found on the day the first live forecasts were tried: openfootball's current
+season files stopped being updated on 2026-09-22 (the last automatic update
+in the file's history), so results from September to December are missing,
+and the reading code silently dropped four leagues' whole current season
+because five matches carry a bare `[0, 0]` instead of a score object. Both are
+fixed or guarded:
+
+- A bare list in `score` means "no result". Only a missing file (404) is
+  skipped; any other error stops the run instead of dropping data quietly.
+- A league is forecast only if no match dated more than 3 days ago is still
+  without a score. A calendar break is not "stale", a missing score is.
+- The run says which leagues were skipped and why.
+
+The backtest uses finished seasons only and is unchanged. No live football
+forecast is made until the source is current again or another source passes
+the source rules of `docs/preregistration-forecasts.md`.
+
+The same silent drop had also removed whole earlier seasons of some leagues
+from the first two backtests (test matches: 5,250; in fact 6,873 exist). The
+third run, with complete data, is the one used. All three are kept:
+
+| | run 1 | run 2 (names) | run 3 (complete data) |
+|---|---|---|---|
+| chosen half-life, K | 365, 3 | 365, 3 | 365, 3 |
+| matches scored in test | 5,235 | 5,250 | 6,873 |
+| mean Brier, model | 0.5873 | 0.5882 | 0.5846 |
+| mean Brier, past frequencies | 0.6488 | 0.6491 | 0.6456 |
+| gap, 95% range | -0.0687 to -0.0543 | -0.0687 to -0.0537 | -0.0676 to -0.0547 |
+| gate | passed | passed | passed |
+
+The model, grid, split, scores and gate were never changed between runs.
+

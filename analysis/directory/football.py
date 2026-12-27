@@ -8,8 +8,9 @@ from __future__ import annotations
 import json
 import math
 import random
+import urllib.error
 import urllib.request
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from . import football_plan as P
@@ -32,7 +33,10 @@ def fetch(league: str, season: str) -> list[dict]:
         raw = json.load(r)
     out = []
     for m in raw.get("matches", []):
-        ft = (m.get("score") or {}).get("ft")
+        sc = m.get("score")
+        # A played match has {"ft": [h, a], ...}. Anything else (nothing, or a bare
+        # [0, 0] placeholder) is a match without a result.
+        ft = sc.get("ft") if isinstance(sc, dict) else None
         out.append({
             "date": m["date"], "home": m["team1"], "away": m["team2"],
             "ft": list(ft) if ft else None, "season": season, "league": league,
@@ -91,8 +95,9 @@ def refresh(path: str = P.STORE, today: date | None = None) -> dict:
         for s in seasons_to(today):
             try:
                 rows += fetch(lg, s)
-            except Exception:
-                continue            # a missing file is a missing season, never a guess
+            except urllib.error.HTTPError as err:
+                if err.code != 404:
+                    raise           # only a file that does not exist is skipped, nothing else
         data[lg] = rows
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(json.dumps(data, separators=(",", ":"), sort_keys=True))
@@ -101,6 +106,13 @@ def refresh(path: str = P.STORE, today: date | None = None) -> dict:
 
 def load(path: str = P.STORE) -> dict:
     return canonical(json.loads(Path(path).read_text()))
+
+
+def stale(rows: list, today: date) -> bool:
+    """True if the data is missing results: some match dated more than
+    STALE_AFTER_DAYS ago still has no score. A break in the calendar is not stale."""
+    limit = (today - timedelta(days=P.STALE_AFTER_DAYS)).isoformat()
+    return any(r["ft"] is None and r["date"] < limit for r in rows)
 
 
 def _days(a: str, b: str) -> int:

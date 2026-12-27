@@ -28,3 +28,6 @@ BOOTSTRAP = 2000
 SEED = 20261227
 FEWEST_LIVE = 30             # live matches before a verdict
 MIN_HOURS_AHEAD = 24
+
+#: A league is forecast only if no match older than this many days is still without a score.
+STALE_AFTER_DAYS = 3

@@ -115,6 +115,8 @@ def forecast(data: Mapping, kept: list, today: date, now: datetime = None) -> li
     have = {f["id"] for f in kept}
     new = []
     for league, rows in data.items():
+        if F.stale(rows, today):
+            continue                # the source is behind: no forecast from old data
         todo = [r for r in upcoming(rows, today) if fid(r) not in have]
         if not todo:
             continue
@@ -424,6 +426,10 @@ def main(argv=None) -> int:
     kept = load()
     scored = score(data, kept)
     new = forecast(data, kept, today)
+    for lg, rows in data.items():
+        if F.stale(rows, today):
+            print("{}: the source has no scores for matches before {}; no forecast".format(
+                lg, (today - timedelta(days=P.STALE_AFTER_DAYS)).isoformat()))
     kept += new
     for f in kept:
         if not chart_path(f).exists():

@@ -130,3 +130,17 @@ def test_the_stored_data_has_no_split_clubs_left():
             keys.setdefault(F.club_key(t), []).append(t)
         for k, names in keys.items():
             assert len(names) == 1, (lg, names)
+
+
+def test_stale_means_a_missing_score_not_a_break():
+    from datetime import date
+    old = {"date": "2026-09-20", "home": "A", "away": "B", "ft": None}
+    new = {"date": "2026-12-30", "home": "A", "away": "B", "ft": None}
+    played = {"date": "2026-09-20", "home": "A", "away": "B", "ft": [1, 0]}
+    today = date(2026, 12, 27)
+    assert F.stale([old], today)
+    assert not F.stale([new], today) and not F.stale([played, new], today)
+
+
+def test_the_plan_names_the_stale_rule():
+    assert f"more than {P.STALE_AFTER_DAYS} days ago" in DOC

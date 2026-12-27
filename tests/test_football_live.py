@@ -109,3 +109,10 @@ def test_the_plan_says_the_same_as_the_code():
     doc = " ".join(Path(P.DOC).read_text().split())
     assert "at least 24 hours" in doc and L.MIN_DAYS_AHEAD * 24 >= 24
     assert "never edited" in doc
+
+
+def test_no_forecast_from_a_stale_league():
+    data = _data()
+    data["en.1"].append({"date": "2026-09-20", "home": "Alpha FC", "away": "Beta FC",
+                         "league": "en.1", "season": "2026-27", "ft": None})
+    assert L.forecast(data, [], TODAY, NOW) == []
