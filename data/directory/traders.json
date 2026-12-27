@@ -14,7 +14,41 @@
     "wins": 1583
    },
    "n": 1,
-   "since": 1797824191000,
+   "since": 1798397204000,
+   "tests": [
+    {
+     "at": "2026-12-27",
+     "days": 6,
+     "passed": false,
+     "profile": {
+      "category": "mixed",
+      "markets_band": "3 to 10",
+      "median_hold_h": 1.2,
+      "median_move_pct": -0.28,
+      "size_band": "$100 to $1,000",
+      "sum_move_pct": 48.8,
+      "trades": 170,
+      "wins": 59
+     },
+     "trades": 170
+    }
+   ]
+  },
+  {
+   "found_at": "2026-12-27T18:46:44+00:00",
+   "found_in": "hyperliquid-20261227T1846",
+   "found_profile": {
+    "category": "mixed",
+    "markets_band": "11 to 30",
+    "median_hold_h": 0.3,
+    "median_move_pct": 0.02,
+    "size_band": "$100 to $1,000",
+    "sum_move_pct": 863.1,
+    "trades": 15630,
+    "wins": 8876
+   },
+   "n": 2,
+   "since": 1798397204000,
    "tests": []
   }
  ],
