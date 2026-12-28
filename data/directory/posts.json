@@ -101,8 +101,15 @@
    },
    "mastodon": {
     "attempts": 1,
-    "detail": "status 503        <!DOCTYPE html>       <html lang=\"en\">         <head>           <meta content=\"text/html; charset=UTF-8\" http-equiv=\"Content-Type\" />           <meta cha",
-    "linked": false
+    "detail": "posted",
+    "id": "117865549786454269",
+    "linked": false,
+    "media": [
+     "117865549464108918"
+    ],
+    "posted_at": "2026-12-28T19:19:23+00:00",
+    "text": "FORECAST · US continued claims · week ending Sat 2 Jan\nHigher than the week before? Our chance: 97% (past frequency 39%, always 50%: 50%). Same week, 15 past years (2020, 2021 left out): higher in 15 of 15.\nMade before the figure was out. 0 of 30 scored.\nFull analysis: https://qoirot.com/continued/continued-2027-01-02.html",
+    "url": "https://mastodon.social/@qarbeq/117865549786454269"
    },
    "telegram": {
     "attempts": 0,
