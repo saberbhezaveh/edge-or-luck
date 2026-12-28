@@ -76,3 +76,46 @@ used as the chance of higher for every week; **half** is 50% every week.
 If the gate is passed, a forecast is made each week as above, with its own page,
 kept as made and never edited. The first verdict (model vs B on the scored
 forecasts, with its interval) is said only after at least 30 resolved forecasts.
+
+## Amendments
+
+### Amendment 1 (2026-12-28): what the data showed, before any backtest
+
+The data were fetched once (`claims-data` workflow). Not a result of the model, only
+of the file:
+
+- 2,100 weeks, ending 1986-02-22 to 2026-12-12, each with all 53 jurisdictions.
+- The check against DOL's printed advance figure: for the week ending 2026-12-05
+  our sum is 265,613 against 264,267 printed (+0.51%, a normal later revision); for
+  2026-11-28, 181,457 against 182,092 (-0.35%). The week ending 2020-03-21, 2,912,512,
+  also matches the well-known jump. The week ending is `rptdate`, as planned.
+- Weeks are missing in 1986 to 1988 and not after (the gaps are weeks in which a
+  jurisdiction is absent). So that nothing is guessed: a week whose previous week
+  is missing has no change and is neither scored nor used as evidence.
+- Evidence years start in 1987: "the `Y` most recent earlier years" means among the
+  years 1987 and later, fewer than `Y` if there are not that many (2000 has 13).
+- The weekly gap in the test is `(p - o)^2` of the model minus `(B - o)^2` of B,
+  and the calibration table is on the chance of **higher**.
+
+### Amendment 2 (2026-12-28): the backtest, run once, and it passed its gate
+
+Run once, with the plan as written (and Amendment 1): training 2000 to 2014 (783 weeks),
+test 2015 to 2025 (574 weeks, 2020 and 2021 included).
+
+- Chosen setting: `Y` = 15, `a` = 0.5.
+- Mean Brier score on the test weeks: model 0.1493, B (training share of higher
+  weeks, 48.7%) 0.2489, half 0.2500. The gap to B is -0.0996, 95% interval -0.1140
+  to -0.0831: it is entirely below zero, so **the gate is passed**.
+- The model called the direction of the week (higher or lower) right in 79% of the
+  test weeks. In the calibration table, no chance bin with at least 30 cases read
+  "above its chance"; two read "below its chance" (the chance bins 0.2 and 0.3: the
+  model gave lower chances of "higher" than the weeks showed).
+
+**What this does and does not say.** The figure is not seasonally adjusted, and claims
+follow the calendar (holidays, school years, the start of quarters). The model
+knows the calendar and B and half do not, so beating them says "the calendar
+matters", not "this model sees the economy". No baseline that knows the calendar
+in another way (for example last year's change in the same week) was planned, so none
+was run; any later comparison to one would be a new amendment. The weekly test cases
+within a year are not independent, so the interval is probably narrower than it should
+be. Both are written on every page. Nothing was changed after seeing the result.
