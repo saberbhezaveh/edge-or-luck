@@ -37,10 +37,11 @@ def change_up(fig: Mapping, week: date) -> Optional[bool]:
     return a > b
 
 
-def evidence(fig: Mapping, d: date, years: int) -> tuple:
-    """(higher, counted): the same week of the `years` most recent earlier years (not 2020/2021, 1987 or later)."""
+def evidence_years(fig: Mapping, d: date, years: int) -> list:
+    """[(year, higher?)] for the same week of the `years` most recent earlier years (not 2020/2021,
+    1987 or later) in which the week and the week before it are both there and differ."""
     pool = [y for y in range(d.year - 1, FIRST_EVIDENCE_YEAR - 1, -1) if y not in P.EXCLUDED_YEARS][:years]
-    u = n = 0
+    out = []
     for y in pool:
         target = _same_day(y, d)
         # the week ending nearest to the same month and day
@@ -52,11 +53,15 @@ def evidence(fig: Mapping, d: date, years: int) -> tuple:
         if best is None:
             continue
         up = change_up(fig, best)
-        if up is None:
-            continue
-        n += 1
-        u += 1 if up else 0
-    return u, n
+        if up is not None:
+            out.append((y, up))
+    return out
+
+
+def evidence(fig: Mapping, d: date, years: int) -> tuple:
+    """(higher, counted)."""
+    got = evidence_years(fig, d, years)
+    return sum(1 for _, up in got if up), len(got)
 
 
 def chance_higher(fig: Mapping, d: date, years: int, pseudo: float) -> float:

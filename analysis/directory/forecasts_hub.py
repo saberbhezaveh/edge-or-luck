@@ -8,7 +8,7 @@ from __future__ import annotations
 import html
 from pathlib import Path
 
-from . import football_live as FL, visibility
+from . import claims_live, football_live as FL, visibility
 
 HUB = "forecasts.html"
 REPO = "https://github.com/saberbhezaveh/edge-or-luck"
@@ -50,6 +50,8 @@ def page(kept: list) -> str:
             leagues = " · ".join('<a href="{}">{}</a>'.format(FL.league_file(lg), e(n))
                                  for lg, n in FL.LEAGUE_NAMES.items())
             state = '<a href="{}">Open</a><br><span class="note">{}</span>'.format(link, leagues)
+        elif name == "Official economic events" and claims_live.load():
+            state = '<a href="claims.html">Open</a><br><span class="note">Weekly jobless claims.</span>'
         else:
             state = "Not started"
         rows.append("<tr><td><strong>{}</strong><br><span class=\"note\">{}</span></td>"

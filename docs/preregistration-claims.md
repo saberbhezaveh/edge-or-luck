@@ -119,3 +119,32 @@ in another way (for example last year's change in the same week) was planned, so
 was run; any later comparison to one would be a new amendment. The weekly test cases
 within a year are not independent, so the interval is probably narrower than it should
 be. Both are written on every page. Nothing was changed after seeing the result.
+
+### Amendment 3 (2026-12-28): the live rules, written before any live forecast
+
+The gate was passed (Amendment 2). The model is frozen as chosen: `Y` = 15, `a` = 0.5.
+
+A first draft of this amendment forecast the week after the latest week in the file.
+The file turned out to lag the Department of Labor's own Thursday release by about
+nine to eleven days, so that week would already have been published when we forecast
+it. That draft was dropped before any live forecast existed. The model does not need
+last week's figure (it uses only the same week of earlier years), so the forecast is
+made ahead instead:
+
+- A daily run reads the ETA 539 file fresh (in memory; only our own forecasts and the
+  figures we score against are kept). On a run date `t` it forecasts the week
+  ending on the first Saturday on or after `t + 5 days`, if that week has no
+  forecast: the chance that its claims are **higher** than the week before. So a
+  forecast is made at least five days before the week ends, and always before DOL
+  publishes the figure (the Thursday after the week ends).
+- If the latest week in the file is more than 28 days old, nothing is forecast.
+- A forecast is never changed. When the week and the week before it are both in the
+  file, the forecast is scored (higher or lower, from the file as it then stands); equal
+  figures are not scored. The model is scored with the Brier score against B (the
+  training share, 48.7%) and half.
+- The verdict (model vs B on the scored forecasts, with a 95% bootstrap interval)
+  is said only after at least 30 scored forecasts. Until then every page says "n of
+  30 scored".
+- Every page repeats the limit of Amendment 2: the figure is not seasonally
+  adjusted, the model knows the calendar, and beating B does not mean the model sees the
+  economy.
