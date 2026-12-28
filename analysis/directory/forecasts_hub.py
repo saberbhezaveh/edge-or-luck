@@ -32,7 +32,9 @@ SPORTS = ("Football, European leagues", "Football, season forecasts", "NFL", "Ot
 #: (title, page) of the one-off studies, shown while no forecast of these fields is live.
 STUDIES = (("How far did the final polls miss? US races, 2000-2022", "studies/polls-miss.html"),
            ("Can a simple model forecast the direction of US inflation and unemployment?",
-            "studies/econ-direction.html"))
+            "studies/econ-direction.html"),
+           ("Can a simple model tell if US gas storage will beat its usual change?",
+            "studies/gas-storage.html"))
 
 
 def page(kept: list) -> str:

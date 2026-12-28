@@ -15,14 +15,14 @@ import urllib.request
 from pathlib import Path
 from typing import Callable, List, Mapping
 
-from analysis.directory import (bulkstudy, calibstudy, coinflip, econstudy, entries, links,
+from analysis.directory import (bulkstudy, calibstudy, coinflip, econstudy, entries, gasstudy, links,
                                 post, pollstudy, posts, publish, studies, voices)
 
 #: The studies that can be said, by the name the workflow gives.
 STUDIES = {"form4": studies, "coin-flip": coinflip,
            "hyperliquid-bulk": bulkstudy,
            "polymarket-calibration": calibstudy, "polls-miss": pollstudy,
-           "econ-direction": econstudy}
+           "econ-direction": econstudy, "gas-storage": gasstudy}
 
 
 def page_is_up(address: str, opener: Callable = urllib.request.urlopen) -> bool:
