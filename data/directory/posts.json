@@ -88,6 +88,38 @@
     "url": "https://t.me/QARBEQ/40"
    }
   },
+  "announce-rss": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5r3frr2q72f|bafyreigc7d6lauvcgml2nd7mg7zdkvxsz3yymlyhv5s4uq4bsyzzlm2274",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-28T21:27:33+00:00",
+    "text": "NEW: an RSS feed.\nEvery QOIROT forecast, result and study, in your own reader. No account needed.\nhttps://qoirot.com/forecasts.xml",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5r3frr2q72f"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "117866053781197699",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-28T21:27:32+00:00",
+    "text": "NEW: an RSS feed.\nEvery QOIROT forecast, result and study, in your own reader. No account needed.\nhttps://qoirot.com/forecasts.xml",
+    "url": "https://mastodon.social/@qarbeq/117866053781197699"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "69",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-28T21:27:31+00:00",
+    "text": "NEW: an RSS feed.\nEvery QOIROT forecast, result and study, in your own reader. No account needed.\nhttps://qoirot.com/forecasts.xml",
+    "url": "https://t.me/QARBEQ/69"
+   }
+  },
   "continued-post-continued-2027-01-02": {
    "bluesky": {
     "attempts": 0,
