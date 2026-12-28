@@ -247,3 +247,33 @@ def test_a_page_that_never_comes_up_is_reported_so_the_run_can_go_red(tmp_path):
     assert publish_study.page_missing(got) is True
     assert publish_study.page_missing([{"platform": "telegram", "ok": True}]) is False
     assert publish_study.page_missing(None) is False
+
+
+def test_a_platform_that_is_down_for_a_moment_is_tried_again_in_the_same_run():
+    assert publish_study.transient("status 503 <!DOCTYPE html>") and publish_study.transient("URLError(timed out)")
+    assert not publish_study.transient("status 422 text too long") and not publish_study.transient("not sent: x")
+    assert publish_study.RETRY_WAITS == (30, 90, 240) and "telegram" not in publish_study.RETRY_PLATFORMS
+
+
+def test_mastodon_down_then_up_is_said_in_one_run(tmp_path, monkeypatch):
+    from analysis.directory import post, publish
+    calls = {"mastodon": 0}
+    def good(name):
+        return lambda *a, **k: {"ok": True, "id": name + "-1", "url": "https://example.org/" + name, "detail": "posted"}
+    def mastodon(*a, **k):
+        calls["mastodon"] += 1
+        if calls["mastodon"] < 3:
+            return {"ok": False, "detail": "status 503 <!DOCTYPE html>"}
+        return {"ok": True, "id": "m-1", "url": "https://example.org/m", "detail": "posted"}
+    monkeypatch.setattr(post, "telegram", good("telegram"))
+    monkeypatch.setattr(post, "mastodon", mastodon)
+    monkeypatch.setattr(post, "devto", good("devto"))
+    monkeypatch.setattr(publish, "_bluesky", lambda *a, **k: good("bluesky")())
+    monkeypatch.setattr(post, "bluesky_session", lambda e, s: {})
+    monkeypatch.setattr(publish, "_link", lambda *a, **k: [])
+    monkeypatch.setattr(publish, "_settled", lambda *a, **k: False)
+    naps, store = [], tmp_path / "posts.json"
+    publish_study.say(RESULT, live=True, environ={}, store=store, out=lambda s: None,
+                      up=lambda address: True, sleep=naps.append)
+    assert calls["mastodon"] == 3 and naps == [30, 90]
+    assert links.load(store)["runs"][studies.FORM4_ID]["mastodon"]["id"] == "m-1"

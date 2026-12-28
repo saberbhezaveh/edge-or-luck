@@ -25,6 +25,17 @@ STUDIES = {"form4": studies, "coin-flip": coinflip,
            "econ-direction": econstudy, "gas-storage": gasstudy}
 
 
+RETRY_WAITS = (30, 90, 240)                       # seconds, inside the same run, for a platform that is down for a moment
+RETRY_PLATFORMS = ("mastodon", "bluesky", "devto")    # not Telegram: its picture would be sent twice
+
+
+def transient(detail) -> bool:
+    """A failure that is the platform's or the network's, not ours (a text it refuses would fail again)."""
+    low = str(detail).lower()
+    return any(w in low for w in ("status 5", "status 429", "urlerror", "timed out", "timeout", "connection",
+                                  "reset by peer", "remote end closed", "temporarily"))
+
+
 PAGE_WAITS = 10
 PAGE_WAIT_SECONDS = 30
 
@@ -181,6 +192,12 @@ def say(result: Mapping, *, live: bool, study=studies, environ: Mapping = None,
                             "detail": "dry run"})
             continue
         got = go()
+        for wait in RETRY_WAITS if platform in RETRY_PLATFORMS else ():     # the platform itself was down for a moment
+            if got["ok"] is not False or not transient(got["detail"]):
+                break
+            out("{} said '{}'; trying again in {} seconds".format(platform, str(got["detail"])[:60], wait))
+            sleep(wait)
+            got = go()
         results.append({"platform": platform, "ok": got["ok"],
                         "detail": got["detail"]})
         if got["ok"] is None:
