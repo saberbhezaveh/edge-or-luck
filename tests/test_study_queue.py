@@ -29,21 +29,17 @@ def test_only_on_saturdays(tmp_path, capsys):
     assert "not one" in capsys.readouterr().out
 
 
-def test_the_real_queue_names_real_studies_and_the_workflows_wait_for_saturday():
+def test_the_real_queue_names_real_studies_and_the_workflows_exist():
     from analysis.directory import publish_study
     assert all(n in publish_study.STUDIES for n in Q.names())
-    for f in ("claims", "oil"):
-        text = Path(".github/workflows/%s.yml" % f).read_text()
-        assert 'date -u +%u' in text and "posts wait for Saturday" in text
     text = Path(".github/workflows/studies-saturday.yml").read_text()
     assert '"0 16 * * 6"' in text and "study_queue" in text
 
 
-
-def test_the_posting_step_is_valid_and_waits_for_saturday_even_when_run_by_hand():
+def test_the_posting_step_is_valid_runs_daily_and_the_code_waits_for_saturday():
     import yaml
     for f in ("claims", "oil", "gasoline"):
         y = yaml.safe_load(Path(".github/workflows/%s.yml" % f).read_text())
         step = [s for s in y["jobs"]["run"]["steps"] if s.get("name", "").startswith("Say the")][0]["run"]
-        assert 'date -u +%u)" = "6"' in step and "${" not in step.replace("$(", "")
-        assert "workflow_dispatch" not in step
+        assert step.strip() == "python -m analysis.directory.%s_post" % f
+        assert [s for s in y["jobs"]["run"]["steps"] if s.get("name", "").startswith("Check that every post")]

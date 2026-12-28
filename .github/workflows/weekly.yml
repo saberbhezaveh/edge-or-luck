@@ -90,3 +90,6 @@ jobs:
             git pull --rebase
             git push
           fi
+
+      - name: Check that every post reached every platform (red if one gave up after three tries)
+        run: python -m analysis.directory.post_health

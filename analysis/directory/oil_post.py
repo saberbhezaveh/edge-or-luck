@@ -158,8 +158,12 @@ def due(kept: list, held: Mapping) -> list:
     return out
 
 
-def main(argv=None) -> int:
-    pending = due(L.load(), links.load())
+def main(argv=None, today: date = None) -> int:
+    from .weekly import unfinished
+    held = links.load()
+    pending = due(L.load(), held)
+    if (today or date.today()).weekday() != 5:          # off Saturday: only the second try of a failure
+        pending = [one for one in pending if unfinished(held, one.ID)]
     if not pending:
         print("no oil post today")
         return 0
