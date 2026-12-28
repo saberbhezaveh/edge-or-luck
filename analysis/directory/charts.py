@@ -160,7 +160,21 @@ def _frame(plt, title: str, subtitle: str, foot1: str, foot2: str):
     return figure
 
 
+def fit(figure, text, right: float = 0.97, left: float = 0.02, floor: float = 11.0) -> None:
+    """Shrink one text until it lies inside [left, right] of the picture's width, whatever font the machine has
+    (the GitHub runner's is wider than ours, which once let a title run into the FORECAST pill)."""
+    width = figure.get_figwidth() * figure.dpi
+    renderer = figure.canvas.get_renderer()
+    while text.get_size() > floor:
+        box = text.get_window_extent(renderer)
+        if box.x1 / width <= right and box.x0 / width >= left:
+            return
+        text.set_size(text.get_size() - 0.5)
+
+
 def _save(figure, target: Path) -> None:
+    for one in figure.texts:                  # nothing may run off the picture, in any font
+        fit(figure, one)
     target.parent.mkdir(parents=True, exist_ok=True)
     # No software name or timestamp in the file: the same entry draws the same
     # bytes, which a test can rely on.

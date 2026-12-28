@@ -351,6 +351,7 @@ def _draw(S: Spec, f: Mapping, target: Path, scored: int, pill: str, colour: str
         sub, "Question: will {} be higher than the week before?".format(S.name.lower()),
         "{} A statistical forecast, not advice.".format(S.credit))
     fig.texts[0].set_size(25)               # clears the pill even in the wider fallback font
+    charts.fit(fig, fig.texts[0], right=0.735)       # and never into the pill, in any font
     fig.patches.append(FancyBboxPatch((0.745, 0.905), 0.215, 0.07, boxstyle="round,pad=0,rounding_size=0.012",
                                       transform=fig.transFigure, facecolor=colour, edgecolor="none"))
     fig.text(0.8525, 0.94, pill, size=21, weight="bold", color="#ffffff", ha="center", va="center")

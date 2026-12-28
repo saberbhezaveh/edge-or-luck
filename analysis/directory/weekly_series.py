@@ -117,6 +117,6 @@ CONTINUED = Spec(
     weekday=5, unit_long="thousand", unit_short="k", scale=1000.0, credit=DOL_CREDIT,
     figure_word="Claims", excluded_years=(2020, 2021),
     burn_in=range(1987, 2000), train=range(2000, 2015), test=range(2015, 2026), first_evidence_year=1987,
-    seed=20270102)
+    chart_version="2", seed=20270102)
 
 SERIES = {s.key: s for s in (DIESEL, CONTINUED)}

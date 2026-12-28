@@ -84,3 +84,34 @@ def test_the_real_backtest_is_the_one_in_the_doc():
     for text in ("`Y` = 15, `a` = 0.5", "0.1487", "0.2349", "-0.0861", "-0.1027 to -0.0695", "79%", "gate is passed"):
         assert text in DOC
     assert W.is_live(S)
+
+
+def test_the_title_never_runs_into_the_pill_even_in_the_wider_runner_font(tmp_path):
+    import matplotlib
+    from analysis.directory import charts
+    f = {"id": "continued-2027-01-02", "week_end": "2027-01-02", "made_at": "2026-12-28T17:46:36Z", "p_higher": 0.96875,
+         "evidence": [15, 15], "past": [], "params": {"years": 15, "pseudo": 0.5}, "result": None}
+    with matplotlib.rc_context({"font.family": "DejaVu Sans"}):
+        seen = {}
+        real = charts._save
+        def spy(fig, target):
+            width = fig.get_figwidth() * fig.dpi
+            seen["right"] = fig.texts[0].get_window_extent(fig.canvas.get_renderer()).x1 / width
+            real(fig, target)
+        charts_save, charts._save = charts._save, spy
+        try:
+            W.draw(S, f, tmp_path / "c.png")
+        finally:
+            charts._save = charts_save
+    assert seen["right"] <= 0.74
+
+
+def test_fit_shrinks_a_text_that_would_run_off_the_picture():
+    from analysis.directory import charts
+    plt = charts._plt()
+    fig = plt.figure(figsize=(6, 3), dpi=100)
+    t = fig.text(0.04, 0.5, "A rather long title " * 2, size=30)
+    charts.fit(fig, t)
+    assert t.get_size() < 30
+    assert t.get_window_extent(fig.canvas.get_renderer()).x1 / 600 <= 0.97
+    plt.close(fig)
