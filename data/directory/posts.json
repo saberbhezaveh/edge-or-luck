@@ -156,6 +156,40 @@
     "url": "https://t.me/QARBEQ/42"
    }
   },
+  "gpost-gasoline-2027-01-08": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5prseqq2627|bafyreigo2ix4f254ck55sxenaxxzmbhe2nc36pmqork7mbptwvlkevssu4",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-28T09:02:59+00:00",
+    "text": "FORECAST · US gasoline stocks · week ending Fri 8 Jan\nHigher than the week before? Our chance: 89% (past frequency 50%, always 50%: 50%). Same week, last 15 years: higher in 15 of 15.\nMade before the figure was out. 0 of 30 scored.\nFull analysis",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5prseqq2627"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "117863125957081600",
+    "linked": false,
+    "media": [
+     "117863125771817298"
+    ],
+    "posted_at": "2026-12-28T09:02:57+00:00",
+    "text": "FORECAST · US gasoline stocks · week ending Fri 8 Jan\nHigher than the week before? Our chance: 89% (past frequency 50%, always 50%: 50%). Same week, last 15 years: higher in 15 of 15.\nMade before the figure was out. 0 of 30 scored.\nFull analysis: https://qoirot.com/gasoline/gasoline-2027-01-08.html",
+    "url": "https://mastodon.social/@qarbeq/117863125957081600"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "61",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-28T09:02:53+00:00",
+    "text": "FORECAST · US gasoline stocks · week ending Fri 8 Jan\n\nWill US total gasoline stocks (barrels, not a price) be higher than the week before?\n\nOur chance of higher: 89%\nPast frequency: 50% · Always 50%: 50%\nSame week, last 15 years: higher in 15 of 15.\n\nMade before the figure was out, never edited.\nSkill or luck? 0 of 30 scored. The model knows the calendar, not the gasoline market.\nSources and full analysis: https://qoirot.com/gasoline/gasoline-2027-01-08.html\nData: U.S. Energy Information Administration. Not advice.",
+    "url": "https://t.me/QARBEQ/61"
+   }
+  },
   "hip3-20261219T0829": {
    "bluesky": {
     "attempts": 0,
