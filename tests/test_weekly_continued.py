@@ -72,3 +72,15 @@ def test_the_real_file_matches_what_dol_printed():
     if p.exists():
         weeks = json.loads(p.read_text())["weeks"]
         assert "1634644" in S.check(weeks)
+
+
+def test_the_real_backtest_is_the_one_in_the_doc():
+    import json
+    r = json.loads(Path(S.backtest_file).read_text())
+    assert r["best"] == [15, 0.5] and r["n_train"] == 783 and r["n_test"] == 574 and r["passes"] is True
+    assert (round(r["brier_model"], 4), round(r["brier_b"], 4), round(r["brier_half"], 4)) == (0.1487, 0.2349, 0.25)
+    assert (round(r["gap_vs_b"], 4), round(r["ci"][0], 4), round(r["ci"][1], 4)) == (-0.0861, -0.1027, -0.0695)
+    assert round(r["hit"], 2) == 0.79 and round(r["base_rate_train"], 3) == 0.39
+    for text in ("`Y` = 15, `a` = 0.5", "0.1487", "0.2349", "-0.0861", "-0.1027 to -0.0695", "79%", "gate is passed"):
+        assert text in DOC
+    assert W.is_live(S)

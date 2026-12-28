@@ -459,7 +459,7 @@ def page(S: Spec, f: Mapping, board: Mapping) -> str:
 <p><img src="../charts/{cid}/chart.png" alt="Our forecast: chance of higher {p}" width="100%"></p>
 <p>Will {noun} (not seasonally adjusted; {unit_note}) be higher at the end of the week ending {day} than a week earlier? Our chance of higher: <strong>{p}</strong>; lower: <strong>{q}</strong>. Made {made} UTC, before the figure was out, never edited.</p>
 <h2>Analysis, in short</h2>
-<p>The figure follows the calendar ({calendar}). The model looks at the same week of each of the last {years} earlier years and asks whether it rose from the week before. It rose in {u} of {n}, which gives a chance of ({u} + {a}) / ({n} + {a2}) = {p}.</p>
+<p>The figure follows the calendar ({calendar}). The model looks at the same week of each of the last {years} earlier years{skip} and asks whether it rose from the week before. It rose in {u} of {n}, which gives a chance of ({u} + {a}) / ({n} + {a2}) = {p}.</p>
 <ul>{past}</ul>
 {out}
 <h2>Skill or luck?</h2>
@@ -472,6 +472,7 @@ def page(S: Spec, f: Mapping, board: Mapping) -> str:
            noun=e(S.noun), unit_note=e(S.unit_note), calendar=e(S.calendar), day=e(_day(f["week_end"])),
            p=_pct(f["p_higher"]), q=_pct(1 - f["p_higher"]),
            made=e(f["made_at"].replace("T", " ").replace("Z", "")), years=f["params"]["years"], u=u, n=n,
+           skip=(" (leaving out {})".format(" and ".join(str(y) for y in S.excluded_years)) if S.excluded_years else ""),
            a=f["params"]["pseudo"], a2=2 * f["params"]["pseudo"], past=past, out=out, scored=board["scored"],
            fewest=S.fewest_live, verdict=e(verdict), nt=cfg["n_test"], t0=S.test[0], t1=S.test[-1],
            bm=cfg["brier_model"], bb=cfg["brier_b"], bh=cfg["brier_half"], limit=e(limit_text(S)), repo=REPO,
@@ -575,7 +576,7 @@ def forecast_text(S: Spec, f: Mapping, scored: int, where: str, flavour: str) ->
             "Will {} ({}) be higher than the week before?".format(S.noun, S.unit_note),
             "", "Our chance of higher: {}".format(_pct(f["p_higher"])),
             "Past frequency: {} \u00b7 Always 50%: 50%".format(_pct(base)),
-            "Same week, last {} years: higher in {} of {}.".format(n, u, n), "",
+            "Same week, {}: higher in {} of {}.".format(_years_phrase(S, n), u, n), "",
             "Made before the figure was out, never edited.",
             "Skill or luck? {} of {} scored. The model knows the calendar, not {}.".format(
                 scored, S.fewest_live, S.market),
@@ -583,10 +584,17 @@ def forecast_text(S: Spec, f: Mapping, scored: int, where: str, flavour: str) ->
             "{} Not advice.".format(S.credit)])
     return "\n".join([
         head,
-        "Higher than the week before? Our chance: {} (past frequency {}, always 50%: 50%). Same week, last {} years: higher in {} of {}.".format(
-            _pct(f["p_higher"]), _pct(base), n, u, n),
+        "Higher than the week before? Our chance: {} (past frequency {}, always 50%: 50%). Same week, {}: higher in {} of {}.".format(
+            _pct(f["p_higher"]), _pct(base), _years_phrase(S, n), u, n),
         "Made before the figure was out. {} of {} scored.".format(scored, S.fewest_live),
         "Full analysis: {}".format(where) if flavour == "mastodon" else "Full analysis"])
+
+
+def _years_phrase(S: Spec, n: int) -> str:
+    """'last 15 years', or '15 past years (2020, 2021 left out)' when the series leaves years out of its evidence."""
+    if not S.excluded_years:
+        return "last {} years".format(n)
+    return "{} past years ({} left out)".format(n, ", ".join(str(y) for y in S.excluded_years))
 
 
 def result_text(S: Spec, f: Mapping, scored: int, where: str, flavour: str, earlier: str = "") -> str:
