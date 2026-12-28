@@ -20,7 +20,7 @@ jobs:
           python-version: "3.13"
 
       - name: Install
-        run: pip install -r requirements-directory.txt
+        run: pip install xlrd==2.0.2
 
       - name: Fetch
         run: python -m analysis.directory.oil_data

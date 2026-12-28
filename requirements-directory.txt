@@ -2,5 +2,3 @@
 # engine, the browser bundle or the tests of either; only the weekly workflow
 # and the chart tests need it.
 matplotlib==3.11.2
-# Reading the EIA history file (an old Excel .xls), analysis/directory/oil_data.py.
-xlrd==2.0.2
