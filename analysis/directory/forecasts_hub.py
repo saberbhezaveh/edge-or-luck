@@ -76,11 +76,13 @@ def page(kept: list) -> str:
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Forecasts: skill or luck?</title>
+<link rel="alternate" type="application/rss+xml" title="QOIROT: forecasts and studies" href="forecasts.xml">
 <style>{style}</style></head><body>
 <h1>Forecasts: skill or luck?</h1>
 <p>We forecast before the event, keep every forecast as it was, and score it afterwards, against simple baselines.</p>
 <table><thead><tr><th>Field</th><th>State</th></tr></thead><tbody>{rows}</tbody></table>
-{studies}<p>The rules, written before any result: <a href="{repo}/blob/main/docs/preregistration-forecasts.md">pre-registration</a>. Statistical forecasts, not advice.</p>
+{studies}<p><a href="forecasts.xml">RSS feed</a>: every forecast, result and study, in a reader of your choice.</p>
+<p>The rules, written before any result: <a href="{repo}/blob/main/docs/preregistration-forecasts.md">pre-registration</a>. Statistical forecasts, not advice.</p>
 </body></html>
 """.format(style=render.STYLE, rows="".join(rows), repo=REPO,
            studies="<h2>Studies so far</h2><ul>{}</ul>".format("".join(
