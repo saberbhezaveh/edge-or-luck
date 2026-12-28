@@ -43,3 +43,14 @@ def test_backtest_on_a_world_where_the_pattern_holds():
     r = G.backtest([[d.isoformat(), v] for d, v in _fig().items()])
     assert r["passes"] and r["gap_vs_b"] < -0.1 and r["n_test"] > 500
     assert set(r) >= {"best", "grid", "ci", "calibration", "brier_model", "brier_b", "brier_half"}
+
+
+def test_the_real_backtest_is_the_one_in_the_doc():
+    import json
+    r = json.loads(Path(P.BACKTEST).read_text())
+    assert r["best"] == [15, 2.0] and r["n_train"] == 521 and r["n_test"] == 574 and r["passes"] is True
+    assert (round(r["brier_model"], 4), round(r["brier_b"], 4), round(r["brier_half"], 4)) == (0.2025, 0.2502, 0.25)
+    assert (round(r["gap_vs_b"], 4), round(r["ci"][0], 4), round(r["ci"][1], 4)) == (-0.0477, -0.0608, -0.0349)
+    assert round(r["hit"], 2) == 0.70 and round(r["base_rate_train"], 3) == 0.505
+    for text in ("`Y` = 15, `a` = 2", "0.2025", "0.2502", "-0.0477", "-0.0608 to -0.0349", "70%", "gate is passed"):
+        assert text in DOC

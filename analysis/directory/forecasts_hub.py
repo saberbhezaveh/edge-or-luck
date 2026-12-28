@@ -8,7 +8,7 @@ from __future__ import annotations
 import html
 from pathlib import Path
 
-from . import claims_live, football_live as FL, oil_live, visibility
+from . import claims_live, football_live as FL, gasoline_live, oil_live, visibility
 
 HUB = "forecasts.html"
 REPO = "https://github.com/saberbhezaveh/edge-or-luck"
@@ -45,7 +45,9 @@ def page(kept: list) -> str:
             ("Jobless claims, weekly", "Will US initial jobless claims be higher than the week before? Every week, from the Department of Labor.",
              "claims.html", claims_live.load()),
             ("Crude oil stocks, weekly", "Will US commercial crude oil stocks be higher than the week before? Barrels, not a price; every week, from EIA.",
-             "oil.html", oil_live.load())):
+             "oil.html", oil_live.load()),
+            ("Gasoline stocks, weekly", "Will US total gasoline stocks be higher than the week before? Barrels, not a price; every week, from EIA.",
+             "gasoline.html", gasoline_live.load())):
         if kept_:
             rows.append("<tr><td><strong>{}</strong><br><span class=\"note\">{}</span></td>"
                         "<td><a href=\"{}\">Open</a></td></tr>".format(e(name), e(what), page_link))

@@ -1,0 +1,96 @@
+# Weekly gasoline stocks forecasts, every day. Written in `docs/preregistration-gasoline.md`.
+# It reads EIA's weekly gasoline stocks history file fresh (in memory), scores the forecasts whose week has
+# appeared, makes the forecast for the week ending on the first Friday five or more days ahead if
+# it has none, draws the charts, keeps ONLY our own forecasts and charts, and puts the site up
+# with a page for each. A forecast, once kept, is never changed.
+#
+# Commits made with GITHUB_TOKEN do not start `site`, so this workflow builds and puts the site up
+# itself. After the pages are up it says the week's posts (a forecast when it is made, a result when
+# the week is scored; fixed words, approved 2026-12-28), only if the repository variable DIRECTORY_POST
+# is `live`.
+name: gasoline
+
+on:
+  schedule:
+    - cron: "0 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gasoline
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: pip install -r requirements.txt -r requirements-dev.txt -r requirements-directory.txt xlrd==2.0.2
+
+      - name: The plan and the code still agree
+        run: python -m pytest -q tests/test_gasoline.py tests/test_gasoline_data.py tests/test_gasoline_live.py tests/test_gasoline_post.py
+
+      - name: Score, forecast, draw
+        run: python -m analysis.directory.gasoline_live
+
+      - name: Keep our forecasts and their charts (never the source's rows)
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/econ/gasoline-forecasts.json data/econ/gasoline-chart-version.txt data/directory/charts
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Oil: forecasts and results"
+            git pull --rebase
+            git push
+          fi
+
+      - name: Build the site
+        if: ${{ vars.DEPLOY_SITE == 'true' }}
+        run: python web/build.py
+
+      - name: Put the site up
+        if: ${{ vars.DEPLOY_SITE == 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --assets=./web/dist --name flat-sky-673e --compatibility-date=2026-12-01
+
+      - name: Say the gasoline posts (a dry run unless DIRECTORY_POST is live)
+        env:
+          DIRECTORY_POST: ${{ vars.DIRECTORY_POST }}
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          MASTODON_INSTANCE: ${{ secrets.MASTODON_INSTANCE }}
+          MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ "$(date -u +%u)" = "6" ] || [ "${ github.event_name }" = "workflow_dispatch" ]; then
+            python -m analysis.directory.gasoline_post
+          else
+            echo "posts wait for Saturday"
+          fi
+
+      - name: Keep where it was said
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/directory/posts.json
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Oil: where a post was said"
+            git pull --rebase
+            git push
+          fi

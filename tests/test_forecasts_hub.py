@@ -45,9 +45,10 @@ def test_sports_are_kept_but_not_shown_or_said_while_not_public(tmp_path, monkey
 
 
 def test_each_weekly_forecast_has_its_own_row_not_a_run_on_line(monkeypatch):
-    from analysis.directory import claims_live, oil_live
+    from analysis.directory import claims_live, gasoline_live, oil_live
     monkeypatch.setattr(claims_live, "load", lambda path=None: [{"x": 1}])
     monkeypatch.setattr(oil_live, "load", lambda path=None: [{"x": 1}])
+    monkeypatch.setattr(gasoline_live, "load", lambda path=None: [{"x": 1}])
     hub = H.page([])
-    assert "<strong>Jobless claims, weekly</strong>" in hub and "<strong>Crude oil stocks, weekly</strong>" in hub
+    assert "<strong>Jobless claims, weekly</strong>" in hub and "<strong>Crude oil stocks, weekly</strong>" in hub and "<strong>Gasoline stocks, weekly</strong>" in hub and 'href="gasoline.html">Open' in hub
     assert 'href="claims.html">Open' in hub and 'href="oil.html">Open' in hub and "Jobless claims</a> &middot;" not in hub
