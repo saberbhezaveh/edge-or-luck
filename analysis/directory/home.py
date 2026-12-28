@@ -10,7 +10,7 @@ import html
 from pathlib import Path
 from typing import Iterable, List, Mapping
 
-from analysis.directory import (visibility, bulkstudy, calibstudy, coinflip, entries, logo, posts, render,
+from analysis.directory import (bulkstudy, calibstudy, coinflip, entries, logo, posts, render,
                                 studies, words)
 
 PLATFORMS = (
@@ -39,8 +39,7 @@ def menu(active: str = "", up: str = "") -> str:
     links = "".join(
         '<a href="{}{}"{}>{}</a>'.format(
             up, target, ' class="on"' if target == active else "", label)
-        for label, target in _MENU
-        if visibility.SPORTS_PUBLIC or target != "forecasts.html")
+        for label, target in _MENU)
     links += '<a href="{}">Code</a>'.format(posts.REPO)
     return ('{mark}<nav class="site"><span class="brand" role="img" aria-label="QOIROT">{logo}</span>'
             '{links}</nav>').format(mark=_MARK, links=links, logo=logo.SVG)

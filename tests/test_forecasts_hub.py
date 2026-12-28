@@ -32,10 +32,13 @@ def test_hub_has_no_count_and_an_empty_league_says_why():
 def test_sports_are_kept_but_not_shown_or_said_while_not_public(tmp_path, monkeypatch, capsys):
     from analysis.directory import football_post, nfl_post, season_post, football_weekly, render
     assert visibility.SPORTS_PUBLIC is False
-    assert "forecasts.html" not in home.menu()
+    assert "forecasts.html" in home.menu()
+    hub = H.page([])
+    assert "Football" not in hub and "NFL" not in hub and "polls-miss.html" in hub and "econ-direction.html" in hub
+    assert "US elections and votes" in hub
     for mod in (football_post, nfl_post, season_post, football_weekly):
         assert mod.main([]) == 0
     assert capsys.readouterr().out.count("sports forecasts are not said") == 4
     render.write(tmp_path, [], {}, None, [])
     names = {p.name for p in tmp_path.rglob("*.html")}
-    assert not any(n.startswith(("football", "nfl", "seasons", "forecasts")) for n in names)
+    assert not any(n.startswith(("football", "nfl", "seasons")) for n in names) and "forecasts.html" in names

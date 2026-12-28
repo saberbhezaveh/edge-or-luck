@@ -231,6 +231,7 @@ def page(rows: list, held: Mapping = None) -> str:
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title>
 <style>{style}</style></head><body>
+<p class="note"><a href="../forecasts.html">All forecasts</a></p>
 <h1>{title}</h1>
 <p>{source} A one-off check, plan written before the numbers.</p>
 <h2>What we did</h2>

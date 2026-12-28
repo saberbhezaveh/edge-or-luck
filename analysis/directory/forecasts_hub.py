@@ -8,7 +8,7 @@ from __future__ import annotations
 import html
 from pathlib import Path
 
-from . import football_live as FL
+from . import football_live as FL, visibility
 
 HUB = "forecasts.html"
 REPO = "https://github.com/saberbhezaveh/edge-or-luck"
@@ -33,11 +33,21 @@ FIELDS = (
 )
 
 
+SPORTS = ("Football, European leagues", "Football, season forecasts", "NFL", "Other sports")
+
+#: (title, page) of the one-off studies, shown while no forecast of these fields is live.
+STUDIES = (("How far did the final polls miss? US races, 2000-2022", "studies/polls-miss.html"),
+           ("Can a simple model forecast the direction of US inflation and unemployment?",
+            "studies/econ-direction.html"))
+
+
 def page(kept: list) -> str:
     from . import render
     e = html.escape
     rows = []
     for name, what, status, link in FIELDS:
+        if name in SPORTS and not visibility.SPORTS_PUBLIC:
+            continue
         if status == "open" and link == "seasons.html":
             state = '<a href="seasons.html">Open</a><br><span class="note">One a week, on Saturdays.</span>'
         elif status == "open" and link == "nfl.html":
@@ -58,9 +68,11 @@ def page(kept: list) -> str:
 <h1>Forecasts: skill or luck?</h1>
 <p>We forecast before the event, keep every forecast as it was, and score it afterwards, against simple baselines.</p>
 <table><thead><tr><th>Field</th><th>State</th></tr></thead><tbody>{rows}</tbody></table>
-<p>The rules, written before any result: <a href="{repo}/blob/main/docs/preregistration-forecasts.md">pre-registration</a>. Statistical forecasts, not advice.</p>
+{studies}<p>The rules, written before any result: <a href="{repo}/blob/main/docs/preregistration-forecasts.md">pre-registration</a>. Statistical forecasts, not advice.</p>
 </body></html>
-""".format(style=render.STYLE, rows="".join(rows), repo=REPO)
+""".format(style=render.STYLE, rows="".join(rows), repo=REPO,
+           studies="<h2>Studies so far</h2><ul>{}</ul>".format("".join(
+               '<li><a href="{}">{}</a></li>'.format(a, e(t)) for t, a in STUDIES)))
 
 
 def write(into, held=None) -> list:

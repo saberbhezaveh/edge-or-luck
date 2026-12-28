@@ -427,6 +427,6 @@ def write(into: Path, runs: Iterable[Mapping] = None, held: Mapping = None,
         football_live.write(into, held)
         season_live.write(into, held)
         nfl_live.write(into, held)
-        forecasts_hub.write(into, held)
+    forecasts_hub.write(into, held)
     home.write(into, runs)
     return target
