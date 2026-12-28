@@ -47,6 +47,7 @@ def test_page_chart_and_article(tmp_path):
     out = S.write(tmp_path)
     assert out[0].exists() and "How far did the final polls miss?" in out[0].read_text()
     assert P.CREDIT in out[0].read_text()
+    assert (tmp_path / "charts" / S.ID / "chart.png").read_bytes()[:4] == b"\x89PNG" and "charts/" + S.ID in out[0].read_text()
     img = S.images(rows, tmp_path)
     assert img[0][1][:4] == b"\x89PNG"
     title, md = S.texts(rows)["devto"]

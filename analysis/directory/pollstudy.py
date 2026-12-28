@@ -234,6 +234,7 @@ def page(rows: list, held: Mapping = None) -> str:
 <p class="note"><a href="../forecasts.html">All forecasts</a></p>
 <h1>{title}</h1>
 <p>{source} A one-off check, plan written before the numbers.</p>
+<img src="../charts/{id}/chart.png" alt="The miss of the final poll average, by election year" style="max-width:100%">
 <h2>What we did</h2>
 <p>For each of {n} two-party races (President, Senate, Governor, House) with at least 3 polls, we took the polls from 14 to 44 days before the election, counted newer ones more (half-life 10 days), and averaged the margin (Democrat minus Republican). We compared it with the actual margin.</p>
 <h2>The typical miss, by race</h2>
@@ -251,7 +252,7 @@ def page(rows: list, held: Mapping = None) -> str:
 {said}
 <p class="note">{credit}</p>
 </body></html>
-""".format(title=esc(TITLE), style=render.STYLE, source=esc(SOURCE), n=_n(f["n"]), types=types,
+""".format(id=ID, title=esc(TITLE), style=render.STYLE, source=esc(SOURCE), n=_n(f["n"]), types=types,
            years=years, result=esc(_result(f)).replace("\n", "<br>"), repo=posts.REPO, plan=PLAN_DOC,
            src=P.SOURCE_PAGE, said=said, credit=P.CREDIT)
 
@@ -264,4 +265,10 @@ def write(into: Path, held: Mapping = None) -> List[Path]:
     target = Path(into) / PAGE
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page(rows, held), encoding="utf-8")
+    folder = Path(into) / "charts" / ID              # the picture the posts carry, put beside the page
+    folder.mkdir(parents=True, exist_ok=True)
+    if chart_path().exists():
+        (folder / "chart.png").write_bytes(chart_path().read_bytes())
+    else:
+        draw(rows, folder / "chart.png")
     return [target]

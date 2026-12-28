@@ -253,6 +253,7 @@ def page(result: Mapping, held: Mapping = None) -> str:
 <p class="note"><a href="../forecasts.html">All forecasts</a></p>
 <h1>{title}</h1>
 <p>{source} A one-off check, plan written before the numbers, run once.</p>
+<img src="../charts/{id}/chart.png" alt="The chart that goes with this study" style="max-width:100%">
 <h2>What we did</h2>
 <p>For {n} months ({first}-{last}) we asked, before each month's figure came out: will the monthly change of US consumer prices, and the unemployment rate, be lower than, the same as, or higher than the month before? The model used only the last 6 to 24 months of the figure itself (window and weighting chosen on 2006-2015, then frozen) and gave three probabilities. Score: Brier (0.667 is always one third; lower is better).</p>
 <h2>Result</h2>
@@ -271,7 +272,7 @@ def page(result: Mapping, held: Mapping = None) -> str:
 {said}
 <p class="note">{source}</p>
 </body></html>
-""".format(title=esc(TITLE), style=render.STYLE, source=esc(SOURCE), n=f["n"], first=FIRST, last=LAST,
+""".format(id=ID, title=esc(TITLE), style=render.STYLE, source=esc(SOURCE), n=f["n"], first=FIRST, last=LAST,
            result=esc(_result(f)).replace("\n", "<br>"), score=_html_table(SCORE_HEAD, _score_rows(f)),
            c1=_html_table(CALIB_HEAD, _calib_rows(f, "cpi")), c2=_html_table(CALIB_HEAD, _calib_rows(f, "unemployment")),
            read=esc(READ), repo=posts.REPO, plan=PLAN_DOC, said=said)
@@ -285,4 +286,10 @@ def write(into: Path, held: Mapping = None) -> List[Path]:
     target = Path(into) / PAGE
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page(result, held), encoding="utf-8")
+    folder = Path(into) / "charts" / ID              # the picture the posts carry, put beside the page
+    folder.mkdir(parents=True, exist_ok=True)
+    if chart_path().exists():
+        (folder / "chart.png").write_bytes(chart_path().read_bytes())
+    else:
+        draw(result, folder / "chart.png")
     return [target]

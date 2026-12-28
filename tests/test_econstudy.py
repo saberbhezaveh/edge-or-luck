@@ -37,6 +37,7 @@ def test_page_chart_and_article(tmp_path):
     out = S.write(tmp_path)
     text = out[0].read_text()
     assert out[0].exists() and "Can a simple model forecast" in text and "Too few" in text
+    assert (tmp_path / "charts" / S.ID / "chart.png").read_bytes()[:4] == b"\x89PNG" and "charts/" + S.ID in text
     assert S.images(r, tmp_path)[0][1][:4] == b"\x89PNG"
     title, md = S.texts(r)["devto"]
     assert "## Were the chances right?" in md and "| Consumer prices |" in md
