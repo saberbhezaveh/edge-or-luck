@@ -88,6 +88,8 @@ def test_pages_and_charts(tmp_path, monkeypatch):
     text = (tmp_path / "site" / P.INDEX).read_text()
     assert len(out) >= 2 and "Jobless claims forecasts: skill or luck?" in text and "not seasonally adjusted" in text
     page = out[1].read_text()
+    assert 'src="../charts/claims-2027-01-02/chart.png"' in page and 'src="../charts/claims-2027-01-02-result/chart.png"' in page
+    assert (tmp_path / "site" / "charts" / "claims-2027-01-02" / "chart.png").exists()
     assert "never edited" in page and "1 of 30 weeks scored" in page and "Data: U.S. Department of Labor" in page
 
 

@@ -225,8 +225,8 @@ def page(f: Mapping, board: Mapping) -> str:
     u, n = f["evidence"]
     out = ""
     if res and res["scored"]:
-        out = "<h2>Result</h2><p>Claims went from {} to {}: <strong>{}</strong>. Score for this week (lower is better): QOIROT {:.3f}; always 50%: {:.3f}.</p>".format(
-            _num(res["prev_figure"]), _num(res["figure"]), res["outcome"], res["brier"], res["brier_half"])
+        out = "<h2>Result</h2><p><img src=\"../charts/{}-result/chart.png\" alt=\"Result\" width=\"100%\"></p><p>Claims went from {} to {}: <strong>{}</strong>. Score for this week (lower is better): QOIROT {:.3f}; always 50%: {:.3f}.</p>".format(
+            f["id"], _num(res["prev_figure"]), _num(res["figure"]), res["outcome"], res["brier"], res["brier_half"])
     elif res:
         out = "<h2>Result</h2><p>The two weeks were equal ({}); this week is not scored.</p>".format(_num(res["figure"]))
     past = "".join("<li>{}: {}</li>".format(y, "higher" if up else "lower") for y, up in f["past"]) or "<li>none</li>"
@@ -238,6 +238,7 @@ def page(f: Mapping, board: Mapping) -> str:
 <style>{style}</style></head><body>
 <p class="note"><a href="{index}">All claims forecasts</a> &middot; <a href="forecasts.html">All forecasts</a></p>
 <h1>{title}</h1>
+<p><img src="../charts/{cid}/chart.png" alt="Our forecast: chance of higher {p}" width="100%"></p>
 <p>Will initial claims for unemployment insurance (not seasonally adjusted, 53 jurisdictions) be higher in the week ending {day} than in the week before? Our chance of higher: <strong>{p}</strong>; lower: <strong>{q}</strong>. Made {made} UTC, before the figure was out, never edited.</p>
 <h2>Analysis, in short</h2>
 <p>Claims follow the calendar. The model looks at the same week of each of the last {years} earlier years (2020 and 2021 left out) and asks whether claims rose from the week before. They rose in {u} of {n}, which gives a chance of ({u} + {a}) / ({n} + {a2}) = {p}.</p>
@@ -249,7 +250,7 @@ def page(f: Mapping, board: Mapping) -> str:
 <p>Backtest, written before it was run: {nt} weeks from 2015 to 2025. Mean score QOIROT {bm:.3f}, the training share of higher weeks {bb:.3f}, always 50% {bh:.3f} (lower is better). {limit} Past figures are as revised today; a live week is scored from the file as it then stands. <a href="{repo}/blob/main/{doc}">Pre-registration</a>. A statistical forecast, not advice.</p>
 <p class="note">{credit}</p>
 </body></html>
-""".format(title=e(title(f)), style=render.STYLE, index=P.INDEX, day=e(_day(f["week_end"])), p=_pct(f["p_higher"]), q=_pct(1 - f["p_higher"]),
+""".format(title=e(title(f)), cid=f["id"], style=render.STYLE, index=P.INDEX, day=e(_day(f["week_end"])), p=_pct(f["p_higher"]), q=_pct(1 - f["p_higher"]),
            made=e(f["made_at"].replace("T", " ").replace("Z", "")), years=f["params"]["years"], u=u, n=n,
            a=f["params"]["pseudo"], a2=2 * f["params"]["pseudo"], past=past, out=out, scored=board["scored"],
            fewest=P.FEWEST_LIVE, verdict=e(verdict), nt=cfg["n_test"], bm=cfg["brier_model"], bb=cfg["brier_b"],
