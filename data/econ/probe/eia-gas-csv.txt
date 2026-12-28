@@ -1,0 +1,22 @@
+URL: https://ir.eia.gov/ngs/wngsr.csv
+RESULT: 200 text/plain 1476
+-----
+M-oM-;M-?Energy Information Administration^M
+"Working Gas in Underground Storage, Lower 48"^M
+"Released: December 23, 2026 at 12:00 p.m. (eastern time) for the Week Ending December 18, 2026"^M
+"Next Release: December 31, 2026"^M
+Region,Stocks in billion (Bcf),,,,,,,,,,,,Historical Comparisons^M
+,,,,,,,,,,,,,Year Ago (12/18/25),,,,,,5-Year (2021-25) Average^M
+,18-Dec-26,,,11-Dec-26,,,net change (Bcf),,,implied flow (Bcf),,,stocks (Bcf),,,% change,,,stocks (Bcf),,,% change^M
+East,"872","","","894","",,"-22","",,"-22",,"","758",,,"15.0",,,"792",,,"10.1",,"",""^M
+Midwest,"1,025","","","1,064","",,"-39","",,"-39",,"","913",,,"12.3",,,"960",,,"6.8",,"",""^M
+Mountain,"239","","","247","",,"-8","",,"-8",,"","267",,,"-10.5",,,"226",,,"5.8",,"",""^M
+Pacific,"281","","","290","",,"-9","",,"-9",,"","303",,,"-7.3",,,"261",,,"7.7",,"",""^M
+South Central,"1,238","","","1,260","",,"-22","",,"-22",,"","1,197",,,"3.4",,,"1,188",,,"4.2",,"",""^M
+  Salt,"356","","","356","",,"0","",,"0",,"","325",,,"9.5",,,"334",,,"6.6",,"",""^M
+  Nonsalt,"882","","","905","",,"-23","",,"-23",,"","872",,,"1.1",,,"854",,,"3.3",,"",""^M
+Total,"3,655","","","3,756","",,"-101","",,"-101",,"","3,437",,,"6.3",,,"3,428",,,"6.6",,"",""^M
+Note: This table is provided for ready processing of weekly volumes estimates. ^M
+It does not include any special notices or other additional information ^M
+that is available only on the official Weekly Natural Gas Storage Report ^M
+which is located at http://ir.eia.gov/ngs/ngs.html. ^M

@@ -1,0 +1,44 @@
+URL: https://www.dol.gov/ui/data.pdf
+RESULT: 200 application/pdf 542758
+-----
+%PDF-1.7^M
+%M-5M-5M-5M-5^M
+1 0 obj^M
+<</Type/Catalog/Pages 2 0 R/Lang(en) /StructTreeRoot 66 0 R/Outlines 57 0 R/MarkInfo<</Marked true>>/Metadata 2520 0 R/ViewerPreferences 2521 0 R>>^M
+endobj^M
+2 0 obj^M
+<</Type/Pages/Count 9/Kids[ 3 0 R 27 0 R 31 0 R 33 0 R 40 0 R 42 0 R 44 0 R 46 0 R 48 0 R] >>^M
+endobj^M
+3 0 obj^M
+<</Type/Page/Parent 2 0 R/Resources<</Font<</F1 5 0 R/F2 10 0 R>>/ExtGState<</GS7 7 0 R/GS8 8 0 R>>/XObject<</Image12 12 0 R/Image14 14 0 R/Image17 17 0 R/Image19 19 0 R/Image21 21 0 R/Image24 24 0 R/Image25 25 0 R/Image26 26 0 R>>/ProcSet[/PDF/Text/ImageB/ImageC/ImageI] >>/Annots[ 9 0 R 13 0 R 16 0 R 18 0 R 20 0 R 23 0 R] /MediaBox[ 0 0 612 792] /Contents 4 0 R/Group<</Type/Group/S/Transparency/CS/DeviceRGB>>/Tabs/S/StructParents 0>>^M
+endobj^M
+4 0 obj^M
+<</Filter/FlateDecode/Length 2373>>^M
+stream^M
+xM-^\M-MZ[oM-cM-6^R~^OM-^PM-^?M-@M-7ZM-^ECM-^KM-$HM-^IEQ M-;M-InM-SM-^SM-${^R/^VEM-[^G'M-v:9M-]H9M-1M-^] M-^?M-~M-L^LuM-!.M->lM-"M-'hM-4^T9M-dpnM-_M-LM-X^^^]>,oM-?NM-.M-^WM-lM-gM-^_GM-^GM-KM-eM-dM-zf6e^?M-^NM-^eM-KevM-wM-whM-||?^[}M-^ZM-LoM-SM-IM-r6KGM-^WM-+M-+%N}M-HM-2M-eM-lM-aM-^W_M-XM-;M-#M-wM-lM-?M-{{!^OM-q?+$^KM-^YM-^Agl%{M-^XM-mM-o}M-yM-^QM-%M-{{M-oM-FM-{{M-#^OM-^B	M- KM-XM-xM-kM-~M-^^M-:M-^P	M-&BM-EM-#M-^DIM-A^S^SM-1M-q^]M-P}M-<M-^LM-Y|^AgM-29M-=%M-yM-[M-GM-}M-=?^G"M-xM-^[M-^M^?M-[M-_;M-^F^SM-^?M-=M-?M-w^]M-,eM-^CoM-BM-5M-tM-y^RM-;M-^\^KM-{^.M-/M-9M-^J^Ny$#M-^VpM-SM-SMM-XM-q^Y^Y%?8^N-^W	S	M-l4LG<M-^DM-Ij^C^[]M-^ORM-4M-^?M-YM-{M-^S#^VM-^NN'M-iM-^\^MfM-iM-AM-gM-KM- M-2M-pnM-^G^U"FM-^R^V|1M--M-fJ&,^V	W-1M-OgOM-^A^Z,M-XM-E,8M-^PM-^CoM-tM-^\,^B=M-^XM-5M-d^?M-uEM-^TM-^BM-9hM-ME^ZM-zM-vM-4^Y)`lYM-,^Rn#&M-^TM-`J1^Yqi6hSM-,M-QM-fnM-^GyaM-#MMM-^F(^Ny"XM-,^UWM-&%M-DM-{ ^Ydi
+Z^TM-aM-`M-^ZM-^^KM-P%^KM-$^Z<^E^GM-QM-`^VM-^pM-fM-^F^]M-aM-kM-oM-^AM-^H^GM-'l^BM-^T2M-'M-,iM-^ATM-PM-^PLM->M-^YdM-^VGM-^ZM-E^Ql,M-B^AM-g^_M-fM-EM-hM-^BdM-<YM-f2M-\/~^BqG0M-BM-?M-+oM-pM-HM-f|M-^ZM-aM-^@M-OM-3M-GM-mM-"M-(7^RE^[@^WY^WeM--M-'M-QM-EF%^\M-?M-^CM-7JM-pB)M-J^BHM-0DM-^BM-Q^S^V"pM-b=M->M-~M-^XoM-^GcM-j'4}M-WM-EL!M-^IM-E0XM-kM-:M-Q^VM--l<M-+P
+M-]M-1K'BC^TM-o^Z}^]BM-1M-QM-'M-rM-&:M-?\M-HM-^MM-^LM-q4M-^D^Hf,M-^XM-^Mi!M-8dM-^BGuMM-yM-[MM-WvB^XM-^BM-^VM-^PM-CM-^X^^M-E	;M-,#M-^TM-gM-k^Z^\M-CM-^J:^E^DM-/%NM- ^MM-^]x')kmM-^SM-4M-8M-UvM-ZM-|bM-FM-^BiM-^J{YM-3M-^NkIM-^V^_TM-#M-,M-+^BuM-^YtM-^IZ^^M-9M-^E.WIM->M-^M-%M-^RM-rRM-E	^]M-bm'i^Y7~IM-^MM-R^]M-GM-F^Z^^M-5M-AM-6+M-^NM-+4eM-4M-eVM-^S^[*M-KM-^TM-YM-^\.M-^RM-MM-IwM-KaM-k%PM-!M-a M-0I^LWM-I^N5M-FkM-y	ixM-(M-^YM-^IM-#.~M-c^KM-^@M-fCL<M-gM-^Xx.!M-mM-^HM-AM-YI5vOM-^XM-P.5M-^]#-M-{^]M-^_^_^BXagM-^GM-^A^L^GM-ccM-^\M-9M-t'R:M-q^T^WM-\~FM-3nM-oM-xM-WM-` vdM-yM-bEM- M-DM-`M-x^TWM-^Oq^OM-mvkM-tM-N|M-bM-cM-3wM-@M-eM-0`M-w^Q/EM-W9>M-Bs)M-1~v^BM-Ac^L[%M-\M-$oM--F`>aM-WiM-uuVM-^T]VL^RM-\h^LM-d^[M-]M-bM-^WM-|M-^DM-"M-+M-^PM-^QZ8M-*M-`M-^LJ^MNM-jM-xkM-^@M-KM-GM- M--M-IbM-^IM-zrM-UM-H^CM-*&%M--M-~^UM-^TM-:M-{2M-CM-i)M-ZM-VM--9M-bE 5M-LM-bM-DM-dyHM-^TTM-/^PM-5M-+khxM-^GM-&M-:M-J7M-BM-{^C-1M-)M-^FLM-^FM-8KM-^ZM-~M-^M!^UM-9xM-7rM-z^OM-)Hj,^AvM-cM-7cM-bM-4}M-^@c!WM-HM-^EM-X	^\M-}^[M-^HM-p;M-/M-PM-eM-'M-E^UM-@"M-6M--M-^Z*.M-Q^YM-OM-P?>M-^]^FM-^H,zM-p^G:M-&M-sZ\tM-Q^K^Cvr^M-aM-Hg$M-:M-@M-%
+M-3M-^^WM-gM-1/M-xM-DM-?^?M-AyM-'M-pM-o^_^D8M-o^]^XM-eM- qM-^BM-^NM-lM-xM-dM-^HM-rM-26M-6Kz^UjnM-VJM-?M-UM-"^G^CM-^@OM-"^AM-4M-^Myl[W(@^UuQB<jM-^?M-<M-T)*M-*M-R^]F,MSM-0M-^?M-fM-@M-5M-\9M-NM-uMM-^KM-.^?9tv^C@?M-lOM-/^R^UjM-W	M-5KM-u^NM-TM-%fM-@FM-^J	,`b,M-54V.kM-^K^V!M-{^KL^]CM-qRM-x^E]M-^]^R[M-JM-(M-^?s8M-KM-^^JTu^SM-^?M-^P^MM-\8M-^]bM-7^HUM-IM-^QCq^OzM-qyM-^GMWEM-}PbM-:M-0M-C^Z^OM-^\M-^[M-PpM-zXM-^MS^\M-zM-g^QM-]W<^EM-YM-NW^OxM-[|M-^IM-&3$pl(?M-85wM-Z"KqM-JM-=`^CM-^H^?M-OM-PM-XbvM-y^OM-^LWM-^PM-^KM-^R|M-KM-4M-O M-^DM-^\M-^LM-5~KM-YM-7M-^ALM-rM-^\M-fM-^ZM-n\M-0	M-^M-^L]M-^W^WM-^]^PM-a^]./^M-|^QW;i@w^FIM-#}M--^WM-^JM-^M-M^CDM-7^]<M-^^M-P_rM-;@-!M-^F!M-Z&^LM-^GlM-eYM-}M-^FM-^LM-^SM-NsM-^[M-`M-^BM-33M-^Y8M-;k^?^ZM-QGP@^VM-._M-VM-wM-T{M-OM-g^^M-QXM-Yj^A!"M-CZM-^HM-|M-0 9"wQM-^OM-ZM-sM-J)M-{^VM-^T'UABM-6M-OJGwM-JM-^AM->M-^NM-^D^_M-_8NtM-^UM-(?M-Qe^\M-^SM-^KM-6D?M-hM-^QGM-^BM-zM-mM-`M-Q^F^X4lM-vM-^XCKM-^E^GM-^OE^AM-^GM-.^CM-#M-9M-^G
+tHM-iPM-(M-e$^ZjtM-(j?M-^[VjM->.M-^OM-"CM-sM-^]M-3^RM-!2M-'}9M-TM-x^VM-^FM-`w`M-wM-BM-o ^\M-kM-xM-UM-;^SF17M-BM-WM-R}M-SM-^UM-PM-qPM-NM-^VM-zM-PM-yM-PM-wM-RM-&M-+:M-qM-&M->F}p^V^E8M-zzM-M
+/M-^LM-^GN^Q!M-oQZ^YYlM-^[M-[M-Rn-MTM-^OYP
+nM-,M-O}LvM-^UM-uM-<M-dM-0M-hM-:R4^C}M-^V:[M-^[]hsM-^Q^M-^TxM-^CM-|"lM-^H^ED[^L/M-?,VM-^APyM-oM-^SM-wSM-.M-T^D^AW4LM-^CM-"CM-"DsOM-^SM-tM-^AM-i3^RM-]M-^UM-!BM-^DKM-^TM-^\M-9M-s&KM-ggM-=yM-^E^R^QM-^OMM-^G@=zM-^^^R1M-o2}=1qM-AM-n+M-DM-&^PM-q^\ M-%M-^OM-CM-^[M-^EGM-3M-.M-YM-)~M-jn_7M-WPrM-x^FM-8^SM-ZM-^FBViM-^^M-^KM-=M-:lM-n\M-(M-HM-EM- ^UM-^WM-^KkM-^IM-2M-T^H^Q7se% M-`^UM-"^U$M-L5xEM-^YM-OM-^CM-'eM-^Y6{M-^E"M-(QTM-^GM-|cM-<oM-=NEM-Y^_M-WM-^UM-(M-iM-^JM-RM-CUM-^UM-+M-ZM-%M-iM-^?^GnD&M-dqM-^WM-HM-dM-^S^N6M-pn+^LM-x^NM-hM-hM-m"M-9M-oEM-PMM-^UM-^_M-{;M-_M-sM-^QM-I^E^C(n+4M-uM-f^S^B@M-BM-hM-^NM-^KM-uM-hwBM-^F\M-Z^N^^M-SM-UCM-Q^P@PhU0M-@M-^^M-JM-^FM-+@^UM-'M-^AFCVM-^V:^[M-@DHM-^JM-0^\M-yM-^@^VM-^@ohM-4M-DM-2sM-H*M-o|AM-y^D}^M-XU?M-i6Ln*M-,KM-WM-{M-gM-^G@M-^BWM-vM-^O{QM-"^[M-j^?YM-eM-NM-k%zM-'PM-kM-^JM-6oM-^AM-4^EM--M-W^KM-4M-*[M-\M-?M-qvM-SM-,M-\CM-xM-DM-.M-^^M-AM-HhM-NM-*M-^AM-v,!M-(M-23M-^I"
+M-4KM-^F^UM-4^Z^LMM-lz^OM-ZM-^FEQM-OmGd^U^WM-:CM-y=M-6^]M-^Q5\M-^K^N^^M-kM-Z^NM-^TM-5M-HM-JM-=M-;YM-,^ZM-7M-hM-hlM-(^DM-wBM-=M-]M-^^L^MM-^Z;.#M-t^U^MNM-b58M-}M-eReM-9M-hM-^RvM-wM-xM-^G^TJ@>WM-EM-HM-VM-^^M-^ZlM-^S:M-^[^QM-jM-^U)UM-^TRYM-\]M-+M-P^UM-6tOEM-kP^OM-[M-^M-^]M-I^HM-|M-^V}WM-LM-^ZfM-^DM-p)M-"^AM-^F:M-^YM-=UM-BM-^Ao^A^P^T>M-^QM-^C^AM-LM-^E^D^RM-:M-gM-v/M-^NM-PAM-ZM-^BlmM-^?M-">M-Z?M-pM-R(fRCM-^R^?M-+M-lM-.5M-}>$^NM-9^HM-#M-oM-^RPM-WM-?M-aM-%M-^_$M-^AM-*4M-~_qM-^F^WdM-^DM-^_M-cUDM-WM-xKM-9M-^SM-;M-I|^F7=M-JM-XM-^ZM-^_M-6^HM-cM-}p^CM-?M-?M-^FM-mM-^FK,{M-8M-TM-yM-3bM-eM-^I,^ZM-UM-6x,M-#M,c_M-*$M-_^_^BKM-^M_PM-8M-'M-GM-^RM-^M-^I%M-^Mj[<M-^VM-q&M-^VM-^IM-GRFM-\M-:M-_M-^W^XM-|M-%M-^]M-pM-^MHM-6^MqM-.FM-fM-1M-1M-^[M-XxM-_M-^WiehM-?S&M-2M-aM-1M-nM-bM-^DM-S5M-bM-^J^YM-<M-,g&M-=oM-FtM-^TM-x2M-qM-X=|nM-pZM-pc5rM-^O]M-CjM-^U#JM-QpDM-^LM-^W$M-^AM-^DJM-5M-1M-^@^?M-^TM-oM-^PnM-^ZM-xM-QM-^RM-?M-GM-cM-'M-WM-rM-^SMM-G^OM-9JM-03M-^MQ]M~M-ytM-^C_M->M-GM-cg|~M-^?^C^VhM-6"^M
+endstream^M
+endobj^M
+5 0 obj^M
+<</Type/Font/Subtype/TrueType/Name/F1/BaseFont/BCDEEE+TimesNewRomanPSMT/Encoding/WinAnsiEncoding/FontDescriptor 6 0 R/FirstChar 32/LastChar 122/Widths 2514 0 R>>^M
+endobj^M
+6 0 obj^M
+<</Type/FontDescriptor/FontName/BCDEEE+TimesNewRomanPSMT/Flags 32/ItalicAngle 0/Ascent 891/Descent -216/CapHeight 693/AvgWidth 401/MaxWidth 2614/FontWeight 400/XHeight 250/Leading 42/StemV 40/FontBBox[ -568 -216 2046 693] /FontFile2 2515 0 R>>^M
+endobj^M
+7 0 obj^M
+<</Type/ExtGState/BM/Normal/ca 1>>^M
+endobj^M
+8 0 obj^M
+<</Type/ExtGState/BM/Normal/CA 1>>^M
+endobj^M
+9 0 obj^M
+<</Subtype/Link/Rect[ 477.09 739.05 563.85 751.13] /BS<</W 0>>/F 4/A<</Type/Action/S/URI/URI(https://blog.dol.gov/) >>/StructParent 1>>^M
+endobj^M
+10 0 obj^M
+<</Type/Font/Subtype/TrueType/Name/F2/BaseFont/BCDFEE+TimesNewRomanPS-BoldMT/Encoding/Wi

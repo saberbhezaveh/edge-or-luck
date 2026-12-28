@@ -1,0 +1,165 @@
+URL: https://ir.eia.gov/ngs/wngsr.xls
+RESULT: 403 text/html 12194
+-----
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Energy Information Administration - Access Restricted</title>
+    <meta name="description" content="Access to this resource is restricted. It may not yet be available or may be outside of a release window.">
+    <link rel="icon" href="/favicon.ico" type="image/x-icon">
+
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 13px;
+            line-height: 1.5;
+            color: #333;
+            background-color: #f7f7f7;
+            -webkit-text-size-adjust: 100%;
+            text-rendering: optimizeLegibility;
+        }
+
+        article, aside, details, figcaption, figure, footer, header, hgroup, main, menu, nav, section {
+            display: block;
+        }
+
+        h1, h2, h3, h4, h5, h6 {
+            margin: 0 0 0.8em;
+            line-height: 1.2;
+            color: #333;
+        }
+        h1 { font-size: 2em; }
+        h2 { font-size: 1.4em; }
+        h3 { font-size: 1.2em; }
+
+        p {
+            margin: 0 0 1em;
+        }
+
+        ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        a {
+            color: #0066CC;
+            text-decoration: none;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .content-wrapper {
+            max-width: 960px;
+            margin: 0 auto;
+            background-color: #fff;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        .eia-banner {
+            background-color: #189BD7;
+            color: #FFFFFF;
+            font-weight: bold;
+            text-align: center;
+            padding: 15px 0;
+            font-size: 1.8em;
+            width: 100%;
+            display: block;
+        }
+
+        .header {
+            padding: 10px;
+            background-color: #fff;
+            display: flex;
+            align-items: center;
+        }
+        .header img {
+            border: none;
+            margin-left: 10px;
+            max-width: 100%;
+            height: auto;
+        }
+
+        .page-content {
+            padding: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .main-column {
+            flex: 2;
+            min-width: 300px;
+        }
+
+        .side-column {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .no-border {
+            border: none !important;
+        }
+
+        .helpful-links li {
+            margin-bottom: 8px;
+            line-height: 1.4;
+        }
+        .helpful-links small {
+            display: block;
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .release-info-box {
+            background-color: #f0f0f0;
+            padding: 15px;
+            margin-top: 20px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+        .release-info-box p {
+            margin-bottom: 5px;
+        }
+        .release-info-box p strong {
+            font-weight: bold;
+        }
+        .release-info-box #countdown {
+            font-weight: bold;
+            color: #189BD7;
+        }
+
+        .wpsr-notice {
+            background-color: #eef7fc;
+            border-left: 5px solid #189BD7;
+            border-radius: 5px;
+            padding: 15px 20px;
+            margin: 0 0 25px;
+        }
+        .wpsr-notice h2 {
+            margin: 0 0 8px;
+            color: #333;
+        }
+        .wpsr-notice p {
+            margin: 0;
+        }
+
+        @media (max-width: 768px) {
+            .page-content {
+                flex-direction: column;
+                gap: 0;
+            }
+            .main-column, .side-column {
+                flex: none;
+                width: 100%;
+                min-width: unset;
+            }
+  

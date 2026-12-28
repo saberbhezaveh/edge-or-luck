@@ -1,0 +1,85 @@
+URL: https://www.eia.gov/petroleum/supply/weekly/csv/table4.csv
+RESULT: 404 text/html; charset=UTF-8 46473
+-----
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">^M
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">^M
+<head>^M
+^M
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />^M
+<meta http-equiv="X-UA-Compatible" content="IE=Edge" />^M
+<meta http-equiv="Content-Language" content="en-us" />^M
+<meta name="robots" content="all" />^M
+<meta name="agency" content="EIA - Energy Information Administration" />^M
+<meta name="subject" content="official energy statistics, data, analysis and forecasting" />^M
+<meta name="Description" content="Energy Information Administration - EIA - Official Energy Statistics from the U.S. Government" />^M
+^M
+<link href="/global/styles/screen.css" type="text/css" media="screen, projection" rel="stylesheet" />^M
+<link href="/global/styles/eia-styles.min.css?v=10.14.26" media="screen, projection" rel="stylesheet" />^M
+^M
+<link type="text/css" href="/global/scripts/jquery/datepicker/jquery-ui-dp.custom.css?v=11.1" rel="stylesheet" />^M
+<link href="/global/styles/EIA_global.css?v=8.27.26" type="text/css" media="screen, projection" rel="stylesheet" />^M
+^M
+<link href="/global/styles/print.css" type="text/css" media="print" rel="stylesheet" />^M
+<link href="/global/styles/eia-print.min.css" type="text/css" media="print" rel="stylesheet" />^M
+^M
+^M
+<script src="/global/scripts/jquery/jquery-1.11.1.min.js"></script>^M
+<script type="text/javascript" src="/global/scripts/jquery/jquery-migrate-1.2.1.min.js"></script>^M
+<script type="text/javascript" src="/global/scripts/jquery/ui/1.10.3/js/jquery-ui-1.10.3.custom.min.js"></script>^M
+<script type="text/javascript" src="/global/scripts/jquery/touch-punch/jquery.ui.touch-punch.min.js"></script>^M
+<script type="text/javascript" src="/global/scripts/jquery/eia_utils.js"></script>^M
+<script type="text/javascript" src="/global/scripts/eia_global.js?v=11.0"></script>^M
+<script src="https://cdn.jsdelivr.net/npm/@fancyapps/ui@4.0/dist/fancybox.umd.js"></script>^M
+<script>^M
+^M
+	$.fn.fancybox = function (){^M
+	^M
+	};^M
+</script>^M
+^M
+<style>^M
+.fancybox__content .fancybox__iframe {^M
+	background-color: #ffffff;^M
+}^M
+</style>^M
+<script type="text/javascript" src="/global/scripts/jquery/highcharts/3.0.10/js/highcharts.js"></script>		<script type="text/javascript" src="/global/scripts/jquery/highcharts/3.0.10/js/highcharts-more.js"></script>
+
+		<script type="text/javascript" src="/global/scripts/jquery/highcharts/3.0.10/js/modules/exporting.js"></script>
+
+		<script type="text/javascript" src="/global/scripts/jquery/highcharts/3.0.10/js/modules/no-data-to-display.js"></script>
+
+		^M
+	<script src="/global/scripts/jquery/ga/ga-file-downloads.js"></script>^M
+		
+	<!-- Global site tag (gtag.js) - Google Analytics -->
+	<script async src="https://www.googletagmanager.com/gtag/js?id=UA-25837230-1"></script>
+	<script>
+	  window.dataLayer = window.dataLayer || [];
+	  function gtag(){dataLayer.push(arguments);}
+	  gtag('js', new Date());
+
+	  gtag('config', 'UA-25837230-1');
+	</script>
+
+
+^M
+^M
+<link rel="shortcut icon" href="//www.eia.gov/favicon.ico" />^M
+<link rel="icon" href="//www.eia.gov/favicon.ico" type="image/x-icon">^M
+<link rel="shortcut icon" type="image/vnd.microsoft.icon" href="//www.eia.gov/favicon.ico" />^M
+^M
+^M
+^M
+	^M
+<script type="text/javascript" src="/global/survey/engine/js/survey_engine.js"></script>^M
+<link href="/global/survey/engine/css/layout.css" rel="stylesheet" type="text/css" media="screen" />^M
+<title>U.S. Energy Information Administration - EIA - Independent Statistics and Analysis</title>^M
+<title>U.S. Energy Information Administration (EIA)</title>^M
+    </head>^M
+^M
+<body>^M
+  <div id="outerX">^M
+  <div class="page-wrapper">^M
+	<ul class="sticker" aria-label="Follow EIA">^M
+  <li><a class="sticker-x"  href="https://x.com/eiagov/"          target="_blank" rel="noopener" aria-label="EIA on X"></a></li>^M
+  <li><a class="sticker-fb" href="https://www.facebook.com/eiagov" target="_blank" rel="noopener" aria-label="EIA on Fac
