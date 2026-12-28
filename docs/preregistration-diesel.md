@@ -98,3 +98,44 @@ The data were fetched once (`weekly-data` workflow). Not a result of the model, 
   knows the calendar, the baselines do not, and the weekly test cases are not independent.
 - The model and the test are run by the shared engine `analysis/directory/weekly.py`, which
   was checked to give the same backtest, forecasts and posts as the separate gasoline code.
+
+### Amendment 2 (2026-12-28): the backtest, run once, and it passed its gate
+
+Run once, with the plan as written (and Amendment 1): training 2000 to 2014 (782 weeks),
+test 2015 to 2025 (574 weeks).
+
+- Chosen setting: `Y` = 15, `a` = 2 (the largest of each; on training the lower score
+  improved as both grew, so the best setting sat at the edge of the grid, which is reported
+  here and not extended).
+- Mean Brier score on the test weeks: model 0.2108, B (training share of higher weeks,
+  51.9%) 0.2520, half 0.2500. The gap to B is -0.0412, 95% interval -0.0558 to -0.0269: it
+  is entirely below zero, so **the gate is passed**.
+- The model called the direction of the week (build or draw) right in 67% of the test
+  weeks. In the calibration table, no chance bin with at least 30 cases read "above its
+  chance"; one read "below its chance" (the bin 0.6, 76 weeks).
+
+**What this does and does not say.** Distillate stocks follow a strong yearly pattern, and
+the model knows the calendar while the baselines do not, so this says "the calendar matters"
+here, not that the model sees the diesel market. No baseline that knows the calendar in
+another way was planned, so none was run. The weekly test cases within a year are not
+independent, so the interval is probably narrower than it should be. All of this is written
+on every page. Nothing was changed after seeing the result.
+
+### Amendment 3 (2026-12-28): the live rules, written before any live forecast
+
+The gate was passed (Amendment 2). The model is frozen as chosen: `Y` = 15, `a` = 2.
+
+- A daily run reads the EIA file fresh (in memory; only our own forecasts and the figures we
+  score against are kept). On a run date `t` it forecasts the week ending on the first
+  Friday on or after `t + 5 days`, if that week has no forecast: the chance that its
+  stocks are **higher** than the week before. So a forecast is made at least five days
+  before the week ends, and always before EIA publishes the figure (the Wednesday after).
+- If the latest week in the file is more than 28 days old, nothing is forecast.
+- A forecast is never changed. When the week and the week before it are both in the file,
+  the forecast is scored (higher or lower, from the file as it then stands); equal figures
+  are not scored. The model is scored with the Brier score against B (the training share,
+  51.9%) and half.
+- The verdict (model vs B on the scored forecasts, with a 95% bootstrap interval) is said
+  only after at least 30 scored forecasts. Until then every page says "n of 30 scored".
+- Posts are said on Saturdays only (a forecast and a result), with the picture of each.
+- Every page repeats the limit of Amendment 2.

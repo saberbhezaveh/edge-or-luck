@@ -37,7 +37,8 @@ DIESEL_URL = "https://www.eia.gov/dnav/pet/hist_xls/WDISTUS1w.xls"
 
 DIESEL = Spec(
     key="diesel", name="Diesel stocks",
-    noun="US distillate fuel oil stocks (diesel and heating oil)", short_noun="US distillate stocks",
+    noun="US distillate fuel oil stocks", short_noun="US distillate stocks",
+    unit_note="diesel and heating oil; barrels, not a price",
     calendar="the heating season, the harvest, refinery maintenance", market="the diesel market",
     hub_text="Will US distillate fuel oil stocks (diesel and heating oil) be higher than the week before? Barrels, not a price; every week, from EIA.",
     fetch=eia_fetch(DIESEL_URL),

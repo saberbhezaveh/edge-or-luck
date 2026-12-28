@@ -29,7 +29,24 @@ def test_the_real_file_matches_what_eia_printed():
         assert S.check(weeks).startswith("2026-12-18: 115001")
 
 
-def test_diesel_is_not_live_until_its_backtest_passes(capsys):
-    if not W.is_live(S):
-        assert W.run_live(S) == 0 and "nothing is forecast" in capsys.readouterr().out
-        assert W.run_post(S) == 0
+def test_the_first_diesel_forecast_and_its_words():
+    from datetime import date
+    import json
+    fig = W.weeks_of(json.loads(Path(S.data).read_text())["weeks"])
+    f = W.forecast(S, fig, [], date(2026, 12, 28))[0]
+    assert f["id"] == "diesel-2027-01-08" and f["params"] == {"years": 15, "pseudo": 2.0}
+    t = W.Post(S, "forecast", f, 0).texts()["telegram"]
+    assert t.startswith("FORECAST \u00b7 US distillate stocks \u00b7 week ending Fri 8 Jan")
+    assert "Will US distillate fuel oil stocks (diesel and heating oil; barrels, not a price) be higher" in t
+
+
+def test_the_real_backtest_is_the_one_in_the_doc():
+    import json
+    r = json.loads(Path(S.backtest_file).read_text())
+    assert r["best"] == [15, 2.0] and r["n_train"] == 782 and r["n_test"] == 574 and r["passes"] is True
+    assert (round(r["brier_model"], 4), round(r["brier_b"], 4), round(r["brier_half"], 4)) == (0.2108, 0.2520, 0.25)
+    assert (round(r["gap_vs_b"], 4), round(r["ci"][0], 4), round(r["ci"][1], 4)) == (-0.0412, -0.0558, -0.0269)
+    assert round(r["hit"], 2) == 0.67 and round(r["base_rate_train"], 3) == 0.519
+    for text in ("`Y` = 15, `a` = 2", "0.2108", "0.2520", "-0.0412", "-0.0558 to -0.0269", "67%", "gate is passed"):
+        assert text in DOC
+    assert W.is_live(S)
