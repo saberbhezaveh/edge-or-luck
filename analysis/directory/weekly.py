@@ -686,12 +686,23 @@ def due(S: Spec, kept: list, held: Mapping) -> list:
     return out
 
 
-def run_post(S: Spec) -> int:
+def first_post_is_due(S: Spec, held: Mapping) -> bool:
+    """A series that has never said a forecast says its first one the day it is made, whatever the day:
+    otherwise the next Saturday would say the newer forecast and let the first one go to waste."""
+    return not any(_said(held, S.prefix["forecast"] + f["id"]) for f in load(S))
+
+
+def run_post(S: Spec, today: date = None) -> int:
     from . import links, post, publish_study
     if not is_live(S):
         print("{}: not live; nothing to say".format(S.key))
         return 0
-    pending = due(S, load(S), links.load())
+    today = today or date.today()
+    held = links.load()
+    if today.weekday() != 5 and not first_post_is_due(S, held):
+        print("{}: posts wait for Saturday".format(S.key))
+        return 0
+    pending = due(S, load(S), held)
     if not pending:
         print("no {} post today".format(S.key))
         return 0

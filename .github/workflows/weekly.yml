@@ -2,7 +2,8 @@
 # Each series has its own pre-registration; one whose backtest has not passed forecasts nothing. A run reads the
 # source file fresh (in memory), scores the forecasts whose week has appeared, makes the forecast for the week
 # ending on the first Friday/Saturday five or more days ahead if it has none, keeps ONLY our own forecasts and
-# charts, and puts the site up. Posts are said on SATURDAYS only, and only if DIRECTORY_POST is `live`.
+# charts, and puts the site up. Posts are said on SATURDAYS only (a new series says its FIRST forecast
+# on the day it is made, so that it is not lost), and only if DIRECTORY_POST is `live`.
 # Add a series: its Spec in weekly_series.py, then its name in the matrix below.
 name: weekly
 
@@ -66,7 +67,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy --assets=./web/dist --name flat-sky-673e --compatibility-date=2026-12-01
 
-      - name: Say the posts (a dry run unless DIRECTORY_POST is live; Saturdays only)
+      - name: Say the posts (a dry run unless DIRECTORY_POST is live; Saturdays only, except a series' first forecast)
         env:
           DIRECTORY_POST: ${{ vars.DIRECTORY_POST }}
           BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
@@ -75,12 +76,7 @@ jobs:
           MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          if [ "$(date -u +%u)" = "6" ]; then
-            python -m analysis.directory.weekly ${{ matrix.series }} post
-          else
-            echo "posts wait for Saturday"
-          fi
+        run: python -m analysis.directory.weekly ${{ matrix.series }} post
 
       - name: Keep where it was said
         run: |

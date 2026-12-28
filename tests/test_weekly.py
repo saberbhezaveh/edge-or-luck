@@ -96,3 +96,29 @@ def test_a_series_without_a_passed_backtest_forecasts_nothing(tmp_path, capsys):
     S = dataclasses.replace(GAS, key="nothing-yet")
     assert not W.is_live(S) and W.run_live(S) == 0 and W.run_post(S) == 0
     assert W.write(S, tmp_path) == []
+
+
+def test_the_first_forecast_is_said_the_day_it_is_made_and_the_rest_wait_for_saturday(tmp_path, monkeypatch):
+    import dataclasses
+    from analysis.directory import links as LK, post as PO, publish_study as PS
+    S = dataclasses.replace(GAS, key="firstday")
+    f = {"id": "firstday-2027-01-08", "week_end": "2027-01-08", "made_at": "2027-01-04T14:00:00Z",
+         "p_higher": 0.9, "evidence": [15, 15], "past": [], "params": {"years": 15, "pseudo": 2.0}, "result": None}
+    monkeypatch.setattr(W, "is_live", lambda S_: True)
+    monkeypatch.setattr(W, "load", lambda S_, path=None: [f])
+    monkeypatch.setattr(W, "chart_path", lambda S_, f_, base=None: Path("pyproject.toml") if Path("pyproject.toml").exists() else Path("README.md"))
+    said = []
+    monkeypatch.setattr(PS, "say", lambda result, live, study: said.append(study.ID))
+    monkeypatch.setattr(PO, "is_live", lambda: True)
+    held = {"runs": {}}
+    monkeypatch.setattr(LK, "load", lambda: held)
+    monday, saturday = date(2026, 12, 28), date(2027, 1, 2)
+    assert W.first_post_is_due(S, held)
+    assert W.run_post(S, monday) == 0 and said == ["firstday-post-firstday-2027-01-08"]
+    held["runs"] = {"firstday-post-firstday-2027-01-08": {"telegram": {"id": 1, "url": "u"}}}
+    said.clear()
+    assert not W.first_post_is_due(S, held)
+    assert W.run_post(S, monday) == 0 and said == []                  # not the first any more: waits
+    f2 = dict(f, id="firstday-2027-01-15", week_end="2027-01-15")
+    monkeypatch.setattr(W, "load", lambda S_, path=None: [f, f2])
+    assert W.run_post(S, saturday) == 0 and said == ["firstday-post-firstday-2027-01-15"]
