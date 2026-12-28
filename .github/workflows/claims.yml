@@ -6,7 +6,7 @@
 #
 # Commits made with GITHUB_TOKEN do not start `site`, so this workflow builds and puts the
 # site up itself. After the pages are up it says the week's posts (a forecast when it is made, a
-# result when the week is scored; fixed words, approved 2026-12-28), only if the repository
+# result when the week is scored; said on Saturdays only; fixed words, approved 2026-12-28), only if the repository
 # variable DIRECTORY_POST is `live`.
 name: claims
 
@@ -75,7 +75,12 @@ jobs:
           MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python -m analysis.directory.claims_post
+        run: |
+          if [ "$(date -u +%u)" = "6" ] || [ "${ github.event_name }" = "workflow_dispatch" ]; then
+            python -m analysis.directory.claims_post
+          else
+            echo "posts wait for Saturday"
+          fi
 
       - name: Keep where it was said
         run: |

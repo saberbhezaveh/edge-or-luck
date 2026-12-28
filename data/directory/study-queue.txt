@@ -1,0 +1,2 @@
+# Studies waiting to be said, one name per line (the names of `post-study`), oldest first.
+# Every Saturday the `studies-saturday` workflow says the first one not said yet, and no more.

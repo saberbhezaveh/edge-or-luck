@@ -75,7 +75,12 @@ jobs:
           MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python -m analysis.directory.oil_post
+        run: |
+          if [ "$(date -u +%u)" = "6" ] || [ "${ github.event_name }" = "workflow_dispatch" ]; then
+            python -m analysis.directory.oil_post
+          else
+            echo "posts wait for Saturday"
+          fi
 
       - name: Keep where it was said
         run: |
