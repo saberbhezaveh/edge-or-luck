@@ -8,7 +8,7 @@ from __future__ import annotations
 import html
 from pathlib import Path
 
-from . import claims_live, football_live as FL, gasoline_live, oil_live, visibility
+from . import claims_live, football_live as FL, gasoline_live, oil_live, weekly, weekly_series, visibility
 
 HUB = "forecasts.html"
 REPO = "https://github.com/saberbhezaveh/edge-or-luck"
@@ -51,6 +51,10 @@ def page(kept: list) -> str:
         if kept_:
             rows.append("<tr><td><strong>{}</strong><br><span class=\"note\">{}</span></td>"
                         "<td><a href=\"{}\">Open</a></td></tr>".format(e(name), e(what), page_link))
+    for S in weekly_series.SERIES.values():                 # the series run by the shared engine
+        if weekly.load(S):
+            rows.append("<tr><td><strong>{}, weekly</strong><br><span class=\"note\">{}</span></td>"
+                        "<td><a href=\"{}\">Open</a></td></tr>".format(e(S.name), e(S.hub_text), S.index))
     for name, what, status, link in FIELDS:
         if name in SPORTS and not visibility.SPORTS_PUBLIC:
             continue

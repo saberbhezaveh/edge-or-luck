@@ -1,0 +1,96 @@
+# The weekly forecasts run by the shared engine (analysis/directory/weekly.py), one run per series, every day.
+# Each series has its own pre-registration; one whose backtest has not passed forecasts nothing. A run reads the
+# source file fresh (in memory), scores the forecasts whose week has appeared, makes the forecast for the week
+# ending on the first Friday/Saturday five or more days ahead if it has none, keeps ONLY our own forecasts and
+# charts, and puts the site up. Posts are said on SATURDAYS only, and only if DIRECTORY_POST is `live`.
+# Add a series: its Spec in weekly_series.py, then its name in the matrix below.
+name: weekly
+
+on:
+  schedule:
+    - cron: "30 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        series: [diesel]
+    concurrency:
+      group: weekly-${{ matrix.series }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: pip install -r requirements.txt -r requirements-dev.txt -r requirements-directory.txt xlrd==2.0.2
+
+      - name: The engine and the plan still agree
+        run: python -m pytest -q tests/test_weekly.py tests/test_weekly_${{ matrix.series }}.py
+
+      - name: Score, forecast, draw
+        run: python -m analysis.directory.weekly ${{ matrix.series }} live
+
+      - name: Keep our forecasts and their charts (never the source's rows)
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/econ/${{ matrix.series }}-forecasts.json data/econ/${{ matrix.series }}-chart-version.txt data/directory/charts
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "${{ matrix.series }}: forecasts and results"
+            git pull --rebase
+            git push
+          fi
+
+      - name: Build the site
+        if: ${{ vars.DEPLOY_SITE == 'true' }}
+        run: python web/build.py
+
+      - name: Put the site up
+        if: ${{ vars.DEPLOY_SITE == 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --assets=./web/dist --name flat-sky-673e --compatibility-date=2026-12-01
+
+      - name: Say the posts (a dry run unless DIRECTORY_POST is live; Saturdays only)
+        env:
+          DIRECTORY_POST: ${{ vars.DIRECTORY_POST }}
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          MASTODON_INSTANCE: ${{ secrets.MASTODON_INSTANCE }}
+          MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ "$(date -u +%u)" = "6" ]; then
+            python -m analysis.directory.weekly ${{ matrix.series }} post
+          else
+            echo "posts wait for Saturday"
+          fi
+
+      - name: Keep where it was said
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/directory/posts.json
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "${{ matrix.series }}: where a post was said"
+            git pull --rebase
+            git push
+          fi

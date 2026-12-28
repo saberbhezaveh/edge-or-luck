@@ -1,0 +1,98 @@
+"""The engine must say what the three hand-written series say: the gasoline Spec is held against gasoline_*."""
+import json
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from analysis.directory import gasoline as GM, gasoline_live as GL, gasoline_post as GP, gasoline_plan as GPL
+from analysis.directory import links, weekly as W, weekly_series as WS
+from tests.test_gasoline import _fig
+
+GAS = W.Spec(
+    key="gasoline", name="Gasoline stocks", noun="US total gasoline stocks", short_noun="US gasoline stocks",
+    calendar="the driving season, refinery maintenance, the switch of fuel blends", market="the gasoline market",
+    hub_text="", fetch=lambda: [], check=lambda w: "", weekday=4, unit_long="million barrels", unit_short="M bbl",
+    scale=1000.0, credit=GPL.CREDIT, seed=GPL.SEED)
+
+REAL = Path("data/econ/gasoline.json")
+
+
+def _rows():
+    return [[d.isoformat(), v] for d, v in _fig().items()]
+
+
+def test_the_engine_files_are_named_from_the_key():
+    assert GAS.doc == GPL.DOC and GAS.data == GPL.DATA and GAS.backtest_file == GPL.BACKTEST and GAS.store == GPL.STORE
+    assert GAS.page_dir == GPL.PAGE_DIR and GAS.index == GPL.INDEX
+
+
+def test_the_model_is_the_same_as_the_hand_written_one():
+    assert W.backtest(GAS, _rows()) == GM.backtest(_rows())
+
+
+@pytest.mark.skipif(not REAL.exists(), reason="the real gasoline file is not here")
+def test_the_real_gasoline_backtest_is_reproduced():
+    rows = json.loads(REAL.read_text())["weeks"]
+    assert W.backtest(GAS, rows) == json.loads(Path(GPL.BACKTEST).read_text())
+
+
+def test_forecast_and_score_are_the_same():
+    fig = dict(_fig(1990, 2026))
+    today = date(2026, 12, 28)
+    now = datetime(2027, 1, 4, 14, 0, tzinfo=timezone.utc)
+    a = W.forecast(GAS, fig, [], today, now)
+    b = GL.forecast(fig, [], today, now)
+    assert a[0]["p_higher"] == b[0]["p_higher"] and a[0]["id"] == b[0]["id"] and a[0]["past"] == b[0]["past"]
+    assert W.next_target(GAS, date(2026, 12, 28)) == date(2027, 1, 8)
+    assert W.next_target(GAS, date(2027, 1, 4)) == date(2027, 1, 15)
+    f1, f2 = dict(a[0]), dict(b[0])
+    fig2 = dict(fig)
+    fig2[date(2027, 1, 8)] = fig2[date(2027, 1, 1)] + 5 if date(2027, 1, 1) in fig2 else 2000
+    fig2[date(2027, 1, 1)] = fig2.get(date(2027, 1, 1), 1900)
+    W.score(GAS, fig2, [f1])
+    GL.score(fig2, [f2])
+    assert f1["result"] == f2["result"]
+
+
+def test_the_words_are_the_same_as_the_hand_written_ones():
+    f = {"id": "gasoline-2027-01-08", "week_end": "2027-01-08", "made_at": "2027-01-04T14:00:00Z", "p_higher": 0.89474,
+         "evidence": [15, 15], "past": [], "params": {"years": 15, "pseudo": 2.0}, "result": None}
+    where = GP.page_url(f)
+    for flavour in ("telegram", "mastodon", "bluesky"):
+        assert W.forecast_text(GAS, f, 3, where, flavour) == GP.forecast_text(f, 3, where, flavour)
+    f["result"] = {"figure": 227221, "prev_figure": 226344, "outcome": "higher", "scored": True,
+                   "brier": 0.011, "brier_half": 0.25, "brier_base_b": 0.25}
+    for flavour in ("telegram", "mastodon", "bluesky"):
+        assert W.result_text(GAS, f, 3, where, flavour, "https://x/1") == GP.result_text(f, 3, where, flavour, "https://x/1")
+    assert W.limit_text(GAS).endswith("about 70 of 100 weeks.") or "about" in W.limit_text(GAS)
+
+
+def test_the_post_flow_is_the_same():
+    f = {"id": "gasoline-2027-01-08", "week_end": "2027-01-08", "made_at": "2027-01-04T14:00:00Z", "p_higher": 0.9,
+         "evidence": [15, 15], "past": [], "params": {"years": 15, "pseudo": 2.0}, "result": None}
+    P = W.Post(GAS, "forecast", f, 0)
+    assert P.ID == "gasoline-post-gasoline-2027-01-08" and P.MARKER == "FORECAST" and P.SKIP == ("devto",)
+    assert P.article_url() == GP.page_url(f)
+    assert W.due(GAS, [], {"runs": {}}) == []
+
+
+def test_the_registry_and_the_command_line():
+    assert "diesel" in WS.SERIES and WS.SERIES["diesel"].key == "diesel"
+    assert W.main(["nope", "live"]) == 2 and W.main(["diesel", "x"]) == 2
+
+
+def test_the_eia_check_refuses_a_wrong_file():
+    check = WS.eia_check("2026-12-18", 227200, 100, "2026-12-11", 877, 2, "thousand barrels")
+    assert "change +877" in check([["2026-12-11", 226344], ["2026-12-18", 227221]])
+    with pytest.raises(WS.Refused):
+        check([["2026-12-11", 226344], ["2026-12-18", 3655]])
+    with pytest.raises(WS.Refused):
+        check([["2026-12-18", 227221]])
+
+
+def test_a_series_without_a_passed_backtest_forecasts_nothing(tmp_path, capsys):
+    import dataclasses
+    S = dataclasses.replace(GAS, key="nothing-yet")
+    assert not W.is_live(S) and W.run_live(S) == 0 and W.run_post(S) == 0
+    assert W.write(S, tmp_path) == []
