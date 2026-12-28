@@ -286,10 +286,8 @@ def write(into: Path, held: Mapping = None) -> List[Path]:
     target = Path(into) / PAGE
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page(result, held), encoding="utf-8")
-    folder = Path(into) / "charts" / ID              # the picture the posts carry, put beside the page
-    folder.mkdir(parents=True, exist_ok=True)
-    if chart_path().exists():
+    if chart_path().exists():                        # the picture the posts carry, put beside the page
+        folder = Path(into) / "charts" / ID          # (the site build has no chart library: it only copies)
+        folder.mkdir(parents=True, exist_ok=True)
         (folder / "chart.png").write_bytes(chart_path().read_bytes())
-    else:
-        draw(result, folder / "chart.png")
     return [target]
