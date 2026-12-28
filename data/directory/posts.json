@@ -88,6 +88,40 @@
     "url": "https://t.me/QARBEQ/40"
    }
   },
+  "cpost-claims-2027-01-02": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5pkvdricd2f|bafyreiejwrmqrbjzbqp4plajac6h5scpwagltfpttquqyhhhkmy6cicgri",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-28T06:59:22+00:00",
+    "text": "FORECAST · US jobless claims · week ending Sat 2 Jan\nHigher than the week before? Our chance: 91% (past frequency 49%, always 50%: 50%). Same week, last 15 years: higher in 14 of 15.\nMade before the figure was out. 0 of 30 scored.\nFull analysis",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5pkvdricd2f"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "117862639866545811",
+    "linked": false,
+    "media": [
+     "117862639779361940"
+    ],
+    "posted_at": "2026-12-28T06:59:20+00:00",
+    "text": "FORECAST · US jobless claims · week ending Sat 2 Jan\nHigher than the week before? Our chance: 91% (past frequency 49%, always 50%: 50%). Same week, last 15 years: higher in 14 of 15.\nMade before the figure was out. 0 of 30 scored.\nFull analysis: https://qoirot.com/claims/claims-2027-01-02.html",
+    "url": "https://mastodon.social/@qarbeq/117862639866545811"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "55",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-28T06:59:18+00:00",
+    "text": "FORECAST · US jobless claims · week ending Sat 2 Jan\n\nWill initial claims for unemployment insurance (not seasonally adjusted) be higher than the week before?\n\nOur chance of higher: 91%\nPast frequency: 49% · Always 50%: 50%\nSame week, last 15 years: higher in 14 of 15.\n\nMade before the figure was out, never edited.\nSkill or luck? 0 of 30 scored. The model knows the calendar, not the economy.\nSources and full analysis: https://qoirot.com/claims/claims-2027-01-02.html\nData: U.S. Department of Labor. Not advice.",
+    "url": "https://t.me/QARBEQ/55"
+   }
+  },
   "fpost-football-en1-2027-01-02-arsenal-fc-ipswich-town-fc": {
    "bluesky": {
     "attempts": 0,
