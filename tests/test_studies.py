@@ -239,3 +239,11 @@ def test_a_page_that_shows_up_a_little_late_is_waited_for(tmp_path):
     got = publish_study.say(RESULT, live=True, environ={}, store=tmp_path / "p.json",
                             out=lambda *a: None, up=up, sleep=naps.append)
     assert len(seen) == 3 and naps == [30, 30] and not any(g.get("detail") == "page not up" for g in got)
+
+
+def test_a_page_that_never_comes_up_is_reported_so_the_run_can_go_red(tmp_path):
+    got = publish_study.say(RESULT, live=True, environ={}, store=tmp_path / "p.json",
+                            out=lambda *a: None, up=lambda address: False, sleep=lambda s: None)
+    assert publish_study.page_missing(got) is True
+    assert publish_study.page_missing([{"platform": "telegram", "ok": True}]) is False
+    assert publish_study.page_missing(None) is False

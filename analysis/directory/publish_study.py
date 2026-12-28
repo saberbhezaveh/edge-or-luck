@@ -39,6 +39,11 @@ def page_is_up(address: str, opener: Callable = urllib.request.urlopen) -> bool:
         return False
 
 
+def page_missing(got) -> bool:
+    """True when `say` said nothing because the page never came up (so the run can go red and he is told)."""
+    return any(g.get("detail") == "page not up" for g in (got or []))
+
+
 def sane(text: str, limit: int, length: Callable = len,
          marker: str = "SEC Form 4") -> List[str]:
     wrong = []
@@ -222,11 +227,11 @@ def main(argv=None) -> int:
     if result is None:
         print("the study has not been run")
         return 1
-    say(result, live=post.is_live(), study=study)
+    missing = page_missing(say(result, live=post.is_live(), study=study))
     if study is bulkstudy:                  # then one edition per month since
         for edition in study.editions():
-            say(edition.result, live=post.is_live(), study=edition)
-    return 0
+            missing = page_missing(say(edition.result, live=post.is_live(), study=edition)) or missing
+    return 1 if missing else 0
 
 
 if __name__ == "__main__":

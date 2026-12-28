@@ -167,10 +167,12 @@ def main(argv=None, today: date = None) -> int:
     if not pending:
         print("no claims post today")
         return 0
+    missing = 0
     for one in pending:
         print("{}: due".format(one.ID))
-        publish_study.say(None, live=post.is_live(), study=one)
-    return 0
+        if publish_study.page_missing(publish_study.say(None, live=post.is_live(), study=one)):
+            missing += 1
+    return 1 if missing else 0
 
 
 if __name__ == "__main__":
