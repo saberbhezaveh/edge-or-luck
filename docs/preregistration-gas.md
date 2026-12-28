@@ -116,3 +116,10 @@ seeing the result. The honest reading is that, once the season is taken away, wh
 week's storage change is above its usual change two weeks after a surprise is not
 something this simple rule could tell from chance. Any new model would be a new
 pre-registration, and the test weeks used here would then no longer be untouched.
+
+### Amendment 2 (2026-12-28): a wrong second address is removed
+
+The "Data" section above named `WGTSTUS1w.xls` as a second address for the gas file. That
+address is EIA's **gasoline** stocks file, not natural gas. It was never used (the first
+address answered, and the check against EIA's printed figures would have refused it). It is
+removed from the code; the data, the backtest and its result are unchanged.

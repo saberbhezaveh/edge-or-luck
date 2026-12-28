@@ -11,18 +11,16 @@ def test_check_names_both_weeks():
         D.check([[P.CHECK_WEEK, 3655]])
 
 
-def test_the_second_address_is_tried_when_the_first_does_not_answer(monkeypatch):
+def test_only_the_gas_file_is_asked_for():
     seen = []
 
     def opener(req, timeout):
         seen.append(req.full_url)
-        if len(seen) == 1:
-            raise OSError("404")
-        raise OSError("also no")
+        raise OSError("404")
 
     with pytest.raises(D.Refused) as e:
         D.fetch(opener)
-    assert seen == list(P.SOURCES) and "NW2_EPG0" in str(e.value) and "WGTSTUS1" in str(e.value)
+    assert seen == list(P.SOURCES) and len(seen) == 1 and "NW2_EPG0" in seen[0] and "WGTSTUS1" not in str(e.value)
 
 
 def test_a_good_file_is_read(monkeypatch):

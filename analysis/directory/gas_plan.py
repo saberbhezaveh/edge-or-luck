@@ -3,8 +3,7 @@
 DATA = "data/econ/gas.json"
 BACKTEST = "data/econ/gas-backtest.json"
 STORE = "data/econ/gas-forecasts.json"
-SOURCES = ("https://www.eia.gov/dnav/ng/hist_xls/NW2_EPG0_SWO_R48_BCFw.xls",
-           "https://www.eia.gov/dnav/ng/hist_xls/WGTSTUS1w.xls")
+SOURCES = ("https://www.eia.gov/dnav/ng/hist_xls/NW2_EPG0_SWO_R48_BCFw.xls",)
 SERIES = "NW2_EPG0_SWO_R48_BCF"
 CREDIT = "Data: U.S. Energy Information Administration."
 CHECK_WEEK = "2026-12-18"
