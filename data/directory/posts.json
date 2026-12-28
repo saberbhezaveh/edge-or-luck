@@ -88,6 +88,33 @@
     "url": "https://t.me/QARBEQ/40"
    }
   },
+  "continued-post-continued-2027-01-02": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5qrmggycu2f|bafyreibsnwja6hbsskdyswy7gmrmb262cogt6ya7in2vqtezpb27eetoyi",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-28T18:32:19+00:00",
+    "text": "FORECAST · US continued claims · week ending Sat 2 Jan\nHigher than the week before? Our chance: 97% (past frequency 39%, always 50%: 50%). Same week, 15 past years (2020, 2021 left out): higher in 15 of 15.\nMade before the figure was out. 0 of 30 scored.\nFull analysis",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5qrmggycu2f"
+   },
+   "mastodon": {
+    "attempts": 1,
+    "detail": "status 503        <!DOCTYPE html>       <html lang=\"en\">         <head>           <meta content=\"text/html; charset=UTF-8\" http-equiv=\"Content-Type\" />           <meta cha",
+    "linked": false
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "68",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-28T18:32:12+00:00",
+    "text": "FORECAST · US continued claims · week ending Sat 2 Jan\n\nWill US continued jobless claims (people still claiming benefits, state programs, a count not a price) be higher than the week before?\n\nOur chance of higher: 97%\nPast frequency: 39% · Always 50%: 50%\nSame week, 15 past years (2020, 2021 left out): higher in 15 of 15.\n\nMade before the figure was out, never edited.\nSkill or luck? 0 of 30 scored. The model knows the calendar, not the labour market.\nSources and full analysis: https://qoirot.com/continued/continued-2027-01-02.html\nData: U.S. Department of Labor, Employment and Training Administration. Not advice.",
+    "url": "https://t.me/QARBEQ/68"
+   }
+  },
   "cpost-claims-2027-01-02": {
    "bluesky": {
     "attempts": 0,
