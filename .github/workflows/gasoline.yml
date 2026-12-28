@@ -14,6 +14,11 @@ on:
   schedule:
     - cron: "0 15 * * *"
   workflow_dispatch:
+    inputs:
+      say_now:
+        description: "ONE-TIME exception: say the posts today, not on a Saturday (the first gasoline forecast)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -68,6 +73,7 @@ jobs:
 
       - name: Say the gasoline posts (a dry run unless DIRECTORY_POST is live)
         env:
+          SAY_NOW: ${{ inputs.say_now }}
           DIRECTORY_POST: ${{ vars.DIRECTORY_POST }}
           BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
@@ -76,7 +82,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          if [ "$(date -u +%u)" = "6" ]; then
+          if [ "$(date -u +%u)" = "6" ] || [ "$SAY_NOW" = "true" ]; then
             python -m analysis.directory.gasoline_post
           else
             echo "posts wait for Saturday"

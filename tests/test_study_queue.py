@@ -46,4 +46,4 @@ def test_the_posting_step_is_valid_and_waits_for_saturday_even_when_run_by_hand(
         y = yaml.safe_load(Path(".github/workflows/%s.yml" % f).read_text())
         step = [s for s in y["jobs"]["run"]["steps"] if s.get("name", "").startswith("Say the")][0]["run"]
         assert 'date -u +%u)" = "6"' in step and "${" not in step.replace("$(", "")
-        assert "workflow_dispatch" not in step
+        assert "workflow_dispatch" not in step and ("SAY_NOW" not in step or f == "gasoline")
