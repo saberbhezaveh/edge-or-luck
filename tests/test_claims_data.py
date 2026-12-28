@@ -47,3 +47,24 @@ def test_save_and_load(tmp_path):
     p = str(tmp_path / "c.json")
     D.save([["2020-01-04", 5]], p)
     assert D.load(p) == [["2020-01-04", 5]]
+
+
+def test_fetch_says_who_we_are():
+    seen = {}
+
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return "\n".join([HEAD] + _rows("2020-01-04", 53)).encode()
+
+    def opener(req, timeout):
+        seen["ua"] = req.get_header("User-agent")
+        return Reply()
+
+    assert D.fetch(opener) == [["2020-01-04", 530]]
+    assert "QOIROT research" in seen["ua"]

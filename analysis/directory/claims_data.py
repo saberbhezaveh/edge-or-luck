@@ -18,6 +18,9 @@ from typing import Iterable
 from . import claims_plan as P
 
 
+USER_AGENT = "QOIROT research (https://github.com/saberbhezaveh/edge-or-luck)"   # who we are; the site answers it
+
+
 class Refused(RuntimeError):
     """The file did not come, or is not the file we plan on."""
 
@@ -40,7 +43,7 @@ def parse(lines: Iterable[str]) -> list:
 
 
 def fetch(opener=urllib.request.urlopen) -> list:
-    req = urllib.request.Request(P.SOURCE, headers={"User-Agent": "qoirot-forecasts"})
+    req = urllib.request.Request(P.SOURCE, headers={"User-Agent": USER_AGENT, "Accept": "text/csv,*/*"})
     with opener(req, timeout=120) as reply:
         text = reply.read().decode("utf-8-sig")
     return parse(text.splitlines())
