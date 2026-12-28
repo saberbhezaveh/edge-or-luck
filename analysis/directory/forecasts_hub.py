@@ -19,16 +19,10 @@ FIELDS = (
      "open", FL.INDEX),
     ("Football, season forecasts", "Who finishes first, in the top four, in the bottom three.",
      "open", "seasons.html"),
-    ("US elections and votes", "Named public elections and votes, from polls and past errors.",
-     "planned", None),
     ("NFL", "Game forecasts before kick-off, scored against simple baselines and the betting line.",
      "open", "nfl.html"),
     ("Other sports", "NBA, tennis.", "planned", None),
-    ("Official economic events", "Rate decisions and official statistics. Never security or crypto prices.",
-     "planned", None),
-    ("Science and society", "Official counts and measurements.", "planned", None),
-    ("Culture", "Award shows and contests.", "planned", None),
-    ("Conflict", "Only yes/no events with an official public resolution, in neutral words.",
+    ("Official economic events", "Official weekly and monthly statistics: jobless claims, oil and gas stocks, prices, unemployment. Never security or crypto prices.",
      "planned", None),
 )
 

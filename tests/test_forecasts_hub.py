@@ -35,7 +35,7 @@ def test_sports_are_kept_but_not_shown_or_said_while_not_public(tmp_path, monkey
     assert "forecasts.html" in home.menu()
     hub = H.page([])
     assert "Football" not in hub and "NFL" not in hub and "polls-miss.html" in hub and "econ-direction.html" in hub
-    assert "US elections and votes" in hub
+    assert "Official economic events" in hub and "US elections" not in hub and "Culture" not in hub and "Conflict" not in hub
     for mod in (football_post, nfl_post, season_post, football_weekly):
         assert mod.main([]) == 0
     assert capsys.readouterr().out.count("sports forecasts are not said") == 4
