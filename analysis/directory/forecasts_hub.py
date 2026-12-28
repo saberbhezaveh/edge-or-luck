@@ -22,7 +22,7 @@ FIELDS = (
     ("NFL", "Game forecasts before kick-off, scored against simple baselines and the betting line.",
      "open", "nfl.html"),
     ("Other sports", "NBA, tennis.", "planned", None),
-    ("Official economic events", "Official weekly and monthly statistics: jobless claims, oil and gas stocks, prices, unemployment. Never security or crypto prices.",
+    ("Other official statistics", "Monthly prices and unemployment were tested and did not pass; others may follow. Never security or crypto prices.",
      "planned", None),
 )
 
@@ -39,6 +39,14 @@ def page(kept: list) -> str:
     from . import render
     e = html.escape
     rows = []
+    for name, what, page_link, kept_ in (
+            ("Jobless claims, weekly", "Will US initial jobless claims be higher than the week before? Every week, from the Department of Labor.",
+             "claims.html", claims_live.load()),
+            ("Crude oil stocks, weekly", "Will US commercial crude oil stocks be higher than the week before? Barrels, not a price; every week, from EIA.",
+             "oil.html", oil_live.load())):
+        if kept_:
+            rows.append("<tr><td><strong>{}</strong><br><span class=\"note\">{}</span></td>"
+                        "<td><a href=\"{}\">Open</a></td></tr>".format(e(name), e(what), page_link))
     for name, what, status, link in FIELDS:
         if name in SPORTS and not visibility.SPORTS_PUBLIC:
             continue
@@ -50,13 +58,8 @@ def page(kept: list) -> str:
             leagues = " · ".join('<a href="{}">{}</a>'.format(FL.league_file(lg), e(n))
                                  for lg, n in FL.LEAGUE_NAMES.items())
             state = '<a href="{}">Open</a><br><span class="note">{}</span>'.format(link, leagues)
-        elif name == "Official economic events" and (claims_live.load() or oil_live.load()):
-            parts = []
-            if claims_live.load():
-                parts.append('<a href="claims.html">Jobless claims</a>')
-            if oil_live.load():
-                parts.append('<a href="oil.html">Crude oil stocks</a>')
-            state = "Open<br><span class=\"note\">Weekly: {}.</span>".format(" \u00b7 ".join(parts))
+        elif name == "Other official statistics":
+            state = "Not live"
         else:
             state = "Not started"
         rows.append("<tr><td><strong>{}</strong><br><span class=\"note\">{}</span></td>"

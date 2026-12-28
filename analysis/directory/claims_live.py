@@ -153,6 +153,7 @@ def _draw(f: Mapping, target: Path, scored: int, pill: str, colour: str, sub: st
         plt, "Jobless claims, week ending {}".format(date.fromisoformat(f["week_end"]).strftime("%-d %b")),
         sub, "Question: will initial claims (not seasonally adjusted) be higher than the week before?",
         "Data: U.S. Department of Labor. A statistical forecast, not advice.")
+    fig.texts[0].set_size(25)               # clears the pill even in the wider fallback font
     fig.patches.append(FancyBboxPatch((0.745, 0.905), 0.215, 0.07, boxstyle="round,pad=0,rounding_size=0.012",
                                       transform=fig.transFigure, facecolor=colour, edgecolor="none"))
     fig.text(0.8525, 0.94, pill, size=21, weight="bold", color="#ffffff", ha="center", va="center")
@@ -184,8 +185,8 @@ def _draw(f: Mapping, target: Path, scored: int, pill: str, colour: str, sub: st
     else:
         fig.text(0.62, 0.62, "Same week, earlier years:", size=18, color=charts.INK, va="center")
         fig.text(0.62, 0.55, "higher in {} of {}".format(u, n), size=22, weight="bold", color=NAVY, va="center")
-        fig.text(0.62, 0.45, "Made {}, before the figure was out.".format(f["made_at"][:10]), size=15,
-                 color=charts.SOFT, va="center")
+        fig.text(0.62, 0.45, "Made {},".format(f["made_at"][:10]), size=15, color=charts.SOFT, va="center")
+        fig.text(0.62, 0.40, "before the figure was out.", size=15, color=charts.SOFT, va="center")
     charts._save(fig, target)
     charts.check_image(target)
     return target
@@ -197,6 +198,27 @@ def draw(f: Mapping, target: Path, scored: int = 0) -> Path:
 
 def draw_result(f: Mapping, target: Path, scored: int = 0) -> Path:
     return _draw(f, target, scored, "RESULT", NAVY, "Forecast made {}".format(f["made_at"][:10]))
+
+
+CHART_VERSION = "2"           # bump to draw every kept chart again (the layout changed)
+VERSION_FILE = "data/econ/claims-chart-version.txt"
+
+
+def refresh_charts(kept: list, version_file: str = None) -> int:
+    """Draw every chart again once, when the layout has changed since it was drawn."""
+    path = Path(version_file or VERSION_FILE)
+    if path.exists() and path.read_text().strip() == CHART_VERSION:
+        return 0
+    board, n = scoreboard(kept), 0
+    for f in kept:
+        draw(f, chart_path(f), board["scored"])
+        n += 1
+        if f["result"]:
+            draw_result(f, result_path(f), board["scored"])
+            n += 1
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(CHART_VERSION + "\n")
+    return n
 
 
 def draw_missing(kept: list) -> int:
@@ -324,6 +346,7 @@ def main(argv=None) -> int:
     if stale(fig, today):
         print("the file's latest week is more than {} days old; no forecast".format(P.STALE_AFTER_DAYS))
     kept += new
+    refresh_charts(kept)
     draw_missing(kept)
     save(kept)
     print("scored {}, new forecasts {}, in all {}".format(scored, len(new), len(kept)))

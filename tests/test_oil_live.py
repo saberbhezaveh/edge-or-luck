@@ -1,4 +1,5 @@
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 from analysis.directory import oil_live as L, oil_plan as P
 from tests.test_oil import _fig
@@ -89,3 +90,52 @@ def test_pages_and_charts(tmp_path, monkeypatch):
     assert 'src="../charts/oil-2027-01-08/chart.png"' in page and 'src="../charts/oil-2027-01-08-result/chart.png"' in page
     assert "423.0 to 421.5 million barrels: <strong>lower</strong>" in page
     assert "never edited" in page and "1 of 30 weeks scored" in page and "Data: U.S. Energy Information Administration" in page
+
+
+def _fit(mod, f, monkeypatch, tmp_path):
+    """The title must end before the pill even when the wider fallback font is used."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from analysis.directory import charts
+    monkeypatch.setitem(plt.rcParams, "font.family", "DejaVu Sans")
+    seen = {}
+
+    def grab(fig, target):
+        fig.canvas.draw()
+        r = fig.canvas.get_renderer()
+        seen["title"] = fig.texts[0].get_window_extent(r).x1
+        seen["pill"] = fig.patches[0].get_window_extent(r).x0
+        seen["texts"] = [t.get_window_extent(r).x1 for t in fig.texts]
+        seen["width"] = fig.bbox.x1
+        plt.close(fig)
+
+    monkeypatch.setattr(charts, "_save", grab)
+    monkeypatch.setattr(charts, "check_image", lambda p: None)
+    mod.draw(f, tmp_path / "a.png", 0)
+    assert seen["title"] < seen["pill"] - 20
+    assert max(seen["texts"]) <= seen["width"]
+    g = dict(f, result={"figure": 424100, "prev_figure": 423300, "outcome": "higher", "scored": True,
+                        "brier": 0.327, "brier_half": 0.25, "brier_base_b": 0.2})
+    mod.draw_result(g, tmp_path / "b.png", 1)
+    assert seen["title"] < seen["pill"] - 20 and max(seen["texts"]) <= seen["width"]
+
+
+def test_the_chart_text_fits_in_the_wider_fallback_font(monkeypatch, tmp_path):
+    from analysis.directory import claims as C, claims_live as CL
+    from tests.test_claims import _fig as cfig
+    fig, _ = _world()
+    _fit(L, L.forecast(fig, [], TODAY, NOW)[0], monkeypatch, tmp_path)
+    cf = cfig(1987, 2026)
+    _fit(CL, CL.forecast(cf, [], TODAY, NOW)[0], monkeypatch, tmp_path)
+
+
+def test_the_charts_are_drawn_again_once_when_the_layout_changed(tmp_path, monkeypatch):
+    monkeypatch.setattr("analysis.directory.charts.CHARTS", tmp_path / "charts")
+    fig, _ = _world()
+    kept = L.forecast(fig, [], TODAY, NOW)
+    marker = str(tmp_path / "v.txt")
+    assert L.refresh_charts(kept, marker) == 1 and L.chart_path(kept[0]).exists()
+    assert L.refresh_charts(kept, marker) == 0
+    Path(marker).write_text("1\n")
+    assert L.refresh_charts(kept, marker) == 1

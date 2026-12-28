@@ -9,7 +9,7 @@ def test_menu_has_forecasts_and_hub_links_every_league(tmp_path, monkeypatch):
     text = H.page([])
     for lg in FL.LEAGUE_NAMES:
         assert FL.league_file(lg) in text
-    assert text.count("Not started") == len(H.FIELDS) - 3
+    assert text.count("Not started") == len(H.FIELDS) - 4
     (tmp_path / "x").mkdir()
     assert H.write(tmp_path)[0].exists()
 
@@ -35,10 +35,19 @@ def test_sports_are_kept_but_not_shown_or_said_while_not_public(tmp_path, monkey
     assert "forecasts.html" in home.menu()
     hub = H.page([])
     assert "Football" not in hub and "NFL" not in hub and "polls-miss.html" in hub and "econ-direction.html" in hub
-    assert "Official economic events" in hub and "US elections" not in hub and "Culture" not in hub and "Conflict" not in hub
+    assert "Other official statistics" in hub and "US elections" not in hub and "Culture" not in hub and "Conflict" not in hub
     for mod in (football_post, nfl_post, season_post, football_weekly):
         assert mod.main([]) == 0
     assert capsys.readouterr().out.count("sports forecasts are not said") == 4
     render.write(tmp_path, [], {}, None, [])
     names = {p.name for p in tmp_path.rglob("*.html")}
     assert not any(n.startswith(("football", "nfl", "seasons")) for n in names) and "forecasts.html" in names
+
+
+def test_each_weekly_forecast_has_its_own_row_not_a_run_on_line(monkeypatch):
+    from analysis.directory import claims_live, oil_live
+    monkeypatch.setattr(claims_live, "load", lambda path=None: [{"x": 1}])
+    monkeypatch.setattr(oil_live, "load", lambda path=None: [{"x": 1}])
+    hub = H.page([])
+    assert "<strong>Jobless claims, weekly</strong>" in hub and "<strong>Crude oil stocks, weekly</strong>" in hub
+    assert 'href="claims.html">Open' in hub and 'href="oil.html">Open' in hub and "Jobless claims</a> &middot;" not in hub
