@@ -657,6 +657,50 @@
     "url": "https://t.me/QARBEQ/5"
    }
   },
+  "study-gas-storage": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5podpqxe72f|bafyreifc45v6s5nn3qcnatoioyc4nuwacwuxbqugrt4y4djhgzz6zwosuq",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-28T08:01:06+00:00",
+    "text": "STUDY · Can a simple model tell if US gas storage will beat its usual change?\n259 weeks, 2021-2025, plan written first. Model 0.2535 vs 0.2498 for the plain past share: not better than luck. So it is not forecast live.\nFull analysis",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5podpqxe72f"
+   },
+   "devto": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "5392220",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-28T08:01:01+00:00",
+    "text": "For 259 weeks (2021-2025) we asked, two weeks before each week ended: will the change in US natural gas in storage be above or below its usual change for that week? The model looked at the last 1 to 4 weeks of surprises (setting chosen on 2016-2020, then frozen) and gave one probability. Score: Brier (0.25 is always 50%; lower is better).\n\n## Result\n\nModel 0.2535, plain past share of weeks above usual 0.2498, always 50% 0.2500. The gap to the past share (+0.0037) is smaller than its 95% range (-0.0067 to +0.0137), and it points the wrong way: not better than luck. The model named the right side in 53% of weeks.\nBy our rule, it is not forecast live.\n\n| Model | Past share above usual | Always 50% | Gap to past share | 95% range of the gap | Right side named |\n|---|---|---|---|---|---|\n| 0.2535 | 0.2498 | 0.2500 | +0.0037 | -0.0067 to +0.0137 | 53% |\n\n## Were the chances right?\n\nFor each chance the model gave, how often did the outcome happen? \"Too few\" means fewer than 30 cases.\n\n| Chance given | Cases | Average chance | Happened | Reading |\n|---|---|---|---|---|\n| 0.4-0.5 | 132 | 43% | 45% | no difference |\n| 0.5-0.6 | 97 | 59% | 56% | no difference |\n| 0.6-0.7 | 30 | 61% | 40% | below its chance |\n\n## How to read it\n\nPast figures are as revised today, not as first published. The question takes the season away: storage always rises in summer and falls in winter, so the question is whether a week beats its usual change (the mean of the same week in the 5 years before). This is about one simple model, not about whether anyone can forecast storage. A figure of stored gas, not a price. Not advice.\n\n## Check it yourself\n\n- The article, with every number: https://qoirot.com/studies/gas-storage.html\n- Plan written before any result: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-gas.md\n- Code: https://github.com/saberbhezaveh/edge-or-luck\n\n\n---\n\nAlso: Telegram: https://t.me/QARBEQ/59\nMastodon: https://mastodon.social/@qarbeq/117862882294303459\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n5podpqxe72f",
+    "url": "https://dev.to/qoirot/can-a-simple-model-tell-if-us-gas-storage-will-beat-its-usual-change-3lod"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "117862882294303459",
+    "linked": true,
+    "media": [
+     "117862881815463278"
+    ],
+    "posted_at": "2026-12-28T08:01:00+00:00",
+    "text": "STUDY · Can a simple model tell if US gas storage will beat its usual change?\n259 weeks, 2021-2025, plan written first. Model 0.2535 vs 0.2498 for the plain past share: not better than luck. So it is not forecast live.\nFull analysis: https://qoirot.com/studies/gas-storage.html\n\nAlso: Telegram: https://t.me/QARBEQ/59\nDev.to: https://dev.to/qoirot/can-a-simple-model-tell-if-us-gas-storage-will-beat-its-usual-change-3lod\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n5podpqxe72f",
+    "url": "https://mastodon.social/@qarbeq/117862882294303459"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "59",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-28T08:00:49+00:00",
+    "text": "STUDY · Can a simple model tell if US gas storage will beat its usual change?\n\nMethod. For 259 weeks (2021-2025) we asked, two weeks before each week ended: will the change in US natural gas in storage be above or below its usual change for that week? The model looked at the last 1 to 4 weeks of surprises (setting chosen on 2016-2020, then frozen) and gave one probability. Score: Brier (0.25 is always 50%; lower is better). Data: U.S. Energy Information Administration. The plan and the pass rule were written before the run, and the run was made once.\n\nResult. Model 0.2535, plain past share of weeks above usual 0.2498, always 50% 0.2500. The gap to the past share (+0.0037) is smaller than its 95% range (-0.0067 to +0.0137), and it points the wrong way: not better than luck. The model named the right side in 53% of weeks.\nBy our rule, it is not forecast live.\n\nHow to read it. Past figures are as revised today, not as first published. The question takes the season away: storage always rises in summer and falls in winter, so the question is whether a week beats its usual change (the mean of the same week in the 5 years before). This is about one simple model, not about whether anyone can forecast storage. A figure of stored gas, not a price. Not advice.\n\nFull analysis and data: https://qoirot.com/studies/gas-storage.html\nPlan written before any result: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-gas.md\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117862882294303459\n\nDev.to: https://dev.to/qoirot/can-a-simple-model-tell-if-us-gas-storage-will-beat-its-usual-change-3lod\n\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n5podpqxe72f",
+    "url": "https://t.me/QARBEQ/59"
+   }
+  },
   "study-hyperliquid-bulk": {
    "bluesky": {
     "attempts": 0,
