@@ -43,6 +43,7 @@ DIESEL = Spec(
     fetch=eia_fetch(DIESEL_URL),
     check=eia_check("2026-12-18", 115000, 300, "2026-12-11", 1700, 100, "thousand barrels"),
     weekday=4, unit_long="million barrels", unit_short="M bbl", scale=1000.0, credit=CREDIT,
+    burn_in=range(1983, 2000), train=range(2000, 2015), test=range(2015, 2026), first_evidence_year=1983,
     seed=20270101, cron_utc="30 15")
 
 SERIES = {s.key: s for s in (DIESEL,)}
