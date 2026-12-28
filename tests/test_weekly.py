@@ -164,3 +164,53 @@ def test_off_saturday_only_a_failed_platform_is_tried_again(monkeypatch):
     monkeypatch.setattr(LK, "load", lambda: held)
     assert W.run_post(S, date(2026, 12, 29)) == 0                        # a Tuesday
     assert said == ["again-post-again-2027-01-08"]                       # only the retry; the newer forecast waits
+
+
+def test_new_posts_name_the_posts_on_the_other_platforms_and_old_ones_are_left_alone(monkeypatch):
+    import dataclasses
+    from analysis.directory import links as LK
+    S = dataclasses.replace(GAS, key="linky")
+    f = {"id": "linky-2027-01-08", "week_end": "2027-01-08", "made_at": "x", "p_higher": 0.9,
+         "evidence": [15, 15], "past": [], "params": {"years": 15, "pseudo": 2.0}, "result": None}
+    old = {"runs": {"linky-post-linky-2027-01-08": {"telegram": {"id": 1, "posted_at": "2026-12-28T17:03:10+00:00"}}}}
+    new = {"runs": {"linky-post-linky-2027-01-08": {"telegram": {"id": 1, "posted_at": "2026-12-29T09:00:00+00:00"}}}}
+    assert W.links_enabled({"runs": {}}, "linky-post-linky-2027-01-08")
+    assert not W.links_enabled(old, "linky-post-linky-2027-01-08")
+    assert W.links_enabled(new, "linky-post-linky-2027-01-08")
+    monkeypatch.setattr(LK, "load", lambda: old)
+    assert W.Post(S, "forecast", f, 0).NO_LINKS is True
+    monkeypatch.setattr(LK, "load", lambda: {"runs": {}})
+    p = W.Post(S, "forecast", f, 0)
+    assert p.NO_LINKS is False and p.LINK_POSTS is True and p.SKIP == ("devto",)
+
+
+def test_say_links_the_posts_of_a_study_that_skips_devto(monkeypatch, tmp_path):
+    from analysis.directory import publish, publish_study as PS
+
+    called = []
+    monkeypatch.setattr(publish, "_settled", lambda held, run_id, environ: True)
+    monkeypatch.setattr(publish, "_link", lambda *a, **k: called.append(1) or [])
+
+    class Study:
+        ID = "x-1"
+        MARKER = "FORECAST"
+        SKIP = ("devto",)
+        LINK_POSTS = True
+        NO_LINKS = False
+        BLUESKY_LINKS = ()
+
+        def texts(self, result=None):
+            return {"telegram": "FORECAST a", "mastodon": "FORECAST a", "bluesky": "FORECAST a",
+                    "devto": ("t", "m")}
+
+        def article_url(self):
+            return "https://qoirot.com/x.html"
+
+    PS.say(None, live=True, study=Study(), environ={}, send=lambda *a, **k: (_ for _ in ()).throw(OSError()),
+           out=lambda *a: None, store=tmp_path / "p.json", up=lambda url: True)
+    assert called == [1]
+    called.clear()
+    Study.NO_LINKS = True
+    PS.say(None, live=True, study=Study(), environ={}, send=lambda *a, **k: (_ for _ in ()).throw(OSError()),
+           out=lambda *a: None, store=tmp_path / "p2.json", up=lambda url: True)
+    assert called == []

@@ -616,12 +616,14 @@ class Post:
     """One post, in the shape `publish_study.say` wants."""
     POLL = ()
     SKIP = ("devto",)
-    NO_LINKS = True
+    LINK_POSTS = True               # name the other platforms' posts, though Dev.to is skipped
 
     def __init__(self, S: Spec, kind: str, f: Mapping, scored: int, earlier: Mapping = None):
         self.S, self.kind, self.f, self.scored = S, kind, f, scored
         self.earlier = dict(earlier or {}) if kind == "result" else {}
         self.ID = S.prefix[kind] + f["id"]
+        from . import links as _links
+        self.NO_LINKS = not links_enabled(_links.load(), self.ID)
         self.MARKER = "FORECAST" if kind == "forecast" else "RESULT"
         links_ = [("Full analysis", page_url(S, f))]
         if self.earlier.get("bluesky"):
@@ -667,6 +669,19 @@ class Post:
 def _said(held: Mapping, pid: str) -> bool:
     from . import links
     return any(links.record(held, pid, p).get("id") for p in links.PLATFORMS)
+
+
+#: Posts first said on or after this day name the posts on the other platforms (Telegram and Mastodon are
+#: edited, Bluesky gets a reply with the links). Posts said before it are left as they were.
+LINK_FROM = "2026-12-29"
+
+
+def links_enabled(held: Mapping, pid: str) -> bool:
+    """False only for a post that was already said before `LINK_FROM`: those are never changed."""
+    for rec in ((held.get("runs") or {}).get(pid) or {}).values():
+        if rec.get("posted_at") and rec["posted_at"][:10] < LINK_FROM:
+            return False
+    return True
 
 
 def unfinished(held: Mapping, pid: str) -> bool:

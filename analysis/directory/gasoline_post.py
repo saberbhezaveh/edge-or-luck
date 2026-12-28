@@ -89,12 +89,14 @@ def result_text(f: Mapping, scored: int, where: str, flavour: str, earlier: str 
 class Post:
     POLL = ()
     SKIP = ("devto",)
-    NO_LINKS = True
+    LINK_POSTS = True               # name the other platforms' posts, though Dev.to is skipped
 
     def __init__(self, kind: str, f: Mapping, scored: int, earlier: Mapping = None):
         self.kind, self.f, self.scored = kind, f, scored
         self.earlier = dict(earlier or {}) if kind == "result" else {}
         self.ID = PREFIX[kind] + f["id"]
+        from .weekly import links_enabled
+        self.NO_LINKS = not links_enabled(links.load(), self.ID)
         self.MARKER = "FORECAST" if kind == "forecast" else "RESULT"
         links_ = [("Full analysis", page_url(f))]
         if self.earlier.get("bluesky"):
