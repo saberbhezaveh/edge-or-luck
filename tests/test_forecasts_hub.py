@@ -1,8 +1,9 @@
 from analysis.directory import forecasts_hub as H, home
-from analysis.directory import football_live as FL
+from analysis.directory import football_live as FL, visibility
 
 
-def test_menu_has_forecasts_and_hub_links_every_league(tmp_path):
+def test_menu_has_forecasts_and_hub_links_every_league(tmp_path, monkeypatch):
+    monkeypatch.setattr(visibility, "SPORTS_PUBLIC", True)
     assert "forecasts.html" in home.menu()
     assert home.active_for("football-en1.html") == "forecasts.html"
     text = H.page([])
@@ -26,3 +27,15 @@ def test_hub_has_no_count_and_an_empty_league_says_why():
          "probs": [.5, .3, .2], "result": None}
     text = FL.index_page([f], "de.1")
     assert "No forecast for this league yet" in text and "winter break" in text and "<table>" not in text
+
+
+def test_sports_are_kept_but_not_shown_or_said_while_not_public(tmp_path, monkeypatch, capsys):
+    from analysis.directory import football_post, nfl_post, season_post, football_weekly, render
+    assert visibility.SPORTS_PUBLIC is False
+    assert "forecasts.html" not in home.menu()
+    for mod in (football_post, nfl_post, season_post, football_weekly):
+        assert mod.main([]) == 0
+    assert capsys.readouterr().out.count("sports forecasts are not said") == 4
+    render.write(tmp_path, [], {}, None, [])
+    names = {p.name for p in tmp_path.rglob("*.html")}
+    assert not any(n.startswith(("football", "nfl", "seasons", "forecasts")) for n in names)

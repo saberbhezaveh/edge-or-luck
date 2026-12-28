@@ -189,6 +189,10 @@ def _forecast_posts(held: Mapping, f: Mapping) -> dict:
 
 
 def main(argv=None) -> int:
+    from analysis.directory import visibility
+    if not visibility.SPORTS_PUBLIC:
+        print("sports forecasts are not said")
+        return 0
     today = dt.datetime.now(dt.timezone.utc).date()
     kept = L.load()
     held = links.load()

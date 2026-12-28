@@ -214,6 +214,10 @@ def pick(kept: list, held: Mapping, today: dt.date) -> list:
 
 
 def main(argv=None) -> int:
+    from analysis.directory import visibility
+    if not visibility.SPORTS_PUBLIC:
+        print("sports forecasts are not said")
+        return 0
     today = dt.datetime.now(dt.timezone.utc).date()
     due = pick(SL.load(), links.load(), today)
     if not due:

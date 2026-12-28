@@ -408,7 +408,7 @@ def write(into: Path, runs: Iterable[Mapping] = None, held: Mapping = None,
     list with a page for each Trader, into a folder. Returns the path of the
     directory page."""
     from analysis.directory import (article, bulkstudy, calibstudy, football_live, forecasts_hub, home, nfl_live, season_live,
-                                    series, seriestopics, studies, watch)
+                                    series, seriestopics, studies, visibility, watch)
 
     runs = list(entries.load() if runs is None else runs)
     target = Path(into) / "directory.html"
@@ -423,9 +423,10 @@ def write(into: Path, runs: Iterable[Mapping] = None, held: Mapping = None,
             series.write(into, held)
             seriestopics.write(into, held)
     watch.write(into, traders, runs)
-    football_live.write(into, held)
-    season_live.write(into, held)
-    nfl_live.write(into, held)
-    forecasts_hub.write(into, held)
+    if visibility.SPORTS_PUBLIC:                # made and kept either way; shown only if public
+        football_live.write(into, held)
+        season_live.write(into, held)
+        nfl_live.write(into, held)
+        forecasts_hub.write(into, held)
     home.write(into, runs)
     return target
