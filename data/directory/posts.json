@@ -122,6 +122,35 @@
     "url": "https://t.me/QARBEQ/55"
    }
   },
+  "diesel-post-diesel-2027-01-08": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5qmmz4to22g|bafyreibgcubfm4wmnn54v76gks3ebodlvkcxebuyqy4y6nmj6ebve5nqce",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-28T17:03:10+00:00",
+    "text": "FORECAST · US distillate stocks · week ending Fri 8 Jan\nHigher than the week before? Our chance: 74% (past frequency 52%, always 50%: 50%). Same week, last 15 years: higher in 12 of 15.\nMade before the figure was out. 0 of 30 scored.\nFull analysis",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5qmmz4to22g"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "117865014106503150",
+    "linked": false,
+    "media": [
+     "117865013843977591"
+    ],
+    "posted_at": "2026-12-28T17:03:08+00:00",
+    "text": "FORECAST · US distillate stocks · week ending Fri 8 Jan\nHigher than the week before? Our chance: 74% (past frequency 52%, always 50%: 50%). Same week, last 15 years: higher in 12 of 15.\nMade before the figure was out. 0 of 30 scored.\nFull analysis: https://qoirot.com/diesel/diesel-2027-01-08.html",
+    "url": "https://mastodon.social/@qarbeq/117865014106503150"
+   },
+   "telegram": {
+    "attempts": 1,
+    "detail": "status 0 URLError",
+    "linked": false
+   }
+  },
   "fpost-football-en1-2027-01-02-arsenal-fc-ipswich-town-fc": {
    "bluesky": {
     "attempts": 0,
