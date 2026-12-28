@@ -1,0 +1,61 @@
+{
+ "forecasts": [
+  {
+   "evidence": [
+    4,
+    10
+   ],
+   "id": "oil-2027-01-08",
+   "made_at": "2026-12-28T07:20:46Z",
+   "p_higher": 0.42857,
+   "params": {
+    "pseudo": 2.0,
+    "years": 10
+   },
+   "past": [
+    [
+     2026,
+     true
+    ],
+    [
+     2025,
+     false
+    ],
+    [
+     2024,
+     true
+    ],
+    [
+     2023,
+     true
+    ],
+    [
+     2022,
+     false
+    ],
+    [
+     2021,
+     false
+    ],
+    [
+     2020,
+     false
+    ],
+    [
+     2019,
+     false
+    ],
+    [
+     2018,
+     false
+    ],
+    [
+     2017,
+     true
+    ]
+   ],
+   "result": null,
+   "week_end": "2027-01-08"
+  }
+ ]
+}
