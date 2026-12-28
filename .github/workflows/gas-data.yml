@@ -1,0 +1,39 @@
+# Fetch EIA's weekly natural gas storage history file (US government data) and keep the compact copy in
+# `data/econ/gas.json`. Manual. The plan (docs/preregistration-gas.md) is written once the data are seen, before any model or backtest.
+name: gas-data
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: pip install xlrd==2.0.2
+
+      - name: Fetch
+        run: python -m analysis.directory.gas_data
+
+      - name: Keep the copy
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/econ/gas.json
+          if git diff --cached --quiet; then
+            echo "nothing new to keep"
+          else
+            git commit -m "Economic data: weekly natural gas storage"
+            git pull --rebase
+            git push
+          fi
