@@ -10,6 +10,8 @@ name: weekly
 on:
   schedule:
     - cron: "30 15 * * *"
+    - cron: "7 19 * * *"
+    - cron: "37 22 * * *"
   workflow_dispatch:
 
 permissions:

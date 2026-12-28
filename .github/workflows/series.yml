@@ -11,6 +11,8 @@ name: series
 on:
   schedule:
     - cron: "0 14 * * 1,4"
+    - cron: "23 17 * * 1,2,4,5"
+    - cron: "47 20 * * 1,2,4,5"
   workflow_dispatch:
 
 permissions:

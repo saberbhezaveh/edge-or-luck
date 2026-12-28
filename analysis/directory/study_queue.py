@@ -34,12 +34,28 @@ def next_one(held: Mapping, path: Path = QUEUE) -> Optional[str]:
     return None
 
 
+def said_on(held: Mapping, name: str, day: date) -> bool:
+    study = publish_study.STUDIES[name]
+    return any((links.record(held, study.ID, p).get("posted_at") or "")[:10] == day.isoformat()
+               for p in links.PLATFORMS)
+
+
+def todays(held: Mapping, day: date, path: Path = QUEUE) -> Optional[str]:
+    """The study already said today, if any: the workflow runs three times on a Saturday (GitHub sometimes drops a
+    run), and a second run must finish that study, never start the next one."""
+    for name in names(path):
+        if name in publish_study.STUDIES and said_on(held, name, day):
+            return name
+    return None
+
+
 def main(argv=None, today: date = None, path: Path = QUEUE) -> int:
     today = today or date.today()
     if today.weekday() != 5:
         print("studies are said on Saturdays; today is not one")
         return 0
-    name = next_one(links.load(), path)
+    held = links.load()
+    name = todays(held, today, path) or next_one(held, path)
     if name is None:
         print("no study is waiting")
         return 0

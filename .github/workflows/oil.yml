@@ -13,6 +13,8 @@ name: oil
 on:
   schedule:
     - cron: "30 14 * * *"
+    - cron: "47 17 * * *"
+    - cron: "11 21 * * *"
   workflow_dispatch:
 
 permissions:

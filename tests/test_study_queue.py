@@ -43,3 +43,20 @@ def test_the_posting_step_is_valid_runs_daily_and_the_code_waits_for_saturday():
         step = [s for s in y["jobs"]["run"]["steps"] if s.get("name", "").startswith("Say the")][0]["run"]
         assert step.strip() == "python -m analysis.directory.%s_post" % f
         assert [s for s in y["jobs"]["run"]["steps"] if s.get("name", "").startswith("Check that every post")]
+
+
+def test_a_second_saturday_run_finishes_todays_study_and_never_starts_the_next(tmp_path):
+    p = tmp_path / "q.txt"
+    p.write_text("econ-direction\ngas-storage\n")
+    held = {"runs": {"study-econ-direction": {"telegram": {"id": "1", "posted_at": "2027-01-02T16:05:00+00:00"}}}}
+    assert Q.todays(held, date(2027, 1, 2), p) == "econ-direction"
+    assert Q.todays(held, date(2027, 1, 9), p) is None
+    assert Q.next_one(held, p) == "gas-storage"          # only a later Saturday starts it
+
+
+def test_every_posting_workflow_has_three_runs_a_day_because_github_drops_some():
+    import yaml
+    for f, n in (("claims", 3), ("oil", 3), ("gasoline", 3), ("weekly", 3), ("studies-saturday", 3), ("series", 3)):
+        y = yaml.safe_load(Path(".github/workflows/%s.yml" % f).read_text())
+        crons = [c["cron"] for c in (y.get("on") or y.get(True))["schedule"]]
+        assert len(crons) == n and len(set(crons)) == n, f
