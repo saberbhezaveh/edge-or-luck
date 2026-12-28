@@ -25,6 +25,10 @@ STUDIES = {"form4": studies, "coin-flip": coinflip,
            "econ-direction": econstudy, "gas-storage": gasstudy}
 
 
+PAGE_WAITS = 10
+PAGE_WAIT_SECONDS = 30
+
+
 def page_is_up(address: str, opener: Callable = urllib.request.urlopen) -> bool:
     request = urllib.request.Request(address, headers={
         "User-Agent": post.USER_AGENT})
@@ -103,7 +107,13 @@ def say(result: Mapping, *, live: bool, study=studies, environ: Mapping = None,
     said, markdown, blue_links = with_earlier(study, held, said)
     blue_links = list(blue_links) + list(getattr(study, "BLUESKY_LINKS", ()))
     article = study.article_url()
-    if live and not up(article):
+    shown = not live or up(article)
+    for _ in range(PAGE_WAITS):                      # a site just put up can take a minute to show
+        if shown:
+            break
+        sleep(PAGE_WAIT_SECONDS)
+        shown = up(article)
+    if not shown:
         out("the study's page is not up at {}; nothing was said".format(article))
         return [{"platform": "all", "ok": False, "detail": "page not up"}]
     images, cover = [], ""

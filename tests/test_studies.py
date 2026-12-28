@@ -56,7 +56,7 @@ def test_the_page_says_the_same_numbers_and_holds_no_name():
 def test_a_page_that_is_not_up_stops_the_posts(tmp_path):
     out = []
     got = publish_study.say(RESULT, live=True, environ={}, store=tmp_path / "p.json",
-                            out=out.append, up=lambda address: False)
+                            out=out.append, up=lambda address: False, sleep=lambda s: None)
     assert got[0]["detail"] == "page not up" and not (tmp_path / "p.json").exists()
 
 
@@ -228,3 +228,14 @@ def test_no_address_a_post_already_links_to_goes_missing(tmp_path):
                  "studies/coin-flip.html"):
         assert (tmp_path / name).exists(), name
     assert (tmp_path / "posts" / "polymarket-20261219T0802.html").exists()
+
+
+def test_a_page_that_shows_up_a_little_late_is_waited_for(tmp_path):
+    seen = []
+    naps = []
+    def up(address):
+        seen.append(address)
+        return len(seen) >= 3
+    got = publish_study.say(RESULT, live=True, environ={}, store=tmp_path / "p.json",
+                            out=lambda *a: None, up=up, sleep=naps.append)
+    assert len(seen) == 3 and naps == [30, 30] and not any(g.get("detail") == "page not up" for g in got)
