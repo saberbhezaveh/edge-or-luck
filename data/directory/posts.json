@@ -88,40 +88,6 @@
     "url": "https://t.me/QARBEQ/40"
    }
   },
-  "continued-post-continued-2027-01-02": {
-   "bluesky": {
-    "attempts": 0,
-    "detail": "posted and linked",
-    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5qppxwijt2x|bafyreihb6hydjodxxozimthoi7mqjmvzjlxxgpuiism2v5gvsu6toxmklq",
-    "linked": true,
-    "media": [],
-    "posted_at": "2026-12-28T17:58:30+00:00",
-    "text": "FORECAST · US continued claims · week ending Sat 2 Jan\nHigher than the week before? Our chance: 97% (past frequency 39%, always 50%: 50%). Same week, 15 past years (2020, 2021 left out): higher in 15 of 15.\nMade before the figure was out. 0 of 30 scored.\nFull analysis",
-    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5qppxwijt2x"
-   },
-   "mastodon": {
-    "attempts": 0,
-    "detail": "posted and linked",
-    "id": "117865231723824777",
-    "linked": true,
-    "media": [
-     "117865231642486981"
-    ],
-    "posted_at": "2026-12-28T17:58:28+00:00",
-    "text": "FORECAST · US continued claims · week ending Sat 2 Jan\nHigher than the week before? Our chance: 97% (past frequency 39%, always 50%: 50%). Same week, 15 past years (2020, 2021 left out): higher in 15 of 15.\nMade before the figure was out. 0 of 30 scored.\nFull analysis: https://qoirot.com/continued/continued-2027-01-02.html\n\nAlso: Telegram: https://t.me/QARBEQ/66\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n5qppxwijt2x",
-    "url": "https://mastodon.social/@qarbeq/117865231723824777"
-   },
-   "telegram": {
-    "attempts": 0,
-    "detail": "posted and linked",
-    "id": "66",
-    "linked": true,
-    "media": [],
-    "posted_at": "2026-12-28T17:58:26+00:00",
-    "text": "FORECAST · US continued claims · week ending Sat 2 Jan\n\nWill US continued jobless claims (people still claiming benefits, state programs, a count not a price) be higher than the week before?\n\nOur chance of higher: 97%\nPast frequency: 39% · Always 50%: 50%\nSame week, 15 past years (2020, 2021 left out): higher in 15 of 15.\n\nMade before the figure was out, never edited.\nSkill or luck? 0 of 30 scored. The model knows the calendar, not the labour market.\nSources and full analysis: https://qoirot.com/continued/continued-2027-01-02.html\nData: U.S. Department of Labor, Employment and Training Administration. Not advice.\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117865231723824777\n\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n5qppxwijt2x",
-    "url": "https://t.me/QARBEQ/66"
-   }
-  },
   "cpost-claims-2027-01-02": {
    "bluesky": {
     "attempts": 0,
