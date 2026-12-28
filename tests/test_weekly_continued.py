@@ -1,8 +1,12 @@
+import re
+from pathlib import Path
+
 import pytest
 
 from analysis.directory import weekly as W, weekly_series as WS
 
 S = WS.SERIES["continued"]
+DOC = re.sub(r"\s+", " ", Path(S.doc).read_text())
 
 
 def _csv(weeks, jurisdictions=53):
@@ -45,3 +49,26 @@ def test_the_spec_and_the_excluded_years():
         d = date.fromordinal(d.toordinal() + 7)
     years = [y for y, _ in W.evidence_years(S, fig, date(2024, 6, 1), 5)]
     assert 2021 not in years and 2020 not in years and years == [2023, 2022, 2019, 2018, 2017]
+
+
+def test_the_doc_agrees_with_the_spec():
+    assert "`Y` in (5, 10, 15)" in DOC and S.years == (5, 10, 15)
+    assert "`a` in (0.5, 1, 2)" in DOC and S.pseudo == (0.5, 1.0, 2.0)
+    assert "Burn-in 1987 to 1999" in DOC and S.burn_in == range(1987, 2000)
+    assert "training 2000 to 2014" in DOC and S.train == range(2000, 2015)
+    assert "2015 to 2025" in DOC and S.test == range(2015, 2026)
+    assert "2000 resamples" in DOC and S.bootstrap == 2000 and "seed 20270102" in DOC and S.seed == 20270102
+    assert "at least 30 scored" in DOC and S.fewest_live == 30
+    assert "2020 and 2021 are **kept in the test**" in DOC and "2020 and 2021 are left out as evidence" in DOC.replace("**", "")
+    assert S.excluded_years == (2020, 2021) and "among the years 1987 and later" in DOC and S.first_evidence_year == 1987
+    assert "1,658,055" in DOC and "2,100 weeks" in DOC and "1,634,644" in DOC
+    assert "never covers" in DOC.lower() and "Department of Labor" in S.credit
+    assert "p = (u + a) / (n + 2a)" in DOC.replace("`", "")
+
+
+def test_the_real_file_matches_what_dol_printed():
+    import json
+    p = Path(S.data)
+    if p.exists():
+        weeks = json.loads(p.read_text())["weeks"]
+        assert "1634644" in S.check(weeks)
