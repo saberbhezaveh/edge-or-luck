@@ -26,7 +26,7 @@ _MARK = "<!-- site-menu -->"
 
 _MENU = (("Home", "index.html"), ("Inspect a record", "inspect.html"),
          ("Directory", "directory.html"), ("Forecasts", "forecasts.html"),
-         ("Articles", "articles.html"))
+         ("Articles", "articles.html"), ("RSS", "forecasts.xml"))
 
 
 
@@ -73,6 +73,25 @@ def add_menu(into: Path) -> List[Path]:
         text = text.replace("<style>", "<style>" + MENU_STYLE, 1).replace(
             "<body>", "<body>" + menu(active_for(rel.as_posix()), up), 1)
         path.write_text(text, encoding="utf-8")
+        done.append(path)
+    return done
+
+
+FEED_LINK = ('<link rel="alternate" type="application/rss+xml" title="QOIROT: forecasts and studies" '
+             'href="https://qoirot.com/forecasts.xml">')
+
+
+def add_feed_link(into: Path) -> List[Path]:
+    """The standard way a reader finds a feed: a <link rel="alternate"> in the <head> of every page."""
+    done = []
+    root = Path(into)
+    for path in sorted(root.rglob("*.html")):
+        if "pyodide" in path.relative_to(root).parts:
+            continue
+        text = path.read_text(encoding="utf-8")
+        if "application/rss+xml" in text or "</head>" not in text:
+            continue
+        path.write_text(text.replace("</head>", FEED_LINK + "</head>", 1), encoding="utf-8")
         done.append(path)
     return done
 
@@ -296,4 +315,4 @@ def write(into: Path, runs: Iterable[Mapping] = None) -> List[Path]:
                        ("articles.html", articles_page(runs))):
         (into / name).write_text(text, encoding="utf-8")
         out.append(into / name)
-    return out + add_menu(into)
+    return out + add_menu(into) + add_feed_link(into)
