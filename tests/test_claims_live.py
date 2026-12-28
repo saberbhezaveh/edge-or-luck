@@ -95,7 +95,11 @@ def test_pages_and_charts(tmp_path, monkeypatch):
 
 def test_the_hub_links_the_claims_forecasts_when_there_are_some(monkeypatch):
     from analysis.directory import forecasts_hub as H
+    from analysis.directory import oil_live
+    monkeypatch.setattr(oil_live, "load", lambda path=None: [])
     monkeypatch.setattr(L, "load", lambda path=None: [{"x": 1}])
-    assert 'href="claims.html"' in H.page([])
+    assert 'href="claims.html"' in H.page([]) and "oil.html" not in H.page([])
+    monkeypatch.setattr(oil_live, "load", lambda path=None: [{"x": 1}])
+    assert 'href="oil.html"' in H.page([])
     monkeypatch.setattr(L, "load", lambda path=None: [])
-    assert "claims.html" not in H.page([])
+    assert "claims.html" not in H.page([]) and 'href="oil.html"' in H.page([])
