@@ -55,6 +55,8 @@ class Spec:
     chart_version: str = "1"
     cron_utc: str = "30 15"          # minute hour of the daily run
     unit_note: str = "barrels, not a price"
+    figure_word: str = "Stocks"      # "Stocks went from ... to ...": the word for the figure in results
+    excluded_years: tuple = ()       # years never used as evidence (e.g. 2020 and 2021 for claims)
 
     # ---- names of files
     @property
@@ -96,7 +98,7 @@ def change_up(fig: Mapping, week: date) -> Optional[bool]:
 
 
 def evidence_years(S: Spec, fig: Mapping, d: date, years: int) -> list:
-    pool = list(range(d.year - 1, S.first_evidence_year - 1, -1))[:years]
+    pool = [y for y in range(d.year - 1, S.first_evidence_year - 1, -1) if y not in S.excluded_years][:years]
     out = []
     for y in pool:
         target = _same_day(y, d)
@@ -438,10 +440,10 @@ def page(S: Spec, f: Mapping, board: Mapping) -> str:
     out = ""
     if res and res["scored"]:
         out = ("<h2>Result</h2><p><img src=\"../charts/{}-result/chart.png\" alt=\"Result\" width=\"100%\"></p>"
-               "<p>Stocks went from {} to {} {}: <strong>{}</strong>. Score for this week (lower is better): "
+               "<p>{} went from {} to {} {}: <strong>{}</strong>. Score for this week (lower is better): "
                "QOIROT {:.3f}; always 50%: {:.3f}.</p>").format(
-                   f["id"], num(S, res["prev_figure"]), num(S, res["figure"]), S.unit_long, res["outcome"],
-                   res["brier"], res["brier_half"])
+                   f["id"], S.figure_word, num(S, res["prev_figure"]), num(S, res["figure"]), S.unit_long,
+                   res["outcome"], res["brier"], res["brier_half"])
     elif res:
         out = "<h2>Result</h2><p>The two weeks were equal ({} {}); this week is not scored.</p>".format(
             num(S, res["figure"]), S.unit_long)
@@ -593,7 +595,7 @@ def result_text(S: Spec, f: Mapping, scored: int, where: str, flavour: str, earl
     a, b = num(S, r["prev_figure"]), num(S, r["figure"])
     if flavour == "telegram":
         lines = [head, "",
-                 "Stocks went from {} to {} {}: {}.".format(a, b, S.unit_long, r["outcome"]),
+                 "{} went from {} to {} {}: {}.".format(S.figure_word, a, b, S.unit_long, r["outcome"]),
                  "Our chance of higher was {}. Score for this week: {:.3f} (lower is better; always 50%: {:.3f}).".format(
                      _pct(f["p_higher"]), r["brier"], r["brier_half"]), "",
                  "Skill or luck? {} of {} scored. The model knows the calendar, not {}.".format(

@@ -8,7 +8,7 @@ on:
       series:
         description: "Which series (a key in analysis/directory/weekly_series.py)"
         type: choice
-        options: [diesel]
+        options: [diesel, continued]
         default: diesel
 
 permissions:
