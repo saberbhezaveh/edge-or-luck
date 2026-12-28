@@ -1,0 +1,48 @@
+# One-off look at the formats of the official weekly sources (DOL jobless claims, EIA oil and gas stocks)
+# before a plan is written for them. Saves only the first few KB of each answer and its size to
+# `data/econ/probe/`, which is deleted once the sources are chosen. All the sources are U.S. government data.
+name: econ-probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Look
+        run: |
+          mkdir -p data/econ/probe
+          UA="QOIROT research (https://github.com/saberbhezaveh/edge-or-luck)"
+          get() {
+            name="$1"; url="$2"
+            code=$(curl -sS -L -A "$UA" -m 60 -o "/tmp/$name.bin" -w "%{http_code} %{content_type} %{size_download}" "$url" 2>&1) || code="curl failed: $code"
+            { echo "URL: $url"; echo "RESULT: $code"; echo "-----"; head -c 4000 "/tmp/$name.bin" 2>/dev/null | tr -d '\000' | cat -v; } > "data/econ/probe/$name.txt"
+          }
+          get dol-ar539 "https://oui.doleta.gov/unemploy/csv/ar539.csv"
+          get dol-report-a "https://oui.doleta.gov/unemploy/claims.asp?level=nat&strtdate=20260101&enddate=20261231"
+          get dol-report-b "https://oui.doleta.gov/unemploy/wkclaims/report.asp?level=nat&strtdate=20260101&enddate=20261231"
+          get dol-release "https://www.dol.gov/ui/data.pdf"
+          get dol-archive "https://oui.doleta.gov/unemploy/claims_arch.asp"
+          get eia-crude-xls "https://www.eia.gov/dnav/pet/hist_xls/WCESTUS1w.xls"
+          get eia-crude-hist "https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=WCESTUS1&f=W"
+          get eia-table4-csv "https://www.eia.gov/petroleum/supply/weekly/csv/table4.csv"
+          get eia-gas-xls "https://ir.eia.gov/ngs/wngsr.xls"
+          get eia-gas-csv "https://ir.eia.gov/ngs/wngsr.csv"
+          get eia-gas-hist "https://www.eia.gov/dnav/ng/hist/NW2_EPG0_SWO_R48_BCFw.htm"
+          ls -l data/econ/probe
+
+      - name: Keep the look
+        run: |
+          git config user.name "Saber Badkoobeh Hezaveh"
+          git config user.email "150395415+saberbhezaveh@users.noreply.github.com"
+          git add data/econ/probe
+          git commit -m "Economic probe: what the weekly sources answer" || echo "nothing"
+          git pull --rebase
+          git push
