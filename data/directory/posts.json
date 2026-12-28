@@ -147,8 +147,13 @@
    },
    "telegram": {
     "attempts": 1,
-    "detail": "status 0 URLError",
-    "linked": false
+    "detail": "posted",
+    "id": "64",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-28T17:12:58+00:00",
+    "text": "FORECAST · US distillate stocks · week ending Fri 8 Jan\n\nWill US distillate fuel oil stocks (diesel and heating oil; barrels, not a price) be higher than the week before?\n\nOur chance of higher: 74%\nPast frequency: 52% · Always 50%: 50%\nSame week, last 15 years: higher in 12 of 15.\n\nMade before the figure was out, never edited.\nSkill or luck? 0 of 30 scored. The model knows the calendar, not the diesel market.\nSources and full analysis: https://qoirot.com/diesel/diesel-2027-01-08.html\nData: U.S. Energy Information Administration. Not advice.",
+    "url": "https://t.me/QARBEQ/64"
    }
   },
   "fpost-football-en1-2027-01-02-arsenal-fc-ipswich-town-fc": {
