@@ -669,6 +669,32 @@ def _said(held: Mapping, pid: str) -> bool:
     return any(links.record(held, pid, p).get("id") for p in links.PLATFORMS)
 
 
+def unfinished(held: Mapping, pid: str) -> bool:
+    """Said on some platform but not on all (a network error on one): the missing ones are tried again."""
+    from . import links, publish
+    plats = [p for p in links.PLATFORMS if p != "devto"]
+    if not any(links.record(held, pid, p).get("id") for p in plats):
+        return False
+    return any(not links.record(held, pid, p).get("id")
+               and links.record(held, pid, p).get("attempts", 0) < publish.MAX_ATTEMPTS for p in plats)
+
+
+def retries(kept: list, held: Mapping, prefix: Mapping, already: set, make: Callable) -> list:
+    """Posts to say again on the platforms where an earlier try failed. `make(kind, f, earlier)` builds a Post."""
+    out = []
+    for f in sorted(kept, key=lambda f: f["week_end"]):
+        for kind in ("forecast", "result"):
+            pid = prefix[kind] + f["id"]
+            if pid in already or not unfinished(held, pid):
+                continue
+            if kind == "result" and not (f["result"] and f["result"]["scored"]):
+                continue
+            said = (held.get("runs") or {}).get(prefix["forecast"] + f["id"]) or {}
+            earlier = {p: r["url"] for p, r in said.items() if r.get("id") and r.get("url")}
+            out.append(make(kind, f, earlier))
+    return out
+
+
 def due(S: Spec, kept: list, held: Mapping) -> list:
     n = scoreboard(S, kept)["scored"]
     out = []
@@ -683,6 +709,7 @@ def due(S: Spec, kept: list, held: Mapping) -> list:
         out.append(Post(S, "result", f, n, {p: r["url"] for p, r in said.items() if r.get("id") and r.get("url")}))
     if forecasts:
         out.append(Post(S, "forecast", forecasts[-1], n))     # the newest one; an older unsaid one is let go
+    out += retries(kept, held, S.prefix, {p.ID for p in out}, lambda kind, f, earlier: Post(S, kind, f, n, earlier))
     return out
 
 
@@ -699,10 +726,12 @@ def run_post(S: Spec, today: date = None) -> int:
         return 0
     today = today or date.today()
     held = links.load()
-    if today.weekday() != 5 and not first_post_is_due(S, held):
-        print("{}: posts wait for Saturday".format(S.key))
-        return 0
     pending = due(S, load(S), held)
+    if today.weekday() != 5 and not first_post_is_due(S, held):       # off Saturday: only the second try of a failure
+        pending = [one for one in pending if unfinished(held, one.ID)]
+        if not pending:
+            print("{}: posts wait for Saturday".format(S.key))
+            return 0
     if not pending:
         print("no {} post today".format(S.key))
         return 0

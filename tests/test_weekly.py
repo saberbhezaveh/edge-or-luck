@@ -115,10 +115,52 @@ def test_the_first_forecast_is_said_the_day_it_is_made_and_the_rest_wait_for_sat
     monday, saturday = date(2026, 12, 28), date(2027, 1, 2)
     assert W.first_post_is_due(S, held)
     assert W.run_post(S, monday) == 0 and said == ["firstday-post-firstday-2027-01-08"]
-    held["runs"] = {"firstday-post-firstday-2027-01-08": {"telegram": {"id": 1, "url": "u"}}}
+    held["runs"] = {"firstday-post-firstday-2027-01-08": {p_: {"id": 1, "url": "u"} for p_ in ("telegram", "mastodon", "bluesky")}}
     said.clear()
     assert not W.first_post_is_due(S, held)
     assert W.run_post(S, monday) == 0 and said == []                  # not the first any more: waits
     f2 = dict(f, id="firstday-2027-01-15", week_end="2027-01-15")
     monkeypatch.setattr(W, "load", lambda S_, path=None: [f, f2])
     assert W.run_post(S, saturday) == 0 and said == ["firstday-post-firstday-2027-01-15"]
+
+
+def test_a_platform_that_failed_is_tried_again_even_when_another_one_posted():
+    import dataclasses
+    from analysis.directory import claims_post as CP, oil_post as OP
+    S = dataclasses.replace(GAS, key="retry")
+    f = {"id": "retry-2027-01-08", "week_end": "2027-01-08", "made_at": "2027-01-04T14:00:00Z", "p_higher": 0.9,
+         "evidence": [15, 15], "past": [], "params": {"years": 15, "pseudo": 2.0}, "result": None}
+    pid = S.prefix["forecast"] + f["id"]
+    ok = {"id": "1", "url": "u"}
+    held = {"runs": {pid: {"bluesky": ok, "mastodon": ok, "telegram": {"attempts": 1, "detail": "status 0 URLError"}}}}
+    assert W.unfinished(held, pid)
+    again = W.retries([f], held, S.prefix, set(), lambda kind, f_, earlier: (kind, f_["id"]))
+    assert again == [("forecast", "retry-2027-01-08")]
+    held["runs"][pid]["telegram"] = {"attempts": 3, "detail": "x"}               # gave up after three tries
+    assert not W.unfinished(held, pid)
+    held["runs"][pid]["telegram"] = ok
+    assert not W.unfinished(held, pid)
+    assert not W.unfinished({"runs": {}}, pid)                                    # nothing said yet: not a retry
+    for mod in (CP, OP, GP):
+        assert "retries" in Path(mod.__file__).read_text()
+
+
+def test_off_saturday_only_a_failed_platform_is_tried_again(monkeypatch):
+    import dataclasses
+    from analysis.directory import links as LK, post as PO, publish_study as PS
+    S = dataclasses.replace(GAS, key="again")
+    f = {"id": "again-2027-01-08", "week_end": "2027-01-08", "made_at": "2027-01-04T14:00:00Z", "p_higher": 0.9,
+         "evidence": [15, 15], "past": [], "params": {"years": 15, "pseudo": 2.0}, "result": None}
+    f2 = dict(f, id="again-2027-01-15", week_end="2027-01-15")
+    ok = {"id": "1", "url": "u"}
+    held = {"runs": {"again-post-again-2027-01-08": {"bluesky": ok, "mastodon": ok,
+                                                      "telegram": {"attempts": 1, "detail": "URLError"}}}}
+    monkeypatch.setattr(W, "is_live", lambda S_: True)
+    monkeypatch.setattr(W, "load", lambda S_, path=None: [f, f2])
+    monkeypatch.setattr(W, "chart_path", lambda S_, f_, base=None: Path("README.md"))
+    said = []
+    monkeypatch.setattr(PS, "say", lambda result, live, study: said.append(study.ID))
+    monkeypatch.setattr(PO, "is_live", lambda: True)
+    monkeypatch.setattr(LK, "load", lambda: held)
+    assert W.run_post(S, date(2026, 12, 29)) == 0                        # a Tuesday
+    assert said == ["again-post-again-2027-01-08"]                       # only the retry; the newer forecast waits

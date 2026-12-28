@@ -52,7 +52,7 @@ def test_due_posts(monkeypatch, tmp_path):
     assert C.due([f], held) == []
     (tmp_path / (f["id"] + ".png")).write_bytes(b"x")
     assert [p.ID for p in C.due([f], held)] == ["gpost-gasoline-2027-01-08"]
-    held = {"runs": {"gpost-gasoline-2027-01-08": {"telegram": {"id": 1, "url": "u", "posted_at": "2027-01-02T00:00:00+00:00"}}}}
+    held = {"runs": {"gpost-gasoline-2027-01-08": {p: {"id": 1, "url": "u", "posted_at": "2027-01-02T00:00:00+00:00"} for p in ("telegram", "mastodon", "bluesky")}}}
     assert C.due([f], held) == []
     g = _f(R)
     (tmp_path / (g["id"] + "-r.png")).write_bytes(b"x")

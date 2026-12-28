@@ -151,6 +151,8 @@ def due(kept: list, held: Mapping) -> list:
         out.append(Post("result", f, n, {p: r["url"] for p, r in said.items() if r.get("id") and r.get("url")}))
     if forecasts:
         out.append(Post("forecast", forecasts[-1], n))        # the newest one; an older unsaid one is let go
+    from .weekly import retries
+    out += retries(kept, held, PREFIX, {p.ID for p in out}, lambda kind, f, earlier: Post(kind, f, n, earlier))
     return out
 
 
