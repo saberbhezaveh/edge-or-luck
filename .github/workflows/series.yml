@@ -53,7 +53,7 @@ jobs:
           else
             git commit -m "Series: the pictures of its posts"
             git pull --rebase
-            git push
+            git push || { sleep 20; git pull --rebase; git push; } || { sleep 60; git pull --rebase; git push; }
           fi
 
       - name: Build the site, with the page
@@ -88,7 +88,7 @@ jobs:
           else
             git commit -m "Series: where a post was said"
             git pull --rebase
-            git push
+            git push || { sleep 20; git pull --rebase; git push; } || { sleep 60; git pull --rebase; git push; }
           fi
 
       - name: Build the site again, so the page lists the posts

@@ -60,3 +60,13 @@ def test_every_posting_workflow_has_three_runs_a_day_because_github_drops_some()
         y = yaml.safe_load(Path(".github/workflows/%s.yml" % f).read_text())
         crons = [c["cron"] for c in (y.get("on") or y.get(True))["schedule"]]
         assert len(crons) == n and len(set(crons)) == n, f
+
+
+def test_a_push_that_github_refuses_for_a_moment_is_tried_again_in_every_posting_workflow():
+    import yaml
+    for f in ("series", "claims", "oil", "gasoline", "weekly", "studies-saturday", "announce", "announce-rss"):
+        text = Path(".github/workflows/%s.yml" % f).read_text()
+        yaml.safe_load(text)
+        for line in text.splitlines():
+            if "git push" in line:
+                assert line.count("git push") == 3 and "sleep 20" in line and "sleep 60" in line, (f, line)
