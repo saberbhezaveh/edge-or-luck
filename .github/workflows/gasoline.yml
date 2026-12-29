@@ -12,9 +12,7 @@ name: gasoline
 
 on:
   schedule:
-    - cron: "0 15 * * *"
-    - cron: "23 18 * * *"
-    - cron: "53 21 * * *"
+    - cron: "31 14-18 * * *"
   workflow_dispatch:
 
 permissions:

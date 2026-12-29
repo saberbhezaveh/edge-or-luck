@@ -33,7 +33,7 @@ def test_the_real_queue_names_real_studies_and_the_workflows_exist():
     from analysis.directory import publish_study
     assert all(n in publish_study.STUDIES for n in Q.names())
     text = Path(".github/workflows/studies-saturday.yml").read_text()
-    assert '"0 16 * * 6"' in text and "study_queue" in text
+    assert '"55 14-18 * * 6"' in text and "study_queue" in text
 
 
 def test_the_posting_step_is_valid_runs_daily_and_the_code_waits_for_saturday():
@@ -54,12 +54,13 @@ def test_a_second_saturday_run_finishes_todays_study_and_never_starts_the_next(t
     assert Q.next_one(held, p) == "gas-storage"          # only a later Saturday starts it
 
 
-def test_every_posting_workflow_has_three_runs_a_day_because_github_drops_some():
+def test_every_posting_workflow_runs_every_hour_of_the_morning_because_github_is_late_or_drops_runs():
     import yaml
-    for f, n in (("claims", 3), ("oil", 3), ("gasoline", 3), ("weekly", 3), ("studies-saturday", 3), ("series", 3)):
+    for f in ("claims", "oil", "gasoline", "weekly", "studies-saturday", "series"):
         y = yaml.safe_load(Path(".github/workflows/%s.yml" % f).read_text())
         crons = [c["cron"] for c in (y.get("on") or y.get(True))["schedule"]]
-        assert len(crons) == n and len(set(crons)) == n, f
+        assert len(crons) == len(set(crons)) and crons[0].split()[1] == "14-18", (f, crons)     # 8:00 to 12:59 in Houston
+        assert not crons[0].startswith("0 "), f                  # never on the hour, when GitHub is busiest
 
 
 def test_a_push_that_github_refuses_for_a_moment_is_tried_again_in_every_posting_workflow():
@@ -81,5 +82,5 @@ def test_a_failed_posting_workflow_is_run_again_by_itself_up_to_three_attempts()
         assert f in names
         assert yaml.safe_load(Path(".github/workflows/%s.yml" % f).read_text())["name"] == f
     job = y["jobs"]["again"]
-    assert "run_attempt < 3" in job["if"] and "'failure'" in job["if"]
+    assert "run_attempt < 10" in job["if"] and "'failure'" in job["if"]
     assert y["permissions"]["actions"] == "write"

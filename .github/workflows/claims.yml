@@ -12,9 +12,7 @@ name: claims
 
 on:
   schedule:
-    - cron: "0 14 * * *"
-    - cron: "17 17 * * *"
-    - cron: "41 20 * * *"
+    - cron: "7 14-18 * * *"
   workflow_dispatch:
 
 permissions:

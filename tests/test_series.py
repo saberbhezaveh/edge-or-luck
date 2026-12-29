@@ -165,7 +165,7 @@ def test_the_pictures_are_drawn_and_the_page_is_written(tmp_path, monkeypatch):
 def test_the_workflow_asks_nobody_and_runs_on_mondays_and_thursdays():
     flow = (ROOT / ".github" / "workflows" / "series.yml").read_text(
         encoding="utf-8")
-    assert '"0 14 * * 1,4"' in flow
+    assert '"13 14-18 * * 1,4"' in flow
     assert "test_series" in flow and "publish_series" in flow
     steps = flow.split("steps:")[1]
     assert steps.index("web/build.py") < steps.index("publish_series")

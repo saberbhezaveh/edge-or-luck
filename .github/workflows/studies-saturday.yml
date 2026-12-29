@@ -6,9 +6,7 @@ name: studies-saturday
 
 on:
   schedule:
-    - cron: "0 16 * * 6"
-    - cron: "29 19 * * 6"
-    - cron: "57 22 * * 6"
+    - cron: "55 14-18 * * 6"
   workflow_dispatch:
 
 permissions:
