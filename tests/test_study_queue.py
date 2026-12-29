@@ -70,3 +70,16 @@ def test_a_push_that_github_refuses_for_a_moment_is_tried_again_in_every_posting
         for line in text.splitlines():
             if "git push" in line:
                 assert line.count("git push") == 3 and "sleep 20" in line and "sleep 60" in line, (f, line)
+
+
+def test_a_failed_posting_workflow_is_run_again_by_itself_up_to_three_attempts():
+    import yaml
+    y = yaml.safe_load(Path(".github/workflows/rerun-failed.yml").read_text())
+    on = y.get("on") or y.get(True)
+    names = on["workflow_run"]["workflows"]
+    for f in ("series", "claims", "oil", "gasoline", "weekly", "studies-saturday", "announce", "announce-rss"):
+        assert f in names
+        assert yaml.safe_load(Path(".github/workflows/%s.yml" % f).read_text())["name"] == f
+    job = y["jobs"]["again"]
+    assert "run_attempt < 3" in job["if"] and "'failure'" in job["if"]
+    assert y["permissions"]["actions"] == "write"
