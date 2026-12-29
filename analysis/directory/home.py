@@ -204,7 +204,7 @@ def page(runs: Iterable[Mapping]) -> str:
     return """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QOIROT: skill, or luck?</title>
+<title>QOIROT: markets make claims. We test them.</title>
 <style>{style}{menu_style}
 .hero{{padding:1.2rem 0 .6rem}}
 .hero h1{{font-size:clamp(2.1rem,6vw,3.2rem);line-height:1.1;margin:.4rem 0 .8rem;letter-spacing:-.02em}}
@@ -226,10 +226,10 @@ footer{{margin:2.4rem 0 1rem;padding-top:.8rem;border-top:1px solid var(--line);
 </style></head><body>
 {menu}
 <header class="hero">
-<h1>Skill, <em>or luck?</em></h1>
-<p>Anybody can show a good-looking track record. We take public trading
-records, put them through one fixed inspection, and count how many could be
-told apart from luck. Every week, in the open, naming nobody.</p>
+<h1>Markets make claims. <em>We test them.</em></h1>
+<p>QOIROT is a quantitative research project and content series that uses
+statistical simulations and public data to test market anomalies, trader skill,
+and economic forecasting models.</p>
 <div class="go"><a class="btn" href="directory.html">See the weekly results</a>
 <a class="btn ghost" href="inspect.html">Inspect your own record</a></div>
 </header>
