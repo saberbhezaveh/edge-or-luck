@@ -673,6 +673,38 @@
     "url": "https://t.me/QARBEQ/27"
    }
   },
+  "series-nineties-1-question-high": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5rf3hx6be2f|bafyreibebibewlsfix2nfvbcei2n5au4axyvocgwot5cou655gmom6wyvq",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-29T00:20:45+00:00",
+    "text": "When a Polymarket market was 90%+ sure a day before it closed, how often did it still get it wrong?\n\nGuess first. Reply with: under 2%, 2-5%, 5-10% or over 10%. Answer Thursday.",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5rf3hx6be2f"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "117866734787581937",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-29T00:20:43+00:00",
+    "text": "When a Polymarket market was at least 90% sure a day before it closed, how often did it still get it wrong?\n\nGuess first with the poll. Answer on Thursday. Data: Polymarket's public markets, 2026-10-25 to 2026-12-20, 2,683 markets.\n\n#OpenData #Statistics",
+    "url": "https://mastodon.social/@qarbeq/117866734787581937"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "71",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-29T00:20:43+00:00",
+    "text": "When a Polymarket market was at least 90% sure a day before it closed, how often did it still get it wrong?\n\nGuess first in the poll below. The answer comes on Thursday.\n\nData: Polymarket's public markets, 2026-10-25 to 2026-12-20, 2,683 markets.\nHow it is counted, written before the data: https://qoirot.com/series/nineties.html",
+    "url": "https://t.me/QARBEQ/71"
+   }
+  },
   "study-coin-flip": {
    "bluesky": {
     "attempts": 0,
