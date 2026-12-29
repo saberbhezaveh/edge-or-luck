@@ -18,6 +18,7 @@ PLATFORMS = (
     ("Mastodon", "https://mastodon.social/@qarbeq"),
     ("Bluesky", "https://bsky.app/profile/qarbeq.bsky.social"),
     ("Dev.to", "https://dev.to/qarbeq"),
+    ("YouTube", "https://www.youtube.com/@qoirot"),
 )
 
 #: Pages that already carry their own menu, and must not get a second one.
@@ -40,6 +41,7 @@ def menu(active: str = "", up: str = "") -> str:
         '<a href="{}{}"{}>{}</a>'.format(
             up, target, ' class="on"' if target == active else "", label)
         for label, target in _MENU)
+    links += '<a href="https://www.youtube.com/@qoirot">Videos</a>'
     links += '<a href="{}">Code</a>'.format(posts.REPO)
     return ('{mark}<nav class="site"><span class="brand" role="img" aria-label="QOIROT">{logo}</span>'
             '{links}</nav>').format(mark=_MARK, links=links, logo=logo.SVG)
