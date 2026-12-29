@@ -12,7 +12,7 @@ name: calibration
 
 on:
   schedule:
-    - cron: "0 14 * * 2"
+    - cron: "43 14-18 * * 2"
   workflow_dispatch:
 
 permissions:

@@ -10,7 +10,7 @@ name: directory-hip3
 
 on:
   schedule:
-    - cron: "0 14 * * 5"
+    - cron: "19 14-18 * * 5"
   workflow_dispatch:
 
 permissions:

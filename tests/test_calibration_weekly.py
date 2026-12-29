@@ -192,7 +192,7 @@ def test_the_state_keeps_counts_and_refuses_an_address(tmp_path):
 def test_the_workflow_agrees_with_the_document_and_posts_only_when_released():
     flow = (Path(__file__).resolve().parents[1] / ".github" / "workflows"
             / "calibration.yml").read_text(encoding="utf-8")
-    assert 'cron: "0 14 * * 2"' in flow              # Tuesdays at 14:00 UTC
+    assert 'cron: "43 14-18 * * 2"' in flow              # Tuesdays at 14:00 UTC
     assert "calib_run" in flow
     assert "publish_study polymarket-calibration" in flow
     assert "released.json" in flow                   # says nothing until then

@@ -32,7 +32,7 @@ name: directory-polymarket
 
 on:
   schedule:
-    - cron: "0 14 * * 3"
+    - cron: "31 14-18 * * 3"
   workflow_dispatch:
 
 permissions:

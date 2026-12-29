@@ -93,7 +93,7 @@ def test_the_third_source_is_told_in_its_own_words():
 def test_the_friday_workflow_is_the_documents():
     text = (ROOT / ".github" / "workflows" / "directory-hip3.yml").read_text(
         encoding="utf-8")
-    assert 'cron: "0 14 * * 5"' in text
+    assert 'cron: "19 14-18 * * 5"' in text
     assert "--source hip3 --no-post" in text
     assert "group: directory" in text and "HIP3_POST" in text
     # its own watch list since the 21 December amendment (sealed, private)

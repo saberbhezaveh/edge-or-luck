@@ -23,7 +23,7 @@ name: directory
 
 on:
   schedule:
-    - cron: "0 14 * * 0"
+    - cron: "7 14-18 * * 0"
   workflow_dispatch:
 
 permissions:

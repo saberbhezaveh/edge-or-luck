@@ -23,7 +23,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Callable, Mapping, Optional
 
-from analysis.directory import entries, hip3, plan, polymarket, polymarket_plan, traders
+from analysis.directory import entries, hip3, plan, polymarket, polymarket_plan, recent, traders
 from analysis.real_record import fetch, study
 
 
@@ -274,6 +274,19 @@ def _stretch(source: str):
     return None
 
 
+def not_again(chosen, runs, opened) -> tuple:
+    """The sources that have no run recorded in the last hours: a rerun after a failure never records a second
+    window (one look is one look), it only says what was left unsaid."""
+    out = []
+    for source in chosen:
+        was = recent.within([one.get("opened_at") for one in runs if one.get("source") == source], opened)
+        if was:
+            print("{}: already recorded at {}; not recorded again".format(source, was))
+        else:
+            out.append(source)
+    return tuple(out)
+
+
 def main(argv=None) -> int:
     """`--no-post` records the run and says nothing; `--post-last` says what
     has not been said yet and runs nothing. Both exist so that a workflow can
@@ -292,6 +305,11 @@ def main(argv=None) -> int:
     chosen = plan.SUNDAY
     if "--source" in argv:
         chosen = (argv[argv.index("--source") + 1],)
+    chosen = not_again(chosen, entries.load(), opened)
+    if not chosen:
+        print("every source was already recorded in the last {} hours; nothing is recorded again".format(
+            recent.HOURS))
+        return 0
     # Every source that has wallets has its own watch list, followed only once
     # the source itself is released (a held source shows and follows nobody).
     key = traders.key_from(os.environ)
