@@ -120,6 +120,48 @@
     "url": "https://t.me/qoirot_research/69"
    }
   },
+  "announce-youtube": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5u2qhbzyi2y|bafyreianicknyxugu32o5foegbgsfbjnscxhshfsaqje7fv3lxabxmphgi",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-30T01:53:36+00:00",
+    "text": "QOIROT is now on YouTube: https://www.youtube.com/@qoirot\nShort videos on each study and forecast, with the numbers and the method. The host is an AI-generated character. Not financial advice.",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5u2qhbzyi2y"
+   },
+   "devto": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "5410056",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-30T01:53:35+00:00",
+    "text": "QOIROT is now on YouTube: https://www.youtube.com/@qoirot\n\nShort videos on each study and forecast, with the numbers and the method. The host is an AI-generated character. Not financial advice.",
+    "url": "https://dev.to/qoirot/qoirot-is-on-youtube-4fgo"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "117872762185733298",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-30T01:53:35+00:00",
+    "text": "QOIROT is now on YouTube: https://www.youtube.com/@qoirot\nShort videos on each study and forecast, with the numbers and the method. The host is an AI-generated character. Not financial advice.",
+    "url": "https://mastodon.social/@qarbeq/117872762185733298"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "75",
+    "linked": false,
+    "media": [],
+    "posted_at": "2026-12-30T01:53:33+00:00",
+    "text": "QOIROT is now on YouTube: https://www.youtube.com/@qoirot\nShort videos on each study and forecast, with the numbers and the method. The host is an AI-generated character. Not financial advice.",
+    "url": "https://t.me/qoirot_research/75"
+   }
+  },
   "continued-post-continued-2027-01-02": {
    "bluesky": {
     "attempts": 0,
