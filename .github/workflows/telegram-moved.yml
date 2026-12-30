@@ -1,0 +1,39 @@
+# One Bluesky post, once: the Telegram channel moved. The words are fixed in
+# `analysis/directory/telegram_moved.py`. Said once only (the feed is read first).
+# NOTHING IS POSTED UNLESS DIRECTORY_POST IS `live`.
+name: telegram-moved
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/telegram-moved.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: directory-telegram-moved
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DIRECTORY_POST: ${{ vars.DIRECTORY_POST }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: pip install -r requirements.txt -r requirements-directory.txt
+
+      - name: Say it
+        env:
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+        run: python -m analysis.directory.telegram_moved
