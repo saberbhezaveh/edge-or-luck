@@ -1,0 +1,40 @@
+# One job, by hand: the Telegram address inside earlier Mastodon posts and
+# Dev.to articles changed (the channel was renamed). Safe to run twice: a post
+# that is already right is left alone. NOTHING IS EDITED UNLESS DIRECTORY_POST IS `live`.
+name: fix-links
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/fix-links.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: directory-fix-links
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DIRECTORY_POST: ${{ vars.DIRECTORY_POST }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: pip install -r requirements.txt -r requirements-directory.txt
+
+      - name: Put the new Telegram address on the old posts
+        env:
+          MASTODON_INSTANCE: ${{ secrets.MASTODON_INSTANCE }}
+          MASTODON_TOKEN: ${{ secrets.MASTODON_TOKEN }}
+          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
+        run: python -m analysis.directory.fix_links
