@@ -108,7 +108,16 @@
     0.26912,
     0.25037
    ],
-   "result": null,
+   "result": {
+    "brier": 0.86525,
+    "brier_base_b": 0.7351,
+    "brier_third": 0.66667,
+    "ft": [
+     0,
+     5
+    ],
+    "outcome": "away"
+   },
    "score_grid": [
     [
      0.09394,
@@ -287,7 +296,16 @@
     0.25067,
     0.42879
    ],
-   "result": null,
+   "result": {
+    "brier": 0.8481,
+    "brier_base_b": 0.85615,
+    "brier_third": 0.66667,
+    "ft": [
+     1,
+     1
+    ],
+    "outcome": "draw"
+   },
    "score_grid": [
     [
      0.06071,
@@ -466,7 +484,16 @@
     0.22864,
     0.56814
    ],
-   "result": null,
+   "result": {
+    "brier": 0.95908,
+    "brier_base_b": 0.85615,
+    "brier_third": 0.66667,
+    "ft": [
+     0,
+     0
+    ],
+    "outcome": "draw"
+   },
    "score_grid": [
     [
      0.06026,
@@ -11812,6 +11839,543 @@
    "xg": [
     1.471,
     1.815
+   ]
+  },
+  {
+   "attack": [
+    1.094,
+    1.16
+   ],
+   "away": "Newcastle United FC",
+   "date": "2027-01-07",
+   "defence": [
+    1.106,
+    1.017
+   ],
+   "home": "Manchester United FC",
+   "id": "football-en1-2027-01-07-manchester-united-fc-newcastle-united-fc",
+   "last5": [
+    [
+     {
+      "against": "Newcastle United FC",
+      "against_goals": 2,
+      "date": "2026-12-02",
+      "for": 1,
+      "home": false
+     },
+     {
+      "against": "Coventry City FC",
+      "against_goals": 1,
+      "date": "2026-12-05",
+      "for": 3,
+      "home": true
+     },
+     {
+      "against": "Crystal Palace FC",
+      "against_goals": 2,
+      "date": "2026-12-13",
+      "for": 1,
+      "home": false
+     },
+     {
+      "against": "Arsenal FC",
+      "against_goals": 3,
+      "date": "2026-12-20",
+      "for": 2,
+      "home": false
+     },
+     {
+      "against": "Nottingham Forest FC",
+      "against_goals": 0,
+      "date": "2026-12-27",
+      "for": 2,
+      "home": true
+     }
+    ],
+    [
+     {
+      "against": "Manchester United FC",
+      "against_goals": 1,
+      "date": "2026-12-02",
+      "for": 2,
+      "home": true
+     },
+     {
+      "against": "Sunderland AFC",
+      "against_goals": 1,
+      "date": "2026-12-06",
+      "for": 0,
+      "home": true
+     },
+     {
+      "against": "Ipswich Town FC",
+      "against_goals": 0,
+      "date": "2026-12-12",
+      "for": 3,
+      "home": false
+     },
+     {
+      "against": "Brentford FC",
+      "against_goals": 1,
+      "date": "2026-12-19",
+      "for": 4,
+      "home": false
+     },
+     {
+      "against": "Manchester City FC",
+      "against_goals": 2,
+      "date": "2026-12-26",
+      "for": 1,
+      "home": true
+     }
+    ]
+   ],
+   "league": "en.1",
+   "league_avg": [
+    1.551,
+    1.266
+   ],
+   "made_at": "2026-12-30T14:21:15Z",
+   "params": {
+    "half_life": 365,
+    "k": 3
+   },
+   "past_matches": [
+    472,
+    431
+   ],
+   "probs": [
+    0.4075,
+    0.22801,
+    0.36449
+   ],
+   "result": null,
+   "score_grid": [
+    [
+     0.03508,
+     0.05696,
+     0.04624,
+     0.02503,
+     0.01016,
+     0.0033,
+     0.00089
+    ],
+    [
+     0.06056,
+     0.09833,
+     0.07983,
+     0.04321,
+     0.01754,
+     0.0057,
+     0.00154
+    ],
+    [
+     0.05228,
+     0.08489,
+     0.06891,
+     0.0373,
+     0.01514,
+     0.00492,
+     0.00133
+    ],
+    [
+     0.03009,
+     0.04885,
+     0.03966,
+     0.02146,
+     0.00871,
+     0.00283,
+     0.00077
+    ],
+    [
+     0.01299,
+     0.02109,
+     0.01712,
+     0.00926,
+     0.00376,
+     0.00122,
+     0.00033
+    ],
+    [
+     0.00448,
+     0.00728,
+     0.00591,
+     0.0032,
+     0.0013,
+     0.00042,
+     0.00011
+    ],
+    [
+     0.00129,
+     0.00209,
+     0.0017,
+     0.00092,
+     0.00037,
+     0.00012,
+     3e-05
+    ]
+   ],
+   "xg": [
+    1.726,
+    1.624
+   ]
+  },
+  {
+   "attack": [
+    0.949,
+    0.84
+   ],
+   "away": "Udinese Calcio",
+   "date": "2027-01-07",
+   "defence": [
+    1.239,
+    1.097
+   ],
+   "home": "US Sassuolo Calcio",
+   "id": "football-it1-2027-01-07-us-sassuolo-calcio-udinese-calcio",
+   "last5": [
+    [
+     {
+      "against": "Genoa CFC",
+      "against_goals": 2,
+      "date": "2026-11-22",
+      "for": 0,
+      "home": true
+     },
+     {
+      "against": "SSC Napoli",
+      "against_goals": 0,
+      "date": "2026-11-29",
+      "for": 0,
+      "home": true
+     },
+     {
+      "against": "Venezia FC",
+      "against_goals": 2,
+      "date": "2026-12-07",
+      "for": 1,
+      "home": false
+     },
+     {
+      "against": "US Lecce",
+      "against_goals": 0,
+      "date": "2026-12-12",
+      "for": 1,
+      "home": false
+     },
+     {
+      "against": "Parma Calcio 1913",
+      "against_goals": 1,
+      "date": "2026-12-19",
+      "for": 4,
+      "home": true
+     }
+    ],
+    [
+     {
+      "against": "Bologna FC 1909",
+      "against_goals": 1,
+      "date": "2026-11-22",
+      "for": 1,
+      "home": false
+     },
+     {
+      "against": "ACF Fiorentina",
+      "against_goals": 0,
+      "date": "2026-11-29",
+      "for": 1,
+      "home": true
+     },
+     {
+      "against": "Juventus FC",
+      "against_goals": 4,
+      "date": "2026-12-06",
+      "for": 0,
+      "home": false
+     },
+     {
+      "against": "Frosinone Calcio",
+      "against_goals": 3,
+      "date": "2026-12-11",
+      "for": 2,
+      "home": true
+     },
+     {
+      "against": "Genoa CFC",
+      "against_goals": 0,
+      "date": "2026-12-20",
+      "for": 2,
+      "home": false
+     }
+    ]
+   ],
+   "league": "it.1",
+   "league_avg": [
+    1.501,
+    1.258
+   ],
+   "made_at": "2026-12-30T14:21:15Z",
+   "params": {
+    "half_life": 365,
+    "k": 3
+   },
+   "past_matches": [
+    432,
+    470
+   ],
+   "probs": [
+    0.43318,
+    0.24692,
+    0.3199
+   ],
+   "result": null,
+   "score_grid": [
+    [
+     0.05659,
+     0.07409,
+     0.04851,
+     0.02117,
+     0.00693,
+     0.00181,
+     0.0004
+    ],
+    [
+     0.08842,
+     0.11578,
+     0.0758,
+     0.03308,
+     0.01083,
+     0.00284,
+     0.00062
+    ],
+    [
+     0.06909,
+     0.09046,
+     0.05922,
+     0.02585,
+     0.00846,
+     0.00222,
+     0.00048
+    ],
+    [
+     0.03599,
+     0.04712,
+     0.03085,
+     0.01346,
+     0.00441,
+     0.00115,
+     0.00025
+    ],
+    [
+     0.01406,
+     0.01841,
+     0.01205,
+     0.00526,
+     0.00172,
+     0.00045,
+     0.0001
+    ],
+    [
+     0.00439,
+     0.00575,
+     0.00377,
+     0.00164,
+     0.00054,
+     0.00014,
+     3e-05
+    ],
+    [
+     0.00114,
+     0.0015,
+     0.00098,
+     0.00043,
+     0.00014,
+     4e-05,
+     1e-05
+    ]
+   ],
+   "xg": [
+    1.563,
+    1.309
+   ]
+  },
+  {
+   "attack": [
+    1.123,
+    0.739
+   ],
+   "away": "Cagliari Calcio",
+   "date": "2027-01-07",
+   "defence": [
+    0.745,
+    1.083
+   ],
+   "home": "SSC Napoli",
+   "id": "football-it1-2027-01-07-ssc-napoli-cagliari-calcio",
+   "last5": [
+    [
+     {
+      "against": "Torino FC",
+      "against_goals": 0,
+      "date": "2026-11-21",
+      "for": 1,
+      "home": true
+     },
+     {
+      "against": "US Sassuolo Calcio",
+      "against_goals": 0,
+      "date": "2026-11-29",
+      "for": 0,
+      "home": false
+     },
+     {
+      "against": "US Lecce",
+      "against_goals": 1,
+      "date": "2026-12-05",
+      "for": 0,
+      "home": true
+     },
+     {
+      "against": "AC Milan",
+      "against_goals": 1,
+      "date": "2026-12-13",
+      "for": 1,
+      "home": true
+     },
+     {
+      "against": "Atalanta BC",
+      "against_goals": 2,
+      "date": "2026-12-20",
+      "for": 2,
+      "home": false
+     }
+    ],
+    [
+     {
+      "against": "Como 1907",
+      "against_goals": 2,
+      "date": "2026-11-21",
+      "for": 0,
+      "home": false
+     },
+     {
+      "against": "AC Milan",
+      "against_goals": 1,
+      "date": "2026-11-30",
+      "for": 0,
+      "home": true
+     },
+     {
+      "against": "ACF Fiorentina",
+      "against_goals": 3,
+      "date": "2026-12-07",
+      "for": 1,
+      "home": false
+     },
+     {
+      "against": "Venezia FC",
+      "against_goals": 0,
+      "date": "2026-12-12",
+      "for": 0,
+      "home": true
+     },
+     {
+      "against": "Torino FC",
+      "against_goals": 1,
+      "date": "2026-12-20",
+      "for": 0,
+      "home": false
+     }
+    ]
+   ],
+   "league": "it.1",
+   "league_avg": [
+    1.501,
+    1.258
+   ],
+   "made_at": "2026-12-30T14:21:15Z",
+   "params": {
+    "half_life": 365,
+    "k": 3
+   },
+   "past_matches": [
+    468,
+    392
+   ],
+   "probs": [
+    0.64505,
+    0.21957,
+    0.13538
+   ],
+   "result": null,
+   "score_grid": [
+    [
+     0.08058,
+     0.05579,
+     0.01931,
+     0.00446,
+     0.00077,
+     0.00011,
+     1e-05
+    ],
+    [
+     0.14715,
+     0.10188,
+     0.03527,
+     0.00814,
+     0.00141,
+     0.0002,
+     2e-05
+    ],
+    [
+     0.13436,
+     0.09302,
+     0.0322,
+     0.00743,
+     0.00129,
+     0.00018,
+     2e-05
+    ],
+    [
+     0.08178,
+     0.05662,
+     0.0196,
+     0.00452,
+     0.00078,
+     0.00011,
+     1e-05
+    ],
+    [
+     0.03734,
+     0.02585,
+     0.00895,
+     0.00207,
+     0.00036,
+     5e-05,
+     1e-05
+    ],
+    [
+     0.01364,
+     0.00944,
+     0.00327,
+     0.00075,
+     0.00013,
+     2e-05,
+     0.0
+    ],
+    [
+     0.00415,
+     0.00287,
+     0.00099,
+     0.00023,
+     4e-05,
+     1e-05,
+     0.0
+    ]
+   ],
+   "xg": [
+    1.826,
+    0.692
    ]
   }
  ]
