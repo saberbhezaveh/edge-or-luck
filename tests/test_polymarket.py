@@ -196,8 +196,11 @@ def test_the_second_venue_is_told_in_its_own_words():
     assert charts.running_total(entry, [entry, other])[0] == 1
 
 
-def test_a_held_run_is_off_the_directory_page():
-    from analysis.directory import render
+def test_a_held_run_is_off_the_directory_page(monkeypatch):
+    from analysis.directory import render, traders
+    # The page names another venue's list once somebody is on it, and the real
+    # list now has people; this test is about the held run, so start from none.
+    monkeypatch.setattr(traders, "load", lambda *a, **k: [])
     entry, _ = run_it({n: 60 for n in range(12)})
     assert entry["status"] == entries.HELD
     page = render.page([entry])
