@@ -14,10 +14,10 @@ from analysis.directory import (bulkstudy, calibstudy, coinflip, entries, logo, 
                                 studies, words)
 
 PLATFORMS = (
-    ("Telegram", "https://t.me/QARBEQ"),
+    ("Telegram", "https://t.me/qoirot_research"),
     ("Mastodon", "https://mastodon.social/@qarbeq"),
-    ("Bluesky", "https://bsky.app/profile/qarbeq.bsky.social"),
-    ("Dev.to", "https://dev.to/qarbeq"),
+    ("Bluesky", "https://bsky.app/profile/qoirot.bsky.social"),
+    ("Dev.to", "https://dev.to/qoirot"),
     ("YouTube", "https://www.youtube.com/@qoirot"),
 )
 
