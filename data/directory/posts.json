@@ -792,6 +792,50 @@
     "url": "https://t.me/qoirot_research/71"
    }
   },
+  "series-nineties-2-answer-high": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n5xw4atpdq2l|bafyreiafjihkrtl767ga623a72qbgkvngkrvlxa6jutpmxdfg2nl4uuzxe",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-31T14:41:23+00:00",
+    "text": "Answer: of 349 Polymarket markets at 90%+ a day before closing, 16 went the other way: 4.6% (1 in 22). The prices implied 4.1%. By topic in the chart.\n\nPart 1",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n5xw4atpdq2l"
+   },
+   "devto": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "5425295",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-31T14:41:21+00:00",
+    "text": "When a Polymarket market was at least 90% sure a day before it closed, how often did it still get it wrong?\n\nData: Polymarket's public markets, 2026-10-25 to 2026-12-20. Markets that closed in the window, resolved Yes or No, are not part of a linked family, and traded at least $10,000: 2,683 of them. The price is the Yes price one day before the market closed.\n\n## The answer\n\nOf 349 markets priced at 90% or more, 16 went the other way: 4.6%, about 1 in 22. The prices implied 4.1%, so this happened about as often as the prices said (95% range 2.8% to 7.3%).\n\n| Topic | Markets | Went the other way | Rate | Implied |\n|---|---|---|---|---|\n| All topics | 349 | 16 | 4.6% | 4.1% |\n| Crypto | 141 | 11 | 7.8% | 3.8% |\n\nTopics are the venue's own labels, folded into a short list fixed before the data was read. A topic with fewer than 100 markets at this end is not shown (none is shown if none has that many).\n\n## What this does not say\n\nThat any price is wrong, that a gap could have been traded (fees, spreads and the market's own movement are not in it), or anything about a person or an outlet. Not advice.\n\n## Check it yourself\n\n- All numbers and the method: https://qoirot.com/series/nineties.html\n- The plan, written before the data: https://github.com/saberbhezaveh/edge-or-luck/blob/main/docs/preregistration-series.md\n- The code and the data: https://github.com/saberbhezaveh/edge-or-luck\n\n\n---\n\nAlso: Telegram: https://t.me/qoirot_research/82\nMastodon: https://mastodon.social/@qarbeq/117881443483664293\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n5xw4atpdq2l",
+    "url": "https://dev.to/qoirot/almost-certain-how-often-wrong-polymarkets-90-prices-2026-12-20-1fb6"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "117881443483664293",
+    "linked": true,
+    "media": [
+     "117881443233727699"
+    ],
+    "posted_at": "2026-12-31T14:41:20+00:00",
+    "text": "Answer: of 349 Polymarket markets priced at 90% or more a day before they closed, 16 went the other way: 4.6%, about 1 in 22. The prices implied 4.1%.\n\nBy topic, same markets split by the venue's own labels, in the chart. Counts of markets, nothing about any person. Not advice.\n\nhttps://qoirot.com/series/nineties.html\n\n#OpenData #Statistics\n\nEarlier in this series:\nPart 1: https://mastodon.social/@qarbeq/117866734787581937\n\nAlso: Telegram: https://t.me/qoirot_research/82\nDev.to: https://dev.to/qoirot/almost-certain-how-often-wrong-polymarkets-90-prices-2026-12-20-1fb6\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n5xw4atpdq2l",
+    "url": "https://mastodon.social/@qarbeq/117881443483664293"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "82",
+    "linked": true,
+    "media": [],
+    "posted_at": "2026-12-31T14:41:14+00:00",
+    "text": "Answer: of 349 Polymarket markets priced at 90% or more a day before they closed, 16 went the other way: 4.6% of them, about 1 in 22.\n\nThe prices implied 4.1%, so this happened about as often as the prices said (95% range 2.8% to 7.3%).\n\nBy topic (the venue's own labels, same markets): Crypto: 1 in 13 (7.8%) [went the other way]. Topics with fewer than 100 markets here are not shown.\n\nCounts of markets, nothing about any person. Not advice.\nAll numbers and the method: https://qoirot.com/series/nineties.html\n\nEarlier in this series:\nPart 1: https://t.me/qoirot_research/71\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117881443483664293\n\nDev.to: https://dev.to/qoirot/almost-certain-how-often-wrong-polymarkets-90-prices-2026-12-20-1fb6\n\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n5xw4atpdq2l",
+    "url": "https://t.me/qoirot_research/82"
+   }
+  },
   "study-coin-flip": {
    "bluesky": {
     "attempts": 0,
