@@ -1307,6 +1307,16 @@
    }
   },
   "watch-hip3-20270101T1440": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n6353viafj2v|bafyreihmc35aewmu56rowhl33alop2cwc3ge6scnlwkw4k5rbydlskakx4",
+    "linked": true,
+    "media": [],
+    "posted_at": "2027-01-01T21:24:26+00:00",
+    "text": "The watch list, in short. Passing once can be luck, so every record that passes is followed in public under a pseudonym and tested again each week on new data. The score, out of 1000, is how sure we can be that passing was not luck. Followed: 1. Tests taken: 0.\n\nThe list · Method",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n6353viafj2v"
+   },
    "devto": {
     "attempts": 0,
     "detail": "posted",
