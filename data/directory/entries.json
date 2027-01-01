@@ -400,6 +400,38 @@
    },
    "watch_joined": 2,
    "window_minutes": 10
+  },
+  {
+   "coin": "xyz:XYZ100, xyz:SP500, xyz:ANT, xyz:SOXL, xyz:CL",
+   "dropped_thin": 4,
+   "fills_total": 261124,
+   "history_days": 180,
+   "id": "hip3-20270101T1440",
+   "opened_at": "2027-01-01T14:40:59+00:00",
+   "read_end_to_end": 21,
+   "said": [
+    "18 of 25 records came back with a note from the venue (status 429: 18)"
+   ],
+   "source": "hip3",
+   "span_days_median": 5,
+   "spread": 0.0,
+   "stages": {
+    "cleared": 1,
+    "cleared_luck_below_bar": 8,
+    "too_little_data": 12
+   },
+   "status": "published",
+   "taken": 25,
+   "trades_median": 11416,
+   "trades_total": 220083,
+   "usable": 21,
+   "variants": 1,
+   "verdicts": {
+    "not_proven": 20,
+    "proven": 1
+   },
+   "watch_joined": 1,
+   "window_minutes": 10
   }
  ],
  "version": 1

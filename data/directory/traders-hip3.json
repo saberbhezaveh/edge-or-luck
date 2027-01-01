@@ -1,4 +1,22 @@
 {
- "traders": [],
+ "traders": [
+  {
+   "found_at": "2027-01-01T14:40:59+00:00",
+   "found_in": "hip3-20270101T1440",
+   "found_profile": {
+    "category": "builder-deployed markets",
+    "markets_band": "11 to 30",
+    "median_hold_h": 0.4,
+    "median_move_pct": 0.01,
+    "size_band": "$100 to $1,000",
+    "sum_move_pct": 482.2,
+    "trades": 13614,
+    "wins": 7255
+   },
+   "n": 1,
+   "since": 1798814459000,
+   "tests": []
+  }
+ ],
  "version": 1
 }
