@@ -95,7 +95,17 @@
     1567.0,
     1430.5
    ],
-   "result": null,
+   "result": {
+    "brier": 0.06598,
+    "brier_base_b": 0.1881,
+    "brier_half": 0.25,
+    "brier_market": 0.06681,
+    "ft": [
+     37,
+     30
+    ],
+    "outcome": "home"
+   },
    "season": 2026,
    "type": "REG",
    "week": 17
