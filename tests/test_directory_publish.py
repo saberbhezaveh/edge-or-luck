@@ -87,6 +87,26 @@ def test_the_document_names_the_four_platforms_and_the_article():
 # --- the voices -----------------------------------------------------------------
 
 
+def test_the_bluesky_text_fits_for_every_venue_and_every_real_run():
+    """The 1 January 2027 post never reached Bluesky: one venue names its
+    records at length, the text came to 311 characters, and the gate refused
+    it without a sound. Every venue, and every run recorded so far, must fit."""
+    import json
+    for key in words.SOURCES:
+        for entry in many(120, seed=3):
+            one = dict(entry, source=key)
+            text = voices.bluesky(one)
+            assert len(text) <= posts.BLUESKY_LIMIT, (key, len(text), text)
+            assert "Nobody is named" in text, (key, text)
+            assert words.source(one)["name"] in text, text
+    real = json.loads((ROOT / "data" / "directory" / "entries.json")
+                      .read_text(encoding="utf-8"))["runs"]
+    for entry in real:
+        if entry.get("status") in (entries.PUBLISHED, entries.PIPELINE_FAILED):
+            text = voices.bluesky(entry)
+            assert len(text) <= posts.BLUESKY_LIMIT, (entry["id"], text)
+
+
 def test_every_voice_fits_its_platform_and_names_nobody():
     for entry in many():
         bluesky = voices.bluesky(entry)

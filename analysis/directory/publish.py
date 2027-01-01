@@ -143,6 +143,11 @@ def publish(entry: Mapping, runs: Sequence[Mapping], *, live: bool,
         links.save(held, store)
     for one in results:
         out("{:9s} {}".format(one["platform"], one["detail"]))
+        if str(one["detail"]).startswith("not sent"):
+            # A line GitHub shows on the run's page: the step stays green (a
+            # retry would record the whole run again), but it is not silent.
+            out("::error title={} was NOT posted::{}".format(
+                one["platform"], one["detail"]))
     return results
 
 

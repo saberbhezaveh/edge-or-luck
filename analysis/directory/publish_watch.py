@@ -124,6 +124,9 @@ def say(edition: watchpost.Edition, *, live: bool, environ: Mapping = None,
         links.save(held, store)
     for one in results:
         out("{:9s} {}".format(one["platform"], one["detail"]))
+        if str(one["detail"]).startswith("not sent"):
+            out("::error title={} was NOT posted::{}".format(
+                one["platform"], one["detail"]))
     return results
 
 

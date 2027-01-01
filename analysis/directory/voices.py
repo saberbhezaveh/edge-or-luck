@@ -180,17 +180,36 @@ def _more(entry: Mapping, runs: Sequence[Mapping] = None,
 # --- the four voices ----------------------------------------------------------
 
 
-def bluesky(entry: Mapping) -> str:
-    """Short and plain, under 300 characters. The last words are the link."""
+def _bluesky_body(entry: Mapping, *, stops: int, opener: str,
+                  caveat: str) -> str:
+    why = _reasons(entry, _SHORT, most=stops)
+    return "{}\n\n{}{}\n\n{}{}\n\n{} · {}".format(
+        opener, _result(entry),
+        " Where they stopped: " + why + "." if why else "",
+        caveat, words.source(entry)["short"], BLUESKY_LABEL, BLUESKY_CODE)
+
+
+def bluesky(entry: Mapping, limit: int = 300) -> str:
+    """Short and plain, at most `limit` characters (Bluesky refuses more). The
+    last words are the link. A venue with a long name for its records, or big
+    counts, can make the first draft too long: each step below drops the least
+    important thing, in a fixed order, until it fits. It never sends a text
+    that is over, and it never drops "Nobody is named"."""
     if entry["status"] == entries.PIPELINE_FAILED:
         return "{}\n\n{} · {}".format(_failed_line(entry), BLUESKY_LABEL,
                                        BLUESKY_CODE)
-    why = _reasons(entry, _SHORT, most=2)
-    return ("{}\n\n{}{}\n\n{} A pass only means \"not ruled out\". "
-            "Nobody is named.\n\n{} · {}").format(
-                _opener(entry), _result(entry),
-                " Where they stopped: " + why + "." if why else "",
-                words.source(entry)["short"], BLUESKY_LABEL, BLUESKY_CODE)
+    full = _opener(entry)
+    short = "{} public records, inspected.".format(entry["read_end_to_end"])
+    caveat = "A pass only means \"not ruled out\". Nobody is named.\n\n"
+    bare = "Nobody is named.\n\n"
+    for stops, opener, says in ((2, full, caveat), (1, full, caveat),
+                                (0, full, caveat), (0, short, caveat),
+                                (0, short, bare)):
+        text = _bluesky_body(entry, stops=stops, opener=opener, caveat=says)
+        if len(text) <= limit:
+            return text
+    return text                      # the last try; the gate in front of the
+                                     # send refuses it out loud if still long
 
 
 def mastodon(entry: Mapping) -> str:
