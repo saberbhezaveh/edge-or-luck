@@ -230,6 +230,40 @@
     "url": "https://t.me/qoirot_research/55"
    }
   },
+  "cpost-claims-2027-01-09": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n64wi3ju7u2c|bafyreigen5e7or4hsy5euerpd6jqlga6pj26llr2ugzzd5kkapl244a624",
+    "linked": true,
+    "media": [],
+    "posted_at": "2027-01-02T14:31:19+00:00",
+    "text": "FORECAST · US jobless claims · week ending Sat 9 Jan\nHigher than the week before? Our chance: 84% (past frequency 49%, always 50%: 50%). Same week, last 15 years: higher in 13 of 15.\nMade before the figure was out. 0 of 30 scored.\nFull analysis",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n64wi3ju7u2c"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "117892728567559388",
+    "linked": true,
+    "media": [
+     "117892728194994043"
+    ],
+    "posted_at": "2027-01-02T14:31:17+00:00",
+    "text": "FORECAST · US jobless claims · week ending Sat 9 Jan\nHigher than the week before? Our chance: 84% (past frequency 49%, always 50%: 50%). Same week, last 15 years: higher in 13 of 15.\nMade before the figure was out. 0 of 30 scored.\nFull analysis: https://qoirot.com/claims/claims-2027-01-09.html\n\nAlso: Telegram: https://t.me/qoirot_research/89\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n64wi3ju7u2c",
+    "url": "https://mastodon.social/@qarbeq/117892728567559388"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "89",
+    "linked": true,
+    "media": [],
+    "posted_at": "2027-01-02T14:31:09+00:00",
+    "text": "FORECAST · US jobless claims · week ending Sat 9 Jan\n\nWill initial claims for unemployment insurance (not seasonally adjusted) be higher than the week before?\n\nOur chance of higher: 84%\nPast frequency: 49% · Always 50%: 50%\nSame week, last 15 years: higher in 13 of 15.\n\nMade before the figure was out, never edited.\nSkill or luck? 0 of 30 scored. The model knows the calendar, not the economy.\nSources and full analysis: https://qoirot.com/claims/claims-2027-01-09.html\nData: U.S. Department of Labor. Not advice.\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117892728567559388\n\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n64wi3ju7u2c",
+    "url": "https://t.me/qoirot_research/89"
+   }
+  },
   "diesel-post-diesel-2027-01-08": {
    "bluesky": {
     "attempts": 0,
