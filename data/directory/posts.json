@@ -196,6 +196,40 @@
     "url": "https://t.me/qoirot_research/68"
    }
   },
+  "continued-post-continued-2027-01-09": {
+   "bluesky": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "at://did:plc:zphll6ujjdfidpd6bxnuxba4/app.bsky.feed.post/3n64yqx6fby2h|bafyreieb74iwgyhrhsxa7rdrcejqs426xld7cvcowkw476gda6feetz3gm",
+    "linked": true,
+    "media": [],
+    "posted_at": "2027-01-02T15:12:03+00:00",
+    "text": "FORECAST · US continued claims · week ending Sat 9 Jan\nHigher than the week before? Our chance: 34% (past frequency 39%, always 50%: 50%). Same week, 15 past years (2020, 2021 left out): higher in 5 of 15.\nMade before the figure was out. 0 of 30 scored.\nFull analysis",
+    "url": "https://bsky.app/profile/qoirot.bsky.social/post/3n64yqx6fby2h"
+   },
+   "mastodon": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "117892888788221958",
+    "linked": true,
+    "media": [
+     "117892888714046751"
+    ],
+    "posted_at": "2027-01-02T15:12:02+00:00",
+    "text": "FORECAST · US continued claims · week ending Sat 9 Jan\nHigher than the week before? Our chance: 34% (past frequency 39%, always 50%: 50%). Same week, 15 past years (2020, 2021 left out): higher in 5 of 15.\nMade before the figure was out. 0 of 30 scored.\nFull analysis: https://qoirot.com/continued/continued-2027-01-09.html\n\nAlso: Telegram: https://t.me/qoirot_research/91\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n64yqx6fby2h",
+    "url": "https://mastodon.social/@qarbeq/117892888788221958"
+   },
+   "telegram": {
+    "attempts": 0,
+    "detail": "posted and linked",
+    "id": "91",
+    "linked": true,
+    "media": [],
+    "posted_at": "2027-01-02T15:11:58+00:00",
+    "text": "FORECAST · US continued claims · week ending Sat 9 Jan\n\nWill US continued jobless claims (people still claiming benefits, state programs, a count not a price) be higher than the week before?\n\nOur chance of higher: 34%\nPast frequency: 39% · Always 50%: 50%\nSame week, 15 past years (2020, 2021 left out): higher in 5 of 15.\n\nMade before the figure was out, never edited.\nSkill or luck? 0 of 30 scored. The model knows the calendar, not the labour market.\nSources and full analysis: https://qoirot.com/continued/continued-2027-01-09.html\nData: U.S. Department of Labor, Employment and Training Administration. Not advice.\n\nAlso: Mastodon: https://mastodon.social/@qarbeq/117892888788221958\n\nBluesky: https://bsky.app/profile/qoirot.bsky.social/post/3n64yqx6fby2h",
+    "url": "https://t.me/qoirot_research/91"
+   }
+  },
   "cpost-claims-2027-01-02": {
    "bluesky": {
     "attempts": 0,
