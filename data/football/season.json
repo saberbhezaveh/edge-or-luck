@@ -1,3 +1,230 @@
 {
- "forecasts": []
+ "forecasts": [
+  {
+   "baseline_b": {
+    "AFC Bournemouth": 0.0083,
+    "Arsenal FC": 0.52715,
+    "Aston Villa FC": 0.0131,
+    "Brentford FC": 0.025,
+    "Brighton & Hove Albion FC": 0.1283,
+    "Chelsea FC": 0.02205,
+    "Coventry City FC": 5e-05,
+    "Crystal Palace FC": 0.0,
+    "Everton FC": 0.0,
+    "Fulham FC": 0.0,
+    "Hull City AFC": 0.00385,
+    "Ipswich Town FC": 0.0,
+    "Leeds United FC": 0.05135,
+    "Liverpool FC": 0.07695,
+    "Manchester City FC": 0.135,
+    "Manchester United FC": 0.0001,
+    "Newcastle United FC": 0.00585,
+    "Nottingham Forest FC": 0.0001,
+    "Sunderland AFC": 0.00015,
+    "Tottenham Hotspur FC": 0.0027
+   },
+   "date": "2027-01-02",
+   "expected_points": {
+    "AFC Bournemouth": 53.86,
+    "Arsenal FC": 82.68,
+    "Aston Villa FC": 57.71,
+    "Brentford FC": 60.35,
+    "Brighton & Hove Albion FC": 68.02,
+    "Chelsea FC": 59.63,
+    "Coventry City FC": 30.19,
+    "Crystal Palace FC": 34.95,
+    "Everton FC": 41.38,
+    "Fulham FC": 36.08,
+    "Hull City AFC": 51.82,
+    "Ipswich Town FC": 26.47,
+    "Leeds United FC": 61.7,
+    "Liverpool FC": 69.17,
+    "Manchester City FC": 74.88,
+    "Manchester United FC": 44.1,
+    "Newcastle United FC": 55.18,
+    "Nottingham Forest FC": 45.43,
+    "Sunderland AFC": 39.54,
+    "Tottenham Hotspur FC": 49.47
+   },
+   "id": "season-en1-2026-27-first-2027-01-02",
+   "league": "en.1",
+   "left": 199,
+   "made_at": "2027-01-02T14:21:10Z",
+   "params": {
+    "half_life": 365,
+    "k": 3,
+    "simulations": 20000
+   },
+   "played": 181,
+   "probs": {
+    "AFC Bournemouth": 5e-05,
+    "Arsenal FC": 0.798,
+    "Aston Villa FC": 0.0003,
+    "Brentford FC": 0.0006,
+    "Brighton & Hove Albion FC": 0.0225,
+    "Chelsea FC": 0.00035,
+    "Coventry City FC": 0.0,
+    "Crystal Palace FC": 0.0,
+    "Everton FC": 0.0,
+    "Fulham FC": 0.0,
+    "Hull City AFC": 0.0,
+    "Ipswich Town FC": 0.0,
+    "Leeds United FC": 0.002,
+    "Liverpool FC": 0.0262,
+    "Manchester City FC": 0.15,
+    "Manchester United FC": 0.0,
+    "Newcastle United FC": 0.0,
+    "Nottingham Forest FC": 0.0,
+    "Sunderland AFC": 0.0,
+    "Tottenham Hotspur FC": 0.0
+   },
+   "question": "first",
+   "result": null,
+   "season": "2026-27",
+   "table": {
+    "AFC Bournemouth": [
+     26,
+     1,
+     24,
+     18
+    ],
+    "Arsenal FC": [
+     41,
+     15,
+     31,
+     18
+    ],
+    "Aston Villa FC": [
+     28,
+     5,
+     33,
+     18
+    ],
+    "Brentford FC": [
+     29,
+     14,
+     32,
+     18
+    ],
+    "Brighton & Hove Albion FC": [
+     34,
+     25,
+     37,
+     18
+    ],
+    "Chelsea FC": [
+     29,
+     7,
+     37,
+     18
+    ],
+    "Coventry City FC": [
+     16,
+     -21,
+     19,
+     18
+    ],
+    "Crystal Palace FC": [
+     13,
+     -18,
+     23,
+     18
+    ],
+    "Everton FC": [
+     19,
+     -9,
+     19,
+     19
+    ],
+    "Fulham FC": [
+     13,
+     -13,
+     16,
+     18
+    ],
+    "Hull City AFC": [
+     25,
+     1,
+     23,
+     18
+    ],
+    "Ipswich Town FC": [
+     13,
+     -21,
+     18,
+     18
+    ],
+    "Leeds United FC": [
+     33,
+     15,
+     30,
+     19
+    ],
+    "Liverpool FC": [
+     33,
+     10,
+     29,
+     18
+    ],
+    "Manchester City FC": [
+     35,
+     12,
+     34,
+     18
+    ],
+    "Manchester United FC": [
+     17,
+     -10,
+     25,
+     18
+    ],
+    "Newcastle United FC": [
+     26,
+     3,
+     28,
+     18
+    ],
+    "Nottingham Forest FC": [
+     19,
+     -6,
+     19,
+     18
+    ],
+    "Sunderland AFC": [
+     17,
+     -11,
+     16,
+     18
+    ],
+    "Tottenham Hotspur FC": [
+     24,
+     1,
+     19,
+     18
+    ]
+   },
+   "teams": [
+    "AFC Bournemouth",
+    "Arsenal FC",
+    "Aston Villa FC",
+    "Brentford FC",
+    "Brighton & Hove Albion FC",
+    "Chelsea FC",
+    "Coventry City FC",
+    "Crystal Palace FC",
+    "Everton FC",
+    "Fulham FC",
+    "Hull City AFC",
+    "Ipswich Town FC",
+    "Leeds United FC",
+    "Liverpool FC",
+    "Manchester City FC",
+    "Manchester United FC",
+    "Newcastle United FC",
+    "Nottingham Forest FC",
+    "Sunderland AFC",
+    "Tottenham Hotspur FC"
+   ]
+  }
+ ]
 }

@@ -1609,6 +1609,1606 @@
    "season": 2026,
    "type": "REG",
    "week": 17
+  },
+  {
+   "away": "ATL",
+   "date": "2027-01-10",
+   "edge": 246.3,
+   "home": "CAR",
+   "id": "nfl-2027-01-10-atl-car",
+   "last5": [
+    [
+     {
+      "against": "TB",
+      "against_points": 20,
+      "date": "2026-11-30",
+      "for": 38,
+      "home": false
+     },
+     {
+      "against": "MIN",
+      "against_points": 30,
+      "date": "2026-12-06",
+      "for": 17,
+      "home": false
+     },
+     {
+      "against": "NO",
+      "against_points": 35,
+      "date": "2026-12-13",
+      "for": 52,
+      "home": true
+     },
+     {
+      "against": "CIN",
+      "against_points": 20,
+      "date": "2026-12-20",
+      "for": 45,
+      "home": true
+     },
+     {
+      "against": "PIT",
+      "against_points": 6,
+      "date": "2026-12-27",
+      "for": 16,
+      "home": false
+     }
+    ],
+    [
+     {
+      "against": "MIN",
+      "against_points": 28,
+      "date": "2026-11-29",
+      "for": 14,
+      "home": false
+     },
+     {
+      "against": "DET",
+      "against_points": 20,
+      "date": "2026-12-06",
+      "for": 12,
+      "home": true
+     },
+     {
+      "against": "CLE",
+      "against_points": 27,
+      "date": "2026-12-13",
+      "for": 13,
+      "home": false
+     },
+     {
+      "against": "WAS",
+      "against_points": 21,
+      "date": "2026-12-20",
+      "for": 22,
+      "home": false
+     },
+     {
+      "against": "TB",
+      "against_points": 26,
+      "date": "2026-12-27",
+      "for": 9,
+      "home": true
+     }
+    ]
+   ],
+   "made_at": "2027-01-02T14:21:11Z",
+   "market": null,
+   "neutral": false,
+   "p_home": 0.80504,
+   "params": {
+    "hfa": 48.0,
+    "k": 20.0,
+    "mov": true
+   },
+   "ratings": [
+    1555.0,
+    1356.6
+   ],
+   "result": null,
+   "season": 2026,
+   "type": "REG",
+   "week": 18
+  },
+  {
+   "away": "CHI",
+   "date": "2027-01-10",
+   "edge": -50.0,
+   "home": "MIN",
+   "id": "nfl-2027-01-10-chi-min",
+   "last5": [
+    [
+     {
+      "against": "ATL",
+      "against_points": 14,
+      "date": "2026-11-29",
+      "for": 28,
+      "home": true
+     },
+     {
+      "against": "CAR",
+      "against_points": 17,
+      "date": "2026-12-06",
+      "for": 30,
+      "home": true
+     },
+     {
+      "against": "NE",
+      "against_points": 9,
+      "date": "2026-12-10",
+      "for": 10,
+      "home": false
+     },
+     {
+      "against": "DET",
+      "against_points": 27,
+      "date": "2026-12-20",
+      "for": 24,
+      "home": true
+     },
+     {
+      "against": "WAS",
+      "against_points": 17,
+      "date": "2026-12-26",
+      "for": 10,
+      "home": true
+     }
+    ],
+    [
+     {
+      "against": "DET",
+      "against_points": 35,
+      "date": "2026-11-26",
+      "for": 39,
+      "home": false
+     },
+     {
+      "against": "JAX",
+      "against_points": 9,
+      "date": "2026-12-06",
+      "for": 27,
+      "home": true
+     },
+     {
+      "against": "MIA",
+      "against_points": 23,
+      "date": "2026-12-13",
+      "for": 29,
+      "home": false
+     },
+     {
+      "against": "BUF",
+      "against_points": 34,
+      "date": "2026-12-19",
+      "for": 28,
+      "home": false
+     },
+     {
+      "against": "GB",
+      "against_points": 19,
+      "date": "2026-12-25",
+      "for": 21,
+      "home": true
+     }
+    ]
+   ],
+   "made_at": "2027-01-02T14:21:11Z",
+   "market": null,
+   "neutral": false,
+   "p_home": 0.42848,
+   "params": {
+    "hfa": 48.0,
+    "k": 20.0,
+    "mov": true
+   },
+   "ratings": [
+    1570.4,
+    1668.4
+   ],
+   "result": null,
+   "season": 2026,
+   "type": "REG",
+   "week": 18
+  },
+  {
+   "away": "CLE",
+   "date": "2027-01-10",
+   "edge": 166.5,
+   "home": "CIN",
+   "id": "nfl-2027-01-10-cle-cin",
+   "last5": [
+    [
+     {
+      "against": "CLE",
+      "against_points": 27,
+      "date": "2026-12-06",
+      "for": 10,
+      "home": false
+     },
+     {
+      "against": "KC",
+      "against_points": 20,
+      "date": "2026-12-13",
+      "for": 30,
+      "home": true
+     },
+     {
+      "against": "CAR",
+      "against_points": 45,
+      "date": "2026-12-20",
+      "for": 20,
+      "home": false
+     },
+     {
+      "against": "IND",
+      "against_points": 23,
+      "date": "2026-12-26",
+      "for": 41,
+      "home": false
+     },
+     {
+      "against": "BAL",
+      "against_points": 30,
+      "date": "2026-12-31",
+      "for": 37,
+      "home": true
+     }
+    ],
+    [
+     {
+      "against": "LV",
+      "against_points": 16,
+      "date": "2026-11-29",
+      "for": 13,
+      "home": true
+     },
+     {
+      "against": "CIN",
+      "against_points": 10,
+      "date": "2026-12-06",
+      "for": 27,
+      "home": true
+     },
+     {
+      "against": "ATL",
+      "against_points": 13,
+      "date": "2026-12-13",
+      "for": 27,
+      "home": true
+     },
+     {
+      "against": "NYG",
+      "against_points": 21,
+      "date": "2026-12-20",
+      "for": 13,
+      "home": false
+     },
+     {
+      "against": "BAL",
+      "against_points": 23,
+      "date": "2026-12-27",
+      "for": 20,
+      "home": false
+     }
+    ]
+   ],
+   "made_at": "2027-01-02T14:21:11Z",
+   "market": null,
+   "neutral": false,
+   "p_home": 0.72284,
+   "params": {
+    "hfa": 48.0,
+    "k": 20.0,
+    "mov": true
+   },
+   "ratings": [
+    1577.5,
+    1459.0
+   ],
+   "result": null,
+   "season": 2026,
+   "type": "REG",
+   "week": 18
+  },
+  {
+   "away": "DAL",
+   "date": "2027-01-10",
+   "edge": 112.9,
+   "home": "WAS",
+   "id": "nfl-2027-01-10-dal-was",
+   "last5": [
+    [
+     {
+      "against": "ARI",
+      "against_points": 17,
+      "date": "2026-11-29",
+      "for": 27,
+      "home": false
+     },
+     {
+      "against": "TEN",
+      "against_points": 27,
+      "date": "2026-12-06",
+      "for": 20,
+      "home": false
+     },
+     {
+      "against": "HOU",
+      "against_points": 19,
+      "date": "2026-12-13",
+      "for": 22,
+      "home": true
+     },
+     {
+      "against": "ATL",
+      "against_points": 22,
+      "date": "2026-12-20",
+      "for": 21,
+      "home": true
+     },
+     {
+      "against": "MIN",
+      "against_points": 10,
+      "date": "2026-12-26",
+      "for": 17,
+      "home": false
+     }
+    ],
+    [
+     {
+      "against": "TEN",
+      "against_points": 30,
+      "date": "2026-11-22",
+      "for": 51,
+      "home": true
+     },
+     {
+      "against": "PHI",
+      "against_points": 39,
+      "date": "2026-11-26",
+      "for": 38,
+      "home": true
+     },
+     {
+      "against": "SEA",
+      "against_points": 36,
+      "date": "2026-12-07",
+      "for": 10,
+      "home": false
+     },
+     {
+      "against": "LA",
+      "against_points": 30,
+      "date": "2026-12-20",
+      "for": 23,
+      "home": false
+     },
+     {
+      "against": "JAX",
+      "against_points": 30,
+      "date": "2026-12-27",
+      "for": 24,
+      "home": true
+     }
+    ]
+   ],
+   "made_at": "2027-01-02T14:21:11Z",
+   "market": null,
+   "neutral": false,
+   "p_home": 0.65693,
+   "params": {
+    "hfa": 48.0,
+    "k": 20.0,
+    "mov": true
+   },
+   "ratings": [
+    1486.6,
+    1421.8
+   ],
+   "result": null,
+   "season": 2026,
+   "type": "REG",
+   "week": 18
+  },
+  {
+   "away": "DET",
+   "date": "2027-01-10",
+   "edge": -67.4,
+   "home": "GB",
+   "id": "nfl-2027-01-10-det-gb",
+   "last5": [
+    [
+     {
+      "against": "LA",
+      "against_points": 26,
+      "date": "2026-11-25",
+      "for": 13,
+      "home": false
+     },
+     {
+      "against": "NO",
+      "against_points": 20,
+      "date": "2026-12-06",
+      "for": 33,
+      "home": false
+     },
+     {
+      "against": "BUF",
+      "against_points": 40,
+      "date": "2026-12-13",
+      "for": 37,
+      "home": true
+     },
+     {
+      "against": "MIA",
+      "against_points": 7,
+      "date": "2026-12-20",
+      "for": 28,
+      "home": true
+     },
+     {
+      "against": "CHI",
+      "against_points": 21,
+      "date": "2026-12-25",
+      "for": 19,
+      "home": false
+     }
+    ],
+    [
+     {
+      "against": "CHI",
+      "against_points": 39,
+      "date": "2026-11-26",
+      "for": 35,
+      "home": true
+     },
+     {
+      "against": "ATL",
+      "against_points": 12,
+      "date": "2026-12-06",
+      "for": 20,
+      "home": false
+     },
+     {
+      "against": "TEN",
+      "against_points": 24,
+      "date": "2026-12-13",
+      "for": 31,
+      "home": true
+     },
+     {
+      "against": "MIN",
+      "against_points": 24,
+      "date": "2026-12-20",
+      "for": 27,
+      "home": false
+     },
+     {
+      "against": "NYG",
+      "against_points": 10,
+      "date": "2026-12-28",
+      "for": 17,
+      "home": true
+     }
+    ]
+   ],
+   "made_at": "2027-01-02T14:21:11Z",
+   "market": null,
+   "neutral": false,
+   "p_home": 0.40418,
+   "params": {
+    "hfa": 48.0,
+    "k": 20.0,
+    "mov": true
+   },
+   "ratings": [
+    1537.8,
+    1653.2
+   ],
+   "result": null,
+   "season": 2026,
+   "type": "REG",
+   "week": 18
+  },
+  {
+   "away": "JAX",
+   "date": "2027-01-10",
+   "edge": -238.1,
+   "home": "IND",
+   "id": "nfl-2027-01-10-jax-ind",
+   "last5": [
+    [
+     {
+      "against": "HOU",
+      "against_points": 26,
+      "date": "2026-11-19",
+      "for": 3,
+      "home": false
+     },
+     {
+      "against": "NYG",
+      "against_points": 34,
+      "date": "2026-11-29",
+      "for": 30,
+      "home": true
+     },
+     {
+      "against": "PHI",
+      "against_points": 0,
+      "date": "2026-12-13",
+      "for": 27,
+      "home": false
+     },
+     {
+      "against": "TEN",
+      "against_points": 20,
+      "date": "2026-12-20",
+      "for": 14,
+      "home": false
+     },
+     {
+      "against": "CIN",
+      "against_points": 41,
+      "date": "2026-12-26",
+      "for": 23,
+      "home": true
+     }
+    ],
+    [
+     {
+      "against": "TEN",
+      "against_points": 20,
+      "date": "2026-11-29",
+      "for": 37,
+      "home": true
+     },
+     {
+      "against": "CHI",
+      "against_points": 27,
+      "date": "2026-12-06",
+      "for": 9,
+      "home": false
+     },
+     {
+      "against": "PIT",
+      "against_points": 9,
+      "date": "2026-12-14",
+      "for": 27,
+      "home": true
+     },
+     {
+      "against": "HOU",
+      "against_points": 10,
+      "date": "2026-12-20",
+      "for": 16,
+      "home": false
+     },
+     {
+      "against": "DAL",
+      "against_points": 24,
+      "date": "2026-12-27",
+      "for": 30,
+      "home": false
+     }
+    ]
+   ],
+   "made_at": "2027-01-02T14:21:11Z",
+   "market": null,
+   "neutral": false,
+   "p_home": 0.20248,
+   "params": {
+    "hfa": 48.0,
+    "k": 20.0,
+    "mov": true
+   },
+   "ratings": [
+    1366.3,
+    1652.4
+   ],
+   "result": null,
+   "season": 2026,
+   "type": "REG",
+   "week": 18
+  },
+  {
+   "away": "LAC",
+   "date": "2027-01-10",
+   "edge": 275.9,
+   "home": "DEN",
+   "id": "nfl-2027-01-10-lac-den",
+   "last5": [
+    [
+     {
+      "against": "PIT",
+      "against_points": 27,
+      "date": "2026-11-27",
+      "for": 5,
+      "home": false
+     },
+     {
+      "against": "MIA",
+      "against_points": 10,
+      "date": "2026-12-06",
+      "for": 41,
+      "home": true
+     },
+     {
+      "against": "NYJ",
+      "against_points": 22,
+      "date": "2026-12-13",
+      "for": 24,
+      "home": false
+     },
+     {
+      "against": "LV",
+      "against_points": 30,
+      "date": "2026-12-20",
+      "for": 31,
+      "home": false
+     },
+     {
+      "against": "BUF",
+      "against_points": 24,
+      "date": "2026-12-25",
+      "for": 20,
+      "home": true
+     }
+    ],
+    [
+     {
+      "against": "NE",
+      "against_points": 35,
+      "date": "2026-11-29",
+      "for": 10,
+      "home": true
+     },
+     {
+      "against": "TB",
+      "against_points": 20,
+      "date": "2026-12-06",
+      "for": 12,
+      "home": false
+     },
+     {
+      "against": "LV",
+      "against_points": 18,
+      "date": "2026-12-13",
+      "for": 41,
+      "home": false
+     },
+     {
+      "against": "SF",
+      "against_points": 31,
+      "date": "2026-12-17",
+      "for": 21,
+      "home": true
+     },
+     {
+      "against": "MIA",
+      "against_points": 20,
+      "date": "2026-12-27",
+      "for": 22,
+      "home": false
+     }
+    ]
+   ],
+   "made_at": "2027-01-02T14:21:11Z",
+   "market": null,
+   "neutral": false,
+   "p_home": 0.83036,
+   "params": {
+    "hfa": 48.0,
+    "k": 20.0,
+    "mov": true
+   },
+   "ratings": [
+    1612.0,
+    1384.1
+   ],
+   "result": null,
+   "season": 2026,
+   "type": "REG",
+   "week": 18
+  },
+  {
+   "away": "LV",
+   "date": "2027-01-10",
+   "edge": 281.1,
+   "home": "KC",
+   "id": "nfl-2027-01-10-lv-kc",
+   "last5": [
+    [
+     {
+      "against": "BUF",
+      "against_points": 13,
+      "date": "2026-11-26",
+      "for": 10,
+      "home": false
+     },
+     {
+      "against": "LA",
+      "against_points": 10,
+      "date": "2026-12-03",
+      "for": 17,
+      "home": false
+     },
+     {
+      "against": "CIN",
+      "against_points": 30,
+      "date": "2026-12-13",
+      "for": 20,
+      "home": false
+     },
+     {
+      "against": "NE",
+      "against_points": 23,
+      "date": "2026-12-21",
+      "for": 20,
+      "home": true
+     },
+     {
+      "against": "SF",
+      "against_points": 9,
+      "date": "2026-12-27",
+      "for": 20,
+      "home": true
+     }
+    ],
+    [
+     {
+      "against": "DEN",
+      "against_points": 38,
+      "date": "2026-11-22",
+      "for": 24,
+      "home": false
+     },
+     {
+      "against": "CLE",
+      "against_points": 13,
+      "date": "2026-11-29",
+      "for": 16,
+      "home": false
+     },
+     {
+      "against": "LAC",
+      "against_points": 41,
+      "date": "2026-12-13",
+      "for": 18,
+      "home": true
+     },
+     {
+      "against": "DEN",
+      "against_points": 31,
+      "date": "2026-12-20",
+      "for": 30,
+      "home": true
+     },
+     {
+      "against": "TEN",
+      "against_points": 10,
+      "date": "2026-12-27",
+      "for": 16,
+      "home": true
+     }
+    ]
+   ],
+   "made_at": "2027-01-02T14:21:11Z",
+   "market": null,
+   "neutral": false,
+   "p_home": 0.8345,
+   "params": {
+    "hfa": 48.0,
+    "k": 20.0,
+    "mov": true
+   },
+   "ratings": [
+    1606.2,
+    1373.1
+   ],
+   "result": null,
+   "season": 2026,
+   "type": "REG",
+   "week": 18
+  },
+  {
+   "away": "MIA",
+   "date": "2027-01-10",
+   "edge": 287.4,
+   "home": "NE",
+   "id": "nfl-2027-01-10-mia-ne",
+   "last5": [
+    [
+     {
+      "against": "LAC",
+      "against_points": 10,
+      "date": "2026-11-29",
+      "for": 35,
+      "home": false
+     },
+     {
+      "against": "BUF",
+      "against_points": 24,
+      "date": "2026-12-06",
+      "for": 26,
+      "home": true
+     },
+     {
+      "against": "MIN",
+      "against_points": 10,
+      "date": "2026-12-10",
+      "for": 9,
+      "home": true
+     },
+     {
+      "against": "KC",
+      "against_points": 20,
+      "date": "2026-12-21",
+      "for": 23,
+      "home": false
+     },
+     {
+      "against": "NYJ",
+      "against_points": 34,
+      "date": "2026-12-27",
+      "for": 0,
+      "home": false
+     }
+    ],
+    [
+     {
+      "against": "NYJ",
+      "against_points": 23,
+      "date": "2026-11-29",
+      "for": 12,
+      "home": true
+     },
+     {
+      "against": "DEN",
+      "against_points": 41,
+      "date": "2026-12-06",
+      "for": 10,
+      "home": false
+     },
+     {
+      "against": "CHI",
+      "against_points": 29,
+      "date": "2026-12-13",
+      "for": 23,
+      "home": true
+     },
+     {
+      "against": "GB",
+      "against_points": 28,
+      "date": "2026-12-20",
+      "for": 7,
+      "home": false
+     },
+     {
+      "against": "LAC",
+      "against_points": 22,
+      "date": "2026-12-27",
+      "for": 20,
+      "home": true
+     }
+    ]
+   ],
+   "made_at": "2027-01-02T14:21:11Z",
+   "market": null,
+   "neutral": false,
+   "p_home": 0.83952,
+   "params": {
+    "hfa": 48.0,
+    "k": 20.0,
+    "mov": true
+   },
+   "ratings": [
+    1527.3,
+    1287.9
+   ],
+   "result": null,
+   "season": 2026,
+   "type": "REG",
+   "week": 18
+  },
+  {
+   "away": "NYJ",
+   "date": "2027-01-10",
+   "edge": 330.3,
+   "home": "BUF",
+   "id": "nfl-2027-01-10-nyj-buf",
+   "last5": [
+    [
+     {
+      "against": "KC",
+      "against_points": 10,
+      "date": "2026-11-26",
+      "for": 13,
+      "home": true
+     },
+     {
+      "against": "NE",
+      "against_points": 26,
+      "date": "2026-12-06",
+      "for": 24,
+      "home": false
+     },
+     {
+      "against": "GB",
+      "against_points": 37,
+      "date": "2026-12-13",
+      "for": 40,
+      "home": false
+     },
+     {
+      "against": "CHI",
+      "against_points": 28,
+      "date": "2026-12-19",
+      "for": 34,
+      "home": true
+     },
+     {
+      "against": "DEN",
+      "against_points": 20,
+      "date": "2026-12-25",
+      "for": 24,
+      "home": false
+     }
+    ],
+    [
+     {
+      "against": "LAC",
+      "against_points": 24,
+      "date": "2026-11-22",
+      "for": 27,
+      "home": false
+     },
+     {
+      "against": "MIA",
+      "against_points": 12,
+      "date": "2026-11-29",
+      "for": 23,
+      "home": false
+     },
+     {
+      "against": "DEN",
+      "against_points": 24,
+      "date": "2026-12-13",
+      "for": 22,
+      "home": true
+     },
+     {
+      "against": "ARI",
+      "against_points": 14,
+      "date": "2026-12-20",
+      "for": 35,
+      "home": false
+     },
+     {
+      "against": "NE",
+      "against_points": 0,
+      "date": "2026-12-27",
+      "for": 34,
+      "home": true
+     }
+    ]
+   ],
+   "made_at": "2027-01-02T14:21:11Z",
+   "market": null,
+   "neutral": false,
+   "p_home": 0.87006,
+   "params": {
+    "hfa": 48.0,
+    "k": 20.0,
+    "mov": true
+   },
+   "ratings": [
+    1734.3,
+    1452.0
+   ],
+   "result": null,
+   "season": 2026,
+   "type": "REG",
+   "week": 18
+  },
+  {
+   "away": "PHI",
+   "date": "2027-01-10",
+   "edge": 182.1,
+   "home": "NYG",
+   "id": "nfl-2027-01-10-phi-nyg",
+   "last5": [
+    [
+     {
+      "against": "IND",
+      "against_points": 30,
+      "date": "2026-11-29",
+      "for": 34,
+      "home": false
+     },
+     {
+      "against": "SF",
+      "against_points": 33,
+      "date": "2026-12-06",
+      "for": 23,
+      "home": true
+     },
+     {
+      "against": "SEA",
+      "against_points": 38,
+      "date": "2026-12-13",
+      "for": 10,
+      "home": false
+     },
+     {
+      "against": "CLE",
+      "against_points": 13,
+      "date": "2026-12-20",
+      "for": 21,
+      "home": true
+     },
+     {
+      "against": "DET",
+      "against_points": 17,
+      "date": "2026-12-28",
+      "for": 10,
+      "home": false
+     }
+    ],
+    [
+     {
+      "against": "DAL",
+      "against_points": 38,
+      "date": "2026-11-26",
+      "for": 39,
+      "home": false
+     },
+     {
+      "against": "ARI",
+      "against_points": 39,
+      "date": "2026-12-06",
+      "for": 38,
+      "home": false
+     },
+     {
+      "against": "IND",
+      "against_points": 27,
+      "date": "2026-12-13",
+      "for": 0,
+      "home": true
+     },
+     {
+      "against": "SEA",
+      "against_points": 25,
+      "date": "2026-12-19",
+      "for": 17,
+      "home": true
+     },
+     {
+      "against": "HOU",
+      "against_points": 17,
+      "date": "2026-12-24",
+      "for": 13,
+      "home": true
+     }
+    ]
+   ],
+   "made_at": "2027-01-02T14:21:11Z",
+   "market": null,
+   "neutral": false,
+   "p_home": 0.74043,
+   "params": {
+    "hfa": 48.0,
+    "k": 20.0,
+    "mov": true
+   },
+   "ratings": [
+    1483.4,
+    1349.3
+   ],
+   "result": null,
+   "season": 2026,
+   "type": "REG",
+   "week": 18
+  },
+  {
+   "away": "PIT",
+   "date": "2027-01-10",
+   "edge": -38.8,
+   "home": "BAL",
+   "id": "nfl-2027-01-10-pit-bal",
+   "last5": [
+    [
+     {
+      "against": "HOU",
+      "against_points": 26,
+      "date": "2026-11-29",
+      "for": 23,
+      "home": false
+     },
+     {
+      "against": "TB",
+      "against_points": 33,
+      "date": "2026-12-13",
+      "for": 32,
+      "home": true
+     },
+     {
+      "against": "PIT",
+      "against_points": 13,
+      "date": "2026-12-20",
+      "for": 13,
+      "home": false
+     },
+     {
+      "against": "CLE",
+      "against_points": 20,
+      "date": "2026-12-27",
+      "for": 23,
+      "home": true
+     },
+     {
+      "against": "CIN",
+      "against_points": 37,
+      "date": "2026-12-31",
+      "for": 30,
+      "home": false
+     }
+    ],
+    [
+     {
+      "against": "DEN",
+      "against_points": 5,
+      "date": "2026-11-27",
+      "for": 27,
+      "home": true
+     },
+     {
+      "against": "HOU",
+      "against_points": 10,
+      "date": "2026-12-06",
+      "for": 13,
+      "home": true
+     },
+     {
+      "against": "JAX",
+      "against_points": 27,
+      "date": "2026-12-14",
+      "for": 9,
+      "home": false
+     },
+     {
+      "against": "BAL",
+      "against_points": 13,
+      "date": "2026-12-20",
+      "for": 13,
+      "home": true
+     },
+     {
+      "against": "CAR",
+      "against_points": 16,
+      "date": "2026-12-27",
+      "for": 6,
+      "home": true
+     }
+    ]
+   ],
+   "made_at": "2027-01-02T14:21:11Z",
+   "market": null,
+   "neutral": false,
+   "p_home": 0.44439,
+   "params": {
+    "hfa": 48.0,
+    "k": 20.0,
+    "mov": true
+   },
+   "ratings": [
+    1433.6,
+    1520.4
+   ],
+   "result": null,
+   "season": 2026,
+   "type": "REG",
+   "week": 18
+  },
+  {
+   "away": "SEA",
+   "date": "2027-01-10",
+   "edge": -46.7,
+   "home": "LA",
+   "id": "nfl-2027-01-10-sea-la",
+   "last5": [
+    [
+     {
+      "against": "GB",
+      "against_points": 13,
+      "date": "2026-11-25",
+      "for": 26,
+      "home": true
+     },
+     {
+      "against": "KC",
+      "against_points": 17,
+      "date": "2026-12-03",
+      "for": 10,
+      "home": true
+     },
+     {
+      "against": "SF",
+      "against_points": 27,
+      "date": "2026-12-13",
+      "for": 12,
+      "home": false
+     },
+     {
+      "against": "DAL",
+      "against_points": 23,
+      "date": "2026-12-20",
+      "for": 30,
+      "home": true
+     },
+     {
+      "against": "SEA",
+      "against_points": 20,
+      "date": "2026-12-25",
+      "for": 13,
+      "home": false
+     }
+    ],
+    [
+     {
+      "against": "SF",
+      "against_points": 20,
+      "date": "2026-11-29",
+      "for": 17,
+      "home": false
+     },
+     {
+      "against": "DAL",
+      "against_points": 10,
+      "date": "2026-12-07",
+      "for": 36,
+      "home": true
+     },
+     {
+      "against": "NYG",
+      "against_points": 10,
+      "date": "2026-12-13",
+      "for": 38,
+      "home": true
+     },
+     {
+      "against": "PHI",
+      "against_points": 17,
+      "date": "2026-12-19",
+      "for": 25,
+      "home": false
+     },
+     {
+      "against": "LA",
+      "against_points": 13,
+      "date": "2026-12-25",
+      "for": 20,
+      "home": true
+     }
+    ]
+   ],
+   "made_at": "2027-01-02T14:21:11Z",
+   "market": null,
+   "neutral": false,
+   "p_home": 0.43323,
+   "params": {
+    "hfa": 48.0,
+    "k": 20.0,
+    "mov": true
+   },
+   "ratings": [
+    1585.5,
+    1680.2
+   ],
+   "result": null,
+   "season": 2026,
+   "type": "REG",
+   "week": 18
+  },
+  {
+   "away": "SF",
+   "date": "2027-01-10",
+   "edge": -346.7,
+   "home": "ARI",
+   "id": "nfl-2027-01-10-sf-ari",
+   "last5": [
+    [
+     {
+      "against": "KC",
+      "against_points": 34,
+      "date": "2026-11-22",
+      "for": 7,
+      "home": false
+     },
+     {
+      "against": "WAS",
+      "against_points": 27,
+      "date": "2026-11-29",
+      "for": 17,
+      "home": true
+     },
+     {
+      "against": "PHI",
+      "against_points": 38,
+      "date": "2026-12-06",
+      "for": 39,
+      "home": true
+     },
+     {
+      "against": "NYJ",
+      "against_points": 35,
+      "date": "2026-12-20",
+      "for": 14,
+      "home": true
+     },
+     {
+      "against": "NO",
+      "against_points": 41,
+      "date": "2026-12-27",
+      "for": 16,
+      "home": false
+     }
+    ],
+    [
+     {
+      "against": "SEA",
+      "against_points": 17,
+      "date": "2026-11-29",
+      "for": 20,
+      "home": true
+     },
+     {
+      "against": "NYG",
+      "against_points": 23,
+      "date": "2026-12-06",
+      "for": 33,
+      "home": false
+     },
+     {
+      "against": "LA",
+      "against_points": 12,
+      "date": "2026-12-13",
+      "for": 27,
+      "home": true
+     },
+     {
+      "against": "LAC",
+      "against_points": 21,
+      "date": "2026-12-17",
+      "for": 31,
+      "home": false
+     },
+     {
+      "against": "KC",
+      "against_points": 20,
+      "date": "2026-12-27",
+      "for": 9,
+      "home": false
+     }
+    ]
+   ],
+   "made_at": "2027-01-02T14:21:11Z",
+   "market": null,
+   "neutral": false,
+   "p_home": 0.11965,
+   "params": {
+    "hfa": 48.0,
+    "k": 20.0,
+    "mov": true
+   },
+   "ratings": [
+    1292.1,
+    1686.8
+   ],
+   "result": null,
+   "season": 2026,
+   "type": "REG",
+   "week": 18
+  },
+  {
+   "away": "TB",
+   "date": "2027-01-10",
+   "edge": 5.9,
+   "home": "NO",
+   "id": "nfl-2027-01-10-tb-no",
+   "last5": [
+    [
+     {
+      "against": "CIN",
+      "against_points": 19,
+      "date": "2026-11-29",
+      "for": 9,
+      "home": false
+     },
+     {
+      "against": "GB",
+      "against_points": 33,
+      "date": "2026-12-06",
+      "for": 20,
+      "home": true
+     },
+     {
+      "against": "CAR",
+      "against_points": 52,
+      "date": "2026-12-13",
+      "for": 35,
+      "home": false
+     },
+     {
+      "against": "TB",
+      "against_points": 20,
+      "date": "2026-12-20",
+      "for": 32,
+      "home": false
+     },
+     {
+      "against": "ARI",
+      "against_points": 16,
+      "date": "2026-12-27",
+      "for": 41,
+      "home": true
+     }
+    ],
+    [
+     {
+      "against": "CAR",
+      "against_points": 38,
+      "date": "2026-11-30",
+      "for": 20,
+      "home": true
+     },
+     {
+      "against": "LAC",
+      "against_points": 12,
+      "date": "2026-12-06",
+      "for": 20,
+      "home": true
+     },
+     {
+      "against": "BAL",
+      "against_points": 32,
+      "date": "2026-12-13",
+      "for": 33,
+      "home": false
+     },
+     {
+      "against": "NO",
+      "against_points": 32,
+      "date": "2026-12-20",
+      "for": 20,
+      "home": true
+     },
+     {
+      "against": "ATL",
+      "against_points": 9,
+      "date": "2026-12-27",
+      "for": 26,
+      "home": false
+     }
+    ]
+   ],
+   "made_at": "2027-01-02T14:21:11Z",
+   "market": null,
+   "neutral": false,
+   "p_home": 0.50846,
+   "params": {
+    "hfa": 48.0,
+    "k": 20.0,
+    "mov": true
+   },
+   "ratings": [
+    1408.9,
+    1451.1
+   ],
+   "result": null,
+   "season": 2026,
+   "type": "REG",
+   "week": 18
+  },
+  {
+   "away": "TEN",
+   "date": "2027-01-10",
+   "edge": 247.2,
+   "home": "HOU",
+   "id": "nfl-2027-01-10-ten-hou",
+   "last5": [
+    [
+     {
+      "against": "BAL",
+      "against_points": 23,
+      "date": "2026-11-29",
+      "for": 26,
+      "home": true
+     },
+     {
+      "against": "PIT",
+      "against_points": 13,
+      "date": "2026-12-06",
+      "for": 10,
+      "home": false
+     },
+     {
+      "against": "WAS",
+      "against_points": 22,
+      "date": "2026-12-13",
+      "for": 19,
+      "home": false
+     },
+     {
+      "against": "JAX",
+      "against_points": 16,
+      "date": "2026-12-20",
+      "for": 10,
+      "home": true
+     },
+     {
+      "against": "PHI",
+      "against_points": 13,
+      "date": "2026-12-24",
+      "for": 17,
+      "home": false
+     }
+    ],
+    [
+     {
+      "against": "JAX",
+      "against_points": 37,
+      "date": "2026-11-29",
+      "for": 20,
+      "home": false
+     },
+     {
+      "against": "WAS",
+      "against_points": 20,
+      "date": "2026-12-06",
+      "for": 27,
+      "home": true
+     },
+     {
+      "against": "DET",
+      "against_points": 31,
+      "date": "2026-12-13",
+      "for": 24,
+      "home": false
+     },
+     {
+      "against": "IND",
+      "against_points": 14,
+      "date": "2026-12-20",
+      "for": 20,
+      "home": true
+     },
+     {
+      "against": "LV",
+      "against_points": 16,
+      "date": "2026-12-27",
+      "for": 10,
+      "home": false
+     }
+    ]
+   ],
+   "made_at": "2027-01-02T14:21:11Z",
+   "market": null,
+   "neutral": false,
+   "p_home": 0.8058,
+   "params": {
+    "hfa": 48.0,
+    "k": 20.0,
+    "mov": true
+   },
+   "ratings": [
+    1512.9,
+    1313.8
+   ],
+   "result": null,
+   "season": 2026,
+   "type": "REG",
+   "week": 18
   }
  ]
 }
